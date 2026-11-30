@@ -2680,6 +2680,151 @@
             .wkuwanie-cta { display: none; }
         }
     </style>
+    <style id="sprawdziany-css">
+        /* ─── SPRAWDZIANY WIEDZY: zadania z OIJ pod kafelkami ZADANIA 1.0 / 2.0 / 3.0 ───
+           Dane: zadania-oij/sprawdziany.json (generator: zadania-oij/sprawdziany.js). */
+        .spr-card { cursor: pointer; scroll-margin-top: 96px; transition: border-color 0.25s, box-shadow 0.25s; }
+        .spr-card:hover { border-color: rgba(96,165,250,0.55); box-shadow: 0 12px 40px var(--accent-glow); }
+        .spr-card:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+        .spr-card[aria-expanded="true"] { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+        .spr-cta {
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-top: 14px; padding: 7px 14px;
+            border-radius: 999px; background: var(--accent-dim); border: 1px solid var(--border-accent);
+            color: var(--accent-bright); font-family: var(--font-mono); font-size: 11px;
+            letter-spacing: 0.08em; text-transform: uppercase;
+            transition: background 0.2s, color 0.2s;
+        }
+        .spr-card:hover .spr-cta { background: var(--accent); color: #fff; }
+        .spr-cta-ico { display: inline-block; transition: transform 0.25s; }
+        .spr-card[aria-expanded="true"] .spr-cta-ico { transform: rotate(180deg); }
+
+        .spr-panel {
+            margin: 0 0 32px; padding: 24px 28px 22px;
+            background: var(--bg-card); border: 1px solid var(--border-accent); border-top: none;
+            border-radius: 0 0 var(--radius-md) var(--radius-md);
+        }
+        .spr-intro { max-width: 760px; color: var(--text-secondary); font-size: 14px; line-height: 1.7; }
+        .spr-intro strong { color: var(--text-primary); font-weight: 500; }
+        .spr-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; }
+        .spr-filter {
+            font-family: var(--font-body); font-size: 12.5px; font-weight: 500; color: var(--text-secondary);
+            background: transparent; border: 1px solid var(--border); border-radius: 999px;
+            padding: 6px 12px; cursor: pointer; transition: color 0.2s, border-color 0.2s, background 0.2s;
+        }
+        .spr-filter:hover { color: var(--text-primary); border-color: var(--border-accent); }
+        .spr-filter.is-active { color: #fff; background: var(--accent); border-color: var(--accent); }
+        .spr-filter-n { font-family: var(--font-mono); font-size: 10.5px; opacity: 0.75; margin-left: 4px; }
+        .spr-filter:focus-visible, .spr-btn:focus-visible, .spr-tag:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+
+        .spr-group { margin-top: 22px; }
+        .spr-group[hidden] { display: none; }
+        .spr-group-title {
+            display: flex; align-items: center; gap: 10px; margin: 0 0 10px;
+            font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+            letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted);
+        }
+        .spr-group-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+        .spr-group-n { color: var(--accent-bright); }
+        .spr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+        .spr-task {
+            display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 1.7fr) auto;
+            align-items: center; gap: 10px 18px; padding: 14px 16px;
+            background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm);
+            scroll-margin-top: 96px; transition: border-color 0.2s;
+        }
+        .spr-task[hidden] { display: none; }
+        .spr-task:hover { border-color: var(--border-accent); }
+        .spr-task.is-current { border-color: var(--accent-bright); box-shadow: 0 0 0 1px var(--accent-bright) inset; }
+        .spr-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+        .spr-num { min-width: 20px; padding-top: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+        .spr-name { font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; color: var(--text-primary); }
+        .spr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+        .spr-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--c); box-shadow: 0 0 8px var(--c); }
+        .spr-pkt { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); }
+        .spr-tags { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+        .spr-tag {
+            font-size: 12px; line-height: 1.35; color: #a5b4fc; text-decoration: none;
+            background: rgba(129,140,248,0.08); border: 1px solid rgba(129,140,248,0.22);
+            border-radius: 6px; padding: 3px 8px; transition: background 0.2s, color 0.2s, border-color 0.2s;
+        }
+        .spr-tag:hover { color: #e0e7ff; background: rgba(129,140,248,0.18); border-color: rgba(129,140,248,0.45); }
+        .spr-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+        .spr-btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px;
+            font-family: var(--font-body); font-size: 12.5px; font-weight: 500; line-height: 1.2; white-space: nowrap;
+            color: var(--text-secondary); text-decoration: none; cursor: pointer;
+            background: transparent; border: 1px solid var(--border); border-radius: 8px;
+            transition: color 0.2s, border-color 0.2s, background 0.2s;
+        }
+        .spr-btn:hover { color: var(--text-primary); border-color: var(--border-accent); background: var(--accent-dim); }
+        .spr-btn-main { color: #fff; background: var(--accent); border-color: var(--accent); }
+        .spr-btn-main:hover { color: #fff; background: var(--accent-bright); border-color: var(--accent-bright); }
+        .spr-btn-ext::after { content: '↗'; font-size: 11px; opacity: 0.7; }
+        .spr-btn[disabled] { opacity: 0.5; cursor: default; }
+        .spr-btn[hidden] { display: none; }
+        .spr-state { color: var(--text-secondary); font-size: 14px; }
+        .spr-foot { margin-top: 18px; font-size: 12px; line-height: 1.6; color: var(--text-muted); }
+        .spr-foot a { color: var(--text-secondary); }
+
+        @media (max-width: 1100px) {
+            .spr-task { grid-template-columns: minmax(0, 1fr) auto; }
+            .spr-tags { grid-column: 1 / -1; grid-row: 2; padding-left: 32px; }
+        }
+        @media (max-width: 640px) {
+            .spr-panel { padding: 20px 16px 18px; }
+            .spr-task { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+            .spr-tags { grid-row: auto; padding-left: 0; }
+            .spr-actions { justify-content: flex-start; }
+        }
+
+        /* okno z rozwiązaniem — ta sama rama co ściąga C++ */
+        .rozw-popup .sciaga-popup-content { max-width: 980px; }
+        .rozw-header {
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+            padding: 16px 22px 14px; background: #28283c; border-bottom: 1px solid rgba(255,255,255,0.07); flex-shrink: 0;
+        }
+        .rozw-kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-bright); }
+        .rozw-title { margin: 4px 0 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); }
+        .rozw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; font-size: 12.5px; color: var(--text-muted); }
+        .rozw-header .sciaga-popup-close { padding: 0 0 0 8px; }
+        .rozw-toolbar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 22px;
+            background: #232336; border-bottom: 1px solid rgba(255,255,255,0.06); flex-shrink: 0;
+        }
+        .rozw-toolbar .rozw-nav { margin-left: auto; display: flex; gap: 6px; }
+        .rozw-body { overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+        .rozw-body::-webkit-scrollbar { width: 6px; }
+        .rozw-body::-webkit-scrollbar-thumb { background: rgba(167,139,250,0.25); border-radius: 4px; }
+        .rozw-idea { padding: 18px 26px 4px; }
+        .rozw-h { margin: 0 0 10px; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+        .rozw-idea ol { margin: 0; padding-left: 22px; color: #c9c9da; font-size: 14px; line-height: 1.65; }
+        .rozw-idea li { margin-bottom: 8px; padding-left: 2px; }
+        .rozw-idea li::marker { color: var(--accent-bright); font-family: var(--font-mono); font-size: 12px; }
+        .rozw-idea ul { margin: 6px 0; padding-left: 18px; list-style: disc; }
+        .rozw-idea ul li { margin-bottom: 4px; }
+        .rozw-idea ul li::marker { color: var(--text-muted); }
+        .rozw-po { display: block; margin-top: 4px; }
+        .rozw-zl { margin: 4px 0 6px; font-size: 13.5px; color: var(--text-secondary); }
+        .rozw-zl b { font-family: var(--font-mono); font-weight: 500; color: #fb923c; }
+        .rozw-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 26px 16px; }
+        .rozw-code-h { padding: 6px 26px 0; }
+        .rozw-body pre[class*="language-"] {
+            margin: 0 !important; border-radius: 0 !important; background: #1e1e2e !important;
+            padding: 12px 26px 28px !important; font-size: 12.5px !important; line-height: 1.7 !important;
+            tab-size: 4; font-family: var(--font-mono) !important;
+        }
+        .rozw-body code[class*="language-"] { font-family: var(--font-mono) !important; }
+        @media (max-width: 640px) {
+            .rozw-popup { padding: 0; }
+            .rozw-popup .sciaga-popup-content { max-height: 100vh; height: 100%; border-radius: 0; }
+            .rozw-header, .rozw-toolbar { padding-left: 16px; padding-right: 16px; }
+            .rozw-idea, .rozw-tags, .rozw-code-h { padding-left: 16px; padding-right: 16px; }
+            .rozw-body pre[class*="language-"] { padding: 12px 16px 24px !important; font-size: 12px !important; }
+            .rozw-toolbar .rozw-nav { margin-left: 0; }
+        }
+    </style>
     <style id="tablet-nav">
         /* ─── TABLET: nawigacja i logo (641–1299px) ───
            < 1024px  menu pod hamburgerem jako panel po prawej,
@@ -2962,15 +3107,17 @@
         </div>
     </div>
 
-    <div class="milestone-card reveal">
+    <div class="milestone-card spr-card reveal" id="sprawdzian-1" data-sprawdzian="1" role="button" tabindex="0" aria-expanded="false" aria-controls="sprPanel1">
         <div class="milestone-icon">🎯</div>
         <div class="milestone-info">
             <div class="milestone-label">Sprawdzian wiedzy</div>
             <div class="milestone-title">ZADANIA 1.0</div>
-            <div class="milestone-sub">Zestaw zadań zamykający Etap 1 — podstawy C++</div>
+            <div class="milestone-sub">Zestaw zadań z OIJ zamykający Etap 1 — podstawy C++. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</div>
+            <span class="spr-cta"><span class="spr-cta-text">Pokaż zadania</span><span class="spr-cta-ico" aria-hidden="true">▾</span></span>
         </div>
         <div class="milestone-count">1.0</div>
     </div>
+    <div class="spr-panel" id="sprPanel1" hidden></div>
 
     <!-- ETAP 2 -->
     <div class="phase-header reveal">
@@ -3054,15 +3201,17 @@
         </div>
     </div>
 
-    <div class="milestone-card reveal">
+    <div class="milestone-card spr-card reveal" id="sprawdzian-2" data-sprawdzian="2" role="button" tabindex="0" aria-expanded="false" aria-controls="sprPanel2">
         <div class="milestone-icon">🏆</div>
         <div class="milestone-info">
             <div class="milestone-label">Sprawdzian wiedzy</div>
             <div class="milestone-title">ZADANIA 2.0</div>
-            <div class="milestone-sub">Zestaw zadań zamykający Etap 2 — struktury danych STL</div>
+            <div class="milestone-sub">Zestaw zadań z OIJ zamykający Etap 2 — struktury danych STL. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</div>
+            <span class="spr-cta"><span class="spr-cta-text">Pokaż zadania</span><span class="spr-cta-ico" aria-hidden="true">▾</span></span>
         </div>
         <div class="milestone-count">2.0</div>
     </div>
+    <div class="spr-panel" id="sprPanel2" hidden></div>
 
     <!-- ETAP 3 -->
     <div class="phase-header reveal">
@@ -3178,15 +3327,17 @@
         </div>
     </div>
 
-    <div class="milestone-card reveal">
+    <div class="milestone-card spr-card reveal" id="sprawdzian-3" data-sprawdzian="3" role="button" tabindex="0" aria-expanded="false" aria-controls="sprPanel3">
         <div class="milestone-icon">🚀</div>
         <div class="milestone-info">
             <div class="milestone-label">Sprawdzian wiedzy</div>
             <div class="milestone-title">ZADANIA 3.0</div>
-            <div class="milestone-sub">Zestaw zadań zamykający Etap 3 — zaawansowane struktury i algorytmy</div>
+            <div class="milestone-sub">Zestaw zadań z OIJ zamykający Etap 3 — zaawansowane struktury i algorytmy. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</div>
+            <span class="spr-cta"><span class="spr-cta-text">Pokaż zadania</span><span class="spr-cta-ico" aria-hidden="true">▾</span></span>
         </div>
         <div class="milestone-count">3.0</div>
     </div>
+    <div class="spr-panel" id="sprPanel3" hidden></div>
 
 </main>
 
@@ -3400,6 +3551,41 @@
         </div>
         <div class="sciaga-code-wrap">
             <pre class="language-cpp"><code class="language-cpp" id="sciagaCode"></code></pre>
+        </div>
+    </div>
+</div>
+
+<!-- Rozwiązanie zadania ze sprawdzianu wiedzy (wypełniane z zadania-oij/sprawdziany.json) -->
+<div class="sciaga-popup rozw-popup" id="rozwPopup" role="dialog" aria-modal="true" aria-labelledby="rozwTitle" hidden>
+    <div class="sciaga-popup-content">
+        <div class="rozw-header">
+            <div>
+                <div class="rozw-kicker" id="rozwKicker"></div>
+                <h3 class="rozw-title" id="rozwTitle"></h3>
+                <div class="rozw-meta" id="rozwMeta"></div>
+            </div>
+            <button type="button" class="sciaga-popup-close" id="rozwClose" aria-label="Zamknij">×</button>
+        </div>
+        <div class="rozw-toolbar">
+            <a class="spr-btn spr-btn-ext" id="rozwTresc" target="_blank" rel="noopener">Treść na Szkopule</a>
+            <a class="spr-btn spr-btn-ext" id="rozwWyslij" target="_blank" rel="noopener">Wyślij na Szkopuł</a>
+            <button type="button" class="spr-btn" id="rozwKopiuj">Kopiuj kod</button>
+            <button type="button" class="spr-btn" id="rozwPobierz">Pobierz .cpp</button>
+            <a class="spr-btn spr-btn-ext" id="rozwOmowienie" target="_blank" rel="noopener">Omówienie OIJ</a>
+            <span class="rozw-nav">
+                <button type="button" class="spr-btn" id="rozwPoprz" aria-label="Poprzednie zadanie">‹ Poprzednie</button>
+                <button type="button" class="spr-btn" id="rozwNast" aria-label="Następne zadanie">Następne ›</button>
+            </span>
+        </div>
+        <div class="rozw-body" id="rozwBody">
+            <section class="rozw-idea">
+                <h4 class="rozw-h">Pomysł</h4>
+                <ol id="rozwPunkty"></ol>
+                <p class="rozw-zl" id="rozwZl"></p>
+            </section>
+            <div class="rozw-tags" id="rozwTagi"></div>
+            <h4 class="rozw-h rozw-code-h">Kod</h4>
+            <pre class="language-cpp"><code class="language-cpp" id="rozwKod"></code></pre>
         </div>
     </div>
 </div>
@@ -4647,6 +4833,325 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     } else {
         boot();
     }
+})();
+</script>
+<script>
+/* ─── SPRAWDZIANY WIEDZY ─────────────────────────────────────────────
+   Kafelki ZADANIA 1.0 / 2.0 / 3.0 rozwijają listę zadań z OIJ. Każde zadanie ma
+   rozwiązanie (okno z pomysłem i kodem), treść i wysyłanie na Szkopule, a tagi
+   prowadzą do części lekcji. Dane: zadania-oij/sprawdziany.json — generuje je
+   `node zadania-oij/sprawdziany.js` z zadania-oij/sprawdziany-lista.json.
+   Adres #sprawdzian-N otwiera listę, #zadanie-<id> od razu rozwiązanie. */
+(function () {
+    const DANE_URL = 'zadania-oij/sprawdziany.json';
+    const GRUPY = ['Rozgrzewka', 'Średnie', 'Trudne'];
+    const MATERIAL = { 1: 'z Etapu 1', 2: 'z Etapów 1–2', 3: 'z Etapów 1–3' };
+    let dane = null, ladowanie = null, biezace = null, powrotFocus = null;
+    const poId = new Map(); // id -> { z, s, nr }
+
+    const $ = (id) => document.getElementById(id);
+    const okno = $('rozwPopup');
+    if (!okno) return;
+
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    // Opisy pomysłów są pisane „po programistycznemu” (<=, ->) — na stronie czytelniej jako ≤, →.
+    function ladnie(s) {
+        return esc(s).replace(/&lt;=&gt;/g, '⇔').replace(/&lt;=/g, '≤').replace(/&gt;=/g, '≥')
+            .replace(/=&gt;/g, '⇒').replace(/-&gt;/g, '→').replace(/!=/g, '≠');
+    }
+    // Te same progi i odcienie co przy ratingach na liście zadań OI i OIJ.
+    function kolor(r) {
+        if (!r) return '#9090aa';
+        if (r < 1200) return '#34d399';
+        if (r < 1600) return '#22d3ee';
+        if (r < 2000) return '#60a5fa';
+        if (r < 2400) return '#fbbf24';
+        if (r < 2800) return '#fb923c';
+        if (r < 3200) return '#f87171';
+        return '#b98a5a';
+    }
+    function odmiana(n) {
+        if (n === 1) return 'zadanie';
+        const j = n % 10, d = n % 100;
+        return j >= 2 && j <= 4 && !(d >= 12 && d <= 14) ? 'zadania' : 'zadań';
+    }
+    const grupa = (z, s) => (z.rating < s.progi[0] ? 0 : z.rating < s.progi[1] ? 1 : 2);
+    function adres(hash) {
+        try { history.replaceState(null, '', hash || location.pathname + location.search); } catch (e) { /* file:// */ }
+    }
+    function trudnosc(z) {
+        const tip = 'Trudność w tej samej skali co na liście zadań OI i OIJ' + (z.szac ? ' — tu tylko oszacowana' : '');
+        return `<span class="spr-dot" style="--c:${kolor(z.rating)}"></span>`
+            + `<span class="spr-pkt" title="${esc(tip)}">${z.rating}${z.szac ? ' (szac.)' : ''} pkt trudności</span>`;
+    }
+    const tagiHtml = (z) => z.tagi.map((t) => `<a class="spr-tag" href="${esc(t.u)}">${esc(t.e)}</a>`).join('');
+
+    function wczytaj() {
+        if (dane) return Promise.resolve(dane);
+        if (!ladowanie) {
+            ladowanie = fetch(DANE_URL)
+                .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then((d) => {
+                    d.sprawdziany.forEach((s) => s.zadania.forEach((z, i) => poId.set(z.id, { z, s, nr: i + 1 })));
+                    dane = d;
+                    return d;
+                })
+                .catch((e) => { ladowanie = null; throw e; });
+        }
+        return ladowanie;
+    }
+
+    /* ── lista zadań pod kafelkiem ── */
+    function wiersz(z, nr) {
+        const lekcje = [...new Set(z.tagi.map((t) => t.l))].join(' ');
+        return `<li class="spr-task" id="zadanie-${esc(z.id)}" data-id="${esc(z.id)}" data-lekcje="${esc(lekcje)}">
+            <div class="spr-head">
+                <span class="spr-num">${String(nr).padStart(2, '0')}</span>
+                <div>
+                    <div class="spr-name">${esc(z.nazwa)}</div>
+                    <div class="spr-meta">${trudnosc(z)}<span>${esc(z.edycja)}</span></div>
+                </div>
+            </div>
+            <div class="spr-tags">${tagiHtml(z)}</div>
+            <div class="spr-actions">
+                <button type="button" class="spr-btn spr-btn-main" data-rozw="${esc(z.id)}">Rozwiązanie</button>
+                <a class="spr-btn spr-btn-ext" href="${esc(z.szkopul)}?key=statement" target="_blank" rel="noopener" title="Treść zadania na Szkopule">Treść</a>
+                <a class="spr-btn spr-btn-ext" href="${esc(z.szkopul)}?key=submit" target="_blank" rel="noopener" title="Wyślij rozwiązanie na Szkopule">Wyślij</a>
+            </div>
+        </li>`;
+    }
+
+    function renderujPanel(nr) {
+        const s = dane.sprawdziany.find((x) => x.nr === nr);
+        const panel = $('sprPanel' + nr);
+        if (!s || !panel) return;
+        const ile = new Map();
+        s.zadania.forEach((z) => new Set(z.tagi.map((t) => t.l)).forEach((l) => ile.set(l, (ile.get(l) || 0) + 1)));
+        // Filtr tylko po działach z etapu tego sprawdzianu — tagi z wcześniejszych etapów zostają przy zadaniach.
+        const filtry = [`<button type="button" class="spr-filter is-active" data-lekcja="" aria-pressed="true">Wszystkie<span class="spr-filter-n">${s.zadania.length}</span></button>`]
+            .concat(Object.keys(dane.lekcje).filter((l) => ile.has(l) && dane.lekcje[l].etap === s.etap).map((l) =>
+                `<button type="button" class="spr-filter" data-lekcja="${esc(l)}" aria-pressed="false">${esc(dane.lekcje[l].tytul)}<span class="spr-filter-n">${ile.get(l)}</span></button>`));
+        const grupy = [[], [], []];
+        s.zadania.forEach((z, i) => grupy[grupa(z, s)].push(wiersz(z, i + 1)));
+        panel.innerHTML = `
+            <p class="spr-intro"><strong>${s.zadania.length} ${odmiana(s.zadania.length)}</strong> z Olimpiady Informatycznej Juniorów, do których wystarczy materiał ${MATERIAL[s.etap] || ''} — od najłatwiejszego do najtrudniejszego. Przy każdym jest treść i wysyłanie na Szkopule oraz nasze rozwiązanie z wyjaśnionym pomysłem. Tagi to tematy z lekcji: kliknij, żeby do nich wrócić.</p>
+            <div class="spr-filters" role="group" aria-label="Pokaż zadania z działu">${filtry.join('')}</div>
+            ${grupy.map((g, i) => (g.length ? `<section class="spr-group" data-grupa="${i}">
+                <h4 class="spr-group-title">${GRUPY[i]} <span class="spr-group-n">${g.length}</span></h4>
+                <ol class="spr-list">${g.join('')}</ol></section>` : '')).join('')}
+            <p class="spr-foot">Treści zadań pochodzą z Olimpiady Informatycznej Juniorów i są na <a href="https://szkopul.edu.pl/" target="_blank" rel="noopener">szkopul.edu.pl</a> — do wysyłania potrzebne jest tam konto. Więcej zadań: <a href="zadania-oi-oij.html">Zadania OI i OIJ</a>.</p>`;
+        panel.dataset.gotowe = '1';
+    }
+
+    function filtruj(panel, lekcja) {
+        panel.querySelectorAll('.spr-filter').forEach((b) => {
+            const on = b.dataset.lekcja === lekcja;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        panel.querySelectorAll('.spr-group').forEach((g) => {
+            let n = 0;
+            g.querySelectorAll('.spr-task').forEach((li) => {
+                const ok = !lekcja || li.dataset.lekcje.split(' ').includes(lekcja);
+                li.hidden = !ok;
+                if (ok) n++;
+            });
+            g.hidden = n === 0;
+            g.querySelector('.spr-group-n').textContent = n;
+        });
+    }
+
+    function ustawPanel(nr, otworz, zmienAdres) {
+        const karta = $('sprawdzian-' + nr), panel = $('sprPanel' + nr);
+        if (!karta || !panel) return Promise.resolve();
+        karta.setAttribute('aria-expanded', otworz ? 'true' : 'false');
+        karta.querySelector('.spr-cta-text').textContent = otworz ? 'Zwiń zadania' : 'Pokaż zadania';
+        panel.hidden = !otworz;
+        if (zmienAdres !== false) adres(otworz ? '#sprawdzian-' + nr : '');
+        if (!otworz || panel.dataset.gotowe) return Promise.resolve();
+        panel.innerHTML = '<p class="spr-state">Wczytuję zadania…</p>';
+        return wczytaj().then(() => renderujPanel(nr)).catch((err) => {
+            panel.innerHTML = '<p class="spr-state">Nie udało się wczytać listy zadań. Odśwież stronę i spróbuj jeszcze raz.</p>';
+            console.warn('Sprawdziany:', err);
+        });
+    }
+
+    /* ── okno z rozwiązaniem ── */
+    const el = {
+        kicker: $('rozwKicker'), tytul: $('rozwTitle'), meta: $('rozwMeta'), body: $('rozwBody'),
+        tresc: $('rozwTresc'), wyslij: $('rozwWyslij'), kopiuj: $('rozwKopiuj'), pobierz: $('rozwPobierz'),
+        omow: $('rozwOmowienie'), poprz: $('rozwPoprz'), nast: $('rozwNast'), punkty: $('rozwPunkty'),
+        zl: $('rozwZl'), tagi: $('rozwTagi'), kod: $('rozwKod'), zamknij: $('rozwClose'),
+    };
+
+    // Kolejność „Poprzednie / Następne” = kolejność widocznych zadań w panelu (z filtrem).
+    function kolejnosc(id) {
+        const { s } = poId.get(id);
+        const panel = $('sprPanel' + s.nr);
+        const ids = panel ? [...panel.querySelectorAll('.spr-task')].filter((li) => !li.hidden).map((li) => li.dataset.id) : [];
+        return ids.includes(id) ? ids : s.zadania.map((z) => z.id);
+    }
+
+    function pokazRozw(id) {
+        const info = poId.get(id);
+        if (!info) return;
+        const { z, s, nr } = info;
+        el.kicker.textContent = `Sprawdzian ${s.nr}.0 · zadanie ${nr} z ${s.zadania.length} · ${GRUPY[grupa(z, s)]}`;
+        el.tytul.textContent = z.nazwa;
+        el.meta.innerHTML = trudnosc(z) + `<span>${esc(z.edycja)}</span>`;
+        el.tresc.href = z.szkopul + '?key=statement';
+        el.wyslij.href = z.szkopul + '?key=submit';
+        el.omow.hidden = !z.omowienie;
+        if (z.omowienie) el.omow.href = z.omowienie; else el.omow.removeAttribute('href');
+        el.punkty.innerHTML = z.pomysl.punkty.map((p) => `<li>${ladnie(p.t)}`
+            + (p.sub ? `<ul>${p.sub.map((x) => `<li>${ladnie(x)}</li>`).join('')}</ul>` : '')
+            + (p.po ? `<span class="rozw-po">${ladnie(p.po)}</span>` : '') + '</li>').join('');
+        el.zl.hidden = !z.pomysl.zlozonosc;
+        if (z.pomysl.zlozonosc) el.zl.innerHTML = `Złożoność: <b>${ladnie(z.pomysl.zlozonosc.replace(/\.$/, ''))}</b>`;
+        el.tagi.innerHTML = tagiHtml(z);
+        el.kod.textContent = z.zrodlo.slice(z.kodOd);
+        if (window.Prism) Prism.highlightElement(el.kod);
+        el.body.scrollTop = 0;
+        const lista = kolejnosc(id), i = lista.indexOf(id);
+        el.poprz.disabled = i <= 0;
+        el.nast.disabled = i < 0 || i >= lista.length - 1;
+        biezace = { id, lista };
+        document.querySelectorAll('.spr-task.is-current').forEach((li) => li.classList.remove('is-current'));
+        const li = $('zadanie-' + id);
+        if (li) li.classList.add('is-current');
+        adres('#zadanie-' + id);
+    }
+
+    function otworzRozw(id, wywolujacy) {
+        return wczytaj().then(() => {
+            if (!poId.has(id)) return;
+            powrotFocus = wywolujacy || document.activeElement;
+            pokazRozw(id);
+            okno.hidden = false;
+            okno.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            el.zamknij.focus();
+        }).catch((err) => console.warn('Sprawdziany:', err));
+    }
+
+    function zamknijRozw() {
+        if (okno.hidden) return;
+        okno.classList.remove('active');
+        okno.hidden = true;
+        document.body.style.overflow = '';
+        const info = biezace && poId.get(biezace.id);
+        if (!info) return;
+        adres('#sprawdzian-' + info.s.nr);
+        // Po „Następne” wracamy do zadania, które było oglądane na końcu.
+        const li = $('zadanie-' + info.z.id);
+        const cel = li && !li.hidden ? li.querySelector('[data-rozw]') : powrotFocus;
+        if (li && !li.hidden) li.scrollIntoView({ block: 'nearest' });
+        if (cel && document.contains(cel)) cel.focus({ preventScroll: true });
+    }
+
+    function krok(d) {
+        if (!biezace) return;
+        const i = biezace.lista.indexOf(biezace.id) + d;
+        if (i >= 0 && i < biezace.lista.length) pokazRozw(biezace.lista[i]);
+    }
+
+    function blysk(btn, tekst) {
+        if (!btn.dataset.tekst) btn.dataset.tekst = btn.textContent;
+        btn.textContent = tekst;
+        clearTimeout(btn._blysk);
+        btn._blysk = setTimeout(() => { btn.textContent = btn.dataset.tekst; }, 1600);
+    }
+    function kopiujStarym(t) {
+        const ta = document.createElement('textarea');
+        ta.value = t;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+        okno.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        ta.remove();
+        return ok;
+    }
+
+    el.zamknij.addEventListener('click', zamknijRozw);
+    el.poprz.addEventListener('click', () => krok(-1));
+    el.nast.addEventListener('click', () => krok(1));
+    el.kopiuj.addEventListener('click', () => {
+        const t = el.kod.textContent;
+        const gotowe = () => blysk(el.kopiuj, 'Skopiowano ✓');
+        const awaryjnie = () => (kopiujStarym(t) ? gotowe() : blysk(el.kopiuj, 'Nie udało się'));
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(gotowe, awaryjnie);
+        else awaryjnie();
+    });
+    el.pobierz.addEventListener('click', () => {
+        const info = biezace && poId.get(biezace.id);
+        if (!info) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([info.z.zrodlo], { type: 'text/plain;charset=utf-8' }));
+        a.download = info.z.plik.replace(/^[._]+/, '');
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+    okno.addEventListener('click', (e) => { if (e.target === okno) zamknijRozw(); });
+    okno.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab') return;
+        const f = [...okno.querySelectorAll('a[href], button:not([disabled])')].filter((x) => !x.hidden && x.offsetParent !== null);
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    });
+
+    document.addEventListener('click', (e) => {
+        const karta = e.target.closest('.spr-card');
+        if (karta) {
+            ustawPanel(+karta.dataset.sprawdzian, karta.getAttribute('aria-expanded') !== 'true');
+            return;
+        }
+        const f = e.target.closest('.spr-filter');
+        if (f) { filtruj(f.closest('.spr-panel'), f.dataset.lekcja); return; }
+        const r = e.target.closest('.spr-panel [data-rozw]');
+        if (r) otworzRozw(r.dataset.rozw, r);
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !okno.hidden) { zamknijRozw(); return; }
+        const karta = e.target.closest && e.target.closest('.spr-card');
+        if (karta && e.target === karta && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            karta.click();
+        }
+    });
+
+    /* ── adresy #sprawdzian-N i #zadanie-<id> ── */
+    function zAdresu() {
+        let h = location.hash || '';
+        try { h = decodeURIComponent(h); } catch (e) { /* zostaw jak jest */ }
+        let m = h.match(/^#sprawdzian-([123])$/);
+        if (m) {
+            const nr = +m[1];
+            ustawPanel(nr, true, false).then(() => $('sprawdzian-' + nr).scrollIntoView({ block: 'start' }));
+            return;
+        }
+        m = h.match(/^#zadanie-([\w-]+)$/);
+        if (!m) return;
+        const id = m[1];
+        wczytaj().then(() => {
+            const info = poId.get(id);
+            if (!info) return null;
+            return ustawPanel(info.s.nr, true, false).then(() => {
+                const li = $('zadanie-' + id);
+                if (li) li.scrollIntoView({ block: 'center' });
+                return otworzRozw(id, li && li.querySelector('[data-rozw]'));
+            });
+        }).catch((err) => console.warn('Sprawdziany:', err));
+    }
+    window.addEventListener('hashchange', zAdresu);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', zAdresu);
+    else zAdresu();
 })();
 </script>
 <!-- licznik odwiedzin -> panel kacperos.html -->

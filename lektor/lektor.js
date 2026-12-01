@@ -361,6 +361,16 @@ function rozwiazTeraz(cel, ctx) {
             const m = liniePomiar(kontener);
             const numery = cel.linie !== undefined ? parsujLinie(cel.linie, m.ile, R) : null;
             if (cel.linie !== undefined && !numery) return null;
+            // gdzie kończy się tekst tych linii i ile miejsca zostaje do prawego brzegu ramki (na dymek obok kodu)
+            const bok = nr => () => {
+                let prawo = -Infinity;
+                for (const n of nr) {
+                    const z = zakresWKontenerze(kontener, m.starty[n - 1], m.koniec(n - 1));
+                    if (z) for (const x of z.getClientRects()) if (x.width) prawo = Math.max(prawo, x.right);
+                }
+                if (prawo === -Infinity) return null;
+                return { prawo, granica: ramka.getBoundingClientRect().right - (parseFloat(getComputedStyle(ramka).borderRightWidth) || 0) - 6 };
+            };
             if (zFragmentem) {
                 const lista = [];
                 const linie = numery || Array.from({ length: m.ile }, (_, k) => k + 1);
@@ -370,10 +380,10 @@ function rozwiazTeraz(cel, ctx) {
                 }
                 const p = wybierz(lista, `fragmentu "${cel.fragment}"`);
                 if (p === null || p === undefined) return null;
-                const dl = String(cel.fragment).length;
-                return { typ: 'tekst', el: kontener, prostokaty: () => { const z = zakresWKontenerze(kontener, p, p + dl); return z ? prostokatyZakresu(z) : []; } };
+                const dl = String(cel.fragment).length, linia = m.starty.filter(s => s <= p).length;
+                return { typ: 'tekst', el: kontener, prostokaty: () => { const z = zakresWKontenerze(kontener, p, p + dl); return z ? prostokatyZakresu(z) : []; }, bok: bok([linia]) };
             }
-            if (numery) return { typ: 'linie', el: r === 'kod' ? b.el : kontener, prostokaty: () => prostokatyLinii(kontener, ramka, numery) };
+            if (numery) return { typ: 'linie', el: r === 'kod' ? b.el : kontener, prostokaty: () => prostokatyLinii(kontener, ramka, numery), bok: bok(numery) };
             return celEl(r === 'kod' ? b.el : kontener);
         }
         case 'tekst': case 'akapit': {
@@ -438,12 +448,60 @@ function rozwiazTeraz(cel, ctx) {
     return null;
 }
 // Elementy .reveal są niewidoczne, dopóki nie dostaną klasy visible.
-function odslon(e) { for (let x = e; x && x !== document.body; x = x.parentElement) if (x.classList && x.classList.contains('reveal')) x.classList.add('visible'); }
+// Strona wsuwa je wtedy z dołu (40 px przez 0,7 s), a ramka rysowana w trakcie lądowałaby za nisko —
+// dlatego cel lektora, jego przodków i ukrytą jeszcze zawartość odsłaniamy od razu, bez wjazdu.
+function odslon(e) {
+    if (!e) return;
+    const lista = [];
+    for (let x = e; x && x !== document.body; x = x.parentElement) if (x.classList && x.classList.contains('reveal')) lista.push(x);
+    if (e.querySelectorAll) lista.push(...e.querySelectorAll('.reveal:not(.visible)'));
+    if (!lista.length) return;
+    for (const x of lista) { x.style.transition = 'none'; x.classList.add('visible'); }
+    void document.body.offsetHeight;                   // stan końcowy od razu (przerywa też trwający wjazd)
+    setTimeout(() => lista.forEach(x => { x.style.transition = ''; }), 60);
+}
+// Widoczna część celu w przewijanych pojemnikach — np. długa linia kodu w <pre> z paskiem przewijania na telefonie.
+// Bez tego ramka wychodziłaby poza blok kodu, na tekst obok.
+function obszarPrzewijany(cel) {
+    let ob = null;
+    for (let x = cel.typ === 'el' ? cel.el && cel.el.parentElement : cel.el; x && x !== document.body && x !== document.documentElement; x = x.parentElement) {
+        const s = getComputedStyle(x);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+        const b = x.getBoundingClientRect(), L = b.left + x.clientLeft, T = b.top + x.clientTop;
+        ob = ob ? { left: Math.max(ob.left, L), top: Math.max(ob.top, T), right: Math.min(ob.right, L + x.clientWidth), bottom: Math.min(ob.bottom, T + x.clientHeight) }
+            : { left: L, top: T, right: L + x.clientWidth, bottom: T + x.clientHeight };
+    }
+    return ob;
+}
+function przytnij(r, ob) {
+    if (!ob) return r;
+    const l = Math.max(r.left, ob.left), t = Math.max(r.top, ob.top), p = Math.min(r.right, ob.right), d = Math.min(r.bottom, ob.bottom);
+    return p - l > 0.5 && d - t > 0.5 ? new DOMRect(l, t, p - l, d - t) : null;
+}
+// Fragment kodu poza widocznym kawałkiem przewijanej w bok ramki → przewiń ją tak, żeby było go widać;
+// przy całych liniach — do początku linii. Pierwotne położenie wraca przy resecie strony.
+function pokazWPoziomie(cel) {
+    if (!cel || cel.typ === 'el' || !cel.el) return;
+    let x = cel.el;
+    while (x && x !== document.body && !(/(auto|scroll)/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth + 1)) x = x.parentElement;
+    if (!x || x === document.body) return;
+    let dx = -x.scrollLeft;
+    if (cel.typ !== 'linie') {
+        let r = null;
+        try { r = sumaProstokatow(cel.prostokaty().filter(q => q && q.width > 0)); } catch (e) { r = null; }
+        if (!r) return;
+        const b = x.getBoundingClientRect(), L = b.left + x.clientLeft + 12, R = b.left + x.clientLeft + x.clientWidth - 12;
+        dx = r.right > R ? Math.min(r.right - R, r.left - L) : r.left < L ? r.left - L : 0;
+    }
+    if (Math.abs(dx) < 1) return;
+    if (!P.przewiniete.has(x)) P.przewiniete.set(x, x.scrollLeft);
+    x.scrollLeft += dx;
+}
 
 /* ───────────────────────── warstwa podświetleń ───────────────────────── */
 const Uklad = { pasek: null, panel: null };
 const Warstwa = {
-    el: null, mrok: null, divy: [], dymki: [], podpis: '',
+    el: null, mrok: null, divy: [], dymki: new Map(), podpis: '', zestaw: '', zmiana: 0, nr: 0,
     init() {
         if (this.el) return;
         this.el = el('div', 'lk-warstwa lk-ui');
@@ -455,54 +513,82 @@ const Warstwa = {
     },
     rysuj(lista, wymus) {
         this.init();
-        const sx = window.scrollX, sy = window.scrollY, rys = [];
+        // Współrzędne liczymy od zmierzonego początku warstwy, a nie od (0,0) dokumentu:
+        // marginesy albo position na <body> strony nie przesuną wtedy podświetleń.
+        const o = this.el.getBoundingClientRect(), rys = [];
         for (const h of lista) {
+            if (!h.nr) h.nr = ++this.nr;
             let rs = [];
-            try { rs = h.cel.prostokaty().filter(r => r && r.width > 0 && r.height > 0); } catch (e) { rs = []; }
+            try {
+                const ob = obszarPrzewijany(h.cel);
+                rs = h.cel.prostokaty().filter(r => r && r.width > 0 && r.height > 0).map(r => przytnij(r, ob)).filter(Boolean);
+            } catch (e) { rs = []; }
             rs.forEach((r, i) => {
-                const pad = h.styl === 'ramka' ? 6 : 2;
-                const d = { h, i, styl: h.styl, kolor: h.kolor, x: r.left + sx - pad, y: r.top + sy - (h.styl === 'ramka' ? pad : 1), w: r.width + 2 * pad, hh: r.height + (h.styl === 'ramka' ? 2 * pad : 2) };
-                if (h.styl === 'podkreslenie') { d.x = r.left + sx; d.w = r.width; d.y = r.bottom + sy; d.hh = 3; }
+                const pad = h.styl === 'ramka' ? 6 : 2, x = r.left - o.left, y = r.top - o.top;
+                const d = { h, i, r, styl: h.styl, kolor: h.kolor, x: x - pad, y: y - (h.styl === 'ramka' ? pad : 1), w: r.width + 2 * pad, hh: r.height + (h.styl === 'ramka' ? 2 * pad : 2) };
+                if (h.styl === 'podkreslenie') { d.x = x; d.w = r.width; d.y = y + r.height; d.hh = 3; }
                 rys.push(d);
             });
         }
         const podpis = rys.map(d => [d.styl, d.kolor, d.h.dymek || '', Math.round(d.x), Math.round(d.y), Math.round(d.w), Math.round(d.hh)].join(',')).join('|') + '#' + document.documentElement.scrollHeight;
         if (!wymus && podpis === this.podpis) return;
         this.podpis = podpis;
-        // prostokąty: te same elementy przechodzą płynnie na nowe miejsce (efekt wskaźnika)
+        // Nowy zestaw podświetleń przechodzi płynnie na nowe miejsce (efekt wskaźnika). Gdy zestaw ten sam,
+        // a cel tylko się przesuwa (animacja .reveal, rozwinięta odpowiedź), ramka idzie za nim bez opóźnienia.
+        const zestaw = lista.map(h => h.nr).join(','), nowyZestaw = zestaw !== this.zestaw;
+        if (nowyZestaw) { this.zestaw = zestaw; this.zmiana = teraz(); }
+        this.el.classList.toggle('lk-sledz', teraz() - this.zmiana > 0.35);
         rys.forEach((d, k) => {
             let e = this.divy[k];
             if (!e) { e = el('div'); this.el.appendChild(e); this.divy[k] = e; }
-            e.className = `lk-hl ${d.styl} lk-k-${d.kolor}`;
-            e.style.cssText = `left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.hh}px`;
+            // daleki przeskok (inne miejsce strony) — ramka staje od razu na celu, zamiast przelatywać nad tekstem
+            const skok = nowyZestaw && e.lkY !== undefined && (Math.abs(e.lkY - d.y) > 160 || Math.abs(e.lkX - d.x) > 320);
+            e.className = `lk-hl lk-hl-${d.styl} lk-k-${d.kolor}`;
+            e.style.cssText = `${skok ? 'transition:none;' : ''}left:${d.x}px;top:${d.y}px;width:${d.w}px;height:${d.hh}px`;
+            e.lkX = d.x;
+            e.lkY = d.y;
             if (d.h.nowy) { e.classList.remove('lk-puls'); void e.offsetWidth; e.classList.add('lk-puls'); }
         });
         this.divy.splice(rys.length).forEach(e => e.remove());
         lista.forEach(h => { h.nowy = false; });
-        // dymki
-        this.dymki.forEach(e => e.remove());
-        this.dymki = [];
-        const { gora } = obszarWidoczny(null);
+        // dymki: jeden na podświetlenie, przy śledzeniu przesuwany (nie tworzony od nowa, więc nie miga)
+        const { gora } = obszarWidoczny(null), vw = document.documentElement.clientWidth, zostaja = new Set();
         for (const d of rys) {
             if (d.i !== 0 || !d.h.dymek) continue;
-            const b = el('div', `lk-dymek lk-k-${d.kolor}`, tekstHtml(d.h.dymek));
-            this.el.appendChild(b);
-            this.dymki.push(b);
+            zostaja.add(d.h);
+            let b = this.dymki.get(d.h);
+            if (!b) { b = el('div', `lk-dymek lk-k-${d.kolor}`, tekstHtml(d.h.dymek)); this.el.appendChild(b); this.dymki.set(d.h, b); }
             const bw = b.offsetWidth, bh = b.offsetHeight;
-            const x = ogranicz(d.x + d.w / 2, sx + bw / 2 + 8, sx + document.documentElement.clientWidth - bw / 2 - 8);
+            // 1) w kodzie: obok końca linii, jeśli jest tam miejsce — wtedy dymek nie zasłania żadnego tekstu
+            let bok = null;
+            try { bok = d.h.cel.bok ? d.h.cel.bok() : null; } catch (e) { bok = null; }
+            const zBoku = !!bok && bok.granica - bok.prawo >= bw + 24;
+            b.classList.toggle('lk-dymek-bok', zBoku);
+            if (zBoku) {
+                b.classList.remove('lk-dymek-pod');
+                b.style.left = (bok.prawo - o.left + 14) + 'px';
+                b.style.top = (d.r.top - o.top + d.r.height / 2 - bh / 2) + 'px';
+                continue;
+            }
+            // 2) nad celem; gdy tam nie widać (menu strony, brzeg okna) — pod nim
+            const x = ogranicz(d.x + d.w / 2, -o.left + bw / 2 + 8, -o.left + vw - bw / 2 - 8);
             let y = d.y - bh - 9;
-            if (y < sy + gora) { y = d.y + d.hh + 9; b.classList.add('pod'); }
+            const pod = y < -o.top + gora;
+            if (pod) y = d.y + d.hh + 9;
+            b.classList.toggle('lk-dymek-pod', pod);
             b.style.left = x + 'px';
             b.style.top = y + 'px';
         }
-        // przyciemnienie reszty strony
+        for (const [h, b] of this.dymki) if (!zostaja.has(h)) { b.remove(); this.dymki.delete(h); }
+        // przyciemnienie reszty strony (warstwa „mroku” pokrywa cały dokument)
         const skup = lista.some(h => h.skupienie) && rys.length;
         this.mrok.hidden = !skup;
         if (skup) {
             const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
+            const mx = -window.scrollX - o.left, my = -window.scrollY - o.top;
             let p = `M0 0H${W}V${H}H0Z`;
-            for (const d of rys) p += `M${d.x - 4} ${d.y - 4}h${d.w + 8}v${d.hh + 8}h${-(d.w + 8)}Z`;
-            this.mrok.style.cssText = `width:${W}px;height:${H}px;clip-path:path(evenodd,'${p}')`;
+            for (const d of rys) p += `M${d.x - mx - 4} ${d.y - my - 4}h${d.w + 8}v${d.hh + 8}h${-(d.w + 8)}Z`;
+            this.mrok.style.cssText = `left:${mx}px;top:${my}px;width:${W}px;height:${H}px;clip-path:path(evenodd,'${p}')`;
         }
     },
 };
@@ -595,7 +681,7 @@ function liniaHtml(linia, zazn) {
     for (const tk of tokeny(linia)) {
         const a = poz, b = poz + tk.t.length;
         poz = b;
-        const owin = (x, y) => { if (y <= x) return ''; const s = esc(tk.t.slice(x - a, y - a)); return tk.k ? `<span class="${tk.k}">${s}</span>` : s; };
+        const owin = (x, y) => { if (y <= x) return ''; const s = esc(tk.t.slice(x - a, y - a)); return tk.k ? `<span class="lk-t-${tk.k}">${s}</span>` : s; };
         if (!zazn || b <= zazn[0] || a >= zazn[1]) { out += owin(a, b); continue; }
         const x = Math.max(a, zazn[0]), y = Math.min(b, zazn[1]);
         out += owin(a, x) + `<mark class="lk-m">${owin(x, y)}</mark>` + owin(y, b);
@@ -604,7 +690,7 @@ function liniaHtml(linia, zazn) {
 }
 function tekstZMarkami(t, marki) {
     const kl = Array.from({ length: t.length }, () => []);
-    for (const [[a, b], k] of marki) for (let i = a; i < b && i < t.length; i++) kl[i].push(k);
+    for (const [[a, b], k] of marki) for (let i = a; i < b && i < t.length; i++) kl[i].push('lk-' + k);
     let out = '', i = 0;
     while (i < t.length) {
         const klucz = kl[i].join(' ');
@@ -709,7 +795,7 @@ const TYP_EL = {
             const zl = st.zazn && st.zazn.linie ? new Set(st.zazn.linie) : null;
             return `<div class="lk-kod">${st.linie.map((l, i) => {
                 const fr = st.zazn && st.zazn.frag && st.zazn.frag.linia === i ? [st.zazn.frag.a, st.zazn.frag.b] : null;
-                return `<div class="lk-kl${st.linia === i + 1 ? ' akt' : ''}${zl && zl.has(i + 1) ? ' zazn' : ''}"><span class="lk-kn">${i + 1}</span><span class="lk-kt">${liniaHtml(l, fr) || ' '}</span></div>`;
+                return `<div class="lk-kl${st.linia === i + 1 ? ' lk-akt' : ''}${zl && zl.has(i + 1) ? ' lk-zazn' : ''}"><span class="lk-kn">${i + 1}</span><span class="lk-kt">${liniaHtml(l, fr) || ' '}</span></div>`;
             }).join('')}</div>`;
         },
         tytul: st => st.tytul,
@@ -764,13 +850,13 @@ const TYP_EL = {
             let h = '';
             for (let i = 0; i < st.tekst.length; i++) {
                 const ch = st.tekst[i], kl = ['lk-z'];
-                if (i < st.poz) kl.push('zjedz');
-                if (st.ostatni && i >= st.ostatni[0] && i < st.ostatni[1]) kl.push('czyt');
-                if (i === st.poz) kl.push('kursor');
-                if (/\s/.test(ch)) kl.push('ws');
+                if (i < st.poz) kl.push('lk-z-zjedz');
+                if (st.ostatni && i >= st.ostatni[0] && i < st.ostatni[1]) kl.push('lk-z-czyt');
+                if (i === st.poz) kl.push('lk-z-kursor');
+                if (/\s/.test(ch)) kl.push('lk-z-ws');
                 h += `<span class="${kl.join(' ')}">${ch === ' ' ? '␣' : ch === '\n' ? '↵' : ch === '\t' ? '⇥' : esc(ch)}</span>${ch === '\n' ? '<br>' : ''}`;
             }
-            if (st.poz >= st.tekst.length) h += '<span class="lk-z kursor koniec"> </span>';
+            if (st.poz >= st.tekst.length) h += '<span class="lk-z lk-z-kursor lk-z-koniec"> </span>';
             return `<div class="lk-wej">${h}</div>${st.blad ? `<div class="lk-wej-blad">${esc(st.blad)}</div>` : ''}`;
         },
         tytul: () => 'Wejście',
@@ -801,7 +887,7 @@ const TYP_EL = {
         },
         html(st) {
             if (!st.zmienne.length) return '<div class="lk-pam lk-pusto">jeszcze nie ma żadnej zmiennej</div>';
-            return `<div class="lk-pam">${st.zmienne.map(z => `<div class="lk-zm${st.zazn.includes(z.nazwa) ? ' zazn' : ''}${z.const ? ' stala' : ''}" data-nazwa="${esc(z.nazwa)}"><span class="lk-zm-typ">${z.const ? '🔒 const ' : ''}${esc(z.typ || '')}</span><span class="lk-zm-wart">${wartoscHtml(z, st.kody)}</span><span class="lk-zm-nazwa">${esc(z.nazwa)}</span></div>`).join('')}</div>`;
+            return `<div class="lk-pam">${st.zmienne.map(z => `<div class="lk-zm${st.zazn.includes(z.nazwa) ? ' lk-zazn' : ''}${z.const ? ' lk-stala' : ''}" data-nazwa="${esc(z.nazwa)}"><span class="lk-zm-typ">${z.const ? '🔒 const ' : ''}${esc(z.typ || '')}</span><span class="lk-zm-wart">${wartoscHtml(z, st.kody)}</span><span class="lk-zm-nazwa">${esc(z.nazwa)}</span></div>`).join('')}</div>`;
         },
         tytul: () => 'Pamięć',
     },
@@ -837,7 +923,7 @@ const TYP_EL = {
                 if (i < ost && f.uzyte) marki.push([f.uzyte, 'uzyte']);
                 if (f.nowe) marki.push([f.nowe, 'nowe']);
                 if (i === ost && st.zazn) marki.push([st.zazn, 'zazn']);
-                return `<div class="lk-wyr-l${i < ost ? ' stara' : ' akt'}"><span class="lk-wyr-rowna">${i ? '=' : ''}</span><span class="lk-wyr-t">${tekstZMarkami(f.t, marki)}</span>${f.opis ? `<span class="lk-wyr-opis">${tekstHtml(f.opis)}</span>` : ''}</div>`;
+                return `<div class="lk-wyr-l${i < ost ? ' lk-stara' : ' lk-akt'}"><span class="lk-wyr-rowna">${i ? '=' : ''}</span><span class="lk-wyr-t">${tekstZMarkami(f.t, marki)}</span>${f.opis ? `<span class="lk-wyr-opis">${tekstHtml(f.opis)}</span>` : ''}</div>`;
             }).join('')}</div>`;
         },
         tytul: () => 'Obliczenia',
@@ -869,8 +955,8 @@ const TYP_EL = {
         html(st) {
             const z = st.zazn || {};
             const zaz = (w, k) => (z.w !== undefined && z.k !== undefined) ? (w === z.w && k === z.k) : z.w !== undefined ? w === z.w : z.k !== undefined ? k === z.k : false;
-            const glowa = st.naglowki.length ? `<thead><tr>${st.naglowki.map((h, k) => `<th class="${z.w === undefined && zaz(0, k + 1) ? 'zazn' : ''}">${tekstHtml(h)}</th>`).join('')}</tr></thead>` : '';
-            return `<table class="lk-tab">${glowa}<tbody>${st.wiersze.map((r, w) => `<tr data-w="${w + 1}">${r.map((x, k) => `<td data-k="${k + 1}" class="${zaz(w + 1, k + 1) ? 'zazn' : ''}">${tekstHtml(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+            const glowa = st.naglowki.length ? `<thead><tr>${st.naglowki.map((h, k) => `<th class="${z.w === undefined && zaz(0, k + 1) ? 'lk-zazn' : ''}">${tekstHtml(h)}</th>`).join('')}</tr></thead>` : '';
+            return `<table class="lk-tab">${glowa}<tbody>${st.wiersze.map((r, w) => `<tr data-w="${w + 1}">${r.map((x, k) => `<td data-k="${k + 1}" class="${zaz(w + 1, k + 1) ? 'lk-zazn' : ''}">${tekstHtml(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
         },
         tytul: () => '',
     },
@@ -896,7 +982,7 @@ const TYP_EL = {
         },
         html(st) {
             if (!st.tekst.length) return '<div class="lk-napis-el lk-pusto">pusty napis ""</div>';
-            return `<div class="lk-napis-el">${[...st.tekst].map((ch, i) => `<span class="lk-zn${st.zazn.includes(i) ? ' zazn' : ''}"><b>${ch === ' ' ? '␣' : esc(ch)}</b>${st.indeksy ? `<i>${i}</i>` : ''}</span>`).join('')}</div>`;
+            return `<div class="lk-napis-el">${[...st.tekst].map((ch, i) => `<span class="lk-zn${st.zazn.includes(i) ? ' lk-zazn' : ''}"><b>${ch === ' ' ? '␣' : esc(ch)}</b>${st.indeksy ? `<i>${i}</i>` : ''}</span>`).join('')}</div>`;
         },
         tytul: () => 'string',
     },
@@ -934,7 +1020,7 @@ const TYP_EL = {
             else { if (!['info', 'zapamietaj', 'uwaga', 'blad'].includes(v)) c.R.blad(`zły rodzaj notatki "${v}"`); st.rodzaj = v; }
             c.ef.push({ typ: 'mrugnij' });
         },
-        html: st => `<div class="lk-notatka ${esc(st.rodzaj)}">${st.rodzaj === 'blad' ? esc(st.tekst) : tekstHtml(st.tekst)}</div>`,
+        html: st => `<div class="lk-notatka lk-n-${esc(st.rodzaj)}">${st.rodzaj === 'blad' ? esc(st.tekst) : tekstHtml(st.tekst)}</div>`,
         tytul: st => ({ info: 'Notatka', zapamietaj: 'Zapamiętaj', uwaga: 'Uwaga', blad: 'Kompilator' }[st.rodzaj] || 'Notatka'),
     },
 };
@@ -986,7 +1072,7 @@ const Panel = {
         this.el.innerHTML = '<div class="lk-panel-gora"><span class="lk-panel-ikona" aria-hidden="true">▣</span><span class="lk-panel-tytul"></span><button type="button" class="lk-panel-zwin" title="Zwiń / rozwiń symulację" aria-label="Zwiń lub rozwiń symulację">▾</button></div><div class="lk-panel-tresc"></div>';
         this.tytulEl = this.el.querySelector('.lk-panel-tytul');
         this.tresc = this.el.querySelector('.lk-panel-tresc');
-        this.el.querySelector('.lk-panel-gora').addEventListener('click', () => { this.el.classList.toggle('zwiniety'); rysuj(true); });
+        this.el.querySelector('.lk-panel-gora').addEventListener('click', () => { this.el.classList.toggle('lk-zwiniety'); rysuj(true); });
         document.body.appendChild(this.el);
         Uklad.panel = this.el;
     },
@@ -999,8 +1085,8 @@ const Panel = {
         this.scena = sc;
         this.el.hidden = false;
         this.tytulEl.textContent = sc.def.tytul || 'Symulacja';
-        this.el.classList.toggle('szeroki', sc.def.uklad === 'poziomo');
-        this.tresc.className = 'lk-panel-tresc ' + (sc.def.uklad === 'poziomo' ? 'poziomo' : 'pionowo');
+        this.el.classList.toggle('lk-szeroki', sc.def.uklad === 'poziomo');
+        this.tresc.className = 'lk-panel-tresc ' + (sc.def.uklad === 'poziomo' ? 'lk-poziomo' : 'lk-pionowo');
         this.tresc.innerHTML = '';
         for (const e of sc.elementy) {
             const w = el('div', 'lk-el lk-el-' + e.def.typ);
@@ -1025,7 +1111,7 @@ const Panel = {
         w.querySelector('.lk-el-cialo').innerHTML = t.html(e.stan, ogon);
         const kons = w.querySelector('.lk-konsola');
         if (kons) kons.scrollTop = kons.scrollHeight;
-        const akt = w.querySelector('.lk-kl.akt');
+        const akt = w.querySelector('.lk-kl.lk-akt');
         if (akt) {
             const box = this.tresc, a = akt.getBoundingClientRect(), b = box.getBoundingClientRect();
             if (a.top < b.top) box.scrollTop -= b.top - a.top + 8;
@@ -1041,9 +1127,9 @@ const Panel = {
         else this.renderuj(e);
         for (const x of ef) {
             if (x.typ === 'mrugnij') animuj(w, 'lk-mig');
-            else if (x.typ === 'linia') animuj(w.querySelector('.lk-kl.akt'), 'lk-blysk');
+            else if (x.typ === 'linia') animuj(w.querySelector('.lk-kl.lk-akt'), 'lk-blysk');
             else if (x.typ === 'nowy' || x.typ === 'blysk' || x.typ === 'trzes') animuj(w.querySelector(`.lk-zm[data-nazwa="${CSS.escape(x.nazwa)}"]`), { nowy: 'lk-pojaw', blysk: 'lk-blysk', trzes: 'lk-trzes' }[x.typ]);
-            else if (x.typ === 'zamien') animuj(w.querySelector('.lk-wyr-l.akt'), 'lk-pojaw');
+            else if (x.typ === 'zamien') animuj(w.querySelector('.lk-wyr-l.lk-akt'), 'lk-pojaw');
             else if (x.typ === 'komorka') animuj(w.querySelector(`tr[data-w="${x.w}"]` + (x.k ? ` td[data-k="${x.k}"]` : '')), 'lk-blysk');
             else if (x.typ === 'czytaj') animuj(w.querySelector('.lk-wej'), 'lk-mig');
             else if (x.typ === 'zakres') this.zakres(w, e, x);
@@ -1070,7 +1156,7 @@ const Panel = {
     },
     lot(sc, w, x) {
         const cel = sc.element(x.el);
-        const czyt = [...w.querySelectorAll('.lk-z.czyt')];
+        const czyt = [...w.querySelectorAll('.lk-z.lk-z-czyt')];
         const pudlo = this.tresc.querySelector(`.lk-el[data-id="${CSS.escape(x.el)}"] .lk-zm[data-nazwa="${CSS.escape(x.nazwa)}"]`);
         if (!cel) return;
         if (!czyt.length || !pudlo || malyRuch()) { this.renderuj(cel); animuj(this.tresc.querySelector(`.lk-el[data-id="${CSS.escape(x.el)}"] .lk-zm[data-nazwa="${CSS.escape(x.nazwa)}"]`), 'lk-blysk'); return; }
@@ -1117,7 +1203,7 @@ const P = {
     gen: 0, utId: 0, timery: [],
     predkosc: 1, cps: ZNAKI_NA_S, zmierzone: [], cache: null,
     glos: null, granice: false, ut: null, odblokowane: false,
-    podsw: [], przew: null, otwarte: new Map(), biezaca: null, widoczna: null, rozdzial: '',
+    podsw: [], przew: null, otwarte: new Map(), przewiniete: new Map(), biezaca: null, widoczna: null, rozdzial: '',
 };
 const UI = {};
 const G = () => (P.manifest && P.manifest.glos) || {};
@@ -1354,6 +1440,8 @@ function resetStrony() {
     P.podsw = [];
     for (const [d, bylo] of P.otwarte) d.open = bylo;
     P.otwarte.clear();
+    for (const [x, bylo] of P.przewiniete) x.scrollLeft = bylo;
+    P.przewiniete.clear();
     for (const sc of Object.values(P.sceny)) sc.reset();
     P.biezaca = P.widoczna = null;
     P.rozdzial = '';
@@ -1371,6 +1459,7 @@ function zastosuj(krok, live, R) {
                 if (!krok.dodaj) P.podsw = [];
                 P.podsw.push({ cel, styl: STYLE.includes(krok.styl) ? krok.styl : (cel.typ === 'el' ? 'ramka' : 'marker'), kolor: KOLORY.includes(krok.kolor) ? krok.kolor : 'niebieski', dymek: krok.dymek, nazwa: krok.nazwa, skupienie: !!krok.skupienie, nowy: live });
                 odslon(cel.el);
+                pokazWPoziomie(cel);
                 if (!krok.bezPrzewijania) { P.przew = { cel, gdzie: 'srodek', zawsze: false }; if (live) przewinDoCelu(cel, 'srodek', true, true); }
                 if (live) rysujZaraz();
                 break;
@@ -1425,12 +1514,14 @@ function zastosuj(krok, live, R) {
 /* ───────────────────────── podświetlenia i pasek ───────────────────────── */
 let animDo = 0;
 function rysuj(wymus) { if (P.dane || wymus) Warstwa.rysuj(P.podsw, wymus); sprawdzWroc(); }
-function rysujZaraz() {
-    rysuj(true);
+// Przez chwilę mierz cel w każdej klatce: przewijanie, wjazd elementów .reveal (0,7 s + opóźnienia w siatkach),
+// rozwijanie odpowiedzi. Rysowanie i tak nic nie robi, gdy położenie się nie zmieniło.
+function sledz(sek) {
     const bylo = animDo > teraz();
-    animDo = teraz() + 0.9;
+    animDo = Math.max(animDo, teraz() + sek);
     if (!bylo) requestAnimationFrame(function petla() { rysuj(false); if (teraz() < animDo && P.dane) requestAnimationFrame(petla); });
 }
+function rysujZaraz() { rysuj(true); sledz(1.6); }
 function sprawdzWroc() {
     if (!UI.wroc) return;
     let widac = true;
@@ -1444,7 +1535,7 @@ function sprawdzWroc() {
 function pokazNapis(html, cichy) {
     if (!UI.napis) return;
     UI.napis.innerHTML = html || '';
-    UI.napis.classList.toggle('cichy', !!cichy);
+    UI.napis.classList.toggle('lk-cichy', !!cichy);
 }
 function ukryjStop() { if (UI.stop) { UI.stop.hidden = true; UI.stop.innerHTML = ''; } }
 function pokazZatrzymanie(tekst) {
@@ -1463,11 +1554,11 @@ function pokazPytanie(k) {
         if (odpowiedziano) return;
         odpowiedziano = true;
         const j = +b.dataset.j, ok = j === dobra;
-        UI.stop.querySelectorAll('.lk-odp').forEach(x => { x.disabled = true; if (+x.dataset.j === dobra) x.classList.add('dobra'); });
-        if (!ok) b.classList.add('zla');
+        UI.stop.querySelectorAll('.lk-odp').forEach(x => { x.disabled = true; if (+x.dataset.j === dobra) x.classList.add('lk-dobra'); });
+        if (!ok) b.classList.add('lk-zla');
         const txt = ok ? k.dobrze : k.zle, info = UI.stop.querySelector('.lk-pyt-info');
         info.hidden = !txt;
-        info.className = 'lk-pyt-info ' + (ok ? 'ok' : 'zle');
+        info.className = 'lk-pyt-info ' + (ok ? 'lk-ok' : 'lk-zle');
         info.innerHTML = (ok ? '✓ ' : '✗ ') + tekstHtml(txt || '');
         const dal = UI.stop.querySelector('.lk-dalej');
         dal.hidden = false;
@@ -1506,7 +1597,7 @@ function odswiezPasek() {
     const gra = P.stan === 'gra';
     UI.graj.textContent = gra ? '❚❚' : '▶';
     UI.graj.setAttribute('aria-label', gra ? 'Pauza' : 'Odtwórz');
-    UI.graj.classList.toggle('gra', gra);
+    UI.graj.classList.toggle('lk-gra', gra);
     UI.rozdzial.textContent = P.rozdzial;
     UI.rozdzial.hidden = !P.rozdzial;
     if (UI.ostatnieT !== Math.round(T)) rysujZnaczniki();
@@ -1557,7 +1648,7 @@ function zbudujUI() {
     <div class="lk-postep" role="slider" aria-label="Postęp lekcji" aria-valuemin="0" tabindex="0"><div class="lk-postep-pelny"></div><div class="lk-znaczniki"></div></div>
   </div>
   <button type="button" class="lk-b lk-predkosc" title="Prędkość mowy">1×</button>
-  <button type="button" class="lk-b lk-cc wl" title="Napisy" aria-pressed="true">CC</button>
+  <button type="button" class="lk-b lk-cc lk-wl" title="Napisy" aria-pressed="true">CC</button>
   <button type="button" class="lk-b lk-zamknij" title="Zamknij lekcję (Esc)" aria-label="Zamknij lekcję">✕</button>
 </div>`;
     document.body.appendChild(p);
@@ -1570,10 +1661,10 @@ function zbudujUI() {
     q('.lk-zamknij').addEventListener('click', () => zamknij(false));
     UI.predkosc.addEventListener('click', zmienPredkosc);
     UI.cc.addEventListener('click', () => {
-        const wl = !UI.cc.classList.contains('wl');
-        UI.cc.classList.toggle('wl', wl);
+        const wl = !UI.cc.classList.contains('lk-wl');
+        UI.cc.classList.toggle('lk-wl', wl);
         UI.cc.setAttribute('aria-pressed', String(wl));
-        p.classList.toggle('bez-napisow', !wl);
+        p.classList.toggle('lk-bez-napisow', !wl);
     });
     UI.wroc.addEventListener('click', () => { const h = P.podsw[P.podsw.length - 1]; if (h) przewinDoCelu(h.cel, 'srodek', true, false); UI.wroc.hidden = true; });
     UI.postep.addEventListener('click', e => { const r = UI.postep.getBoundingClientRect(); skocz(ogranicz((e.clientX - r.left) / r.width, 0, 1) * czasy().T - czasTeraz()); });
@@ -1870,6 +1961,16 @@ async function init() {
     let ramka = 0;
     window.addEventListener('scroll', () => { if (P.dane && !ramka) ramka = requestAnimationFrame(() => { ramka = 0; sprawdzWroc(); }); }, { passive: true });
     window.addEventListener('resize', () => { if (P.dane) rysuj(true); });
+    // strona się rusza (animacje, rozwijane odpowiedzi, wczytane obrazki i czcionki) → podświetlenia idą za celem
+    const ruchStrony = e => {
+        if (!P.dane || !P.podsw.length) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('.lk-ui')) return;
+        sledz(e.type === 'transitionrun' || e.type === 'animationstart' ? 1 : 0.4);
+    };
+    ['transitionrun', 'transitionend', 'animationstart', 'animationend', 'toggle', 'load'].forEach(t => document.addEventListener(t, ruchStrony, true));
+    if (window.ResizeObserver) new ResizeObserver(() => { if (P.dane) sledz(0.3); }).observe(document.body);
+    if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (P.dane) rysuj(false); });
     document.addEventListener('keydown', klawisze);
     document.addEventListener('visibilitychange', () => { if (document.hidden && P.stan === 'gra') pauza(); });
     setInterval(() => { if (P.dane) { rysuj(false); if (P.stan === 'gra') odswiezPasek(); } }, 300);
@@ -1880,7 +1981,13 @@ async function init() {
         stan: () => ({ stan: P.stan, i: P.i, jednostek: P.os.length, czas: czasTeraz(), calosc: czasy().T, glos: P.glos && P.glos.name, rozdzial: P.rozdzial, podswietlenia: P.podsw.length, scena: P.widoczna }),
         graj, pauza, skocz, dalej: dalejZeStopu, zamknij: () => zamknij(false),
         os: () => P.os,
+        // prostokaty — widoczna część celu (to obrysowuje warstwa), calosc — cały cel, także poza przewijaną ramką
+        podswietlenia: () => P.podsw.map(h => {
+            const calosc = h.cel.prostokaty().filter(r => r && r.width > 0 && r.height > 0), ob = obszarPrzewijany(h.cel);
+            return { styl: h.styl, typ: h.cel.typ, dymek: h.dymek || '', prostokaty: calosc.map(r => przytnij(r, ob)).filter(Boolean), calosc };
+        }),
         doZdania: tekst => { const k = P.os.findIndex(u => u.typ === 'zdanie' && u.html.includes(tekst)); if (k >= 0) przejdzDo(k, 0, false); return k; },
+        doJednostki: k => przejdzDo(ogranicz(k | 0, 0, P.os.length), 0, false),
     };
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

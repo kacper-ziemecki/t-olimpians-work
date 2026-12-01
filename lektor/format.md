@@ -299,6 +299,7 @@ Jak działa dopasowanie:
 - Bez `dodaj` każde podświetlenie zastępuje poprzednie — lektor wskazuje jedną rzecz naraz. Z `"dodaj": true` można zestawić kilka, np. zmienną w kodzie na niebiesko i jej wartość w wyjściu na fioletowo.
 - Podświetlenie trwa, dopóki nie zastąpi go następne, nie usunie go `odznacz` albo nie skończy się lekcja.
 - W `dymek` działają `` `kod` `` i `**pogrubienie**`.
+- Dymek nie zasłania tekstu: przy linii lub fragmencie kodu stoi za końcem tekstu tej linii (gdy jest tam miejsce), przy innych celach — nad nimi, a gdy tam nie widać — pod nimi. Na wąskim ekranie dymek przy kodzie zwykle ląduje nad linią, więc zakrywa linię wyżej — dlatego dymki powinny być krótkie (2–3 słowa).
 
 ```json
 {"odznacz": "wszystko"}
@@ -728,7 +729,7 @@ Strona otwarta z `?lektor=sprawdz` (albo `?lektor=sprawdz&lekcja=cout` dla jedne
 Do testów służą też:
 
 - `?lektor-glos=brak` — wymusza tryb napisów (np. żeby przejść lekcję bez dźwięku), a `?lektor-glos=Paulina` wybiera głos po fragmencie nazwy, w dowolnym języku;
-- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')`, `stan()`, `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `zamknij()`.
+- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')`, `stan()`, `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `doJednostki(k)` (przeskok do k-tej jednostki osi czasu), `os()`, `podswietlenia()` (dla bieżących podświetleń: styl, typ celu, `prostokaty` — widoczna część celu, którą ma obrysować warstwa, i `calosc` — cały cel; do porównania z tym, co narysowane), `zamknij()`.
 
 ## 10. Jak pisać dla początkujących
 
@@ -916,8 +917,12 @@ ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz wpisz wyczysc u
 - **Kliknięcie przed mową:** Chrome wymaga interakcji przed pierwszym `speak()`, a iOS — wywołania `speak()` bezpośrednio w obsłudze kliknięcia.
 - **Głosy „Google …” w Chrome** urywają wypowiedzi po ok. 15 s i nie wysyłają zdarzeń `boundary` — stąd wypowiedź na zdanie, cięcie długich zdań i zapasowe liczenie momentów akcji z czasu.
 - **Pauza:** `pause()` i `resume()` bywają zepsute (Android, głosy sieciowe), dlatego pauza to `cancel()`, a wznowienie — zdanie od początku. Po `cancel()` ignoruj spóźnione zdarzenia `end` starej wypowiedzi (np. po jej numerze).
-- **Podświetlenia** rysuj w osobnej warstwie nad stroną: prostokąty z `Range.getClientRects()` dla linii i fragmentów, obrys elementu dla całych bloków; przeliczaj przy przewijaniu i zmianie rozmiaru. Poza przyciskami przy Mapie lekcji, dodawaniem klas i otwieraniem `<details>` nie zmieniaj DOM-u strony — jej skrypty (ćwiczenia, filmy) muszą działać dalej.
-- **Elementy `.reveal`** są niewidoczne, dopóki nie dostaną klasy `visible`. Nadaj ją celowi i jego przodkom przed podświetleniem — po przeskoku obserwator strony nie zdąży.
+- **Podświetlenia** rysuj w osobnej warstwie nad stroną: prostokąty z `Range.getClientRects()` dla linii i fragmentów, obrys elementu dla całych bloków. Pozycję licz względem zmierzonego początku warstwy (`getBoundingClientRect()` warstwy), a nie zakładanego (0,0) dokumentu. Poza przyciskami przy Mapie lekcji, dodawaniem klas i otwieraniem `<details>` nie zmieniaj DOM-u strony — jej skrypty (ćwiczenia, filmy) muszą działać dalej.
+- **Klasy odtwarzacza tylko z przedrostkiem `lk-`.** Strony mają własne ogólne klasy (`.ramka`, `.pod`, `.ok`, `.zle`, `.blad`, `.akt`, `.nowe`, `.kursor`…), a ich reguły trafiają też w elementy odtwarzacza. Tak właśnie podświetlenie w stylu „ramka” dostawało `margin: 22px 0`, `max-width: 820px` i tło strony — było za nisko, ucięte i zasłaniało tekst. Geometrię warstwy (`margin`, `max-width`, `transform`) dodatkowo zabezpiecza `!important`.
+- **Cel się rusza:** odpowiedzi się rozwijają, czcionki i obrazki doładowują, sąsiednie elementy wjeżdżają. Po każdej zmianie podświetleń mierz cel w każdej klatce przez ok. 1,6 s, a potem także po zdarzeniach `transitionrun`, `transitionend`, `animationend`, `toggle` i `load`, po zmianie rozmiaru `<body>` i co 0,3 s. Nowy zestaw podświetleń przechodzi na miejsce płynnie (0,3 s), ale tylko w pobliżu (do 160 px w pionie i 320 px w poziomie) — przy dalszym skoku ramka staje od razu na celu, zamiast przelatywać nad tekstem. Ten sam zestaw za ruszającym się celem idzie bez opóźnienia. Ramka pojawia się samym rozjaśnieniem, bez skalowania.
+- **Dymek** stawiaj tak, żeby nie zasłaniał tekstu: przy linii kodu — za końcem jej tekstu, jeśli do brzegu ramki jest miejsce; w przeciwnym razie nad celem, a gdy tam nie widać — pod nim.
+- **Elementy `.reveal`** są niewidoczne, dopóki nie dostaną klasy `visible`, a strona wsuwa je wtedy z dołu (40 px przez 0,7 s). Cel, jego przodków i ukryte jeszcze `.reveal` w jego środku odsłaniaj przed podświetleniem i **bez wjazdu** (na chwilę `transition: none`) — inaczej ramka i przewijanie liczyłyby się od miejsca o 40 px niższego. Po przeskoku obserwator strony i tak by nie zdążył.
+- **Przewijane pojemniki** (`<pre>` z długimi liniami na telefonie, szerokie tabele w `.metody-wrap`): obrysowuj tylko widoczną część celu — przecięcie z obszarem przodków, których `overflow` nie jest `visible` — żeby ramka nie wychodziła poza blok ani poza ekran. Fragment kodu poza widocznym kawałkiem przewiń do widoku (`scrollLeft`), a przy całych liniach wróć do ich początku; reset strony przywraca pierwotne przewinięcie.
 - **Stan po przeskoku** = reset + wszystkie akcje przed nowym miejscem zastosowane bez animacji. Dla lekcji z kilkuset krokami to milisekundy, więc nie trzeba niczego zapamiętywać po drodze.
 - **Przewijanie do celu:** licz widoczny obszar bez paska odtwarzacza i panelu sceny.
 - **Duże liczby:** w `zakres` (i w dużych wartościach `pamiec`) używaj `BigInt`.

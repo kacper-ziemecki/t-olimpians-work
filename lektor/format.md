@@ -1,0 +1,924 @@
+# Lektor AI — format skryptu lekcji
+
+Wersja formatu: **`lektor/1`** · pierwsza strona: `c++_logika/typy-zmiennych.html` (przyciski „▶ Lekcja z AI” w Mapie lekcji).
+
+Skrypt lekcji to plik JSON z listą **kroków**: co mówi lektor (w interfejsie: „Nauczyciel AI”), w którym momencie, co w tym czasie jest podświetlone na stronie i co dzieje się w symulacji. Odtwarzacz `lektor/lektor.js` wczytuje skrypt w przeglądarce i wykonuje go krok po kroku. Lektor mówi syntezą mowy wbudowaną w przeglądarkę (Web Speech API, głos polski). Uczeń może go w każdej chwili zatrzymać, cofnąć o 10 sekund albo przeskoczyć 10 sekund do przodu — podświetlenia i symulacje cofają się i przeskakują razem z mową.
+
+> Ten dokument jest specyfikacją: opisuje format dla autorów skryptów i zachowanie, które musi zapewnić odtwarzacz. Odtwarzacz i skrypty powstają na jego podstawie.
+
+## Spis treści
+
+1. [Jak to działa](#1-jak-to-działa)
+2. [Pliki i podłączenie do strony](#2-pliki-i-podłączenie-do-strony)
+3. [Kroki](#3-kroki)
+4. [Mowa](#4-mowa)
+5. [Podświetlanie strony](#5-podświetlanie-strony)
+6. [Symulacje](#6-symulacje)
+7. [Pytania i pauzy na myślenie](#7-pytania-i-pauzy-na-myślenie)
+8. [Czas, pauza i przewijanie o 10 s](#8-czas-pauza-i-przewijanie-o-10-s)
+9. [Odtwarzacz](#9-odtwarzacz)
+10. [Jak pisać dla początkujących](#10-jak-pisać-dla-początkujących)
+11. [Przykład: lekcja 01](#11-przykład-lekcja-01)
+12. [Ściąga](#12-ściąga)
+13. [Uwagi do implementacji](#13-uwagi-do-implementacji)
+
+## 1. Jak to działa
+
+```
+przycisk „▶ Lekcja z AI” w Mapie lekcji
+   │
+   ▼
+lektor.js ──► manifest strony ──► plik lekcji: sceny + kroki
+   │
+   ▼
+oś czasu:  zdanie │ akcja │ zdanie │ cisza │ akcja │ zdanie │ stop │ …
+   │
+   ├── mowa ──────────► synteza mowy (pl-PL) + napisy na pasku
+   ├── podświetlanie ─► warstwa nad stroną: ramki, markery, dymki
+   └── symulacje ─────► panel sceny: kod, ekran, pamięć, obliczenia…
+```
+
+Format opiera się na trzech zasadach:
+
+1. **Kolejność zamiast sekund.** Skrypt nie podaje znaczników czasu, tylko kolejność: to zdanie, potem to podświetlenie, potem pauza. Czas wynika z długości zdań, więc skrypt działa z każdym głosem i przy każdej prędkości.
+2. **Zdanie to najmniejsza jednostka mowy.** Odtwarzacz czyta każde zdanie osobno. Wznowienie po pauzie i przeskok o 10 s zaczynają mowę zawsze od początku zdania.
+3. **Stan strony wynika z miejsca w lekcji.** Każdą akcję da się wykonać natychmiast i bez losowości. Po przeskoku odtwarzacz czyści swoje zmiany i w ułamku sekundy odgrywa wszystkie akcje od początku lekcji do nowego miejsca — dlatego cofnięcie o 10 s cofa też podświetlenia i symulacje.
+
+Lektor nie rozmawia z uczniem: wszystko, co mówi, jest zapisane w skrypcie (skrypty pisze AI z wyprzedzeniem). Format nie ma rozgałęzień — lekcja zawsze idzie tą samą ścieżką, a pytania tylko na chwilę ją zatrzymują.
+
+## 2. Pliki i podłączenie do strony
+
+```
+lektor/
+├── format.md                  ← ten dokument
+├── lektor.js                  ← odtwarzacz, wspólny dla wszystkich stron
+├── lektor.css
+└── skrypty/
+    ├── typy-zmiennych.json    ← manifest strony c++_logika/typy-zmiennych.html
+    └── typy-zmiennych/
+        ├── cout.json          ← lekcja do sekcji #cout
+        ├── zmienna.json
+        └── …                  ← po jednym pliku na sekcję
+```
+
+Strona lekcji dostaje tylko dwie linijki — treść, ćwiczenia i filmy OKI zostają bez zmian:
+
+```html
+<link rel="stylesheet" href="../lektor/lektor.css">
+<script src="../lektor/lektor.js" data-skrypt="../lektor/skrypty/typy-zmiennych.json" defer></script>
+```
+
+Odtwarzacz wczytuje manifest i przy każdej pozycji Mapy lekcji (`a.spis-pozycja[href="#<sekcja>"]`), dla której manifest ma lekcję, dodaje przycisk **▶ Lekcja z AI** — obok linku, nie w jego środku (przycisk wewnątrz linku to błąd HTML). Plik lekcji pobiera dopiero po kliknięciu. Pliki są pobierane przez `fetch`, więc stronę trzeba otwierać przez serwer (Netlify albo lokalny), a nie jako `file://`.
+
+### Manifest strony
+
+```jsonc
+{
+  "format": "lektor/1",                        // obowiązkowe: wersja formatu
+  "strona": "c++_logika/typy-zmiennych.html",  // informacyjnie
+  "tytul": "Typy zmiennych w C++",
+  "nauczyciel": "Nauczyciel AI",               // podpis na pasku odtwarzacza (domyślnie właśnie taki)
+  "glos": {
+    "jezyk": "pl-PL",                          // domyślnie pl-PL
+    "preferowane": ["Zofia", "Marek", "Google polski", "Paulina", "Zosia"],
+                                               // fragmenty nazw głosów, od najlepszego
+    "tempo": 1.0,                              // bazowa prędkość mowy 0.5–2 (domyślnie 1)
+    "wysokosc": 1.0                            // wysokość głosu 0–2 (domyślnie 1)
+  },
+  "wymowa": { "PI": "pi" },                    // dopiski do słownika wymowy (4.3)
+  "lekcje": [
+    {
+      "id": "cout",                            // unikalne w manifeście, zwykle = id sekcji
+      "sekcja": "cout",                        // id elementu <section> na stronie (bez #)
+      "tytul": "Pierwszy program i cout",
+      "plik": "typy-zmiennych/cout.json",      // względem pliku manifestu
+      "czas": "≈ 6 min"                        // opcjonalnie: podpis na przycisku
+    }
+  ]
+}
+```
+
+Zamiast `plik` wpis lekcji może zawierać `sceny` i `kroki` bezpośrednio — wygodne przy krótkich lekcjach i testach. Gotowy manifest strony typy-zmiennych jest w [rozdziale 11](#11-przykład-lekcja-01).
+
+### Plik lekcji
+
+```jsonc
+{
+  "format": "lektor/1",
+  "id": "cout",          // to samo id co w manifeście
+  "wymowa": { },         // opcjonalnie: dopiski do słownika tylko dla tej lekcji
+  "sceny": { },          // opcjonalnie: symulacje (rozdział 6)
+  "kroki": [ ]           // obowiązkowe: oś czasu lekcji (rozdział 3)
+}
+```
+
+### Zasady zapisu
+
+- Zwykły JSON, który przyjmuje `JSON.parse` — bez komentarzy i bez przecinka po ostatnim elemencie. Bloki `jsonc` w tym dokumencie mają komentarze tylko dla objaśnienia; bloki `json` są gotowe do skopiowania.
+- Komentarz w pliku: klucz `"//"` w dowolnym obiekcie. Krok `{"//": "tu zaczyna się część o średnikach"}` odtwarzacz pomija.
+- Klucze zawsze bez polskich znaków (`podswietl`, `wartosc`); teksty normalnie, z polskimi znakami. Kodowanie UTF-8.
+- Numeracja: linie kodu, wiersze i kolumny tabel, quizy, odpowiedzi i `ktory` liczą się **od 1** (jak u człowieka); tylko indeksy znaków w elemencie `napis` liczą się **od 0** (jak w C++).
+
+## 3. Kroki
+
+`kroki` to tablica wykonywana od góry do dołu. Każdy krok to albo **tekst** — lektor go mówi (skrót od `{"mow": "…"}`), albo **obiekt z jednym kluczem głównym**, który mówi, co to za krok, plus ewentualne opcje.
+
+| Klucz główny | Przykład | Co robi | Czas na osi |
+|---|---|---|---|
+| (tekst), `mow` | `"Cześć!"` | lektor mówi | długość zdań |
+| `czekaj` | `{"czekaj": 1.5}` | cisza | tyle sekund |
+| `rozdzial` | `{"rozdzial": "Nowa linia"}` | zaczyna rozdział | 0 |
+| `podswietl` | `{"podswietl": {"kod": "pierwszy.cpp", "linie": "5"}}` | podświetla fragment strony | 0 |
+| `odznacz` | `{"odznacz": "wszystko"}` | usuwa podświetlenia | 0 |
+| `przewin` | `{"przewin": {"naglowek": "Znaki specjalne"}}` | przewija stronę | 0 |
+| `odkryj`, `zakryj` | `{"odkryj": {"quiz": 2}}` | otwiera / zamyka odpowiedź | 0 |
+| `scena` | `{"scena": "program"}` | pokazuje panel symulacji (`null` chowa) | 0 |
+| `sym` | `{"sym": {"ekran": {"wypisz": "Czesc!"}}}` | zmienia stan symulacji | 0 |
+| `zatrzymaj` | `{"zatrzymaj": "Pomyśl, co wypisze program."}` | czeka na „Dalej” | 0, zegar stoi |
+| `pytanie` | `{"pytanie": "…", "odpowiedzi": ["…", "…"], "dobra": 1}` | pytanie z wyborem | 0, zegar stoi |
+
+Kroki z czasem 0 wykonują się natychmiast, jeden po drugim, więc kilka takich kroków pod rząd dzieje się w tej samej chwili — przed następnym zdaniem. Krok z nieznanym kluczem albo z dwoma kluczami głównymi to błąd: tryb sprawdzania go zgłasza, a w trakcie lekcji odtwarzacz go pomija. Nazwy opcji nigdy nie powtarzają nazw kluczy głównych, więc klucz główny zawsze da się rozpoznać.
+
+## 4. Mowa
+
+### 4.1 Krok `mow`
+
+```json
+{"mow": "Średnik kończy polecenie. Bez niego program się nie skompiluje.", "tempo": 0.9}
+```
+
+- `mow` — tekst albo tablica z akcjami w środku zdania ([4.5](#45-akcje-w-środku-zdania)). Zwykły tekst w `kroki` to to samo co `{"mow": tekst}`.
+- `tempo` (opcjonalnie) — mnożnik prędkości tylko dla tego kroku, np. `0.85` dla ważnej definicji.
+
+Odtwarzacz dzieli tekst na **zdania** i każde czyta jako osobną wypowiedź syntezatora:
+
+- zdanie kończy się na `.`, `!`, `?` albo `…` (także `?!` i `...`), jeśli dalej jest spacja lub koniec tekstu, oraz na znaku nowej linii;
+- kropka bez spacji (`3.5`) i wszystko wewnątrz znaczników z 4.2 zdania nie dzieli;
+- po skrótach `np.`, `m.in.`, `itd.`, `itp.`, `tzn.`, `tj.`, `tzw.`, `ok.`, `wg.` zdanie się nie kończy — ale lepiej ich nie używać, bo syntezatory czytają je różnie;
+- zdanie dłuższe niż ok. 180 znaków odtwarzacz tnie dodatkowo przy przecinku, średniku albo myślniku (Chrome urywa długie wypowiedzi) — więc pisz krótko.
+
+### 4.2 Znaczniki w tekście
+
+- `` `cout` `` — na napisach `cout` czcionką kodu; lektor czyta to według słownika wymowy („si aut”).
+- `[[7 / 2|siedem przez dwa]]` — na napisach „7 / 2”, lektor mówi „siedem przez dwa”. Część po `|` trafia do syntezatora dosłownie, bez słownika.
+- `` [[`a || b`|a lub b]] `` — znaczniki można łączyć: napis czcionką kodu, mowa własnymi słowami. Separatorem jest **ostatni** `|` w znaczniku, a jego koniec to pierwsze `]]` poza `` ` ``, więc `||` czy `t[t[0]]` w kodzie niczego nie psują.
+- `**ważne**` — pogrubienie na napisach; lektor czyta normalnie.
+
+Znaku `` ` `` nie da się pokazać dosłownie (w kodzie lekcji C++ i tak się nie pojawia).
+
+**Uwaga na JSON.** Cudzysłów w tekście zapisujesz jako `\"`, a backslash jako `\\`. Kod `"\n"` na napisach wymaga więc w pliku zapisu `` `\"\\n\"` ``:
+
+```json
+{"mow": "Na końcu napisu dopisz `\"\\n\"` — to przejście do nowej linii."}
+```
+
+Na napisach: Na końcu napisu dopisz `"\n"` — to przejście do nowej linii. Lektor mówi: „Na końcu napisu dopisz bekslesz en — to przejście do nowej linii.” Samo `\n` w JSON-ie (jeden backslash) to prawdziwy znak nowej linii — w mowie kończy zdanie.
+
+### 4.3 Słownik wymowy
+
+Syntezator czyta angielskie słowa kodu po polsku („cout” jako „kout”), więc odtwarzacz przed mówieniem podmienia je według słownika. Słownik zmienia tylko to, co słychać — napisy zostają takie, jak w skrypcie.
+
+Słownik składa się z wpisów domyślnych odtwarzacza, potem `wymowa` z manifestu, potem `wymowa` z lekcji — późniejszy wpis wygrywa. Żeby wyłączyć wpis domyślny, przypisz słowo samo sobie: `"main": "main"`.
+
+Zasady dopasowania:
+
+- wielkość liter ma znaczenie (`Cout` nie zamieni się w „si aut” — i dobrze, bo to błąd z lekcji);
+- jeśli klucz zaczyna się literą, cyfrą lub `_`, tuż przed nim nie może stać litera, cyfra ani `_` — i tak samo na końcu (`size` nie zmieni niczego w środku `sizeof`, a `<<` działa także w `cout<<x`);
+- dłuższe klucze mają pierwszeństwo (`#include` przed `include`), każde miejsce zmienia się najwyżej raz, a zamiana jest otoczona spacjami, więc sąsiednie wpisy się nie sklejają (`std::cout` → „es te de dwa dwukropki si aut”);
+- część „czytaj” ze znacznika `[[…|…]]` nie przechodzi przez słownik.
+
+Wpisy domyślne (wspólne dla lekcji C++):
+
+```
+cout → si aut                 cin → si in             endl → end el
+std → es te de                iostream → aj o strim   #include → hasz inklud
+include → inklud              namespace → nejmspejs   using → juzing
+main → mejn                   return → ritern         double → dabl
+char → czar                   bool → bul              true → tru
+false → fols                  const → konst           else → els
+while → łajl                  size → sajz             getline → get lajn
+setprecision → set presiżyn   fixed → fikst           boolalpha → bul alfa
+static_cast → statik kast     unsigned → ansajnd      short → szort
+void → wojd                   C++ → ce plus plus      << → strzałki
+>> → strzałki                 \n → bekslesz en        :: → dwa dwukropki
+== → jest równe               != → jest różne od      <= → jest mniejsze lub równe
+>= → jest większe lub równe   && → i                  || → lub
+++ → plus plus                += → plus równa się     -= → minus równa się
+```
+
+Słów, które syntezator czyta dobrze (`int`, `string`, `long long`, `auto`, `if`, `for`), w słowniku nie ma. Wpisy dobiera się na słuch — tryb sprawdzania ([9.2](#92-tryb-sprawdzania)) pokazuje każde zdanie dokładnie tak, jak trafi do syntezatora.
+
+Liczby całkowite syntezator czyta dobrze („2147483647” → „dwa miliardy sto czterdzieści siedem milionów…”). Ułamki z kropką i działania zapisuj w mowie słowami albo przez znacznik: `[[3.5|trzy i pół]]`, `` [[`7 / 2`|siedem przez dwa]] `` — inaczej syntezator może przeczytać „7 / 2” jak datę.
+
+### 4.4 Cisza i rozdziały
+
+```json
+{"czekaj": 3, "napis": "Pomyśl przez chwilę…"}
+```
+
+`czekaj` — liczba sekund ciszy (przy prędkości 1×; przy 1,5× odpowiednio krócej). `napis` (opcjonalnie) — tekst na pasku napisów w czasie ciszy.
+
+```json
+{"rozdzial": "Nowa linia i endl"}
+```
+
+`rozdzial` — tytuł rozdziału. Pokazuje się na pasku odtwarzacza, a na pasku postępu zostaje znacznik, którym uczeń może przeskoczyć do początku rozdziału. Dobry rozdział trwa 1–2 minuty.
+
+### 4.5 Akcje w środku zdania
+
+Zwykle akcje stawia się między zdaniami. Gdy zdanie jest dłuższe, a podświetlenie ma się zmienić w jego połowie, `mow` może być tablicą: teksty są czytane jako jedna całość (sklejane dokładnie tak, jak zapisane — pilnuj spacji), a obiekty to akcje wykonywane w chwili, gdy lektor dojdzie do tego miejsca.
+
+```json
+{"mow": [
+  "Na samej górze są ",
+  {"podswietl": {"kod": "pierwszy.cpp", "linie": "1-2"}},
+  "dwie linijki formułki, a niżej ",
+  {"podswietl": {"kod": "pierwszy.cpp", "linie": "4-7"}},
+  "najważniejsza część: funkcja `main`."
+]}
+```
+
+- W środku zdania wolno użyć tylko akcji z czasem 0: `podswietl`, `odznacz`, `przewin`, `odkryj`, `zakryj`, `scena`, `sym`.
+- Moment akcji odtwarzacz bierze ze zdarzeń syntezatora o kolejnych słowach. Gdy głos ich nie wysyła (np. „Google polski” w Chrome), liczy go proporcjonalnie do szacowanej długości zdania — z dokładnością do ok. pół sekundy.
+- Akcja zapisana tuż po kropce i spacji należy już do następnego zdania i wykona się na jego początku.
+
+## 5. Podświetlanie strony
+
+### 5.1 Cele
+
+Cel mówi, który fragment strony wskazać. Domyślnie szuka się go **w sekcji lekcji** (`<section id="cout">`).
+
+| Cel | Przykład | Wskazuje |
+|---|---|---|
+| `css` albo sam tekst | `".anatomy-grid"`, `{"css": ".part-card", "ktory": 3}` | element według selektora CSS |
+| `kod` | `{"kod": "pierwszy.cpp"}` | blok kodu o tym tytule |
+| `kod` + `linie` | `{"kod": "pierwszy.cpp", "linie": "4-7"}` | wybrane linie: `"5"`, `"1-2"`, `"1,3-4"` |
+| `kod` + `fragment` | `{"kod": "pierwszy.cpp", "fragment": "cout"}` | tekst w kodzie (z `linie` — tylko w tych liniach) |
+| `wyjscie` | `{"wyjscie": "tekst_czy_liczba.cpp", "linie": "2"}` | ramka „Wyjście” pod tym blokiem kodu (też z `linie`, `fragment`) |
+| `wejscie` | `{"wejscie": "podwojenie.cpp"}` | ramka „Wejście” pod tym blokiem kodu |
+| `tekst` | `{"tekst": "Każde polecenie kończy się średnikiem"}` | dokładnie ten fragment tekstu |
+| `akapit` | `{"akapit": "Każde polecenie kończy się"}` | cały akapit (`p`, `li`, komórka tabeli…) z tym tekstem |
+| `naglowek` | `{"naglowek": "Znaki specjalne"}` | nagłówek h2 lub h3 |
+| `ramka` | `{"ramka": "Wielkie litery"}` | ramka z tytułem (`.ramka`) |
+| `karta` | `{"karta": "return 0;"}` | karta z tytułem (`.part-card`, `.krok-plan-karta`, `.tip-card`) |
+| `tabela` | `{"tabela": "Piszesz w cudzysłowie", "wiersz": 2}` | tabela po tekście pierwszego nagłówka albo po numerze (`{"tabela": 1}`); `wiersz` i `kolumna` zawężają do wiersza, kolumny lub komórki |
+| `quiz` | `{"quiz": 2, "czesc": "kod"}` | n-te pytanie „Sprawdź się w głowie”; `czesc`: `pytanie`, `kod` albo `odpowiedz` |
+| `cwiczenia` | `{"cwiczenia": true}`, `{"cwiczenia": "tz-witaj"}` | blok ćwiczeń sekcji albo karta jednego zadania |
+
+Wspólne dodatki do każdego celu:
+
+- `ktory` — które z kolei dopasowanie (od 1), np. drugie `cout` w kodzie: `{"kod": "zmiana.cpp", "fragment": "cout", "ktory": 2}`. Przy `fragment` wybiera wystąpienie fragmentu, a bez niego — element;
+- `w` — szukaj tylko wewnątrz innego celu: `{"tekst": "średnik", "w": {"ramka": "Gdy program"}}`;
+- `zakres` — gdzie szukać: domyślnie sekcja lekcji; `"strona"` — cała strona (np. `{"css": "#filmy", "zakres": "strona"}` dla filmów OKI); `"#zmienna"` — inna sekcja.
+
+Jak działa dopasowanie:
+
+- Tytuły (`kod`, `wyjscie`, `wejscie`, `ramka`, `karta`, `naglowek`, `tabela`): najpierw tytuł dokładnie równy podanemu, potem tytuł, który się nim zaczyna — `"zle.cpp"` znajdzie „zle.cpp — Wrong answer”.
+- Teksty (`tekst`, `akapit`, `fragment`): wielkość liter ma znaczenie, różnice w spacjach i przejściach do nowej linii nie, a fragment może przechodzić przez znaczniki (`<code>`, `<strong>`). Cudzysłowy „ ”, myślniki — i wielokropki … muszą się zgadzać ze stroną — najlepiej kopiuj je ze strony.
+- Linie kodu liczą się od 1, puste też.
+- Gdy pasuje kilka miejsc, a nie ma `ktory`, brane jest pierwsze, a tryb sprawdzania ostrzega. Przykład: w sekcji `#bool` dwie tabele zaczynają się od nagłówka „Zapis” — druga to `{"tabela": "Zapis", "ktory": 2}`.
+- Gdy cel nie istnieje, lekcja idzie dalej bez podświetlenia (ostrzeżenie w konsoli, błąd w trybie sprawdzania).
+
+### 5.2 `podswietl`
+
+```jsonc
+{
+  "podswietl": {"kod": "pierwszy.cpp", "linie": "5"},
+  "styl": "marker",            // ramka | marker | podkreslenie
+  "kolor": "niebieski",        // niebieski | zielony | fioletowy | pomaranczowy | czerwony
+  "dymek": "tu jest ekran",    // opcjonalny krótki podpis przy celu (do ~60 znaków)
+  "dodaj": false,              // false — zastępuje poprzednie podświetlenia; true — dokłada
+  "nazwa": "main",             // opcjonalnie: nazwa do późniejszego usunięcia
+  "bezPrzewijania": false,     // true — nie przewijaj; domyślnie przewija, gdy cel nie jest dobrze widoczny
+  "skupienie": false           // przyciemnij resztę strony
+}
+```
+
+- Domyślny `styl`: linie i fragmenty tekstu — `marker` (tło jak zakreślacz), całe elementy — `ramka` (obwódka z poświatą). `podkreslenie` pasuje do pojedynczych słów.
+- Kolory umownie: niebieski — „patrz tutaj” (domyślny), zielony — dobry wynik, czerwony — błąd, pomarańczowy — uwaga, pułapka, fioletowy — druga rzecz obok niebieskiej.
+- Bez `dodaj` każde podświetlenie zastępuje poprzednie — lektor wskazuje jedną rzecz naraz. Z `"dodaj": true` można zestawić kilka, np. zmienną w kodzie na niebiesko i jej wartość w wyjściu na fioletowo.
+- Podświetlenie trwa, dopóki nie zastąpi go następne, nie usunie go `odznacz` albo nie skończy się lekcja.
+- W `dymek` działają `` `kod` `` i `**pogrubienie**`.
+
+```json
+{"odznacz": "wszystko"}
+```
+
+`odznacz`: `"wszystko"` albo nazwa podświetlenia (`"main"`).
+
+### 5.3 `przewin`
+
+```json
+{"przewin": {"naglowek": "Nowa linia"}, "gdzie": "gora"}
+```
+
+Przewija stronę bez podświetlania; `gdzie`: `srodek` (domyślnie) albo `gora`. `podswietl` przewija sam, więc `przewin` przydaje się, gdy chcesz pokazać większy kawałek strony, zanim zaczniesz o nim mówić.
+
+### 5.4 `odkryj` i `zakryj`
+
+```json
+{"odkryj": {"quiz": 2}}
+```
+
+Otwiera (`zakryj` — zamyka) rozwijany element `<details>` w celu — w praktyce odpowiedź w „Sprawdź się w głowie”. Po zamknięciu lekcji odtwarzacz zamyka to, co sam otworzył.
+
+## 6. Symulacje
+
+### 6.1 Sceny
+
+Symulacja to **scena**: mały panel obok treści strony (na komputerze w prawym dolnym rogu nad paskiem odtwarzacza, na telefonie nad paskiem, do ok. 45% wysokości ekranu). Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi i innych. Naraz widać jedną scenę.
+
+```json
+{
+  "sceny": {
+    "program": {
+      "tytul": "Co robi komputer",
+      "uklad": "poziomo",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "z": "pierwszy.cpp"},
+        {"id": "ekran", "typ": "konsola"}
+      ]
+    }
+  }
+}
+```
+
+- `tytul` — nagłówek panelu.
+- `uklad` — `pionowo` (domyślnie, elementy jeden pod drugim) albo `poziomo` (obok siebie; na wąskim ekranie i tak pionowo).
+- `elementy` — każdy ma `id` (unikalne w scenie: litery, cyfry, `-`, `_`), `typ` i opcjonalnie `tytul` (podpis nad elementem; każdy typ ma domyślny) oraz `ukryty` (`true` — element pojawi się dopiero po operacji `pokaz`).
+
+Kroki sterujące sceną:
+
+| Krok | Co robi |
+|---|---|
+| `{"scena": "program"}` | pokazuje scenę w jej bieżącym stanie (za pierwszym razem — w stanie z definicji) |
+| `{"scena": "program", "odNowa": true}` | najpierw przywraca scenie stan z definicji |
+| `{"scena": null}` | chowa panel (stan sceny zostaje) |
+| `{"sym": {"ekran": {"wypisz": "Czesc!"}}}` | operacje na elementach bieżącej sceny |
+| `{"sym": {"ekran": {"wyczysc": true}}, "w": "inna"}` | operacje na scenie `inna`, np. żeby ją przygotować, zanim się pokaże |
+
+**Bieżąca scena** to ta, którą ostatnio pokazał krok `scena` — także jeśli potem panel schowano.
+
+`sym` to obiekt: klucze to `id` elementów, wartości to obiekty operacji. Operacje wykonują się w kolejności zapisu; jeśli kolejność między elementami ma znaczenie, użyj dwóch kroków `sym`.
+
+```json
+{"sym": {"kod": {"linia": 2}, "wej": {"wczytaj": "liczba", "do": "pam.n"}}}
+```
+
+Każda operacja ustawia **trwały stan**, który odtwarzacz odtworzy po przeskoku. Wyjątek to operacje oznaczone niżej jako *chwilowe* (mignięcie, potrząśnięcie) — widać je tylko przy zwykłym odtwarzaniu. Animacje są krótkie (do ok. 0,8 s, pisanie na ekranie do ok. 1,5 s) i nie zatrzymują lektora — jeśli lektor ma poczekać na animację, dodaj `czekaj`.
+
+Operacje wspólne dla wszystkich elementów: `"pokaz": true`, `"ukryj": true`, `"mrugnij": true` (chwilowe).
+
+### 6.2 Elementy
+
+#### `kod` — kod ze strzałką wykonania
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `z` | tytuł bloku kodu na stronie — kod zostanie z niego skopiowany |
+| `kod` | albo własny kod; linie rozdzielone `\n` |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `linia` | `{"linia": 5}` | strzałka ▶ przy linii 5 (od 1); `null` — bez strzałki |
+| `zaznacz` | `{"zaznacz": "2-3"}`, `{"zaznacz": {"fragment": "cout", "ktory": 2}}` | zaznacza linie albo fragment; `null` — nic |
+| `ustaw` | `{"ustaw": {"z": "z_nowa_linia.cpp"}}`, `{"ustaw": "int x = 5;"}` | nowy kod; strzałka i zaznaczenie znikają |
+
+Domyślny tytuł: tytuł bloku ze strony albo „Kod”. Kod jest kolorowany tak jak na stronie.
+
+#### `konsola` — ekran programu
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `tekst` | początkowa zawartość (domyślnie pusta) |
+| `wiersze` | ile wierszy widać (domyślnie 6; starsze uciekają w górę) |
+| `spacje` | `true` — spacje widać jako `·`, a końce wierszy jako `↵` |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `wypisz` | `{"wypisz": "Ala\n"}` | dopisuje to, co wypisał program |
+| `wpisz` | `{"wpisz": "21\n"}` | dopisuje to, co wpisał użytkownik (innym kolorem) |
+| `wyczysc` | `{"wyczysc": true}` | czyści ekran |
+| `ustaw` | `{"ustaw": "Wynik: 5"}` | zastępuje całą zawartość |
+
+Domyślny tytuł: „Ekran”. Uwaga na dwa różne `\n`: w `wypisz` JSON-owe `"\n"` to znak nowej linii (to, co program naprawdę wypisuje), a w mowie, żeby **pokazać** znaki `\n`, piszesz `\\n`.
+
+#### `wejscie` — dane wejściowe z kursorem
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `tekst` | dane, np. `"3 8\n"`; spacje widać jako `␣`, końce wierszy jako `↵` |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `wczytaj` | `{"wczytaj": "liczba", "do": "pam.n"}` | czyta kolejny kawałek danych jak `cin >>`; z `do` wkłada wynik do zmiennej `n` elementu `pam` tej samej sceny (wartość „przelatuje” do pudełka) |
+| `ustaw` | `{"ustaw": "7 2\n"}` | nowe dane, kursor na początek |
+| `pozycja` | `{"pozycja": 0}` | przestawia kursor (0 — początek) |
+
+Rodzaje `wczytaj`:
+
+- `liczba` (`int`, `long long`) — opcjonalny znak `-` lub `+` i cyfry; z `3.7` wczyta `3`, a `.7` zostanie;
+- `ulamek` (`double`) — cyfry z kropką i ewentualnym wykładnikiem (`2.5`, `-0.75`, `1e9`);
+- `znak` (`char`) — jeden znak;
+- `slowo` (`string`) — znaki do najbliższej spacji albo końca wiersza;
+- `linia` (`getline`) — wszystko do końca wiersza; `↵` zostaje zjedzony, ale nie trafia do zmiennej;
+- liczba, np. `3` — dokładnie tyle znaków.
+
+Wszystkie rodzaje poza `linia` i liczbą najpierw pomijają spacje, tabulatory i końce wierszy — jak `cin >>`. Gdy wczytanie się nie uda: przy końcu danych zmienna zostaje bez zmian, a przy niepasującym znaku (litera zamiast liczby) kursor staje na tym znaku, a zmienna dostaje 0 — tak zachowuje się GCC. W obu przypadkach element pokazuje „błąd wczytania” i każde kolejne `wczytaj` też się nie uda, aż do `ustaw`. Wartość wkładana przez `do`: dla `liczba` i `ulamek` — liczba (powyżej 2⁵³ tekst, żeby nie zgubić cyfr), dla pozostałych — tekst. Domyślny tytuł: „Wejście”.
+
+#### `pamiec` — zmienne jako pudełka
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `zmienne` | początkowe zmienne, np. `[{"nazwa": "a", "typ": "int", "wartosc": 5}]` (domyślnie brak) |
+| `kody` | `true` — pudełka typu `char` pokazują też kod znaku (`'A'` i 65) |
+
+Zmienna ma pola `nazwa`, `typ` (wyświetlany tak, jak zapisany), `wartosc` i opcjonalnie `"const": true` (kłódka). Jak wyświetla się wartość:
+
+| `typ` | `wartosc` w JSON-ie | Widać |
+|---|---|---|
+| `string` | `"Ala"` | "Ala" |
+| `char` | `"A"` albo `65` | 'A' (z `kody` także 65) |
+| `bool` | `true` | true |
+| inne (`int`, `double`, `long long`…) | `5`, `3.5`, `"3.0"`, `"9223372036854775807"` | dokładnie tak |
+| dowolny | `null` (albo brak) | ? — śmieci, zmienna bez nadanej wartości |
+
+Liczby większe niż 9007199254740991 (2⁵³ − 1) zapisuj jako tekst — JSON w przeglądarce zgubiłby ostatnie cyfry. Tekstem zapiszesz też wartość, która ma wyglądać inaczej niż zwykła liczba, np. `"3.0"`.
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `nowa` | `{"nowa": {"nazwa": "n", "typ": "int"}}` albo lista | tworzy pudełko; bez `wartosc` — `?` |
+| `ustaw` | `{"ustaw": {"punkty": 25}}` | nowe wartości; stara „wylatuje”, pudełko błyska |
+| `usun` | `{"usun": "a"}`, `{"usun": ["a", "b"]}` | usuwa pudełka |
+| `zaznacz` | `{"zaznacz": "a"}`, `{"zaznacz": ["a", "b"]}`, `{"zaznacz": null}` | wyróżnia pudełka |
+| `blad` | `{"blad": "PI"}` | *chwilowe*: pudełko trzęsie się na czerwono (np. próba zmiany stałej) |
+
+Domyślny tytuł: „Pamięć”.
+
+#### `wyrazenie` — liczenie krok po kroku
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `tekst` | wyrażenie, np. `"2 + 3 * 4"` |
+
+Element pokazuje bieżącą postać wyrażenia dużą czcionką kodu, a nad nią poprzednie, wyszarzone — jak obliczenia na tablicy.
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `zaznacz` | `{"zaznacz": "3 * 4"}`, `{"zaznacz": {"tekst": "2", "ktory": 2}}` | wyróżnia fragment bieżącej postaci; `null` — nic |
+| `zamien` | `{"zamien": {"co": "3 * 4", "na": "12", "opis": "najpierw mnożenie"}}` | wyróżnia `co`, a potem dopisuje pod spodem nową postać z `na` w tym miejscu; `opis` — dopisek obok, `ktory` — które wystąpienie |
+| `ustaw` | `{"ustaw": "7 / 2"}` | nowe wyrażenie, historia znika |
+
+Domyślny tytuł: „Obliczenia”.
+
+#### `tabela` — mała tabela w panelu
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `naglowki` | lista nagłówków kolumn |
+| `wiersze` | lista wierszy (każdy to lista komórek; działa `` `kod` ``) |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `zaznacz` | `{"zaznacz": {"wiersz": 2}}`, `{"zaznacz": {"komorka": [2, 3]}}`, `{"zaznacz": null}` | wyróżnia wiersz, kolumnę (`kolumna`) albo komórkę — od 1, bez nagłówka |
+| `ustaw` | `{"ustaw": {"komorka": [2, 3], "wartosc": "false"}}` | wpisuje wartość do komórki |
+| `dodaj` | `{"dodaj": ["true", "false", "false"]}` | dopisuje wiersz na końcu |
+
+#### `napis` — tekst jako pudełka ze znakami
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `tekst` | napis, np. `"bajtek"`; spacje widać jako `␣` |
+| `indeksy` | numery pod znakami (domyślnie `true`) |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `zaznacz` | `{"zaznacz": 0}`, `{"zaznacz": "1-3"}`, `{"zaznacz": [0, 5]}`, `{"zaznacz": null}` | wyróżnia znaki — **indeksy od 0**, jak w C++ |
+| `ustaw` | `{"ustaw": "bajtek"}` | nowy tekst |
+| `dopisz` | `{"dopisz": "!"}` | dopisuje na końcu (jak `s += "!"`) |
+
+Domyślny tytuł: „string”.
+
+#### `zakres` — zakres typu jako licznik, który się przekręca
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `dla` | `char`, `short`, `int`, `unsigned int`, `long long` albo `unsigned long long` |
+| `min`, `max` | zamiast `dla`: własny zakres |
+| `wartosc` | wartość początkowa (domyślnie 0) |
+
+Element to pasek od najmniejszej do największej wartości typu ze znacznikiem bieżącej wartości i jej dokładnym zapisem.
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `ustaw` | `{"ustaw": "2147483647"}` | nowa wartość |
+| `dodaj` | `{"dodaj": 1}` | dodaje (liczba ujemna — odejmuje) |
+| `pomnoz` | `{"pomnoz": 100000}` | mnoży |
+
+Element liczy dokładnie (BigInt). Gdy wynik wychodzi poza zakres, „przekręca się” na drugi koniec — jak licznik kilometrów z lekcji — a element pokazuje „przepełnienie!” (przy odtwarzaniu znacznik wyjeżdża z jednej strony paska i wjeżdża z drugiej). Pokazuje to, co uczeń zobaczy na ekranie: dla `int` 2147483647 + 1 daje −2147483648, a 100000 · 100000 daje 1410065408. Wartości spoza 2⁵³ zapisuj tekstem. Domyślny tytuł: nazwa typu.
+
+#### `notatka` — karta z tekstem
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `tekst` | treść; działa `` `kod` `` i `**pogrubienie**` |
+| `rodzaj` | `info` (domyślnie), `zapamietaj` (zielona), `uwaga` (pomarańczowa), `blad` (czerwona, czcionką kodu — np. komunikat kompilatora) |
+
+| Operacja | Przykład |
+|---|---|
+| `ustaw` | `{"ustaw": "error: assignment of read-only variable 'PI'"}` |
+| `rodzaj` | `{"rodzaj": "blad"}` |
+
+### 6.3 Przykład: `cin` krok po kroku
+
+Kod w scenie jest krótszy niż na stronie (same linie z `main`), więc numery linii w scenie (1–3) są inne niż w bloku `podwojenie.cpp` na stronie (5–7).
+
+```json
+{
+  "format": "lektor/1",
+  "id": "cin",
+  "sceny": {
+    "podwojenie": {
+      "tytul": "cin krok po kroku",
+      "uklad": "poziomo",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "kod": "int n;\ncin >> n;\ncout << n * 2 << \"\\n\";"},
+        {"id": "wej", "typ": "wejscie", "tekst": "21\n"},
+        {"id": "pam", "typ": "pamiec"},
+        {"id": "ekran", "typ": "konsola"}
+      ]
+    }
+  },
+  "kroki": [
+    {"scena": "podwojenie"},
+    {"sym": {"kod": {"linia": 1}, "pam": {"nowa": {"nazwa": "n", "typ": "int"}}}},
+    {"podswietl": {"kod": "podwojenie.cpp", "linie": "5"}},
+    "Najpierw robimy pudełko na liczbę. Na razie leży w nim przypadkowa wartość.",
+    {"sym": {"kod": {"linia": 2}}},
+    {"podswietl": {"kod": "podwojenie.cpp", "linie": "6"}},
+    "Teraz `cin` czeka, aż ktoś wpisze liczbę.",
+    {"sym": {"ekran": {"wpisz": "21\n"}}},
+    {"czekaj": 0.5},
+    {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.n"}}},
+    "Ktoś wpisał dwadzieścia jeden, a `cin` włożył tę liczbę do pudełka `n`.",
+    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "42\n"}}},
+    {"podswietl": {"wyjscie": "podwojenie.cpp"}, "kolor": "zielony"},
+    "Na koniec program wypisuje podwojoną liczbę: czterdzieści dwa."
+  ]
+}
+```
+
+### 6.4 Przykłady: obliczenia i przepełnienie
+
+```json
+{
+  "format": "lektor/1",
+  "id": "int",
+  "sceny": {
+    "kolejnosc": {
+      "tytul": "Kolejność działań",
+      "elementy": [{"id": "rach", "typ": "wyrazenie", "tekst": "2 + 3 * 4"}]
+    }
+  },
+  "kroki": [
+    {"podswietl": {"kod": "kolejnosc.cpp", "linie": "1"}},
+    {"scena": "kolejnosc"},
+    "Komputer liczy tak jak na matematyce: najpierw mnożenie.",
+    {"sym": {"rach": {"zamien": {"co": "3 * 4", "na": "12", "opis": "najpierw mnożenie"}}}},
+    {"czekaj": 0.8},
+    {"sym": {"rach": {"zamien": {"co": "2 + 12", "na": "14"}}}},
+    {"podswietl": {"wyjscie": "kolejnosc.cpp", "linie": "1"}, "kolor": "zielony"},
+    "Wychodzi czternaście, dokładnie tak jak w wyjściu programu.",
+    {"podswietl": {"kod": "dzielenie.cpp", "linie": "1"}},
+    {"sym": {"rach": {"ustaw": "7 / 2"}}},
+    "A teraz dzielenie dwóch liczb całkowitych.",
+    {"sym": {"rach": {"zamien": {"co": "7 / 2", "na": "3", "opis": "int / int → int"}}}},
+    "Wynik też jest całkowity, więc część po przecinku po prostu znika."
+  ]
+}
+```
+
+```json
+{
+  "format": "lektor/1",
+  "id": "zakresy",
+  "sceny": {
+    "licznik": {
+      "tytul": "Licznik kilometrów w int-cie",
+      "elementy": [{"id": "x", "typ": "zakres", "dla": "int", "wartosc": 2147483647}]
+    }
+  },
+  "kroki": [
+    {"podswietl": {"kod": "przepelnienie.cpp", "linie": "4-5"}},
+    {"scena": "licznik"},
+    "Zmienna `x` ma największą wartość, jaką mieści `int`. Licznik stoi na samym końcu.",
+    {"sym": {"x": {"dodaj": 1}}},
+    {"czekaj": 1},
+    {"podswietl": {"wyjscie": "przepelnienie.cpp", "linie": "2"}, "kolor": "czerwony"},
+    "Dodajemy jeden i licznik przekręca się na sam dół, do najmniejszej możliwej liczby."
+  ]
+}
+```
+
+## 7. Pytania i pauzy na myślenie
+
+### 7.1 `zatrzymaj`
+
+```json
+{"zatrzymaj": "W ilu wierszach pojawią się napisy? Kliknij „Dalej”, gdy masz odpowiedź."}
+```
+
+Lektor kończy zdanie, zegar staje, a na pasku pojawia się ten tekst i duży przycisk **Dalej ▶** (spacja też działa). Tekst jest tylko wyświetlany — pytanie zadaj głosem w zdaniu przed `zatrzymaj`.
+
+### 7.2 `pytanie`
+
+```json
+{
+  "pytanie": "Co wypisze [[`cout << 7 / 2;`|si aut, siedem przez dwa]]?",
+  "odpowiedzi": ["`3.5`", "`3`", "`4`"],
+  "dobra": 2,
+  "dobrze": "Tak! Dwa inty dają inta, więc część po przecinku przepada.",
+  "zle": "Nie tym razem. Siedem i dwa to inty, więc wynik też jest intem: trzy."
+}
+```
+
+- Lektor czyta `pytanie` (przez słownik wymowy), a `odpowiedzi` pokazują się jako przyciski (mogą mieć `` `kod` ``). `dobra` to numer dobrej odpowiedzi, od 1.
+- Po kliknięciu dobra odpowiedź robi się zielona (a wybrana zła — czerwona), lektor mówi `dobrze` albo `zle` i pojawia się **Dalej ▶**. Jest jedna próba — żeby odpowiedzieć jeszcze raz, uczeń cofa o 10 s.
+- Odpowiedzi nigdzie się nie zapisują.
+
+Na osi czasu `zatrzymaj` i `pytanie` są punktami: zegar stoi, dopóki uczeń nie kliknie. Przyciski −10 s i +10 s działają też w czasie czekania — przeskok liczy się od miejsca stopu, a pominięte pytanie po prostu przepada.
+
+## 8. Czas, pauza i przewijanie o 10 s
+
+### 8.1 Oś czasu
+
+Przed startem odtwarzacz zamienia `kroki` w listę jednostek:
+
+| Jednostka | Z jakich kroków | Czas trwania |
+|---|---|---|
+| zdanie | każde zdanie z `mow` i z gołego tekstu | szacowany, potem mierzony |
+| cisza | `czekaj` | podany, podzielony przez prędkość |
+| akcja | `podswietl`, `odznacz`, `przewin`, `odkryj`, `zakryj`, `scena`, `sym`, `rozdzial` | 0 |
+| stop | `zatrzymaj`, `pytanie` | 0 — zegar stoi, dopóki uczeń nie kliknie |
+
+Akcje ze środka zdania (4.5) należą do swojego zdania i mają w nim przesunięcie.
+
+Szacowana długość zdania = liczba znaków do wypowiedzenia (już po słowniku) / (14 × tempo) + 0,3 s przerwy. 14 znaków na sekundę to punkt wyjścia dla polskiej syntezy przy prędkości 1×. Po każdym wypowiedzianym zdaniu odtwarzacz zapamiętuje jego prawdziwą długość i poprawia szacunek dla kolejnych, więc zegar i całkowity czas lekcji z minuty na minutę są dokładniejsze.
+
+### 8.2 Przeskok o 10 s
+
+1. Cel = teraz ± 10 s, przycięty do początku i końca lekcji.
+2. Cel w środku zdania → start od początku tego zdania. Przeskok do przodu nigdy nie zostaje w miejscu: jeśli to zdanie zaczęło się nie później niż „teraz” (bywa tak przy długich zdaniach), start od następnego. Cel w ciszy → start dokładnie w tym momencie ciszy. Akcje stojące dokładnie w miejscu lądowania (np. na początku rozdziału: tytuł, scena, pierwsze podświetlenie) wykonują się od razu, także gdy lekcja jest zatrzymana.
+3. Odtwarzacz przywraca stan strony: usuwa podświetlenia, zamyka odpowiedzi, które sam otworzył, przywraca scenom stan z definicji, chowa panel i przewija do początku sekcji — a potem natychmiast, bez animacji, wykonuje po kolei wszystkie akcje leżące przed nowym miejscem. Stopy po drodze są pomijane.
+4. Na koniec przewija stronę (bez animacji) do celu ostatniego przewijania.
+5. Jeśli lekcja grała, gra dalej; jeśli była zatrzymana, zostaje zatrzymana w nowym miejscu.
+
+Przykład:
+
+```
+0 s         4 s   6 s            11 s              17 s              23 s           28 s
+├─zdanie A──┼cisza┼───zdanie B───┼────zdanie C─────┼────zdanie D─────┼───zdanie E───┤
+                                 ▲ podświetl linię 5 (akcja, 0 s)
+```
+
+- Teraz 14 s (zdanie C, linia 5 jest podświetlona). **−10 s** → cel 4 s, początek ciszy → odtwarzanie rusza od 4 s. Podświetlenie linii 5 znika, bo akcja leży za nowym miejscem — wróci w 11 s.
+- Teraz 14 s. **+10 s** → cel 24 s, w środku zdania E → start od początku E (23 s).
+- Teraz 9 s (zdanie B). **−10 s** → cel 0 s → od początku lekcji.
+
+### 8.3 Pauza i wznowienie
+
+- Pauza od razu ucisza lektora — odtwarzacz przerywa wypowiedź, zamiast ją wstrzymywać (`pause()` syntezatora działa zawodnie).
+- Wznowienie zaczyna bieżące zdanie od początku, a stan strony wraca do chwili sprzed tego zdania, więc akcje ze środka zdania wykonają się znowu we właściwym miejscu. W ciszy odliczanie rusza od miejsca, w którym stanęło.
+- Gdy karta przechodzi w tło (np. uczeń otworzył ćwiczenie w nowej karcie), odtwarzacz sam się zatrzymuje.
+
+### 8.4 Prędkość
+
+Uczeń wybiera 0,75×, 1×, 1,25× albo 1,5×. Prędkość mnoży `glos.tempo` i `tempo` kroków, a cisza skraca się lub wydłuża proporcjonalnie. Zegar pokazuje czas przy bieżącej prędkości.
+
+### 8.5 Koniec lekcji
+
+Po ostatnim kroku odtwarzacz zdejmuje podświetlenia, chowa panel i pokazuje „Koniec lekcji” z przyciskami **Od początku** i **Do ćwiczeń** (przewija do bloku ćwiczeń sekcji). −10 s z końca wraca do lekcji, zatrzymanej.
+
+## 9. Odtwarzacz
+
+### 9.1 Wymagane zachowanie
+
+- Pasek na dole ekranu: **−10 s**, **▶/⏸**, **+10 s**, pasek postępu ze znacznikami rozdziałów (kliknięcie = przeskok), czas „1:23 / 6:40”, tytuł rozdziału, prędkość, napisy wł./wył., **✕**.
+- Napisy: bieżące zdanie tak, jak w skrypcie (z czcionką kodu), domyślnie włączone.
+- Klawiatura (poza polami tekstowymi): spacja — start, pauza, „Dalej”; strzałki ← i → — −10 s i +10 s; Esc — zamknięcie.
+- Głos: najpierw głos w języku `glos.jezyk`, którego nazwa zawiera kolejny fragment z `glos.preferowane`; potem dowolny głos w tym języku. Bez polskiego głosu lekcja działa w **trybie napisów**: zegar idzie według szacunku, a pasek informuje: „Ta przeglądarka nie ma polskiego głosu — lekcja pokaże napisy”.
+- Gdy wypowiedź nie ruszy w ciągu 2,5 s, odtwarzacz ponawia ją raz. Gdy nie ruszy w 6 s, to zdanie pokazuje tylko w napisach, a po dwóch takich zdaniach z rzędu przechodzi w tryb napisów do końca lekcji.
+- Lekcja startuje tylko po kliknięciu (przeglądarki blokują mowę bez kliknięcia) i nigdy sama.
+- Naraz gra jedna lekcja; start innej kończy poprzednią.
+- ✕ zamyka lekcję i sprząta: znikają podświetlenia i panel, zamykają się odpowiedzi otwarte przez lektora. Przewinięcie strony zostaje.
+- Uczeń może przewijać sam — odtwarzacz z nim nie walczy. Następne `podswietl` albo `przewin` wróci do lektora, a jeśli bieżące podświetlenie jest poza ekranem, pojawia się przycisk „↩ Wróć do lektora”.
+- `prefers-reduced-motion`: bez płynnego przewijania i animacji — stany zmieniają się od razu.
+- Błąd w skrypcie nigdy nie zatrzymuje lekcji: krok, którego nie da się wykonać, jest pomijany z ostrzeżeniem w konsoli.
+
+### 9.2 Tryb sprawdzania
+
+Strona otwarta z `?lektor=sprawdz` (albo `?lektor=sprawdz&lekcja=cout` dla jednej lekcji): odtwarzacz wczytuje lekcje z manifestu, nic nie mówi i pokazuje raport:
+
+- błędy JSON-a i budowy: nieznane klucze, brakujące pola, dwa klucze główne w kroku;
+- cele, których nie ma na stronie, i cele wieloznaczne bez `ktory`;
+- operacje na nieistniejących scenach, elementach i zmiennych, linie poza kodem, `zamien` bez dopasowania — bo odtwarzacz „na sucho” wykonuje całą lekcję;
+- dla każdej lekcji: liczbę zdań, szacowany czas i najdłuższe zdania;
+- wszystkie zdania dokładnie tak, jak trafią do syntezatora (po słowniku), każde z przyciskiem odsłuchu — do sprawdzenia wymowy.
+
+Do testów służą też:
+
+- `?lektor-glos=brak` — wymusza tryb napisów (np. żeby przejść lekcję bez dźwięku), a `?lektor-glos=Paulina` wybiera głos po fragmencie nazwy, w dowolnym języku;
+- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')`, `stan()`, `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `zamknij()`.
+
+## 10. Jak pisać dla początkujących
+
+Odbiorca: osoba, która nigdy nie programowała i przerobiła wcześniejsze tematy T-Olimpians (przed typami zmiennych — tylko Setup).
+
+1. **Lektor prowadzi, strona jest tablicą.** Nie czytaj strony słowo w słowo: mów krócej, własnymi słowami, i podświetleniem pokazuj, o czym mowa. Uczeń przeczyta stronę później.
+2. **Jedno zdanie — jedna myśl.** Najwyżej ok. 20 słów (150 znaków). Każde nowe słowo (zmienna, typ, kompilator) wyjaśnij przy pierwszym użyciu i trzymaj się porównań ze strony: pudełko z nazwą, licznik kilometrów.
+3. **Mów do ucznia na „ty”, ciepło i bez pośpiechu.** Wybieraj formy bez rodzaju: „spróbuj”, „zobacz”, „masz już”, zamiast „zrobiłeś” czy „zrobiłaś”.
+4. **Rytm części:** zapowiedź → przykład na stronie → symulacja krok po kroku → pytanie → odpowiedź → podsumowanie. Rozdział co 1–2 minuty, cała lekcja sekcji 4–8 minut.
+5. **Każdą linię kodu najpierw wyjaśnij, potem „uruchom”:** strzałka przy linii w scenie, a za nią zmiana w pamięci, na ekranie albo w danych.
+6. **Zgaduj, zanim sprawdzisz** (tak jak radzi strona): przed odkryciem odpowiedzi quizu albo wyniku programu zadaj pytanie i daj `zatrzymaj` lub `pytanie`. Co najmniej dwa takie miejsca na lekcję.
+7. **Podświetlaj to, o czym właśnie mówisz** — w chwili, gdy zaczynasz o tym mówić. Jedna rzecz naraz; przy zmianie tematu `odznacz`.
+8. **Pauzy:** 0,5–1 s po ważnym zdaniu; 2–4 s po pytaniu bez `zatrzymaj`.
+9. **Wymowa:** kod w `` ` ``; ułamki, działania i symbole przez `[[…|…]]`; bez skrótów. Sprawdź w trybie sprawdzania.
+10. **Nie wychodź poza sekcję.** Nie używaj tego, czego uczeń jeszcze nie zna (np. `if` w części o zmiennych). Jeśli coś przyjdzie później, powiedz: „wrócimy do tego w części o …”.
+11. **Na koniec:** podsumowanie w 2–3 zdaniach, podświetlenie ćwiczeń (`{"cwiczenia": true}`) i zachęta, żeby zacząć od łatwych. W pierwszej lekcji strony można pokazać filmy OKI (`{"css": "#filmy", "zakres": "strona"}`) jako uzupełnienie dla tych, którzy wolą oglądać.
+12. **Małe sceny:** do ok. 8 linii kodu i najwyżej 4 elementy (im mniej, tym lepiej), ekran do 6 wierszy — panel musi zmieścić się na telefonie. W scenie wystarczy często sam środek `main`, jak w przykładzie z `cin` (6.3).
+
+## 11. Przykład: lekcja 01
+
+### 11.1 Manifest strony typy-zmiennych
+
+`lektor/skrypty/typy-zmiennych.json` — po jednej lekcji na każdą część z Mapy lekcji:
+
+```json
+{
+  "format": "lektor/1",
+  "strona": "c++_logika/typy-zmiennych.html",
+  "tytul": "Typy zmiennych w C++",
+  "glos": {"jezyk": "pl-PL", "preferowane": ["Zofia", "Marek", "Google polski", "Paulina", "Zosia"]},
+  "wymowa": {"PI": "pi"},
+  "lekcje": [
+    {"id": "cout", "sekcja": "cout", "tytul": "Pierwszy program i cout", "plik": "typy-zmiennych/cout.json"},
+    {"id": "zmienna", "sekcja": "zmienna", "tytul": "Zmienna — pudełko z nazwą", "plik": "typy-zmiennych/zmienna.json"},
+    {"id": "cin", "sekcja": "cin", "tytul": "Wczytywanie danych — cin", "plik": "typy-zmiennych/cin.json"},
+    {"id": "int", "sekcja": "int", "tytul": "int — liczby całkowite", "plik": "typy-zmiennych/int.json"},
+    {"id": "double", "sekcja": "double", "tytul": "double — liczby z przecinkiem", "plik": "typy-zmiennych/double.json"},
+    {"id": "char", "sekcja": "char", "tytul": "char — pojedyncze znaki", "plik": "typy-zmiennych/char.json"},
+    {"id": "string", "sekcja": "string", "tytul": "string — tekst", "plik": "typy-zmiennych/string.json"},
+    {"id": "bool", "sekcja": "bool", "tytul": "bool — prawda i fałsz", "plik": "typy-zmiennych/bool.json"},
+    {"id": "const-auto", "sekcja": "const-auto", "tytul": "const i auto", "plik": "typy-zmiennych/const-auto.json"},
+    {"id": "zakresy", "sekcja": "zakresy", "tytul": "Zakresy typów i long long", "plik": "typy-zmiennych/zakresy.json"},
+    {"id": "konwersje", "sekcja": "konwersje", "tytul": "Konwersje i rzutowanie", "plik": "typy-zmiennych/konwersje.json"}
+  ]
+}
+```
+
+### 11.2 Lekcja do części 01
+
+`lektor/skrypty/typy-zmiennych/cout.json` w skróconej wersji: pokazuje wszystkie rodzaje kroków na prawdziwej treści części „01 — Pierwszy program” (pełna lekcja omawia jeszcze działania w `cout`, znaki specjalne i błędy kompilacji). Wszystkie cele istnieją na stronie.
+
+```json
+{
+  "format": "lektor/1",
+  "id": "cout",
+  "sceny": {
+    "program": {
+      "tytul": "Co robi komputer",
+      "uklad": "poziomo",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "z": "pierwszy.cpp"},
+        {"id": "ekran", "typ": "konsola"}
+      ]
+    },
+    "dwa-cout": {
+      "tytul": "Dwa razy cout",
+      "uklad": "poziomo",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "z": "bez_nowej_linii.cpp"},
+        {"id": "ekran", "typ": "konsola", "spacje": true}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "Szkielet programu"},
+    {"przewin": {"naglowek": "Szkielet programu"}, "gdzie": "gora"},
+    "Cześć! W tej części napiszesz swój pierwszy program w C++.",
+    "Program to przepis dla komputera. Komputer wykonuje polecenia po kolei, od góry do dołu, i niczego się nie domyśla.",
+    {"podswietl": {"kod": "pierwszy.cpp"}},
+    "Oto najprostszy program na świecie. Wypisuje na ekran jedno słowo.",
+    {"czekaj": 1},
+    {"mow": [
+      "Na samej górze są ",
+      {"podswietl": {"kod": "pierwszy.cpp", "linie": "1-2"}},
+      "dwie linijki formułki, a niżej ",
+      {"podswietl": {"kod": "pierwszy.cpp", "linie": "4-7"}},
+      "najważniejsza część: funkcja `main`."
+    ]},
+    {"podswietl": {"ramka": "Na razie — formułka"}, "kolor": "zielony"},
+    "Formułkę na razie przepisuj zawsze tak samo. Zmieniać będziesz tylko to, co stoi między klamrami.",
+
+    {"rozdzial": "cout, czyli ekran"},
+    {"scena": "program"},
+    {"sym": {"kod": {"linia": 5}}},
+    {"podswietl": {"kod": "pierwszy.cpp", "linie": "5"}},
+    "Zobaczmy, co się dzieje, gdy program działa. Komputer dochodzi do tej linijki.",
+    {"podswietl": {"kod": "pierwszy.cpp", "fragment": "cout"}, "dymek": "ekran"},
+    "Słowo `cout` oznacza ekran.",
+    {"podswietl": {"kod": "pierwszy.cpp", "fragment": "<<"}, "dymek": "kierunek"},
+    "Strzałki pokazują kierunek: to, co stoi po ich prawej stronie, płynie na ekran.",
+    {"podswietl": {"kod": "pierwszy.cpp", "fragment": "\"Czesc!\""}},
+    "Tekst w cudzysłowie pojawi się na ekranie znak w znak.",
+    {"sym": {"ekran": {"wypisz": "Czesc!"}}},
+    {"czekaj": 0.8},
+    {"podswietl": {"kod": "pierwszy.cpp", "fragment": ";", "linie": "5"}, "kolor": "pomaranczowy", "dymek": "średnik"},
+    "Na końcu stoi średnik. Każde polecenie kończy się średnikiem, tak jak zdanie kończy się kropką.",
+    {"sym": {"kod": {"linia": 6}}},
+    {"podswietl": {"kod": "pierwszy.cpp", "linie": "6"}},
+    "Ostatnia linijka mówi: program zakończył się poprawnie.",
+    {"sym": {"kod": {"linia": null}}},
+
+    {"rozdzial": "Nowa linia"},
+    {"scena": "dwa-cout"},
+    {"podswietl": {"kod": "bez_nowej_linii.cpp"}},
+    "A teraz zagadka. Ten program ma dwa polecenia `cout`, jedno pod drugim. W ilu wierszach pojawią się napisy?",
+    {"zatrzymaj": "W ilu wierszach pojawią się napisy? Kliknij „Dalej”, gdy masz odpowiedź."},
+    {"sym": {"kod": {"linia": 1}, "ekran": {"wypisz": "Ala"}}},
+    {"czekaj": 0.6},
+    {"sym": {"kod": {"linia": 2}, "ekran": {"wypisz": "ma kota"}}},
+    {"podswietl": {"wyjscie": "bez_nowej_linii.cpp"}, "kolor": "czerwony", "dymek": "jeden wiersz"},
+    "W jednym! Napisy skleiły się w Alama kota, bo `cout` nie przechodzi sam do nowej linii.",
+    {"sym": {"kod": {"ustaw": {"z": "z_nowa_linia.cpp"}}, "ekran": {"wyczysc": true}}},
+    {"podswietl": {"kod": "z_nowa_linia.cpp", "linie": "1", "fragment": "\\n"}, "dymek": "nowa linia"},
+    "Żeby przejść do nowej linii, dopisujemy na końcu napisu `\\n`. Dla komputera to jeden znak: przejdź niżej.",
+    {"sym": {"kod": {"linia": 1}, "ekran": {"wypisz": "Ala\n"}}},
+    {"czekaj": 0.6},
+    {"sym": {"kod": {"linia": 2}, "ekran": {"wypisz": "ma kota\n"}}},
+    {"podswietl": {"wyjscie": "z_nowa_linia.cpp"}, "kolor": "zielony"},
+    "Teraz każdy napis ma swój wiersz.",
+    {"scena": null},
+
+    {"rozdzial": "Sprawdź się"},
+    {"podswietl": {"quiz": 2}},
+    "Spójrz na to pytanie. Co wypisze ten fragment?",
+    {"zatrzymaj": "Odpowiedz w głowie, a potem kliknij „Dalej”."},
+    {"odkryj": {"quiz": 2}},
+    {"podswietl": {"quiz": 2, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    "Dziewięćdziesiąt sześć. Komputer policzył oba działania i wypisał wyniki jeden za drugim, bez spacji.",
+    {
+      "pytanie": "Co wypisze [[`cout << \"2 + 3\";`|si aut, dwa plus trzy w cudzysłowie]]?",
+      "odpowiedzi": ["`5`", "`2 + 3`", "błąd kompilacji"],
+      "dobra": 2,
+      "dobrze": "Brawo! Tekst w cudzysłowie wypisuje się dokładnie tak, jak go zapisano.",
+      "zle": "Nie tym razem. Cudzysłów robi z działania zwykły tekst, więc na ekranie pojawi się dwa plus trzy."
+    },
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    "To wszystko w tej części. Teraz twoja kolej.",
+    {"podswietl": {"cwiczenia": "tz-witaj"}, "kolor": "zielony"},
+    "Zacznij od zadania Witaj, świecie. Napisz program u siebie, a potem wyślij go do sprawdzarki. Powodzenia!"
+  ]
+}
+```
+
+Co się w nim dzieje:
+
+- **Szkielet programu** — lektor przewija do części 01, wskazuje blok `pierwszy.cpp` i w środku jednego zdania przesuwa podświetlenie z formułki na `main`.
+- **cout, czyli ekran** — scena „program” wykonuje kod linia po linii, a `Czesc!` pojawia się na ekranie symulacji.
+- **Nowa linia** — zagadka z `zatrzymaj`, symulacja sklejania napisów, potem `\n` i wynik w dwóch wierszach.
+- **Sprawdź się** — pytanie ze strony (z odkryciem odpowiedzi) i `pytanie` z wyborem.
+- **Ćwiczenia** — wskazanie bloku ćwiczeń i pierwszego zadania.
+
+## 12. Ściąga
+
+```
+KROKI      "tekst" · mow (+tempo) · czekaj (+napis) · rozdzial
+           podswietl (+styl kolor dymek dodaj nazwa bezPrzewijania skupienie) · odznacz
+           przewin (+gdzie) · odkryj · zakryj · scena (+odNowa) · sym (+w)
+           zatrzymaj · pytanie (+odpowiedzi dobra dobrze zle) · {"//": "komentarz"}
+W MOWIE    `kod` · [[pokaż|czytaj]] · **pogrubienie** · akcje w tablicy mow
+CELE       css · kod (+linie fragment) · wyjscie · wejscie · tekst · akapit · naglowek
+           ramka · karta · tabela (+wiersz kolumna) · quiz (+czesc) · cwiczenia
+           do każdego: ktory · w · zakres
+ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz wpisz wyczysc ustaw
+           wejscie: wczytaj (+do) ustaw pozycja  pamiec: nowa ustaw usun zaznacz blad
+           wyrazenie: zaznacz zamien ustaw       tabela: zaznacz ustaw dodaj
+           napis: zaznacz ustaw dopisz           zakres: ustaw dodaj pomnoz
+           notatka: ustaw rodzaj                 każdy: pokaz ukryj mrugnij
+```
+
+## 13. Uwagi do implementacji
+
+- **Synteza:** `speechSynthesis` i `SpeechSynthesisUtterance` z `lang` i `voice`; lista głosów przychodzi asynchronicznie (zdarzenie `voiceschanged`). Najlepiej brzmią głosy „Natural” w Edge (Zofia, Marek); w Chrome — „Google polski”, w Windows — Paulina, u Apple — Zosia.
+- **Kliknięcie przed mową:** Chrome wymaga interakcji przed pierwszym `speak()`, a iOS — wywołania `speak()` bezpośrednio w obsłudze kliknięcia.
+- **Głosy „Google …” w Chrome** urywają wypowiedzi po ok. 15 s i nie wysyłają zdarzeń `boundary` — stąd wypowiedź na zdanie, cięcie długich zdań i zapasowe liczenie momentów akcji z czasu.
+- **Pauza:** `pause()` i `resume()` bywają zepsute (Android, głosy sieciowe), dlatego pauza to `cancel()`, a wznowienie — zdanie od początku. Po `cancel()` ignoruj spóźnione zdarzenia `end` starej wypowiedzi (np. po jej numerze).
+- **Podświetlenia** rysuj w osobnej warstwie nad stroną: prostokąty z `Range.getClientRects()` dla linii i fragmentów, obrys elementu dla całych bloków; przeliczaj przy przewijaniu i zmianie rozmiaru. Poza przyciskami przy Mapie lekcji, dodawaniem klas i otwieraniem `<details>` nie zmieniaj DOM-u strony — jej skrypty (ćwiczenia, filmy) muszą działać dalej.
+- **Elementy `.reveal`** są niewidoczne, dopóki nie dostaną klasy `visible`. Nadaj ją celowi i jego przodkom przed podświetleniem — po przeskoku obserwator strony nie zdąży.
+- **Stan po przeskoku** = reset + wszystkie akcje przed nowym miejscem zastosowane bez animacji. Dla lekcji z kilkuset krokami to milisekundy, więc nie trzeba niczego zapamiętywać po drodze.
+- **Przewijanie do celu:** licz widoczny obszar bez paska odtwarzacza i panelu sceny.
+- **Duże liczby:** w `zakres` (i w dużych wartościach `pamiec`) używaj `BigInt`.
+- **Wersje formatu:** odtwarzacz obsługuje `lektor/1`. Nowe pola w ramach wersji 1 muszą być opcjonalne, z domyślnym zachowaniem zgodnym z tym dokumentem; zmiana znaczenia istniejącego pola to `lektor/2`.

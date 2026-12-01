@@ -5167,7 +5167,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
    Etapy 1–3 jako graf: lekcje to węzły na jednej ścieżce, na końcu etapu
    sprawdzian (kafelek .spr-card i jego panel obsługuje skrypt SPRAWDZIANY
    WIEDZY niżej). Tu: układ węzłów (wąż na szerokiej planszy, szyna z opisami
-   na wąskiej), ścieżka w SVG (krzywa Catmulla-Roma przez środki węzłów),
+   na wąskiej), ścieżka w SVG (proste odcinki z zaokrąglonymi rogami),
    wejście i animacje tła, podgląd lekcji po najechaniu oraz pierścienie
    postępu z zadań zaliczonych w sprawdzarce (localStorage „tolimpians:solved”
    + lista zadań lekcji z c++_logika/kursy.json, wczytywana tylko wtedy, gdy
@@ -5207,24 +5207,37 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     }
 
     /* ── geometria ścieżki ── */
-    // Catmull-Rom (wariant dośrodkowy, alpha = 0.5 — bez pętli na zakrętach) -> odcinki Béziera
-    function krzywa(P) {
-        const out = [];
-        for (let i = 0; i < P.length - 1; i++) {
-            const p1 = P[i], p2 = P[i + 1];
-            const p0 = i > 0 ? P[i - 1] : { x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y };
-            const p3 = i + 2 < P.length ? P[i + 2] : { x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y };
-            const d1 = Math.sqrt(Math.hypot(p1.x - p0.x, p1.y - p0.y)) || 1e-3;
-            const d2 = Math.sqrt(Math.hypot(p2.x - p1.x, p2.y - p1.y)) || 1e-3;
-            const d3 = Math.sqrt(Math.hypot(p3.x - p2.x, p3.y - p2.y)) || 1e-3;
-            const A = 2 * d1 * d1 + 3 * d1 * d2 + d2 * d2, nA = 3 * d1 * (d1 + d2);
-            const B = 2 * d3 * d3 + 3 * d3 * d2 + d2 * d2, nB = 3 * d3 * (d3 + d2);
-            out.push([p1,
-                { x: (d1 * d1 * p2.x - d2 * d2 * p0.x + A * p1.x) / nA, y: (d1 * d1 * p2.y - d2 * d2 * p0.y + A * p1.y) / nA },
-                { x: (d3 * d3 * p1.x - d2 * d2 * p3.x + B * p2.x) / nB, y: (d3 * d3 * p1.y - d2 * d2 * p3.y + B * p2.y) / nB },
-                p2]);
+    // Łamana z odcinków poziomych i pionowych -> proste odcinki z zaokrąglonymi rogami (ćwiartki okręgu),
+    // wszystko jako odcinki Béziera. Punkt może mieć własny promień rogu (r), np. mały, schowany pod kulką węzła.
+    // przy[k] = długość ścieżki od startu do punktu k (dla rogu: do środka łuku).
+    function lamana(P, R) {
+        const K = 0.5523;                            // ćwiartka okręgu jako krzywa Béziera
+        const segs = [], przy = [0];
+        let L = 0, pen = P[0];
+        const dodaj = (s) => { segs.push(s); L += dlugosc(s); };
+        const odcinek = (a, b) => {
+            if (Math.hypot(b.x - a.x, b.y - a.y) < 0.01) return;
+            dodaj([a, { x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3 }, { x: a.x + (b.x - a.x) * 2 / 3, y: a.y + (b.y - a.y) * 2 / 3 }, b]);
+        };
+        const kier = (a, b) => { const l = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l, l }; };
+        for (let i = 1; i < P.length; i++) {
+            const a = P[i - 1], b = P[i], c = P[i + 1];
+            const u = kier(a, b), v = c ? kier(b, c) : null;
+            const r = v ? Math.min(b.r ?? R, u.l / 2, v.l / 2) : 0;
+            if (!v || r < 0.5 || Math.abs(u.x * v.y - u.y * v.x) < 1e-6) {   // dalej prosto (albo koniec): punkt leży na ścieżce
+                odcinek(pen, b);
+                pen = b;
+                przy[i] = L;
+                continue;
+            }
+            const p1 = { x: b.x - u.x * r, y: b.y - u.y * r }, p2 = { x: b.x + v.x * r, y: b.y + v.y * r };
+            odcinek(pen, p1);
+            const luk = [p1, { x: p1.x + u.x * r * K, y: p1.y + u.y * r * K }, { x: p2.x - v.x * r * K, y: p2.y - v.y * r * K }, p2];
+            przy[i] = L + dlugosc(luk) / 2;
+            dodaj(luk);
+            pen = p2;
         }
-        return out;
+        return { segs, przy };
     }
     function punkt(s, t) {
         const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
@@ -5306,15 +5319,14 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         const cols = W >= 900 ? 5 : 3;
         const padX = Math.round(Math.min(130, Math.max(92, W * 0.1)));
         const colW = (W - 2 * padX) / (cols - 1);
-        const lw = Math.round(Math.min(178, colW - 16));
-        const ORB = 31, ROW = 178, Y0 = 82, AMP = 14, TURN = Math.min(86, padX - 6);
+        const lw = Math.round(Math.min(160, colW - 20));
+        const ORB = 31, ROW = 178, Y0 = 82, TURN = Math.min(88, padX - 4), ROG = 44;
         const mid = (cols - 1) / 2;
         const dir0 = E.nr % 2 ? 1 : -1;            // etapy 1 i 3 ruszają w prawo, 2 w lewo
         const pos = [];
         let r = 0, c = mid, dir = dir0;
         for (let i = 0; i < n; i++) {
-            const fala = AMP * Math.sin(Math.PI * c / (cols - 1)) * (r % 2 ? 1 : -1);
-            pos.push({ x: padX + c * colW, y: Y0 + r * ROW + fala, r, c, dir });
+            pos.push({ x: padX + c * colW, y: Y0 + r * ROW, r, c, dir });
             if (c + dir < 0 || c + dir > cols - 1) { r++; dir = -dir; } else c += dir;
         }
         E.items.forEach((li, i) => {
@@ -5323,29 +5335,27 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             li.style.top = Math.round(pos[i].y - ORB) + 'px';
         });
 
-        // punkty ścieżki: wejście z bramy, węzły, zakręty na końcach rzędów
+        // łamana: z bramy prosto w dół do pierwszej lekcji (róg schowany pod kulką), rzędy poziomo,
+        // na końcu rzędu zakręt w bok i w dół z zaokrąglonymi rogami
         const P = [{ x: W / 2, y: 0 }];
         const idx = [];
         pos.forEach((q, i) => {
             if (i && q.r !== pos[i - 1].r) {
-                const o = pos[i - 1];
-                P.push({ x: o.x + o.dir * TURN, y: (o.y + q.y) / 2 });
+                const xt = pos[i - 1].x + pos[i - 1].dir * TURN;
+                P.push({ x: xt, y: pos[i - 1].y }, { x: xt, y: q.y });
             }
             idx.push(P.length);
-            P.push({ x: q.x, y: q.y });
+            P.push(i ? { x: q.x, y: q.y } : { x: q.x, y: q.y, r: 12 });
         });
 
-        // zjazd do sprawdzianu: w bok (między kolumnami albo na zakręcie), pod podpisami i z góry do kuli
+        // zjazd do sprawdzianu: w bok (między kolumnami albo za koniec rzędu), w dół pod podpisy,
+        // korytarzem na środek i prosto w dół do kuli
         const last = pos[n - 1];
-        const dol = Math.max(...pos.filter((q) => q.r === last.r).map((q) => q.y));
-        const bossY = dol + 248;                     // środek kuli = górna krawędź kafelka
+        const bossY = last.y + 236;                  // środek kuli = górna krawędź kafelka
+        const korytarz = last.y + 112;
         const naKoncu = last.c + last.dir < 0 || last.c + last.dir > cols - 1;
-        const bok = last.x + last.dir * (naKoncu ? TURN : colW * 0.5);
-        const korytarz = dol + 124;
-        P.push({ x: bok, y: last.y + (naKoncu ? 0.42 : 0.36) * ROW });
-        P.push({ x: (bok + W / 2) / 2, y: korytarz });
-        P.push({ x: W / 2, y: bossY - 64 });
-        P.push({ x: W / 2, y: bossY });
+        const bok = last.x + last.dir * (naKoncu ? TURN : colW / 2);
+        P.push({ x: bok, y: last.y }, { x: bok, y: korytarz }, { x: W / 2, y: korytarz }, { x: W / 2, y: bossY });
         const bossIdx = P.length - 1;
 
         const bw = Math.min(460, W - 24);
@@ -5361,7 +5371,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         E.mark.style.left = Math.round(mx) + 'px';
         E.mark.style.top = Math.round(Y0 + 6) + 'px';
 
-        return { pos, P, idx, bossIdx, H };
+        return { pos, P, idx, bossIdx, H, R: ROG };
     }
 
     /* ── układ: szyna (wąsko) ── */
@@ -5378,9 +5388,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         let y = 0;
         for (let i = 0; i < n; i++) {
             y = i ? y + hs[i - 1] / 2 + GAP + hs[i] / 2 : 40 + hs[0] / 2;
-            const x = RAIL_X + Math.sin(i * 1.9 + E.nr) * 4;
-            pos.push({ x, y });
-            E.items[i].style.left = Math.round(x - ORB) + 'px';
+            pos.push({ x: RAIL_X, y });                  // szyna jest prosta: wszystkie kulki na jednej pionowej linii
             E.items[i].style.top = Math.round(y - hs[i] / 2) + 'px';
         }
         const top = Math.round(pos[n - 1].y + hs[n - 1] / 2 + 40);
@@ -5394,18 +5402,16 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         const idx = [];
         pos.forEach((q) => { idx.push(P.length); P.push({ x: q.x, y: q.y }); });
         P.push({ x: RAIL_X, y: top + 48 });          // środek kuli sprawdzianu (top 18 + 30)
-        return { pos, P, idx, bossIdx: P.length - 1, H };
+        return { pos, P, idx, bossIdx: P.length - 1, H, R: 0 };
     }
 
     function czasRysowania(E) { return Math.round(Math.min(2600, Math.max(1200, E.L * 0.8))); }
 
     function zbuduj(E, g) {
-        const segs = krzywa(g.P);
+        const { segs, przy } = lamana(g.P, g.R);
         const d = sciezka(segs);
-        const cum = [0];
-        segs.forEach((s, k) => cum.push(cum[k] + dlugosc(s)));
-        E.L = cum[g.bossIdx];
-        E.cum = g.idx.map((k) => cum[k]);
+        E.L = przy[g.bossIdx];
+        E.cum = g.idx.map((k) => przy[k]);
         E.pos = g.pos;
         E.board.style.height = g.H + 'px';
         E.svg.setAttribute('width', W);

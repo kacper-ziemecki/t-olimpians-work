@@ -3,6 +3,13 @@
   "id": "const-auto",
   "wymowa": {"CENA_BILETU": "cena biletu"},
   "sceny": {
+    "klodka": {
+      "tytul": "Zwykłe pudełko i pudełko na klucz",
+      "elementy": [
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "punkty", "typ": "int", "wartosc": 10}]},
+        {"id": "n", "typ": "notatka", "rodzaj": "blad", "tekst": "error: assignment of read-only variable 'LIMIT'", "ukryty": true}
+      ]
+    },
     "stale": {
       "tytul": "Pudełka zamknięte na klucz",
       "elementy": [
@@ -12,12 +19,40 @@
         {"id": "blad", "typ": "notatka", "rodzaj": "blad", "tekst": "error: assignment of read-only variable 'PI'", "ukryty": true}
       ]
     },
+    "po-co": {
+      "tytul": "Po co stałe?",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "info", "tekst": "**1.** Ochrona przed pomyłką — nikt nie podmieni wartości."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "info", "tekst": "**2.** Cena się zmienia? Poprawiasz **jedną** linijkę, a nie dziesięć liczb w programie.", "ukryty": true},
+        {"id": "n3", "typ": "notatka", "rodzaj": "info", "tekst": "**3.** Kod mówi, co liczy:", "ukryty": true},
+        {"id": "rach", "typ": "wyrazenie", "tytul": "które czytelniejsze?", "tekst": "3 * 28", "ukryty": true},
+        {"id": "tab", "typ": "tabela", "tytul": "jak nazywać", "naglowki": ["nazwa", "co to jest"], "wiersze": [["CENA_BILETU", "stała — wielkie litery i _"], ["cenaBiletu", "zwykła zmienna"]], "ukryty": true}
+      ]
+    },
     "auto": {
       "tytul": "auto patrzy na prawą stronę",
       "uklad": "poziomo",
       "elementy": [
         {"id": "kod", "typ": "kod", "tytul": "auto.cpp", "kod": "auto liczba = 10;\nauto ulamek = 2.5;\nauto znak = 'x';\nauto wynik = 7 / 2;"},
+        {"id": "tab", "typ": "tabela", "tytul": "auto patrzy na prawą stronę", "naglowki": ["prawa strona", "typ"], "wiersze": []},
         {"id": "pam", "typ": "pamiec"}
+      ]
+    },
+    "quizy": {
+      "tytul": "Sprawdzamy odpowiedzi",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "pytanie 2", "kod": "const int X = 5;\nX = 6;"},
+        {"id": "pam", "typ": "pamiec"},
+        {"id": "blad", "typ": "notatka", "rodzaj": "blad", "tekst": "error: assignment of read-only variable 'X'", "ukryty": true},
+        {"id": "rach", "typ": "wyrazenie", "tekst": "a / 2", "ukryty": true},
+        {"id": "ekran", "typ": "konsola", "wiersze": 2, "ukryty": true}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`const` zamyka pudełko na klucz: wartość ustawiasz raz, potem można ją tylko czytać. Stałe nazywamy `WIELKIMI_LITERAMI`."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`auto` sam dobiera typ, ale patrzy tylko na prawą stronę: `auto w = 7 / 2;` to `int` z wartością `3`.", "ukryty": true}
       ]
     }
   },
@@ -25,8 +60,15 @@
     {"rozdzial": "Pudełko zamknięte na klucz"},
     {"przewin": {"naglowek": "Stałe wartości"}, "gdzie": "gora"},
     {"podswietl": {"akapit": "zamyka pudełko na klucz"}},
-    "Słowo `const` zamyka pudełko na klucz.",
-    "Wartość ustawiasz raz, przy tworzeniu zmiennej, i od tej pory nikt jej nie podmieni. Nawet ty, przez pomyłkę.",
+    {"scena": "klodka"},
+    {"mow": ["Słowo `const` zamyka pudełko na klucz.", {"sym": {"pam": {"nowa": {"nazwa": "LIMIT", "typ": "int", "wartosc": 100, "const": true}}}}]},
+    {"mow": [
+      "Wartość ustawiasz raz, przy tworzeniu zmiennej, ",
+      {"sym": {"pam": {"ustaw": {"punkty": 25}}}},
+      "i od tej pory nikt jej nie podmieni. ",
+      {"sym": {"pam": {"blad": "LIMIT"}, "n": {"pokaz": true}}},
+      "Nawet ty, przez pomyłkę."
+    ]},
     {"podswietl": {"kod": "const.cpp"}},
     {"scena": "stale"},
     {"sym": {"kod": {"linia": 1}, "pam": {"nowa": {"nazwa": "PI", "typ": "double", "wartosc": "3.14159265358979", "const": true}}}},
@@ -49,13 +91,17 @@
     "A co, jeśli spróbujemy zmienić pi na trzy?",
     {"sym": {"pam": {"blad": "PI"}, "blad": {"pokaz": true}}},
     "Kompilator od razu protestuje: przypisanie do zmiennej tylko do odczytu. Program w ogóle się nie uruchomi.",
-    {"scena": null},
     {"podswietl": {"akapit": "Po co zamykać pudełko na klucz"}},
+    {"scena": "po-co"},
     "Po co to wszystko? Po pierwsze, to ochrona przed pomyłką.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
     "Po drugie, gdy cena biletu wzrośnie, poprawiasz jedną linijkę, a nie dziesięć liczb rozsianych po programie.",
-    "A po trzecie, trzy razy cena biletu mówi o wiele więcej niż trzy razy dwadzieścia osiem.",
+    {"sym": {"n3": {"pokaz": true, "mrugnij": true}, "rach": {"pokaz": true}}},
+    {"mow": ["A po trzecie, ", {"sym": {"rach": {"zamien": {"co": "28", "na": "CENA_BILETU", "opis": "od razu wiadomo, co liczymy"}}}}, "trzy razy cena biletu mówi o wiele więcej niż trzy razy dwadzieścia osiem."]},
     {"podswietl": {"akapit": "Stałe zwyczajowo nazywa się"}},
+    {"sym": {"tab": {"pokaz": true, "zaznacz": {"wiersz": 1}}}},
     "Stałe zwyczajowo nazywa się wielkimi literami, a słowa oddziela podkreślnikiem. Od razu widać, że to stała.",
+    {"scena": null},
 
     {"rozdzial": "auto"},
     {"przewin": {"naglowek": "auto — niech komputer"}, "gdzie": "gora"},
@@ -63,17 +109,17 @@
     "Słowo `auto` działa odwrotnie niż wszystko dotąd. Nie podajesz typu, tylko każesz komputerowi samemu go rozpoznać.",
     {"podswietl": {"kod": "auto.cpp"}},
     {"scena": "auto"},
-    {"sym": {"kod": {"linia": 1}, "pam": {"nowa": {"nazwa": "liczba", "typ": "int", "wartosc": 10}}}},
+    {"sym": {"kod": {"linia": 1}, "tab": {"dodaj": ["10", "int"]}, "pam": {"nowa": {"nazwa": "liczba", "typ": "int", "wartosc": 10}}}},
     "Dziesięć to liczba całkowita, więc liczba dostaje typ `int`.",
-    {"sym": {"kod": {"linia": 2}, "pam": {"nowa": {"nazwa": "ulamek", "typ": "double", "wartosc": 2.5}}}},
+    {"sym": {"kod": {"linia": 2}, "tab": {"dodaj": ["2.5", "double"]}, "pam": {"nowa": {"nazwa": "ulamek", "typ": "double", "wartosc": 2.5}}}},
     "Dwa i pół ma kropkę, więc ulamek to `double`.",
-    {"sym": {"kod": {"linia": 3}, "pam": {"nowa": {"nazwa": "znak", "typ": "char", "wartosc": "x"}}}},
+    {"sym": {"kod": {"linia": 3}, "tab": {"dodaj": ["'x'", "char"]}, "pam": {"nowa": {"nazwa": "znak", "typ": "char", "wartosc": "x"}}}},
     "Iks w apostrofach to znak, czyli `char`.",
     {"sym": {"kod": {"linia": 4}}},
     {"podswietl": {"kod": "auto.cpp", "linie": "4"}, "kolor": "pomaranczowy"},
     "A jaki typ i jaką wartość dostanie wynik siedmiu przez dwa?",
     {"zatrzymaj": "Jaki typ i jaką wartość dostanie wynik? Pomyśl, a potem kliknij „Dalej”."},
-    {"sym": {"pam": {"nowa": {"nazwa": "wynik", "typ": "int", "wartosc": 3}}}},
+    {"sym": {"tab": {"dodaj": ["7 / 2", "int, wartość 3"], "zaznacz": {"wiersz": 4}}, "pam": {"nowa": {"nazwa": "wynik", "typ": "int", "wartosc": 3}}}},
     "Typ `int` i wartość trzy. `auto` nie zgaduje, co miałeś na myśli. Patrzy tylko na prawą stronę, a siedem przez dwa na intach to trzy.",
     {"podswietl": {"akapit": "nie zgaduje"}},
     "Na początku nauki pisz typy wprost. Tak łatwiej zrozumieć, co się dzieje, a `auto` przyda się później.",
@@ -81,20 +127,32 @@
 
     {"rozdzial": "Sprawdź się"},
     {"podswietl": {"quiz": 2}},
+    {"scena": "quizy"},
+    {"sym": {"kod": {"linia": 1}, "pam": {"nowa": {"nazwa": "X", "typ": "int", "wartosc": 5, "const": true}}}},
     "Pytanie ze strony: co się stanie, gdy do stałej X spróbujemy włożyć sześć?",
     {"zatrzymaj": "Co się stanie? Kliknij „Dalej”, gdy masz odpowiedź."},
     {"odkryj": {"quiz": 2}},
     {"podswietl": {"quiz": 2, "czesc": "odpowiedz"}, "kolor": "czerwony"},
+    {"sym": {"kod": {"linia": 2}, "pam": {"blad": "X"}, "blad": {"pokaz": true}}},
     "Błąd kompilacji. Kompilator odrzuci program, zanim w ogóle go uruchomisz.",
     {"podswietl": {"quiz": 3}},
+    {"sym": {"kod": {"ustaw": "auto a = 5;\nauto b = 2.0;\ncout << a / 2 << \" \" << a / b;"}, "blad": {"ukryj": true}, "pam": {"usun": "X", "nowa": [{"nazwa": "a", "typ": "int", "wartosc": 5}, {"nazwa": "b", "typ": "double", "wartosc": "2.0"}]}}},
     {"pytanie": "Co wypisze program z trzeciego pytania? a to `auto` z piątką, a b to `auto` z dwa kropka zero.", "odpowiedzi": ["`2 2`", "`2 2.5`", "`2.5 2.5`"], "dobra": 2,
      "dobrze": "Tak! a jest intem, więc a przez dwa to dwa. b jest doublem, więc a przez b to dwa i pół.",
      "zle": "Nie tym razem. auto dało a typ int, a b typ double. Pierwsze dzielenie jest na intach i daje dwa, drugie daje dwa i pół."},
     {"odkryj": {"quiz": 3}},
+    {"sym": {"kod": {"linia": 3}, "rach": {"pokaz": true, "zamien": {"co": "a / 2", "na": "2", "opis": "int / int"}}, "ekran": {"pokaz": true, "wypisz": "2 ", "z": "rach"}}},
+    {"czekaj": 1},
+    {"sym": {"rach": {"ustaw": "a / b"}}},
+    {"sym": {"rach": {"zamien": {"co": "a / b", "na": "2.5", "opis": "int / double"}}, "ekran": {"wypisz": "2.5", "z": "rach"}}},
+    {"czekaj": 1.2},
+    {"scena": null},
 
     {"rozdzial": "Ćwiczenia"},
     {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
     "Podsumujmy. `const` zamyka pudełko na klucz, a stałe nazywamy wielkimi literami.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
     "`auto` sam dobiera typ, ale patrzy tylko na prawą stronę.",
     {"podswietl": {"cwiczenia": "tz-kolo"}, "kolor": "zielony"},
     "W ćwiczeniach policzysz pole koła ze stałą pi i koszt biletów do kina. Powodzenia!"

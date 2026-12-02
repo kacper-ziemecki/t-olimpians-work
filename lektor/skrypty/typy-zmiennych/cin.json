@@ -2,12 +2,21 @@
   "format": "lektor/1",
   "id": "cin",
   "sceny": {
+    "zawsze": {
+      "tytul": "Program bez danych z zewnątrz",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "stary program", "kod": "cout << 42 << \"\\n\";"},
+        {"id": "ekran", "typ": "konsola", "tytul": "Ekran przy kolejnych uruchomieniach", "wiersze": 3},
+        {"id": "wej", "typ": "wejscie", "tytul": "Dane z zewnątrz", "tekst": "14\n3 8\nAla\n", "ukryty": true}
+      ]
+    },
     "podwojenie": {
       "tytul": "cin krok po kroku",
       "elementy": [
         {"id": "kod", "typ": "kod", "tytul": "podwojenie.cpp — środek main", "kod": "int n;\ncin >> n;\ncout << n * 2 << \"\\n\";"},
         {"id": "wej", "typ": "wejscie", "tekst": "21\n"},
         {"id": "pam", "typ": "pamiec"},
+        {"id": "rach", "typ": "wyrazenie", "tytul": "Komputer liczy", "tekst": "n * 2", "ukryty": true},
         {"id": "ekran", "typ": "konsola", "wiersze": 3}
       ]
     },
@@ -20,6 +29,33 @@
         {"id": "ekran", "typ": "konsola", "wiersze": 2}
       ]
     },
+    "sprawdzarka": {
+      "tytul": "U Ciebie i w sprawdzarce",
+      "elementy": [
+        {"id": "ekran", "typ": "konsola", "tytul": "Twój komputer", "wiersze": 2},
+        {"id": "test", "typ": "wejscie", "tytul": "Sprawdzarka wpisuje dane testu", "tekst": "21\n", "ukryty": true},
+        {"id": "por", "typ": "tabela", "tytul": "Sprawdzarka porównuje", "naglowki": ["program wypisał", "oczekiwane", "wynik"], "wiersze": [], "ukryty": true}
+      ]
+    },
+    "sekundy": {
+      "tytul": "Minuty na sekundy",
+      "elementy": [
+        {"id": "wej", "typ": "wejscie", "tytul": "Przykładowe wejście", "tekst": "3\n"},
+        {"id": "kod", "typ": "kod", "z": "sekundy.cpp", "ukryty": true},
+        {"id": "pam", "typ": "pamiec"},
+        {"id": "rach", "typ": "wyrazenie", "tytul": "Co trzeba policzyć", "tekst": "m * 60", "ukryty": true},
+        {"id": "ekran", "typ": "konsola", "wiersze": 2}
+      ]
+    },
+    "drugi-cin": {
+      "tytul": "Drugie cin nadpisuje",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "pytanie 2", "kod": "int x;\ncin >> x;\nx = x + 1;\ncin >> x;\ncout << x;"},
+        {"id": "wej", "typ": "wejscie", "tekst": "5 9\n"},
+        {"id": "pam", "typ": "pamiec"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 2}
+      ]
+    },
     "pulapka": {
       "tytul": "Pułapka: zamiana miejscami",
       "uklad": "poziomo",
@@ -28,12 +64,21 @@
         {"id": "pam", "typ": "pamiec"},
         {"id": "ekran", "typ": "konsola", "wiersze": 2}
       ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`cin >> x` — dane płyną **z klawiatury do zmiennej**; `cout << x` — ze zmiennej na ekran."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Najpierw tworzysz pudełko, potem wczytujesz. Spacje i Entery między liczbami nie mają znaczenia.", "ukryty": true}
+      ]
     }
   },
   "kroki": [
     {"rozdzial": "Dane z zewnątrz"},
     {"przewin": {"naglowek": "cin, czyli dane"}, "gdzie": "gora"},
-    "Do tej pory nasze programy zawsze robiły to samo. Wypisywały ciągle te same napisy i liczby.",
+    {"scena": "zawsze"},
+    {"mow": ["Do tej pory nasze programy zawsze robiły to samo. ", {"sym": {"kod": {"linia": 1}, "ekran": {"wypisz": "42\n", "z": "kod"}}}, "Wypisywały ciągle te same napisy ", {"sym": {"ekran": {"wypisz": "42\n", "z": "kod"}}}, "i liczby.", {"sym": {"ekran": {"wypisz": "42\n", "z": "kod"}}}]},
+    {"sym": {"wej": {"pokaz": true}}},
     "Prawdziwe programy dostają jednak dane z zewnątrz: czyjś wiek, liczby do policzenia albo imię.",
     {"podswietl": {"tekst": "Do wczytywania służy cin"}},
     "Do wczytywania służy `cin`. To skrót od angielskiego [[console input|konsol input]], a w praktyce oznacza klawiaturę.",
@@ -53,14 +98,17 @@
     "Ktoś wpisał dwadzieścia jeden. Na stronie widzisz to w ramce Wejście.",
     {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.n"}}},
     "`cin` zabiera tę liczbę z wejścia i wkłada ją do pudełka n.",
-    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "42\n"}}},
+    {"sym": {"kod": {"linia": 3}, "rach": {"pokaz": true}}},
     {"podswietl": {"kod": "podwojenie.cpp", "linie": "7"}},
-    "Na koniec program wypisuje n razy dwa, czyli czterdzieści dwa.",
+    {"mow": ["Na koniec program wypisuje n razy dwa, ", {"sym": {"rach": {"zamien": {"co": "n", "na": "21", "opis": "zawartość pudełka n"}}}}, "czyli ", {"sym": {"rach": {"zamien": {"co": "21 * 2", "na": "42"}}}}, "czterdzieści dwa.", {"sym": {"ekran": {"wypisz": "42\n", "z": "rach"}}}]},
     {"podswietl": {"wyjscie": "podwojenie.cpp"}, "kolor": "zielony"},
     {"podswietl": {"akapit": "Spójrz na strzałki"}},
+    {"sym": {"rach": {"ukryj": true}, "kod": {"zaznacz": {"fragment": "<<"}, "linia": 3}}},
     "Spójrz jeszcze raz na strzałki. W `cout << n` dane płyną ze zmiennej na ekran.",
+    {"sym": {"kod": {"zaznacz": {"fragment": ">>"}, "linia": 2}}},
     "A w `cin >> n` płyną z klawiatury do zmiennej. Strzałki zawsze pokazują, dokąd płyną dane.",
     {"podswietl": {"ramka": "Zapamiętaj kierunek strzałek"}, "kolor": "zielony"},
+    {"sym": {"kod": {"zaznacz": null, "linia": null}}},
     "Zapamiętaj to: `cout` strzałki w lewo, do ekranu. `cin` strzałki w prawo, do zmiennej.",
     {"scena": null},
 
@@ -79,7 +127,7 @@
     "Pierwsza trafia do a…",
     {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.b"}}},
     "…a druga do b. `cin` sam pominął spację między nimi.",
-    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "11\n"}}},
+    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "11\n", "z": "kod"}}},
     {"podswietl": {"wyjscie": "suma.cpp"}, "kolor": "zielony"},
     "Suma to jedenaście.",
     {"podswietl": {"akapit": "Liczby na wejściu mogą być oddzielone spacją"}},
@@ -87,59 +135,90 @@
     {"sym": {"kod": {"linia": 2}, "wej": {"ustaw": "3\n8\n"}, "pam": {"ustaw": {"a": null, "b": null}}, "ekran": {"wyczysc": true}}},
     "Sprawdźmy: teraz trzy i osiem stoją w osobnych wierszach.",
     {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.a"}}},
+    {"czekaj": 0.8},
     {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.b"}}},
-    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "11\n"}}},
+    {"czekaj": 0.8},
+    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "11\n", "z": "kod"}}},
     "Wynik jest taki sam. `cin` pomija spacje i końce wierszy, zanim zacznie czytać liczbę.",
     {"podswietl": {"akapit": "bierze kolejne liczby z wejścia"}},
+    {"sym": {"pam": {"zaznacz": ["a", "b"]}}},
     "Ważna jest za to kolejność. Pierwsza liczba trafia do pierwszego pudełka w `cin`, druga do drugiego.",
     {"scena": null},
 
     {"rozdzial": "U Ciebie i w sprawdzarce"},
     {"przewin": {"naglowek": "U Ciebie a w sprawdzarce"}, "gdzie": "gora"},
+    {"scena": "sprawdzarka"},
     {"podswietl": {"akapit": "zobaczysz migający kursor"}},
     "Gdy uruchomisz taki program u siebie, zobaczysz migający kursor i nic więcej.",
-    "To normalne. Program czeka, aż coś wpiszesz i naciśniesz Enter.",
+    {"mow": ["To normalne. Program czeka, aż coś wpiszesz ", {"sym": {"ekran": {"wpisz": "21\n"}}}, "i naciśniesz Enter.", {"sym": {"ekran": {"wypisz": "42\n"}}}]},
     {"podswietl": {"akapit": "W sprawdzarce nikt nie siedzi przy klawiaturze"}},
-    "W sprawdzarce nikt nie siedzi przy klawiaturze. Sprawdzarka sama wpisuje dane testu, a potem porównuje to, co wypisał program, z oczekiwanym wyjściem.",
+    {"sym": {"ekran": {"ukryj": true}, "test": {"pokaz": true}}},
+    {"mow": ["W sprawdzarce nikt nie siedzi przy klawiaturze. Sprawdzarka sama wpisuje dane testu, ", {"sym": {"test": {"wczytaj": "liczba"}}}, "a potem porównuje to, co wypisał program, z oczekiwanym wyjściem.", {"sym": {"por": {"pokaz": true, "dodaj": ["42", "42", "✅ zgadza się"]}}}]},
     {"podswietl": {"tekst": "nie wypisujesz „Podaj liczbę:”"}, "kolor": "pomaranczowy", "styl": "podkreslenie"},
-    "Dlatego nigdy nie wypisuj zaproszeń w stylu „Podaj liczbę”. Sprawdzarka potraktowałaby je jako część odpowiedzi.",
+    {"mow": ["Dlatego nigdy nie wypisuj zaproszeń w stylu „Podaj liczbę”. ", {"sym": {"por": {"dodaj": ["Podaj liczbe: 42", "42", "❌ zła odpowiedź"], "zaznacz": {"wiersz": 2}}}}, "Sprawdzarka potraktowałaby je jako część odpowiedzi."]},
+    {"scena": null},
 
     {"rozdzial": "Przykład: minuty na sekundy"},
     {"podswietl": {"css": ".zadanie-tresc"}},
+    {"scena": "sekundy"},
     "Teraz rozwiążemy razem przykładowe zadanie. Trzeba wczytać liczbę minut i wypisać, ile to sekund.",
     {"podswietl": {"css": ".zadanie-wsk"}},
+    {"sym": {"pam": {"nowa": {"nazwa": "m", "typ": "int"}}}},
     "Krok pierwszy: co jest na wejściu? Jedna liczba całkowita, więc wystarczy jedno pudełko typu `int` i jedno `cin`.",
+    {"sym": {"rach": {"pokaz": true}}},
     "Krok drugi: co trzeba policzyć? Minuta ma sześćdziesiąt sekund, więc wynik to m razy sześćdziesiąt.",
     "Krok trzeci: co dokładnie wypisać? Samą liczbę, bez żadnych dodatkowych słów.",
     {"odkryj": {"css": ".zadanie-rozw"}},
     {"podswietl": {"kod": "sekundy.cpp"}},
+    {"sym": {"kod": {"pokaz": true, "linia": 5}}},
     "Tak wygląda całe rozwiązanie.",
     {"podswietl": {"kod": "sekundy.cpp", "linie": "6"}},
+    {"sym": {"kod": {"linia": 6}, "wej": {"wczytaj": "liczba", "do": "pam.m"}}},
     "Program wczytuje liczbę minut do pudełka m…",
     {"podswietl": {"kod": "sekundy.cpp", "linie": "7"}},
+    {"sym": {"kod": {"linia": 7}}},
     "…i wypisuje m razy sześćdziesiąt.",
     {"pytanie": "Na wejściu jest liczba 3. Co wypisze program?", "odpowiedzi": ["`3`", "`63`", "`180`"], "dobra": 3,
      "dobrze": "Brawo! Trzy minuty to trzy razy sześćdziesiąt, czyli sto osiemdziesiąt sekund.",
      "zle": "Nie tym razem. Program liczy m razy sześćdziesiąt, a trzy razy sześćdziesiąt to sto osiemdziesiąt."},
+    {"mow": [
+      {"sym": {"rach": {"zamien": {"co": "m", "na": "3", "opis": "zawartość pudełka m"}}}},
+      "Na symulacji: trzy razy sześćdziesiąt ",
+      {"sym": {"rach": {"zamien": {"co": "3 * 60", "na": "180"}}}},
+      "to sto osiemdziesiąt.",
+      {"sym": {"ekran": {"wypisz": "180\n", "z": "rach"}}}
+    ]},
+    {"scena": null},
 
     {"rozdzial": "Sprawdź się"},
     {"podswietl": {"quiz": 2}},
+    {"scena": "drugi-cin"},
+    {"sym": {"kod": {"linia": 1}, "pam": {"nowa": {"nazwa": "x", "typ": "int"}}}},
     "Zagadka ze strony. Na wejściu jest pięć i dziewięć, a program wczytuje do x dwa razy.",
     "Co wypisze na końcu?",
     {"zatrzymaj": "Co będzie w x na końcu? Pomyśl, a potem kliknij „Dalej”."},
     {"odkryj": {"quiz": 2}},
     {"podswietl": {"quiz": 2, "czesc": "odpowiedz"}, "kolor": "zielony"},
-    "Dziewięć. Po pierwszym wczytaniu jest pięć, potem sześć, ale drugie `cin` wkłada do x następną liczbę z wejścia. Szóstka przepada.",
+    {"mow": [
+      "Dziewięć. Po pierwszym wczytaniu jest pięć, ",
+      {"sym": {"kod": {"linia": 2}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "potem sześć, ",
+      {"sym": {"kod": {"linia": 3}, "pam": {"ustaw": {"x": 6}}}},
+      "ale drugie `cin` wkłada do x następną liczbę z wejścia. ",
+      {"sym": {"kod": {"linia": 4}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Szóstka przepada.",
+      {"sym": {"kod": {"linia": 5}, "ekran": {"wypisz": "9", "z": "pam.x"}}}
+    ]},
     {"podswietl": {"quiz": 3}},
     {"scena": "pulapka"},
     "A to pułapka, która przyda się w ćwiczeniach. Chcemy zamienić a i b miejscami.",
     {"sym": {"kod": {"linia": 1}, "pam": {"nowa": [{"nazwa": "a", "typ": "int", "wartosc": 1}, {"nazwa": "b", "typ": "int", "wartosc": 2}]}}},
     "Na początku w a jest jeden, a w b dwa.",
-    {"sym": {"kod": {"linia": 2}, "pam": {"ustaw": {"a": 2}}}},
+    {"sym": {"kod": {"linia": 2}, "pam": {"kopiuj": {"z": "b", "do": "a"}}}},
     "Po [[`a = b;`|włożeniu b do a]] w a jest dwa. Stara jedynka zniknęła na zawsze.",
-    {"sym": {"kod": {"linia": 3}, "pam": {"ustaw": {"b": 2}}}},
+    {"sym": {"kod": {"linia": 3}, "pam": {"kopiuj": {"z": "a", "do": "b"}}}},
     "Potem [[`b = a;`|druga linijka]] wkłada do b tę samą dwójkę.",
-    {"sym": {"kod": {"linia": 4}, "ekran": {"wypisz": "2 2"}}},
+    {"sym": {"kod": {"linia": 4}, "ekran": {"wypisz": "2 2", "z": "kod"}}},
     {"odkryj": {"quiz": 3}},
     {"podswietl": {"quiz": 3, "czesc": "odpowiedz"}, "kolor": "czerwony"},
     "Wyszło dwa i dwa. Tak nie da się zamienić dwóch zmiennych miejscami.",
@@ -148,7 +227,9 @@
 
     {"rozdzial": "Ćwiczenia"},
     {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
     "Podsumujmy. `cin` ze strzałkami w prawo wczytuje dane z klawiatury do zmiennej.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
     "Najpierw tworzysz pudełko, potem wczytujesz. Kilka liczb wczytasz jednym `cin`, a spacje i końce wierszy nie mają znaczenia.",
     {"podswietl": {"cwiczenia": "tz-echo"}, "kolor": "zielony"},
     "Zacznij od ćwiczenia Echo: wczytaj liczbę i wypisz ją z powrotem.",

@@ -327,7 +327,9 @@ Otwiera (`zakryj` — zamyka) rozwijany element `<details>` w celu — w praktyc
 
 ### 6.1 Sceny
 
-Symulacja to **scena**: mały panel obok treści strony (na komputerze w prawym dolnym rogu nad paskiem odtwarzacza, na telefonie nad paskiem, do ok. 45% wysokości ekranu). Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi i innych. Naraz widać jedną scenę.
+Symulacja to **scena** — to, co nauczyciel pokazuje, gdy mówi. Na szerokim ekranie (od 1000 px) scena stoi na stałe przy prawej krawędzi, na całą wysokość nad paskiem odtwarzacza, a strona zwęża się obok niej, więc nic nie wisi nad tekstem. Na węższym ekranie scena wysuwa się nad paskiem (do ok. 42% wysokości) tylko na czas pokazu. Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi, kropek do grupowania, lampek `bool` i innych. Naraz widać jedną scenę.
+
+Uczeń najlepiej uczy się, gdy **widzi** to, o czym słyszy, więc każdy rozdział lekcji powinien mieć scenę, a zmiany w niej (`sym`) powinny padać w trakcie zdań, przy słowach, których dotyczą (akcje w środku zdania, [4.5](#45-akcje-w-środku-zdania)) — także w „Sprawdź się” (animacja odpowiedzi po odsłonięciu) i w podsumowaniu (notatki `zapamietaj` pojawiające się zdanie po zdaniu).
 
 ```json
 {
@@ -345,7 +347,7 @@ Symulacja to **scena**: mały panel obok treści strony (na komputerze w prawym 
 ```
 
 - `tytul` — nagłówek panelu.
-- `uklad` — `pionowo` (domyślnie, elementy jeden pod drugim) albo `poziomo` (obok siebie; na wąskim ekranie i tak pionowo).
+- `uklad` — `pionowo` (domyślnie, elementy jeden pod drugim) albo `poziomo` (obok siebie, gdy scena wysuwa się nad paskiem na średnim ekranie; w scenie przy prawej krawędzi i na telefonie i tak pionowo).
 - `elementy` — każdy ma `id` (unikalne w scenie: litery, cyfry, `-`, `_`), `typ` i opcjonalnie `tytul` (podpis nad elementem; każdy typ ma domyślny) oraz `ukryty` (`true` — element pojawi się dopiero po operacji `pokaz`).
 
 Kroki sterujące sceną:
@@ -354,7 +356,7 @@ Kroki sterujące sceną:
 |---|---|
 | `{"scena": "program"}` | pokazuje scenę w jej bieżącym stanie (za pierwszym razem — w stanie z definicji) |
 | `{"scena": "program", "odNowa": true}` | najpierw przywraca scenie stan z definicji |
-| `{"scena": null}` | chowa panel (stan sceny zostaje) |
+| `{"scena": null}` | chowa scenę (jej stan zostaje); na szerokim ekranie w jej miejscu pojawia się plan lekcji z rozdziałami |
 | `{"sym": {"ekran": {"wypisz": "Czesc!"}}}` | operacje na elementach bieżącej sceny |
 | `{"sym": {"ekran": {"wyczysc": true}}, "w": "inna"}` | operacje na scenie `inna`, np. żeby ją przygotować, zanim się pokaże |
 
@@ -398,6 +400,7 @@ Domyślny tytuł: tytuł bloku ze strony albo „Kod”. Kod jest kolorowany tak
 | Operacja | Przykład | Działanie |
 |---|---|---|
 | `wypisz` | `{"wypisz": "Ala\n"}` | dopisuje to, co wypisał program |
+| `wypisz` + `z` | `{"wypisz": "Ala", "z": "kod"}`, `{"wypisz": "14", "z": "pam.wiek"}` | jak wyżej, ale tekst najpierw **przelatuje** na ekran: z linii kodu ze strzałką (albo zaznaczonego fragmentu) elementu `kod`, z pudełka zmiennej `wiek` elementu `pam` albo z innego elementu tej sceny (np. wyniku w `wyrazenie`) — tak widać, skąd `cout` bierze to, co wypisuje |
 | `wpisz` | `{"wpisz": "21\n"}` | dopisuje to, co wpisał użytkownik (innym kolorem) |
 | `wyczysc` | `{"wyczysc": true}` | czyści ekran |
 | `ustaw` | `{"ustaw": "Wynik: 5"}` | zastępuje całą zawartość |
@@ -453,8 +456,9 @@ Liczby większe niż 9007199254740991 (2⁵³ − 1) zapisuj jako tekst — JSON
 | `usun` | `{"usun": "a"}`, `{"usun": ["a", "b"]}` | usuwa pudełka |
 | `zaznacz` | `{"zaznacz": "a"}`, `{"zaznacz": ["a", "b"]}`, `{"zaznacz": null}` | wyróżnia pudełka |
 | `blad` | `{"blad": "PI"}` | *chwilowe*: pudełko trzęsie się na czerwono (np. próba zmiany stałej) |
+| `kopiuj` | `{"kopiuj": {"z": "a", "do": "b"}}` | `b = a`: wartość przelatuje z pudełka `a` do pudełka `b` (a w `a` zostaje) |
 
-Domyślny tytuł: „Pamięć”.
+Nowa wartość (`ustaw`, `kopiuj`, `wczytaj` … `do`) wpada do pudełka od góry. Domyślny tytuł: „Pamięć”.
 
 #### `wyrazenie` — liczenie krok po kroku
 
@@ -489,14 +493,14 @@ Domyślny tytuł: „Obliczenia”.
 
 | Pole definicji | Znaczenie |
 |---|---|
-| `tekst` | napis, np. `"bajtek"`; spacje widać jako `␣` |
+| `tekst` | napis, np. `"bajtek"`; spacje widać jako `␣`, znak nowej linii jako `↵`, tabulator jako `⇥` |
 | `indeksy` | numery pod znakami (domyślnie `true`) |
 
 | Operacja | Przykład | Działanie |
 |---|---|---|
 | `zaznacz` | `{"zaznacz": 0}`, `{"zaznacz": "1-3"}`, `{"zaznacz": [0, 5]}`, `{"zaznacz": null}` | wyróżnia znaki — **indeksy od 0**, jak w C++ |
 | `ustaw` | `{"ustaw": "bajtek"}` | nowy tekst |
-| `dopisz` | `{"dopisz": "!"}` | dopisuje na końcu (jak `s += "!"`) |
+| `dopisz` | `{"dopisz": "!"}` | dopisuje na końcu (jak `s += "!"`); nowe znaki wskakują po kolei |
 
 Domyślny tytuł: „string”.
 
@@ -529,6 +533,92 @@ Element liczy dokładnie (BigInt). Gdy wynik wychodzi poza zakres, „przekręca
 |---|---|
 | `ustaw` | `{"ustaw": "error: assignment of read-only variable 'PI'"}` |
 | `rodzaj` | `{"rodzaj": "blad"}` |
+
+#### `kropki` — rzeczy do policzenia i pogrupowania
+
+Dzielenie całkowite i resztę najłatwiej zobaczyć na cukierkach: `17 / 5` to liczba pełnych grup po 5, a `17 % 5` to to, co zostaje.
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `ile` | ile rzeczy (0–60) |
+| `ikona` | znak albo emoji jednej rzeczy (domyślnie `●`), np. `"🍬"`, `"🥚"`, `"🧒"` |
+| `grupa` | od razu pogrupuj po tyle (domyślnie bez grup) |
+| `wzor` | `false` — bez dopisku `17 / 5 = 3` i `17 % 5 = 2` pod grupami |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `grupuj` | `{"grupuj": 5}`, `{"grupuj": 0}` | rzeczy płyną do pudełek po 5 (pełne grupy z numerami, niepełna — „reszta”); `0` — bez grup |
+| `ustaw` | `{"ustaw": 20}` | nowa liczba rzeczy (grupowanie zostaje) |
+| `zaznacz` | `{"zaznacz": "grupy"}`, `{"zaznacz": "reszta"}`, `{"zaznacz": null}` | wyróżnia pełne grupy albo resztę |
+
+#### `licznik` — kółka cyfr jak w liczniku kilometrów
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `cyfry` | ile cyfr (1–8, domyślnie 3) |
+| `wartosc` | wartość początkowa |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `dodaj` | `{"dodaj": 1}` | kółka toczą się do nowej wartości; po `999` przychodzi `000` z napisem „przekręcił się” |
+| `ustaw` | `{"ustaw": 997}` | nowa wartość (też z toczeniem) |
+
+Dobry obraz przepełnienia, zanim pojawią się prawdziwe zakresy typów (`zakres`, `bity`).
+
+#### `bity` — liczba jako zera i jedynki
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `bity` | ile bitów (1–32; powyżej 8 — rzędami po 8) |
+| `wartosc` | wartość początkowa |
+| `znak` | `true` — pierwszy bit ma wagę ujemną, jak w `int` i `char` (zakres np. −128…127) |
+| `wagi` | wagi bitów nad nimi (128, 64, …, 1); domyślnie tylko do 8 bitów |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `ustaw` | `{"ustaw": 65}` | nowa wartość; zmienione bity obracają się |
+| `dodaj` | `{"dodaj": 1}` | dodaje; poza zakresem liczba przekręca się na drugi koniec (127 + 1 → −128 przy `znak`) |
+| `zaznacz` | `{"zaznacz": "1"}`, `{"zaznacz": "5-8"}`, `{"zaznacz": null}` | wyróżnia bity — pozycje **od lewej, od 1** |
+
+#### `lampki` — wartości `bool` jako lampki
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `lampy` | lista `{"podpis": "5 > 3", "wartosc": true}`; bez `wartosc` — lampka przerywana („jeszcze nie wiadomo”) |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `ustaw` | `{"ustaw": {"5 > 3": true}}`, `{"ustaw": false}` | zapala (`true`, z dopiskiem `(1)`) albo gasi (`false`, `(0)`) lampkę o tym podpisie; sama wartość — ostatnią lampkę |
+| `dodaj` | `{"dodaj": {"podpis": "2 == 3"}}` albo lista | dopisuje lampki na końcu |
+| `wyczysc` | `{"wyczysc": true}` | usuwa wszystkie lampki |
+
+#### `prosta` — oś liczbowa z punktami
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `od`, `do` | zakres osi |
+| `krok` | co ile kreska z liczbą (domyślnie 1; najwyżej 40 kresek) |
+| `punkty` | lista `{"nazwa": "7 / 2", "wartosc": 3.5, "kolor": "pomaranczowy"}` |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `punkt` | `{"punkt": {"nazwa": "7 / 2", "wartosc": 3}}` | dodaje punkt albo **przesuwa** istniejący płynnie na nowe miejsce (np. 3.5 → 3, gdy ułamek odpada); podpis „nazwa = wartość” |
+| `usun` | `{"usun": "7 / 2"}` | usuwa punkt |
+| `zaznacz` | `{"zaznacz": {"od": 65, "do": 90}}`, `{"zaznacz": null}` | podświetla odcinek osi |
+
+#### `przemiana` — zamiana wartości z typu na typ
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `z`, `na` | `{"typ": "double", "wartosc": "3.99"}` i `{"typ": "int", "wartosc": "3"}` — wartości zapisane tekstem, dokładnie tak, jak mają wyglądać |
+| `rzut` | podpis nad strzałką, np. `"(int)"`, `"to_string"` |
+| `rodzaj` | jak animować (domyślnie odgadnięty z typów): `obetnij` (ułamek odpada: `double` → `int`), `dopisz` (pojawia się `.0`: `int` → `double`), `odwroc` (znak ↔ kod: `char` ↔ `int`), `cudzyslow` (cudzysłowy odpadają albo się pojawiają: `string` ↔ liczba), `zwykla` |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `przemien` | `{"przemien": true}` | animacja: to, co ginie, odpada, reszta przelatuje do drugiego pudełka i pojawia się wynik |
+| `ustaw` | `{"ustaw": {"z": {…}, "na": {…}, "rzut": "(char)"}}` | nowy przykład (pudełko po prawej znowu puste) |
+| `cofnij` | `{"cofnij": true}` | z powrotem przed zamianą |
 
 ### 6.3 Przykład: `cin` krok po kroku
 
@@ -704,8 +794,9 @@ Po ostatnim kroku odtwarzacz zdejmuje podświetlenia, chowa panel i pokazuje „
 
 ### 9.1 Wymagane zachowanie
 
-- Pasek na dole ekranu: **−10 s**, **▶/⏸**, **+10 s**, pasek postępu ze znacznikami rozdziałów (kliknięcie = przeskok), czas „1:23 / 6:40”, tytuł rozdziału, prędkość, napisy wł./wył., **✕**.
-- Napisy: bieżące zdanie tak, jak w skrypcie (z czcionką kodu), domyślnie włączone.
+- Pasek przyklejony do dołu ekranu, **na całą jego szerokość**. Górną krawędzią biegnie oś czasu ze znacznikami rozdziałów (kliknięcie = przeskok), pod nią: **−10 s**, **▶/⏸**, **+10 s**, nauczyciel · lekcja · rozdział, czas „1:23 / 6:40”, prędkość, napisy wł./wył., **✕**.
+- Na czas lekcji menu strony chowa się, żeby kod i scena miały więcej miejsca. Na szerokim ekranie scena stoi przy prawej krawędzi, a strona zwęża się obok niej (6.1); gdy lektor nic nie pokazuje, scena wyświetla **plan lekcji**: rozdziały z czasami, bieżący wyróżniony, kliknięcie = przeskok.
+- Napisy: bieżące zdanie tak, jak w skrypcie (z czcionką kodu) — **domyślnie wyłączone**, włącza je przycisk CC, a przeglądarka zapamiętuje wybór (`localStorage`, klucz `lektor-napisy`). Komunikaty odtwarzacza („Wczytuję lekcję…”, napis z `czekaj`) widać zawsze, a bez polskiego głosu napisy są włączone na stałe, bo to jedyny przekaz.
 - Klawiatura (poza polami tekstowymi): spacja — start, pauza, „Dalej”; strzałki ← i → — −10 s i +10 s; Esc — zamknięcie.
 - Głos: najpierw głos w języku `glos.jezyk`, którego nazwa zawiera kolejny fragment z `glos.preferowane`; potem dowolny głos w tym języku. Bez polskiego głosu lekcja działa w **trybie napisów**: zegar idzie według szacunku, a pasek informuje: „Ta przeglądarka nie ma polskiego głosu — lekcja pokaże napisy”.
 - Gdy wypowiedź nie ruszy w ciągu 2,5 s, odtwarzacz ponawia ją raz. Gdy nie ruszy w 6 s, to zdanie pokazuje tylko w napisach, a po dwóch takich zdaniach z rzędu przechodzi w tryb napisów do końca lekcji.
@@ -729,7 +820,7 @@ Strona otwarta z `?lektor=sprawdz` (albo `?lektor=sprawdz&lekcja=cout` dla jedne
 Do testów służą też:
 
 - `?lektor-glos=brak` — wymusza tryb napisów (np. żeby przejść lekcję bez dźwięku), a `?lektor-glos=Paulina` wybiera głos po fragmencie nazwy, w dowolnym języku;
-- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')`, `stan()`, `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `doJednostki(k)` (przeskok do k-tej jednostki osi czasu), `os()`, `podswietlenia()` (dla bieżących podświetleń: styl, typ celu, `prostokaty` — widoczna część celu, którą ma obrysować warstwa, i `calosc` — cały cel; do porównania z tym, co narysowane), `zamknij()`.
+- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')` (albo `start({sekcja, tytul, sceny, kroki})` — lekcja próbna podana wprost, np. do wypróbowania nowej sceny), `stan()`, `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `doJednostki(k)` (przeskok do k-tej jednostki osi czasu), `os()`, `podswietlenia()` (dla bieżących podświetleń: styl, typ celu, `prostokaty` — widoczna część celu, którą ma obrysować warstwa, i `calosc` — cały cel; do porównania z tym, co narysowane), `zamknij()`.
 
 ## 10. Jak pisać dla początkujących
 
@@ -740,6 +831,7 @@ Odbiorca: osoba, która nigdy nie programowała i przerobiła wcześniejsze tema
 3. **Mów do ucznia na „ty”, ciepło i bez pośpiechu.** Wybieraj formy bez rodzaju: „spróbuj”, „zobacz”, „masz już”, zamiast „zrobiłeś” czy „zrobiłaś”.
 4. **Rytm części:** zapowiedź → przykład na stronie → symulacja krok po kroku → pytanie → odpowiedź → podsumowanie. Rozdział co 1–2 minuty, cała lekcja sekcji 4–8 minut.
 5. **Każdą linię kodu najpierw wyjaśnij, potem „uruchom”:** strzałka przy linii w scenie, a za nią zmiana w pamięci, na ekranie albo w danych.
+5a. **Pokazuj, o czym mówisz.** Każdy rozdział ma scenę, a obraz zmienia się w trakcie zdania, przy słowie, którego dotyczy: cukierki grupują się, gdy mówisz „pełne grupy”, lampka gaśnie przy „fałsz”, ułamek odpada przy „znika”. Metafory ze strony (pudełko, licznik kilometrów, szuflady) zamieniaj w animację, a w „Sprawdź się” po odsłonięciu odpowiedzi pokaż, jak do niej dojść.
 6. **Zgaduj, zanim sprawdzisz** (tak jak radzi strona): przed odkryciem odpowiedzi quizu albo wyniku programu zadaj pytanie i daj `zatrzymaj` lub `pytanie`. Co najmniej dwa takie miejsca na lekcję.
 7. **Podświetlaj to, o czym właśnie mówisz** — w chwili, gdy zaczynasz o tym mówić. Jedna rzecz naraz; przy zmianie tematu `odznacz`.
 8. **Pauzy:** 0,5–1 s po ważnym zdaniu; 2–4 s po pytaniu bez `zatrzymaj`.
@@ -904,11 +996,14 @@ W MOWIE    `kod` · [[pokaż|czytaj]] · **pogrubienie** · akcje w tablicy mow
 CELE       css · kod (+linie fragment) · wyjscie · wejscie · tekst · akapit · naglowek
            ramka · karta · tabela (+wiersz kolumna) · quiz (+czesc) · cwiczenia
            do każdego: ktory · w · zakres
-ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz wpisz wyczysc ustaw
-           wejscie: wczytaj (+do) ustaw pozycja  pamiec: nowa ustaw usun zaznacz blad
+ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz (+z) wpisz wyczysc ustaw
+           wejscie: wczytaj (+do) ustaw pozycja  pamiec: nowa ustaw usun zaznacz blad kopiuj
            wyrazenie: zaznacz zamien ustaw       tabela: zaznacz ustaw dodaj
            napis: zaznacz ustaw dopisz           zakres: ustaw dodaj pomnoz
-           notatka: ustaw rodzaj                 każdy: pokaz ukryj mrugnij
+           notatka: ustaw rodzaj                 kropki: grupuj ustaw zaznacz
+           licznik: dodaj ustaw                  bity: ustaw dodaj zaznacz
+           lampki: ustaw dodaj wyczysc           prosta: punkt usun zaznacz
+           przemiana: przemien ustaw cofnij      każdy: pokaz ukryj mrugnij
 ```
 
 ## 13. Uwagi do implementacji
@@ -925,5 +1020,7 @@ ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz wpisz wyczysc u
 - **Przewijane pojemniki** (`<pre>` z długimi liniami na telefonie, szerokie tabele w `.metody-wrap`): obrysowuj tylko widoczną część celu — przecięcie z obszarem przodków, których `overflow` nie jest `visible` — żeby ramka nie wychodziła poza blok ani poza ekran. Fragment kodu poza widocznym kawałkiem przewiń do widoku (`scrollLeft`), a przy całych liniach wróć do ich początku; reset strony przywraca pierwotne przewinięcie.
 - **Stan po przeskoku** = reset + wszystkie akcje przed nowym miejscem zastosowane bez animacji. Dla lekcji z kilkuset krokami to milisekundy, więc nie trzeba niczego zapamiętywać po drodze.
 - **Przewijanie do celu:** licz widoczny obszar bez paska odtwarzacza i panelu sceny.
+- **Układ lekcji:** pasek `position: fixed` na całą szerokość ekranu. Na szerokim ekranie (`min-width: 1000px`) scena jest `position: fixed` przy prawej krawędzi (szerokość `clamp(340px, 30vw, 480px)`), a `body` dostaje `padding-right` tej samej szerokości — strona zwęża się obok, zamiast chować się pod panelem. Menu strony (`.navbar`) chowa się przez `transform`. Przejście przez próg szerokości (`matchMedia`) przełącza scenę między „przy krawędzi” a „nad paskiem”.
+- **Animacje scen:** elementy z `data-k` płyną na nowe miejsce techniką FLIP (zapamiętaj położenie, przerysuj, odwróć różnicę transformacją, puść przejście) — tak kropki wpadają do grup. Przeloty wartości (`wypisz` + `z`, `kopiuj`, `wczytaj` … `do`, `przemien`) to żeton `position: fixed` lecący między dwoma prostokątami. Przy przeskoku (8.2) wszystko rysuje się od razu w stanie końcowym.
 - **Duże liczby:** w `zakres` (i w dużych wartościach `pamiec`) używaj `BigInt`.
 - **Wersje formatu:** odtwarzacz obsługuje `lektor/1`. Nowe pola w ramach wersji 1 muszą być opcjonalne, z domyślnym zachowaniem zgodnym z tym dokumentem; zmiana znaczenia istniejącego pola to `lektor/2`.

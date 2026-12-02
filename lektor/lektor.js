@@ -249,13 +249,13 @@ function liniePomiar(kontener) {
     if (ile > 1 && starty[ile - 1] === tekst.length) ile--;
     return { tekst, starty, ile, koniec: k => (k + 1 < starty.length ? starty[k + 1] - 1 : tekst.length) };
 }
-function parsujLinie(spec, ile, raport) {
+function parsujLinie(spec, ile, raport, co = 'linie') {
     if (typeof spec === 'number') spec = String(spec);
-    if (typeof spec !== 'string' || !/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(spec.replace(/\s/g, ''))) { raport.blad(`linie "${spec}" — zły zapis`); return null; }
+    if (typeof spec !== 'string' || !/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(spec.replace(/\s/g, ''))) { raport.blad(`${co} "${spec}" — zły zapis`); return null; }
     const out = [];
     for (const cz of spec.replace(/\s/g, '').split(',')) {
         const [a, b = a] = cz.split('-').map(Number);
-        if (a < 1 || b > ile || a > b) raport.blad(`linie ${cz} poza 1–${ile}`);
+        if (a < 1 || b > ile || a > b) raport.blad(`${co} ${cz} poza 1–${ile}`);
         for (let i = Math.max(1, a); i <= Math.min(b, ile); i++) out.push(i);
     }
     return out;
@@ -760,6 +760,50 @@ function duza(v) {
 }
 function ustawZakres(st, x) { const n = st.max - st.min + 1n; const y = ((x - st.min) % n + n) % n + st.min; st.przep = y !== x; st.v = y; }
 const ulamekZakresu = (st, v) => { const d = st.max - st.min; return d > 0n ? Number((v - st.min) * 100000n / d) / 100000 : 0; };
+// polska odmiana: odm(3, ['grupa', 'grupy', 'grup']) → 'grupy'
+function odm(n, [jeden, kilka, wiele]) {
+    n = Math.abs(n);
+    if (n === 1) return jeden;
+    const d = n % 10, s = n % 100;
+    return d >= 2 && d <= 4 && !(s >= 12 && s <= 14) ? kilka : wiele;
+}
+const MAX_KROPEK = 60;
+// bity: zakres, zawijanie (jak w prawdziwym typie) i wzór zer i jedynek
+const zakresBitow = st => (st.znak ? [-(1n << BigInt(st.n - 1)), (1n << BigInt(st.n - 1)) - 1n] : [0n, (1n << BigInt(st.n)) - 1n]);
+function ustawBity(st, x) { const [min, max] = zakresBitow(st), m = max - min + 1n; const y = ((x - min) % m + m) % m + min; st.przep = y !== x; st.v = y; }
+function wzorBitow(st) { const m = 1n << BigInt(st.n); return (((st.v % m) + m) % m).toString(2).padStart(st.n, '0'); }
+// przemiana typów: jak animować zamianę wartości jednego typu na inny
+const RODZAJE_PRZEMIANY = ['obetnij', 'dopisz', 'odwroc', 'cudzyslow', 'zwykla'];
+function rodzajPrzemiany(a, b) {
+    const ul = t => /^(double|float|long double)$/.test(t), cal = t => /^(int|long|long long|short|unsigned.*|size_t)$/.test(t);
+    if (ul(a) && (cal(b) || b === 'char')) return 'obetnij';
+    if ((cal(a) || a === 'char') && ul(b)) return 'dopisz';
+    if ((a === 'char') !== (b === 'char') && (cal(a) || cal(b))) return 'odwroc';
+    if (/string/.test(a) !== /string/.test(b)) return 'cudzyslow';
+    return 'zwykla';
+}
+function ustawPrzemiane(st, d, R) {
+    const strona = (o, gdzie) => {
+        if (!o || typeof o !== 'object' || o.typ === undefined || o.wartosc === undefined) { R.blad(`przemiana: "${gdzie}" to {"typ": …, "wartosc": …}`); return { typ: '?', wartosc: '?' }; }
+        return { typ: String(o.typ), wartosc: String(o.wartosc) };
+    };
+    st.z = strona(d.z, 'z');
+    st.na = strona(d.na, 'na');
+    st.rzut = d.rzut === undefined ? '' : String(d.rzut);
+    if (d.rodzaj !== undefined && !RODZAJE_PRZEMIANY.includes(d.rodzaj)) R.blad(`przemiana: zły rodzaj "${d.rodzaj}" (${RODZAJE_PRZEMIANY.join(', ')})`);
+    st.rodzaj = RODZAJE_PRZEMIANY.includes(d.rodzaj) ? d.rodzaj : rodzajPrzemiany(st.z.typ, st.na.typ);
+}
+// wartość w pudełku przemiany; części, które się animują (ułamek, dopisane .0, cudzysłowy), dostają własne span-y
+function wartoscPrz(o, tryb) {
+    const typ = o.typ, w = o.wartosc;
+    const kl = /string/.test(typ) || typ === 'char' ? 'lk-w-str' : typ === 'bool' ? 'lk-w-bool' : 'lk-w-num';
+    if (/string/.test(typ)) { const q = tryb === 'cudzyslow' ? '<span class="lk-prz-cudz">"</span>' : '"'; return `<span class="${kl}">${q}${esc(w)}${q}</span>`; }
+    if (typ === 'char') return `<span class="${kl}">'${esc(w)}'</span>`;
+    let m;
+    if (tryb === 'obetnij' && (m = /^(-?\d+)(\.\d*)$/.exec(w))) return `<span class="${kl}"><span class="lk-prz-cala">${esc(m[1])}</span><span class="lk-prz-ulamek">${esc(m[2])}</span></span>`;
+    if (tryb === 'dopisz' && (m = /^(-?\d+)(\.\d+)$/.exec(w))) return `<span class="${kl}"><span class="lk-prz-cala">${esc(m[1])}</span><span class="lk-prz-dopis">${esc(m[2])}</span></span>`;
+    return `<span class="${kl}">${esc(w)}</span>`;
+}
 
 // Typy elementów: pola definicji, operacje, stan początkowy, operacja, HTML, tytuł domyślny.
 const TYP_EL = {
@@ -801,13 +845,20 @@ const TYP_EL = {
         tytul: st => st.tytul,
     },
     konsola: {
-        pola: ['tekst', 'wiersze', 'spacje'], ops: ['wypisz', 'wpisz', 'wyczysc', 'ustaw'],
+        pola: ['tekst', 'wiersze', 'spacje'], ops: ['wypisz', 'wpisz', 'wyczysc', 'ustaw', 'z'],
         init: d => ({ kawalki: d.tekst ? [{ t: String(d.tekst), u: false }] : [], wiersze: d.wiersze || 6, spacje: !!d.spacje }),
         op(st, n, v, ops, c) {
+            if (n === 'z') {                                 // skąd tekst przylatuje: "kod" (linia kodu) albo "pam.wiek" (pudełko zmiennej)
+                const [eid, nazwa] = String(v).split('.'), zr = c.scena.element(eid);
+                if (ops.wypisz === undefined) c.R.blad('"z" bez "wypisz"');
+                else if (!zr) c.R.blad(`"z": brak elementu "${eid}"`);
+                else if (nazwa !== undefined && (zr.def.typ !== 'pamiec' || !zr.stan.zmienne.some(x => x.nazwa === nazwa))) c.R.blad(`"z": brak zmiennej "${nazwa}" w "${eid}"`);
+                return;
+            }
             if (n === 'wypisz' || n === 'wpisz') {
                 if (typeof v !== 'string') { c.R.blad(`${n}: oczekiwany tekst`); return; }
                 st.kawalki.push({ t: v, u: n === 'wpisz' });
-                c.ef.push({ typ: 'pisz', ile: v.length });
+                c.ef.push({ typ: 'pisz', ile: v.length, tekst: v, z: n === 'wypisz' && ops.z !== undefined ? String(ops.z) : null });
             } else if (n === 'wyczysc') st.kawalki = [];
             else if (n === 'ustaw') st.kawalki = [{ t: String(v), u: false }];
         },
@@ -862,7 +913,7 @@ const TYP_EL = {
         tytul: () => 'Wejście',
     },
     pamiec: {
-        pola: ['zmienne', 'kody'], ops: ['nowa', 'ustaw', 'usun', 'zaznacz', 'blad'],
+        pola: ['zmienne', 'kody'], ops: ['nowa', 'ustaw', 'usun', 'zaznacz', 'blad', 'kopiuj'],
         init: d => ({ zmienne: (d.zmienne || []).map(z => Object.assign({}, z)), zazn: [], kody: !!d.kody }),
         op(st, n, v, ops, c) {
             const znajdz = nazwa => st.zmienne.find(z => z.nazwa === nazwa);
@@ -884,6 +935,13 @@ const TYP_EL = {
             else if (n === 'usun') for (const nazwa of [].concat(v)) { const i = st.zmienne.findIndex(z => z.nazwa === nazwa); if (i < 0) c.R.blad(`brak zmiennej ${nazwa}`); else st.zmienne.splice(i, 1); }
             else if (n === 'zaznacz') { st.zazn = v === null ? [] : [].concat(v); for (const nazwa of st.zazn) if (!znajdz(nazwa)) c.R.blad(`brak zmiennej ${nazwa}`); }
             else if (n === 'blad') { if (!znajdz(v)) c.R.blad(`brak zmiennej ${v}`); c.ef.push({ typ: 'trzes', nazwa: v }); }
+            else if (n === 'kopiuj') {                       // b = a: wartość przelatuje z pudełka do pudełka
+                if (!v || v.z === undefined || v.do === undefined) { c.R.blad('kopiuj: {"z": "a", "do": "b"}'); return; }
+                const a = znajdz(v.z), b = znajdz(v.do);
+                if (!a || !b) { c.R.blad(`kopiuj: brak zmiennej ${!a ? v.z : v.do}`); return; }
+                b.wartosc = a.wartosc;
+                c.ef.push({ typ: 'kopia', z: a.nazwa, na: b.nazwa });
+            }
         },
         html(st) {
             if (!st.zmienne.length) return '<div class="lk-pam lk-pusto">jeszcze nie ma żadnej zmiennej</div>';
@@ -965,7 +1023,7 @@ const TYP_EL = {
         init: d => ({ tekst: String(d.tekst == null ? '' : d.tekst), indeksy: d.indeksy !== false, zazn: [] }),
         op(st, n, v, ops, c) {
             if (n === 'ustaw') { st.tekst = String(v); st.zazn = []; }
-            else if (n === 'dopisz') { st.tekst += String(v); c.ef.push({ typ: 'mrugnij' }); }
+            else if (n === 'dopisz') { const od = st.tekst.length; st.tekst += String(v); c.ef.push({ typ: 'dopisz', od }); }
             else if (n === 'zaznacz') {
                 if (v === null) { st.zazn = []; return; }
                 let idx = [];
@@ -982,7 +1040,7 @@ const TYP_EL = {
         },
         html(st) {
             if (!st.tekst.length) return '<div class="lk-napis-el lk-pusto">pusty napis ""</div>';
-            return `<div class="lk-napis-el">${[...st.tekst].map((ch, i) => `<span class="lk-zn${st.zazn.includes(i) ? ' lk-zazn' : ''}"><b>${ch === ' ' ? '␣' : esc(ch)}</b>${st.indeksy ? `<i>${i}</i>` : ''}</span>`).join('')}</div>`;
+            return `<div class="lk-napis-el">${[...st.tekst].map((ch, i) => `<span class="lk-zn${st.zazn.includes(i) ? ' lk-zazn' : ''}"><b>${{ ' ': '␣', '\n': '↵', '\t': '⇥' }[ch] || esc(ch)}</b>${st.indeksy ? `<i>${i}</i>` : ''}</span>`).join('')}</div>`;
         },
         tytul: () => 'string',
     },
@@ -1023,6 +1081,203 @@ const TYP_EL = {
         html: st => `<div class="lk-notatka lk-n-${esc(st.rodzaj)}">${st.rodzaj === 'blad' ? esc(st.tekst) : tekstHtml(st.tekst)}</div>`,
         tytul: st => ({ info: 'Notatka', zapamietaj: 'Zapamiętaj', uwaga: 'Uwaga', blad: 'Kompilator' }[st.rodzaj] || 'Notatka'),
     },
+    // Kropki (cukierki, jabłka…): grupowanie po k — dzielenie całkowite to liczba pełnych grup, % to reszta.
+    kropki: {
+        pola: ['ile', 'grupa', 'ikona', 'wzor'], ops: ['ustaw', 'grupuj', 'zaznacz'],
+        init(d, R) {
+            const ile = d.ile === undefined ? 0 : d.ile;
+            if (!(Number.isInteger(ile) && ile >= 0 && ile <= MAX_KROPEK)) R.blad(`kropki: ile ${ile} poza 0–${MAX_KROPEK}`);
+            if (d.grupa !== undefined && !(Number.isInteger(d.grupa) && d.grupa >= 0)) R.blad(`kropki: zła grupa ${d.grupa}`);
+            return { ile: ogranicz(ile | 0, 0, MAX_KROPEK), grupa: Math.max(0, d.grupa | 0), ikona: String(d.ikona || '●').slice(0, 4), wzor: d.wzor !== false, zazn: null };
+        },
+        op(st, n, v, ops, c) {
+            if (n === 'ustaw') {
+                if (!(Number.isInteger(v) && v >= 0 && v <= MAX_KROPEK)) { c.R.blad(`kropki: ustaw ${v} poza 0–${MAX_KROPEK}`); return; }
+                st.ile = v;
+            } else if (n === 'grupuj') {
+                if (!(v === null || (Number.isInteger(v) && v >= 0))) { c.R.blad(`kropki: grupuj ${v} — liczba całkowita ≥ 0`); return; }
+                st.grupa = v || 0;
+            } else {
+                if (![null, 'reszta', 'grupy'].includes(v)) { c.R.blad('kropki: zaznacz "reszta", "grupy" albo null'); return; }
+                st.zazn = v;
+                return;
+            }
+            c.ef.push({ typ: 'flip' });
+        },
+        html(st) {
+            const kr = i => `<span class="lk-kr" data-k="k${i}">${esc(st.ikona)}</span>`;
+            const od = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => kr(a + i)).join('');
+            if (!st.grupa) return `<div class="lk-kropki"><div class="lk-kr-luz">${od(0, st.ile)}</div><div class="lk-kr-opis"><b>${st.ile}</b> ${odm(st.ile, ['sztuka', 'sztuki', 'sztuk'])}</div></div>`;
+            const g = st.grupa, q = Math.floor(st.ile / g), r = st.ile % g;
+            let h = '<div class="lk-kropki"><div class="lk-kr-grupy">';
+            for (let i = 0; i < q; i++) h += `<div class="lk-kr-gr${st.zazn === 'grupy' ? ' lk-zazn' : ''}" data-k="g${i}"><span class="lk-kr-nr">${i + 1}</span>${od(i * g, i * g + g)}</div>`;
+            if (r) h += `<div class="lk-kr-reszta${st.zazn === 'reszta' ? ' lk-zazn' : ''}" data-k="r"><span class="lk-kr-r-et">reszta</span>${od(q * g, st.ile)}</div>`;
+            h += `</div><div class="lk-kr-opis"><b>${q}</b> ${odm(q, ['pełna grupa', 'pełne grupy', 'pełnych grup'])} po ${g} · reszta <b>${r}</b></div>`;
+            if (st.wzor) h += `<div class="lk-kr-wzor"><code>${st.ile} / ${g} = ${q}</code><code>${st.ile} % ${g} = ${r}</code></div>`;
+            return h + '</div>';
+        },
+        tytul: st => (st.grupa ? `${st.ile} po ${st.grupa}` : ''),
+    },
+    // Licznik z kółkami cyfr (jak w samochodzie): po 999 przychodzi 000 — tak „przekręca się” liczba w pudełku.
+    licznik: {
+        pola: ['cyfry', 'wartosc'], ops: ['ustaw', 'dodaj'],
+        init(d, R) {
+            const c = d.cyfry === undefined ? 3 : d.cyfry, w = d.wartosc === undefined ? 0 : d.wartosc;
+            if (!(Number.isInteger(c) && c >= 1 && c <= 8)) R.blad(`licznik: cyfry ${c} poza 1–8`);
+            if (!Number.isInteger(w)) R.blad(`licznik: zła wartość ${w}`);
+            const st = { cyfry: ogranicz(c | 0, 1, 8), v: 0, przep: false }, M = 10 ** st.cyfry;
+            st.v = (((w | 0) % M) + M) % M;
+            return st;
+        },
+        op(st, n, v, ops, c) {
+            if (!Number.isInteger(v)) { c.R.blad(`licznik: ${n} wymaga liczby całkowitej`); return; }
+            const przed = st.v, surowa = n === 'ustaw' ? v : st.v + v, M = 10 ** st.cyfry;
+            st.v = ((surowa % M) + M) % M;
+            st.przep = surowa >= M || surowa < 0;
+            c.ef.push({ typ: 'licznik', przed, kierunek: n === 'dodaj' ? Math.sign(v) : Math.sign(st.v - przed) });
+        },
+        html(st) {
+            const pas = '01234567890123456789'.split('').map(x => `<span>${x}</span>`).join('');
+            const cyfry = String(st.v).padStart(st.cyfry, '0').split('');
+            return `<div class="lk-licz"><div class="lk-licz-okno">${cyfry.map((d, i) => `<span class="lk-cyf"><span class="lk-cyf-pas" data-i="${i}" style="--d:${d}">${pas}</span></span>`).join('')}</div><div class="lk-licz-opis">mieści liczby od ${'0'.repeat(st.cyfry)} do ${'9'.repeat(st.cyfry)}</div>${st.przep ? '<div class="lk-licz-przep">przekręcił się — zabrakło cyfr!</div>' : ''}</div>`;
+        },
+        tytul: st => `licznik na ${st.cyfry} ${odm(st.cyfry, ['cyfrę', 'cyfry', 'cyfr'])}`,
+    },
+    // Bity: liczba zapisana zerami i jedynkami; "znak": true — pierwszy bit ma wagę ujemną (jak w int).
+    bity: {
+        pola: ['bity', 'wartosc', 'znak', 'wagi'], ops: ['ustaw', 'dodaj', 'zaznacz'],
+        init(d, R) {
+            const n = d.bity === undefined ? 8 : d.bity;
+            if (!(Number.isInteger(n) && n >= 1 && n <= 32)) R.blad(`bity: liczba bitów ${n} poza 1–32`);
+            const st = { n: ogranicz(n | 0, 1, 32), znak: !!d.znak, zazn: [], v: 0n, przep: false };
+            st.wagi = d.wagi !== undefined ? !!d.wagi : st.n <= 8;
+            try { ustawBity(st, duza(d.wartosc === undefined ? 0 : d.wartosc)); } catch (e) { R.blad(`bity: zła wartość ${d.wartosc}`); }
+            st.przep = false;
+            return st;
+        },
+        op(st, n, v, ops, c) {
+            if (n === 'zaznacz') { st.zazn = v === null ? [] : parsujLinie(v, st.n, c.R, 'bity') || []; return; }   // pozycje od lewej, od 1
+            let x;
+            try { x = duza(v); } catch (e) { c.R.blad(`bity: ${n} — zła liczba ${v}`); return; }
+            const stare = wzorBitow(st);
+            ustawBity(st, n === 'ustaw' ? x : st.v + x);
+            const nowe = wzorBitow(st);
+            c.ef.push({ typ: 'bity', zmienione: [...nowe].map((b, i) => (b !== stare[i] ? i + 1 : 0)).filter(Boolean) });
+        },
+        html(st) {
+            const w = wzorBitow(st), naRzad = st.n > 8 ? 8 : st.n, rzedy = [];
+            const waga = i => { const x = 1n << BigInt(st.n - 1 - i); return st.znak && i === 0 ? '−' + x : String(x); };
+            for (let a = 0; a < st.n; a += naRzad) {
+                let r = '';
+                for (let i = a; i < Math.min(st.n, a + naRzad); i++) r += `<span class="lk-bit-kol">${st.wagi ? `<i>${waga(i)}</i>` : ''}<span class="lk-bit${w[i] === '1' ? ' lk-bit-1' : ''}${st.znak && i === 0 ? ' lk-bit-znak' : ''}${st.zazn.includes(i + 1) ? ' lk-zazn' : ''}" data-i="${i + 1}">${w[i]}</span></span>`;
+                rzedy.push(`<div class="lk-bity-rzad">${r}</div>`);
+            }
+            return `<div class="lk-bity">${rzedy.join('')}<div class="lk-bity-wart">= <b>${esc(st.v.toString())}</b></div>${st.przep ? '<div class="lk-licz-przep">przepełnienie — liczba przekręciła się na drugi koniec</div>' : ''}</div>`;
+        },
+        tytul: st => `${st.n} ${odm(st.n, ['bit', 'bity', 'bitów'])}${st.znak ? ' ze znakiem' : ''}`,
+    },
+    // Lampki bool: zapalona = true (1), zgaszona = false (0), przerywana = jeszcze nie wiadomo.
+    lampki: {
+        pola: ['lampy'], ops: ['ustaw', 'dodaj', 'wyczysc'],
+        init(d, R) {
+            if (d.lampy !== undefined && !Array.isArray(d.lampy)) R.blad('lampki: "lampy" musi być listą');
+            return { lampy: (Array.isArray(d.lampy) ? d.lampy : []).map(l => ({ podpis: String((l && l.podpis) || ''), wartosc: l && typeof l.wartosc === 'boolean' ? l.wartosc : null })) };
+        },
+        op(st, n, v, ops, c) {
+            if (n === 'wyczysc') { st.lampy = []; return; }
+            if (n === 'dodaj') {
+                const od = st.lampy.length;
+                for (const l of [].concat(v)) {
+                    if (!l || typeof l !== 'object') { c.R.blad('lampki: dodaj {"podpis": …, "wartosc": true/false}'); continue; }
+                    st.lampy.push({ podpis: String(l.podpis || ''), wartosc: typeof l.wartosc === 'boolean' ? l.wartosc : null });
+                }
+                c.ef.push({ typ: 'lampa', ktore: st.lampy.map((_, i) => i).slice(od), nowe: true });
+                return;
+            }
+            const ktore = [];                                // ustaw: true/false (ostatnia lampka) albo {"podpis": true/false}
+            if (typeof v === 'boolean' || v === null) {
+                if (!st.lampy.length) { c.R.blad('lampki: nie ma żadnej lampki'); return; }
+                st.lampy[st.lampy.length - 1].wartosc = v;
+                ktore.push(st.lampy.length - 1);
+            } else if (v && typeof v === 'object') {
+                for (const [p, w] of Object.entries(v)) {
+                    const i = st.lampy.findIndex(l => l.podpis === p);
+                    if (i < 0) { c.R.blad(`lampki: nie ma lampki "${p}"`); continue; }
+                    if (typeof w !== 'boolean' && w !== null) { c.R.blad(`lampki: "${p}" — true, false albo null`); continue; }
+                    st.lampy[i].wartosc = w;
+                    ktore.push(i);
+                }
+            } else c.R.blad('lampki: ustaw true/false albo {"podpis": true/false}');
+            c.ef.push({ typ: 'lampa', ktore });
+        },
+        html(st) {
+            if (!st.lampy.length) return '<div class="lk-lampki lk-pusto">jeszcze nie ma lampek</div>';
+            return `<div class="lk-lampki">${st.lampy.map((l, i) => `<div class="lk-lampa ${l.wartosc === true ? 'lk-lampa-wl' : l.wartosc === false ? 'lk-lampa-wyl' : 'lk-lampa-nie'}" data-i="${i}"><span class="lk-lampa-kula" aria-hidden="true"></span><code class="lk-lampa-podpis">${esc(l.podpis)}</code><span class="lk-lampa-wart">${l.wartosc === true ? 'true <small>(1)</small>' : l.wartosc === false ? 'false <small>(0)</small>' : '?'}</span></div>`).join('')}</div>`;
+        },
+        tytul: () => 'bool',
+    },
+    // Oś liczbowa z punktami, które płynnie przesuwają się na nowe miejsce (np. 3.99 → 3 przy obcięciu).
+    prosta: {
+        pola: ['od', 'do', 'krok', 'punkty'], ops: ['punkt', 'usun', 'zaznacz'],
+        init(d, R) {
+            const od = +d.od, dO = +d.do, krok = d.krok === undefined ? 1 : +d.krok;
+            if (!(isFinite(od) && isFinite(dO) && dO > od)) R.blad('prosta: podaj liczby "od" < "do"');
+            if (!(krok > 0) || (dO - od) / krok > 40) R.blad('prosta: "krok" musi być > 0 i dawać najwyżej 40 kresek');
+            const st = { od: isFinite(od) ? od : 0, krok: krok > 0 ? krok : 1, punkty: [], przedzial: null };
+            st.do = isFinite(dO) && dO > st.od ? dO : st.od + 10;
+            for (const p of [].concat(d.punkty || [])) {
+                if (!p || p.nazwa === undefined || !isFinite(+p.wartosc)) { R.blad('prosta: punkt {"nazwa": …, "wartosc": liczba}'); continue; }
+                st.punkty.push({ nazwa: String(p.nazwa), wartosc: +p.wartosc, kolor: KOLORY.includes(p.kolor) ? p.kolor : 'niebieski' });
+            }
+            return st;
+        },
+        op(st, n, v, ops, c) {
+            if (n === 'punkt') {
+                if (!v || v.nazwa === undefined || !isFinite(+v.wartosc)) { c.R.blad('prosta: punkt {"nazwa": …, "wartosc": liczba}'); return; }
+                const p = st.punkty.find(x => x.nazwa === String(v.nazwa)), przed = p ? p.wartosc : null;
+                if (p) { p.wartosc = +v.wartosc; if (KOLORY.includes(v.kolor)) p.kolor = v.kolor; }
+                else st.punkty.push({ nazwa: String(v.nazwa), wartosc: +v.wartosc, kolor: KOLORY.includes(v.kolor) ? v.kolor : 'niebieski' });
+                c.ef.push({ typ: 'prosta', nazwa: String(v.nazwa), przed });
+            } else if (n === 'usun') {
+                const i = st.punkty.findIndex(x => x.nazwa === String(v));
+                if (i < 0) c.R.blad(`prosta: nie ma punktu "${v}"`); else st.punkty.splice(i, 1);
+            } else {
+                if (v === null) { st.przedzial = null; return; }
+                if (!v || !isFinite(+v.od) || !isFinite(+v.do)) { c.R.blad('prosta: zaznacz {"od": …, "do": …} albo null'); return; }
+                st.przedzial = { od: Math.min(+v.od, +v.do), do: Math.max(+v.od, +v.do) };
+            }
+        },
+        html(st) {
+            const f = x => ogranicz((x - st.od) / (st.do - st.od), 0, 1), liczba = x => String(Math.round(x * 1000) / 1000);
+            let tiki = '';
+            for (let i = 0, t = st.od; t <= st.do + 1e-9 && i <= 40; t = st.od + (++i) * st.krok) tiki += `<span class="lk-pr-tik" style="--f:${f(t)}"><b>${liczba(t)}</b></span>`;
+            const prz = st.przedzial ? `<span class="lk-pr-przedz" style="--a:${f(st.przedzial.od)};--b:${f(st.przedzial.do)}"></span>` : '';
+            const pkt = st.punkty.map((p, i) => `<span class="lk-pr-pkt lk-k-${p.kolor}${i % 2 ? ' lk-pr-wyzej' : ''}" data-n="${esc(p.nazwa)}" style="--f:${f(p.wartosc)}"><span class="lk-pr-et">${esc(p.nazwa)} = ${liczba(p.wartosc)}</span></span>`).join('');
+            return `<div class="lk-prosta"><div class="lk-pr-os">${prz}${tiki}${pkt}</div></div>`;
+        },
+        tytul: () => 'oś liczbowa',
+    },
+    // Przemiana wartości jednego typu w inny: ułamek odpada (double → int), dopisuje się .0, znak ↔ kod, cudzysłowy.
+    przemiana: {
+        pola: ['z', 'na', 'rzut', 'rodzaj'], ops: ['ustaw', 'przemien', 'cofnij'],
+        init(d, R) { const st = { zrobione: false }; ustawPrzemiane(st, d, R); return st; },
+        op(st, n, v, ops, c) {
+            if (n === 'ustaw') {
+                if (!v || typeof v !== 'object') { c.R.blad('przemiana: ustaw {"z": …, "na": …}'); return; }
+                ustawPrzemiane(st, v, c.R);
+                st.zrobione = false;
+                c.ef.push({ typ: 'mrugnij' });
+            } else if (n === 'przemien') { st.zrobione = true; c.ef.push({ typ: 'przemiana' }); }
+            else st.zrobione = false;
+        },
+        html(st) {
+            const r = st.rodzaj;
+            const zr = wartoscPrz(st.z, r === 'obetnij' || r === 'cudzyslow' ? r : '');
+            const cel = st.zrobione ? wartoscPrz(st.na, r === 'dopisz' || r === 'cudzyslow' ? r : '') : '<span class="lk-smieci">?</span>';
+            return `<div class="lk-prz lk-prz-${r}${st.zrobione ? ' lk-zrobione' : ''}"><div class="lk-prz-box lk-prz-z"><span class="lk-prz-typ">${esc(st.z.typ)}</span><span class="lk-prz-wart">${zr}</span></div><div class="lk-prz-strz">${st.rzut ? `<code class="lk-prz-rzut">${esc(st.rzut)}</code>` : ''}<span class="lk-prz-grot" aria-hidden="true">⟶</span></div><div class="lk-prz-box lk-prz-na"><span class="lk-prz-typ">${esc(st.na.typ)}</span><span class="lk-prz-wart">${cel}</span></div></div>`;
+        },
+        tytul: st => `${st.z.typ} → ${st.na.typ}`,
+    },
 };
 
 class Scena {
@@ -1061,6 +1316,10 @@ const RAPORT_CICHY = { blad: m => ostrzez(m), uwaga: () => {} };
 
 /* ───────────────────────── panel symulacji ───────────────────────── */
 function animuj(e, klasa) { if (!e || malyRuch()) return; e.classList.remove(klasa); void e.offsetWidth; e.classList.add(klasa); }
+// Szeroki ekran: scena stoi na stałe przy prawej krawędzi (strona zwęża się obok niej, nic nie zasłania),
+// a gdy lektor nic nie pokazuje — jest tam plan lekcji. Wąski ekran: scena wysuwa się nad paskiem tylko na czas pokazu.
+const DOK = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
+const dok = () => !!(DOK && DOK.matches);
 const Panel = {
     el: null, tresc: null, tytulEl: null, scena: null, timery: new Set(),
     init() {
@@ -1068,11 +1327,11 @@ const Panel = {
         this.el = el('div', 'lk-panel lk-ui');
         this.el.hidden = true;
         this.el.setAttribute('role', 'region');
-        this.el.setAttribute('aria-label', 'Symulacja');
-        this.el.innerHTML = '<div class="lk-panel-gora"><span class="lk-panel-ikona" aria-hidden="true">▣</span><span class="lk-panel-tytul"></span><button type="button" class="lk-panel-zwin" title="Zwiń / rozwiń symulację" aria-label="Zwiń lub rozwiń symulację">▾</button></div><div class="lk-panel-tresc"></div>';
+        this.el.setAttribute('aria-label', 'Pokaz nauczyciela');
+        this.el.innerHTML = '<div class="lk-panel-gora"><span class="lk-panel-ikona" aria-hidden="true">✦</span><span class="lk-panel-tytul"></span><button type="button" class="lk-panel-zwin" title="Zwiń / rozwiń pokaz" aria-label="Zwiń lub rozwiń pokaz">▾</button></div><div class="lk-panel-tresc"></div>';
         this.tytulEl = this.el.querySelector('.lk-panel-tytul');
         this.tresc = this.el.querySelector('.lk-panel-tresc');
-        this.el.querySelector('.lk-panel-gora').addEventListener('click', () => { this.el.classList.toggle('lk-zwiniety'); rysuj(true); });
+        this.el.querySelector('.lk-panel-gora').addEventListener('click', () => { if (dok()) return; this.el.classList.toggle('lk-zwiniety'); rysuj(true); });
         document.body.appendChild(this.el);
         Uklad.panel = this.el;
     },
@@ -1084,7 +1343,7 @@ const Panel = {
         const nowa = this.scena !== sc || this.el.hidden;
         this.scena = sc;
         this.el.hidden = false;
-        this.tytulEl.textContent = sc.def.tytul || 'Symulacja';
+        this.tytulEl.textContent = sc.def.tytul || 'Pokaz';
         this.el.classList.toggle('lk-szeroki', sc.def.uklad === 'poziomo');
         this.tresc.className = 'lk-panel-tresc ' + (sc.def.uklad === 'poziomo' ? 'lk-poziomo' : 'lk-pionowo');
         this.tresc.innerHTML = '';
@@ -1095,9 +1354,32 @@ const Panel = {
             this.tresc.appendChild(w);
             this.renderuj(e);
         }
-        if (nowa) animuj(this.el, 'lk-wjazd');
+        if (nowa) animuj(dok() ? this.tresc : this.el, 'lk-wjazd');
     },
-    ukryj() { if (!this.el) return; this.stop(); this.el.hidden = true; this.scena = null; },
+    // brak pokazu: na szerokim ekranie plan lekcji, na wąskim panel znika
+    ukryj() {
+        if (!this.el) return;
+        this.stop();
+        const bylaScena = !!this.scena;
+        this.scena = null;
+        if (dok() && P.dane) { this.plan(); if (bylaScena) animuj(this.tresc, 'lk-wjazd'); }
+        else this.el.hidden = true;
+    },
+    zamknij() { if (!this.el) return; this.stop(); this.scena = null; this.el.hidden = true; },
+    plan() {
+        this.el.hidden = false;
+        this.el.classList.remove('lk-szeroki', 'lk-zwiniety');
+        this.tytulEl.textContent = 'Plan lekcji';
+        this.tresc.className = 'lk-panel-tresc lk-plan';
+        const { s } = czasy();
+        const rozdz = P.os.map((u, k) => (u.rozdzial !== undefined ? { k, t: u.rozdzial, s: s[k] } : null)).filter(Boolean);
+        this.tresc.innerHTML = `<div class="lk-plan-info"><div class="lk-plan-lekcja">${esc((P.wpis && P.wpis.tytul) || '')}</div><div class="lk-plan-opis">Tutaj pojawiają się animacje: kod krok po kroku, pamięć komputera, obliczenia. Kliknij rozdział, żeby do niego przeskoczyć.</div></div><ol class="lk-plan-lista">${rozdz.map((r, i) => `<li><button type="button" class="lk-plan-poz${r.t === P.rozdzial ? ' lk-akt' : ''}" data-k="${r.k}"><span class="lk-plan-nr">${i + 1}</span><span class="lk-plan-t">${esc(r.t)}</span><span class="lk-plan-czas">${zegar(r.s)}</span></button></li>`).join('')}</ol>`;
+        this.tresc.querySelectorAll('.lk-plan-poz').forEach(b => b.addEventListener('click', () => przejdzDo(+b.dataset.k, 0, P.stan === 'gra' || P.stan === 'czeka')));
+    },
+    odswiezPlan() {
+        if (!this.el || this.el.hidden || this.scena) return;
+        this.tresc.querySelectorAll('.lk-plan-poz').forEach(b => b.classList.toggle('lk-akt', b.querySelector('.lk-plan-t').textContent === P.rozdzial));
+    },
     dom(e) { return this.tresc ? this.tresc.querySelector(`.lk-el[data-id="${CSS.escape(e.def.id)}"]`) : null; },
     renderuj(e, ogon) {
         const w = this.dom(e);
@@ -1122,9 +1404,21 @@ const Panel = {
         if (this.scena !== sc || !this.el || this.el.hidden) return;
         const w = this.dom(e);
         if (!w) return;
+        const przed = ef.some(x => x.typ === 'flip') ? this.pozycje(w) : null;
         const pisz = ef.find(x => x.typ === 'pisz');
-        if (pisz && !malyRuch()) this.pisz(e, pisz.ile);
+        if (pisz && pisz.z && !malyRuch()) this.lotTekstu(w, e, pisz);
+        else if (pisz && !malyRuch()) this.pisz(e, pisz.ile);
         else this.renderuj(e);
+        if (przed) this.flip(w, przed);
+        for (const x of ef) {
+            if (x.typ === 'kopia') this.kopia(w, x);
+            else if (x.typ === 'licznik') this.licznik(w, e, x);
+            else if (x.typ === 'bity') { x.zmienione.forEach(i => animuj(w.querySelector(`.lk-bit[data-i="${i}"]`), 'lk-bit-flip')); animuj(w.querySelector('.lk-licz-przep'), 'lk-trzes'); }
+            else if (x.typ === 'lampa') x.ktore.forEach(i => animuj(w.querySelector(`.lk-lampa[data-i="${i}"]`), x.nowe ? 'lk-pojaw' : 'lk-zapal'));
+            else if (x.typ === 'prosta') this.prosta(w, e, x);
+            else if (x.typ === 'przemiana') this.przemiana(w, e);
+            else if (x.typ === 'dopisz') [...w.querySelectorAll('.lk-zn')].slice(x.od).forEach((z, j) => { z.style.animationDelay = (j * 70) + 'ms'; animuj(z, 'lk-pojaw'); });
+        }
         for (const x of ef) {
             if (x.typ === 'mrugnij') animuj(w, 'lk-mig');
             else if (x.typ === 'linia') animuj(w.querySelector('.lk-kl.lk-akt'), 'lk-blysk');
@@ -1135,6 +1429,99 @@ const Panel = {
             else if (x.typ === 'zakres') this.zakres(w, e, x);
             else if (x.typ === 'lot') this.lot(sc, w, x);
         }
+    },
+    // FLIP: elementy z data-k zapamiętują położenie przed zmianą i płyną na nowe miejsce (np. kropki do grup)
+    pozycje(w) { const m = new Map(); w.querySelectorAll('[data-k]').forEach(n => m.set(n.dataset.k, n.getBoundingClientRect())); return m; },
+    flip(w, przed) {
+        if (malyRuch()) return;
+        let j = 0;
+        w.querySelectorAll('[data-k]').forEach(n => {
+            const p = przed.get(n.dataset.k), r = n.getBoundingClientRect();
+            if (!p) { animuj(n, 'lk-pojaw'); return; }
+            const dx = p.left - r.left, dy = p.top - r.top;
+            if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+            n.style.transition = 'none';
+            n.style.transform = `translate(${dx}px, ${dy}px)`;
+            void n.offsetWidth;
+            n.style.transition = `transform .65s cubic-bezier(.3,.7,.3,1) ${Math.min(j++, 30) * 22}ms`;
+            n.style.transform = '';
+        });
+    },
+    // żeton z tekstem przelatuje z jednego miejsca w drugie, potem „potem()”
+    przelec(a, b, html, potem) {
+        const lot = el('div', 'lk-lot lk-ui', html);
+        lot.style.left = a.left + 'px';
+        lot.style.top = a.top + 'px';
+        document.body.appendChild(lot);
+        const lw = lot.offsetWidth, lh = lot.offsetHeight;
+        requestAnimationFrame(() => { lot.style.transform = `translate(${b.left + b.width / 2 - a.left - lw / 2}px, ${b.top + b.height / 2 - a.top - lh / 2}px)`; });
+        this.timer(() => { lot.remove(); potem(); }, 650);
+    },
+    // cout: wypisywany tekst przylatuje z linii kodu na ekran, potem się pisze
+    lotTekstu(w, e, x) {
+        const [eid, nazwa] = x.z.split('.'), zr = this.tresc.querySelector(`.lk-el[data-id="${CSS.escape(eid)}"]`);
+        this.renderuj(e, x.ile);
+        const kursor = w.querySelector('.lk-kursor');
+        const zrEl = zr && (nazwa !== undefined ? zr.querySelector(`.lk-zm[data-nazwa="${CSS.escape(nazwa)}"] .lk-zm-wart`)
+            : zr.querySelector('.lk-m') || zr.querySelector('.lk-kl.lk-akt .lk-kt') || zr.querySelector('.lk-el-cialo'));
+        if (!zrEl || !kursor) { this.pisz(e, x.ile); return; }
+        const t = x.tekst.length > 28 ? x.tekst.slice(0, 27) + '…' : x.tekst;
+        this.przelec(zrEl.getBoundingClientRect(), kursor.getBoundingClientRect(), esc(t).replace(/\n/g, '↵'), () => this.pisz(e, x.ile));
+    },
+    kopia(w, x) {
+        const zr = w.querySelector(`.lk-zm[data-nazwa="${CSS.escape(x.z)}"] .lk-zm-wart`), cel = w.querySelector(`.lk-zm[data-nazwa="${CSS.escape(x.na)}"]`);
+        const celW = cel && cel.querySelector('.lk-zm-wart');
+        if (!zr || !celW || malyRuch()) { animuj(cel, 'lk-blysk'); return; }
+        celW.style.visibility = 'hidden';
+        this.przelec(zr.getBoundingClientRect(), celW.getBoundingClientRect(), esc(zr.firstElementChild ? zr.firstElementChild.textContent : zr.textContent), () => { celW.style.visibility = ''; animuj(cel, 'lk-blysk'); });
+    },
+    // licznik: kółka cyfr toczą się od starej wartości do nowej (przez 9 → 0, gdy liczba rośnie)
+    licznik(w, e, x) {
+        if (malyRuch()) return;
+        const st = e.stan, stare = String(x.przed).padStart(st.cyfry, '0'), nowe = String(st.v).padStart(st.cyfry, '0');
+        w.querySelectorAll('.lk-cyf-pas').forEach(p => {
+            const i = +p.dataset.i, a = +stare[i], b = +nowe[i];
+            if (a === b) return;
+            let od = a, doo = b;
+            if (x.kierunek > 0 && b < a) doo = b + 10;
+            if (x.kierunek < 0 && b > a) od = a + 10;
+            p.style.transition = 'none';
+            p.style.setProperty('--d', od);
+            void p.offsetWidth;
+            p.style.transition = `transform .9s cubic-bezier(.3,.7,.3,1) ${(st.cyfry - 1 - i) * 90}ms`;
+            p.style.setProperty('--d', doo);
+            if (doo !== b) this.timer(() => { p.style.transition = 'none'; p.style.setProperty('--d', b); void p.offsetWidth; p.style.transition = ''; }, 1300);
+        });
+        animuj(w.querySelector('.lk-licz-przep'), 'lk-trzes');
+    },
+    prosta(w, e, x) {
+        const p = w.querySelector(`.lk-pr-pkt[data-n="${CSS.escape(x.nazwa)}"]`);
+        if (!p || malyRuch()) return;
+        if (x.przed === null) { animuj(p, 'lk-pojaw'); return; }
+        const st = e.stan, f = v => ogranicz((v - st.od) / (st.do - st.od), 0, 1), cel = st.punkty.find(q => q.nazwa === x.nazwa);
+        p.style.transition = 'none';
+        p.style.setProperty('--f', f(x.przed));
+        void p.offsetWidth;
+        p.style.transition = '';
+        p.style.setProperty('--f', f(cel.wartosc));
+    },
+    // przemiana: część, która znika, odpada; reszta przelatuje do nowego pudełka; tam pojawia się wynik
+    przemiana(w, e) {
+        const st = e.stan, prz = w.querySelector('.lk-prz');
+        if (!prz || malyRuch()) return;
+        const zWart = prz.querySelector('.lk-prz-z .lk-prz-wart'), naWart = prz.querySelector('.lk-prz-na .lk-prz-wart');
+        prz.classList.remove('lk-zrobione');
+        naWart.style.visibility = 'hidden';
+        if (st.rodzaj === 'obetnij') prz.querySelectorAll('.lk-prz-z .lk-prz-ulamek').forEach(x => animuj(x, 'lk-odpada'));
+        if (st.rodzaj === 'cudzyslow') prz.querySelectorAll('.lk-prz-z .lk-prz-cudz').forEach(x => animuj(x, 'lk-odpada'));
+        const zr = (st.rodzaj === 'obetnij' && prz.querySelector('.lk-prz-z .lk-prz-cala')) || zWart;
+        const tekst = st.rodzaj === 'cudzyslow' && /string/.test(st.z.typ) ? st.z.wartosc : zr.textContent;
+        this.timer(() => this.przelec(zr.getBoundingClientRect(), naWart.getBoundingClientRect(), esc(tekst), () => {
+            prz.classList.add('lk-zrobione');
+            naWart.style.visibility = '';
+            animuj(naWart, st.rodzaj === 'odwroc' ? 'lk-obrot' : 'lk-pojaw');
+            naWart.querySelectorAll('.lk-prz-dopis, .lk-prz-cudz').forEach(x => animuj(x, 'lk-dopis'));
+        }), st.rodzaj === 'obetnij' || st.rodzaj === 'cudzyslow' ? 450 : 50);
     },
     pisz(e, ile) {
         const czas = Math.min(1500, 45 * ile), co = 30, kroki = Math.max(1, Math.round(czas / co));
@@ -1204,8 +1591,13 @@ const P = {
     predkosc: 1, cps: ZNAKI_NA_S, zmierzone: [], cache: null,
     glos: null, granice: false, ut: null, odblokowane: false,
     podsw: [], przew: null, otwarte: new Map(), przewiniete: new Map(), biezaca: null, widoczna: null, rozdzial: '',
+    napisy: false,           // napisy mowy na pasku — domyślnie wyłączone
 };
 const UI = {};
+const zapamietane = {
+    czytaj(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    zapisz(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* tryb prywatny — trudno */ } },
+};
 const G = () => (P.manifest && P.manifest.glos) || {};
 const ctxCelu = R => ({ sekcja: P.sekcja || document.body, raport: R || RAPORT_CICHY });
 const tempoMowy = u => ogranicz((+G().tempo || 1) * ((u && u.tempo) || 1) * P.predkosc, 0.3, 3);
@@ -1536,6 +1928,18 @@ function pokazNapis(html, cichy) {
     if (!UI.napis) return;
     UI.napis.innerHTML = html || '';
     UI.napis.classList.toggle('lk-cichy', !!cichy);
+    odswiezNapisy();
+}
+// Napisy mowy są domyślnie wyłączone (przycisk CC; wybór zostaje w przeglądarce). Komunikaty (np. „Wczytuję lekcję…”)
+// widać zawsze, a bez głosu napisy to jedyny przekaz — wtedy są włączone na stałe.
+function odswiezNapisy() {
+    if (!UI.pasek) return;
+    const wymuszone = !!P.dane && !P.glos, wl = P.napisy || wymuszone;
+    UI.cc.classList.toggle('lk-wl', wl);
+    UI.cc.setAttribute('aria-pressed', String(wl));
+    UI.cc.disabled = wymuszone;
+    UI.cc.title = wymuszone ? 'Bez głosu napisy są zawsze włączone' : wl ? 'Wyłącz napisy' : 'Włącz napisy';
+    UI.gora.hidden = !UI.napis.innerHTML || !(wl || UI.napis.classList.contains('lk-cichy'));
 }
 function ukryjStop() { if (UI.stop) { UI.stop.hidden = true; UI.stop.innerHTML = ''; } }
 function pokazZatrzymanie(tekst) {
@@ -1600,6 +2004,7 @@ function odswiezPasek() {
     UI.graj.classList.toggle('lk-gra', gra);
     UI.rozdzial.textContent = P.rozdzial;
     UI.rozdzial.hidden = !P.rozdzial;
+    if (UI.ostatniRozdzial !== P.rozdzial) { UI.ostatniRozdzial = P.rozdzial; Panel.odswiezPlan(); }
     if (UI.ostatnieT !== Math.round(T)) rysujZnaczniki();
 }
 function rysujZnaczniki() {
@@ -1621,6 +2026,7 @@ function rysujZnaczniki() {
 function ustawTrybNapisow() {
     P.glos = null;
     if (UI.info) UI.info.hidden = false;
+    odswiezNapisy();
 }
 function zmienPredkosc() {
     P.predkosc = PREDKOSCI[(PREDKOSCI.indexOf(P.predkosc) + 1) % PREDKOSCI.length];
@@ -1636,24 +2042,25 @@ function zbudujUI() {
     p.hidden = true;
     p.setAttribute('role', 'region');
     p.setAttribute('aria-label', 'Lekcja z AI');
+    // oś czasu biegnie przez całą szerokość ekranu u góry paska; napisy (domyślnie wyłączone) nad przyciskami
     p.innerHTML = `
-<div class="lk-gora"><div class="lk-napis" aria-live="polite"></div><button type="button" class="lk-wroc" hidden>↩ Wróć do lektora</button></div>
+<button type="button" class="lk-wroc" hidden>↩ Wróć do lektora</button>
+<div class="lk-postep" role="slider" aria-label="Postęp lekcji" aria-valuemin="0" tabindex="0"><div class="lk-postep-pelny"></div><div class="lk-znaczniki"></div></div>
+<div class="lk-gora" hidden><div class="lk-napis" aria-live="polite"></div></div>
 <div class="lk-stop" hidden></div>
 <div class="lk-ster">
   <button type="button" class="lk-b lk-wstecz" title="Cofnij o 10 s (strzałka w lewo)" aria-label="Cofnij o 10 sekund">−10 s</button>
   <button type="button" class="lk-b lk-graj" title="Odtwórz / pauza (spacja)" aria-label="Odtwórz">▶</button>
   <button type="button" class="lk-b lk-naprzod" title="10 s do przodu (strzałka w prawo)" aria-label="10 sekund do przodu">+10 s</button>
-  <div class="lk-os">
-    <div class="lk-meta"><span class="lk-kto"></span><span class="lk-rozdzial" hidden></span><span class="lk-info" hidden title="Ta przeglądarka nie ma polskiego głosu — lekcja pokazuje same napisy">tylko napisy</span><span class="lk-czas">0:00 / 0:00</span></div>
-    <div class="lk-postep" role="slider" aria-label="Postęp lekcji" aria-valuemin="0" tabindex="0"><div class="lk-postep-pelny"></div><div class="lk-znaczniki"></div></div>
-  </div>
+  <div class="lk-meta"><span class="lk-kto"></span><span class="lk-rozdzial" hidden></span><span class="lk-info" hidden title="Ta przeglądarka nie ma polskiego głosu — lekcja pokazuje same napisy">tylko napisy</span></div>
+  <span class="lk-czas">0:00 / 0:00</span>
   <button type="button" class="lk-b lk-predkosc" title="Prędkość mowy">1×</button>
-  <button type="button" class="lk-b lk-cc lk-wl" title="Napisy" aria-pressed="true">CC</button>
+  <button type="button" class="lk-b lk-cc" title="Włącz napisy" aria-pressed="false">CC</button>
   <button type="button" class="lk-b lk-zamknij" title="Zamknij lekcję (Esc)" aria-label="Zamknij lekcję">✕</button>
 </div>`;
     document.body.appendChild(p);
     const q = s => p.querySelector(s);
-    Object.assign(UI, { pasek: p, napis: q('.lk-napis'), wroc: q('.lk-wroc'), stop: q('.lk-stop'), graj: q('.lk-graj'), czas: q('.lk-czas'), rozdzial: q('.lk-rozdzial'), postep: q('.lk-postep'), pelny: q('.lk-postep-pelny'), znaczniki: q('.lk-znaczniki'), predkosc: q('.lk-predkosc'), cc: q('.lk-cc'), info: q('.lk-info'), kto: q('.lk-kto') });
+    Object.assign(UI, { pasek: p, gora: q('.lk-gora'), napis: q('.lk-napis'), wroc: q('.lk-wroc'), stop: q('.lk-stop'), graj: q('.lk-graj'), czas: q('.lk-czas'), rozdzial: q('.lk-rozdzial'), postep: q('.lk-postep'), pelny: q('.lk-postep-pelny'), znaczniki: q('.lk-znaczniki'), predkosc: q('.lk-predkosc'), cc: q('.lk-cc'), info: q('.lk-info'), kto: q('.lk-kto') });
     Uklad.pasek = p;
     q('.lk-wstecz').addEventListener('click', () => skocz(-SKOK));
     q('.lk-naprzod').addEventListener('click', () => skocz(SKOK));
@@ -1661,11 +2068,11 @@ function zbudujUI() {
     q('.lk-zamknij').addEventListener('click', () => zamknij(false));
     UI.predkosc.addEventListener('click', zmienPredkosc);
     UI.cc.addEventListener('click', () => {
-        const wl = !UI.cc.classList.contains('lk-wl');
-        UI.cc.classList.toggle('lk-wl', wl);
-        UI.cc.setAttribute('aria-pressed', String(wl));
-        p.classList.toggle('lk-bez-napisow', !wl);
+        P.napisy = !P.napisy;
+        zapamietane.zapisz('lektor-napisy', P.napisy ? '1' : '0');
+        odswiezNapisy();
     });
+    odswiezNapisy();
     UI.wroc.addEventListener('click', () => { const h = P.podsw[P.podsw.length - 1]; if (h) przewinDoCelu(h.cel, 'srodek', true, false); UI.wroc.hidden = true; });
     UI.postep.addEventListener('click', e => { const r = UI.postep.getBoundingClientRect(); skocz(ogranicz((e.clientX - r.left) / r.width, 0, 1) * czasy().T - czasTeraz()); });
     if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--lk-pasek-h', p.offsetHeight + 'px')).observe(p);
@@ -1735,6 +2142,7 @@ async function start(wpis) {
     P.nieudane = 0;
     P.glos = glos;
     UI.info.hidden = !!glos;
+    odswiezNapisy();
     P.i = 0;
     P.offset = 0;
     P.stan = 'pauza';
@@ -1746,7 +2154,8 @@ async function start(wpis) {
 }
 function zamknij(zostawPasek) {
     ucisz();
-    if (P.dane) { resetStrony(); Panel.ukryj(); }
+    if (P.dane) resetStrony();
+    Panel.zamknij();
     ukryjStop();
     P.dane = null;
     P.os = [];
@@ -1971,13 +2380,19 @@ async function init() {
     ['transitionrun', 'transitionend', 'animationstart', 'animationend', 'toggle', 'load'].forEach(t => document.addEventListener(t, ruchStrony, true));
     if (window.ResizeObserver) new ResizeObserver(() => { if (P.dane) sledz(0.3); }).observe(document.body);
     if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (P.dane) rysuj(false); });
+    P.napisy = zapamietane.czytaj('lektor-napisy') === '1';
+    // zmiana szerokości okna przez próg: scena przechodzi między „przy prawej krawędzi” a „nad paskiem”
+    const zmianaUkladu = () => { if (!P.dane) return; if (Panel.scena) Panel.pokaz(Panel.scena); else Panel.ukryj(); rysuj(true); };
+    if (DOK && DOK.addEventListener) DOK.addEventListener('change', zmianaUkladu);
+    else if (DOK && DOK.addListener) DOK.addListener(zmianaUkladu);
     document.addEventListener('keydown', klawisze);
     document.addEventListener('visibilitychange', () => { if (document.hidden && P.stan === 'gra') pauza(); });
     setInterval(() => { if (P.dane) { rysuj(false); if (P.stan === 'gra') odswiezPasek(); } }, 300);
     if (new URLSearchParams(location.search).get('lektor') === 'sprawdz') trybSprawdzania();
     // drobne API do testów i do uruchamiania z konsoli
     window.lektor = {
-        start: id => { const w = (P.manifest.lekcje || []).find(x => x.id === id); if (w) start(w); },
+        // start('cout') — lekcja z manifestu; start({sekcja, tytul, sceny, kroki}) — lekcja próbna podana wprost
+        start: id => { const w = id && typeof id === 'object' ? id : (P.manifest.lekcje || []).find(x => x.id === id); if (w) start(w); },
         stan: () => ({ stan: P.stan, i: P.i, jednostek: P.os.length, czas: czasTeraz(), calosc: czasy().T, glos: P.glos && P.glos.name, rozdzial: P.rozdzial, podswietlenia: P.podsw.length, scena: P.widoczna }),
         graj, pauza, skocz, dalej: dalejZeStopu, zamknij: () => zamknij(false),
         os: () => P.os,

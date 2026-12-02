@@ -3,6 +3,13 @@
   "id": "string",
   "wymowa": {"length": "lengf"},
   "sceny": {
+    "dlugi": {
+      "tytul": "Jeden znak to za mało",
+      "elementy": [
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "litera", "typ": "char", "wartosc": "O"}]},
+        {"id": "napis", "typ": "napis", "tytul": "a napis rośnie, ile chcesz", "tekst": "O", "ukryty": true}
+      ]
+    },
     "powitanie": {
       "tytul": "Zmienna typu string",
       "uklad": "poziomo",
@@ -25,7 +32,7 @@
       "tytul": "Sklejanie napisów",
       "elementy": [
         {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "a", "typ": "string", "wartosc": "kot"}, {"nazwa": "b", "typ": "string", "wartosc": "let"}]},
-        {"id": "wynik", "typ": "napis", "tytul": "c = a + b", "tekst": "kotlet"}
+        {"id": "wynik", "typ": "napis", "tytul": "c = a + b", "tekst": "kot"}
       ]
     },
     "litery": {
@@ -34,13 +41,47 @@
         {"id": "s", "typ": "napis", "tytul": "s = \"bajtek\"", "tekst": "bajtek"},
         {"id": "rach", "typ": "wyrazenie", "tekst": "s[0]"}
       ]
+    },
+    "powtorzenia": {
+      "tytul": "Powtórzony znak",
+      "elementy": [
+        {"id": "gwiazdki", "typ": "napis", "tytul": "string(5, '*')", "tekst": "", "indeksy": false},
+        {"id": "kreski", "typ": "napis", "tytul": "string(12, '-')", "tekst": "", "indeksy": false, "ukryty": true},
+        {"id": "rach", "typ": "wyrazenie", "tytul": "Napis + liczba", "tekst": "\"Wiek: \" + 14", "ukryty": true},
+        {"id": "dobrze", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Liczby wypisuj osobną strzałką: `cout << \"Wiek: \" << 14;`", "ukryty": true}
+      ]
+    },
+    "quizy": {
+      "tytul": "Sprawdzamy odpowiedzi",
+      "elementy": [
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "a", "typ": "string", "wartosc": "1"}, {"nazwa": "b", "typ": "string", "wartosc": "2"}]},
+        {"id": "wynik", "typ": "napis", "tytul": "a + b", "tekst": "1", "indeksy": false},
+        {"id": "rach", "typ": "wyrazenie", "tytul": "gdyby to były inty", "tekst": "1 + 2", "ukryty": true},
+        {"id": "s", "typ": "napis", "tytul": "s = \"kajak\"", "tekst": "kajak", "ukryty": true}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`string` — napis w cudzysłowie. `cin >> s` wczytuje **jedno słowo**, a `+` skleja napisy bez spacji."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`s.length()` to liczba znaków (spacje też). Litery mają numery od `0` do `s.length() - 1`.", "ukryty": true}
+      ]
     }
   },
   "kroki": [
     {"rozdzial": "Napis dowolnej długości"},
     {"przewin": {"naglowek": "string — tekst"}, "gdzie": "gora"},
     {"podswietl": {"akapit": "mieści jeden znak, a co z imieniem"}},
-    "`char` mieści jeden znak. A co z imieniem albo całym zdaniem?",
+    {"scena": "dlugi"},
+    {"mow": [
+      "`char` mieści jeden znak. ",
+      {"sym": {"napis": {"pokaz": true}}},
+      "A co z imieniem ",
+      {"sym": {"napis": {"dopisz": "la"}}},
+      "albo całym zdaniem?",
+      {"sym": {"napis": {"dopisz": " lubi koty"}}}
+    ]},
+    {"sym": {"pam": {"nowa": {"nazwa": "zdanie", "typ": "string", "wartosc": "Ola lubi koty"}}}},
     "Do tego służy `string`, czyli napis dowolnej długości. Napisy zapisujesz w cudzysłowie.",
     {"podswietl": {"kod": "powitanie.cpp", "linie": "2"}, "kolor": "pomaranczowy"},
     "Żeby używać typu `string`, dopisz na górze programu jeszcze jedną linijkę dołączającą bibliotekę napisów.",
@@ -48,8 +89,16 @@
     {"scena": "powitanie"},
     {"sym": {"kod": {"linia": 1}, "pam": {"nowa": {"nazwa": "imie", "typ": "string", "wartosc": "Ola"}}}},
     "W pudełku imie leży napis Ola.",
-    {"sym": {"kod": {"linia": 2}, "ekran": {"wypisz": "Czesc, Ola!\n"}}},
-    "`cout` wypisuje po kolei: tekst Czesc z przecinkiem i spacją, zawartość pudełka i wykrzyknik.",
+    {"sym": {"kod": {"linia": 2}}},
+    {"mow": [
+      "`cout` wypisuje po kolei: ",
+      {"sym": {"ekran": {"wypisz": "Czesc, ", "z": "kod"}}},
+      "tekst Czesc z przecinkiem i spacją, ",
+      {"sym": {"ekran": {"wypisz": "Ola", "z": "pam.imie"}}},
+      "zawartość pudełka ",
+      {"sym": {"ekran": {"wypisz": "!\n", "z": "kod"}}},
+      "i wykrzyknik."
+    ]},
     {"podswietl": {"wyjscie": "powitanie.cpp"}, "kolor": "zielony"},
     {"scena": null},
 
@@ -65,7 +114,7 @@
     "Pierwsze wczytanie bierze wszystko do pierwszej spacji, czyli Jan.",
     {"sym": {"wej": {"wczytaj": "slowo", "do": "pam.nazwisko"}}},
     "Drugie bierze Kowalski.",
-    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "Kowalski Jan\n"}}},
+    {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "Kowalski Jan\n", "z": "kod"}}},
     {"podswietl": {"wyjscie": "imie_nazwisko.cpp"}, "kolor": "zielony"},
     "A program wypisuje je w odwrotnej kolejności: Kowalski Jan.",
     {"podswietl": {"akapit": "wczytuje jedno słowo"}},
@@ -77,16 +126,16 @@
     {"scena": "sklejanie"},
     "Napisy skleja się plusem.",
     {"podswietl": {"kod": "sklejanie.cpp", "linie": "3"}},
-    {"sym": {"pam": {"zaznacz": ["a", "b"]}, "wynik": {"mrugnij": true}}},
-    "Kot plus let to kotlet. Plus po prostu dokleja drugi napis na koniec pierwszego.",
+    {"sym": {"pam": {"zaznacz": ["a", "b"]}}},
+    {"mow": ["Kot plus let ", {"sym": {"wynik": {"dopisz": "let"}}}, "to kotlet. Plus po prostu dokleja drugi napis na koniec pierwszego."]},
     {"podswietl": {"kod": "sklejanie.cpp", "linie": "4"}},
-    {"sym": {"wynik": {"ustaw": "kot i let"}}},
-    {"sym": {"wynik": {"zaznacz": [3, 5]}}},
+    {"sym": {"wynik": {"ustaw": "kot"}}},
+    {"sym": {"wynik": {"dopisz": " i "}}},
+    {"sym": {"wynik": {"dopisz": "let", "zaznacz": [3, 5]}}},
     "Sklejanie nie dodaje spacji. Jeśli jej chcesz, doklej ją sama jako osobny kawałek, na przykład spacja i spacja.",
     {"podswietl": {"kod": "sklejanie.cpp", "linie": "5"}},
     {"sym": {"wynik": {"ustaw": "kotlet"}}},
-    {"sym": {"wynik": {"dopisz": "y"}}},
-    "A plus równa się dopisuje coś na końcu napisu. Z kotleta robią się kotlety.",
+    {"mow": ["A plus równa się dopisuje coś na końcu napisu. ", {"sym": {"wynik": {"dopisz": "y"}}}, "Z kotleta robią się kotlety."]},
     {"podswietl": {"wyjscie": "sklejanie.cpp"}, "kolor": "zielony"},
     {"sym": {"pam": {"zaznacz": null}, "wynik": {"zaznacz": null}}},
     {"scena": null},
@@ -98,10 +147,10 @@
     "Długość napisu, czyli liczbę jego znaków, podaje [[`s.length()`|es kropka lengf]].",
     {"podswietl": {"akapit": "Kropka po nazwie zmiennej oznacza"}},
     "Kropka po nazwie zmiennej znaczy: zapytaj ten napis o coś. Nawiasy na końcu są obowiązkowe.",
-    {"sym": {"rach": {"zamien": {"co": "s.length()", "na": "9", "opis": "9 znaków"}}}},
+    {"sym": {"rach": {"zamien": {"co": "s.length()", "na": "9", "opis": "9 znaków"}}, "s": {"zaznacz": "0-8"}}},
     "Olimpiada ma dziewięć liter. Tak samo działa [[`s.size()`|es kropka sajz]].",
     {"sym": {"s": {"ustaw": "Ala ma kota"}, "rach": {"ustaw": "s.length()"}}},
-    "Uwaga: spacje też są znakami.",
+    {"mow": ["Uwaga: spacje też są znakami.", {"sym": {"s": {"zaznacz": [3, 6]}}}]},
     {"sym": {"rach": {"zamien": {"co": "s.length()", "na": "11", "opis": "spacje też się liczą"}}}},
     "Ala ma kota ma długość jedenaście, a nie dziewięć.",
 
@@ -133,28 +182,49 @@
 
     {"rozdzial": "Powtórzony znak i pułapka"},
     {"podswietl": {"kod": "powtorzenia.cpp"}},
-    "Przydatny skrót: [[`string(5, '*')`|string z piątką i gwiazdką w nawiasie]] tworzy napis z pięciu gwiazdek. Przyda się do rysowania linii i ramek.",
+    {"scena": "powtorzenia"},
+    {"mow": [
+      "Przydatny skrót: [[`string(5, '*')`|string z piątką i gwiazdką w nawiasie]] tworzy napis z pięciu gwiazdek. ",
+      {"sym": {"gwiazdki": {"dopisz": "*****"}}},
+      "Przyda się do rysowania linii i ramek.",
+      {"sym": {"kreski": {"pokaz": true, "dopisz": "------------"}}}
+    ]},
     {"podswietl": {"wyjscie": "powtorzenia.cpp"}, "kolor": "zielony"},
     {"podswietl": {"ramka": "Napis + liczba"}, "kolor": "pomaranczowy"},
-    "I ostrzeżenie: napisu i liczby nie skleisz plusem. Kompilator na to pozwoli, ale wynik będzie bez sensu.",
+    {"sym": {"gwiazdki": {"ukryj": true}, "kreski": {"ukryj": true}, "rach": {"pokaz": true}}},
+    {"mow": ["I ostrzeżenie: napisu i liczby nie skleisz plusem. ", {"sym": {"rach": {"zamien": {"co": "\"Wiek: \" + 14", "na": "???", "opis": "wynik bez sensu"}}}}, "Kompilator na to pozwoli, ale wynik będzie bez sensu."]},
+    {"sym": {"dobrze": {"pokaz": true, "mrugnij": true}}},
     "Liczby wypisuj osobnymi strzałkami w `cout`.",
+    {"scena": null},
 
     {"rozdzial": "Sprawdź się"},
     {"podswietl": {"quiz": 3}},
+    {"scena": "quizy"},
     "Zagadka ze strony: a to napis jeden, b to napis dwa. Co wypisze a plus b?",
     {"zatrzymaj": "Liczby czy napisy? Pomyśl, a potem kliknij „Dalej”."},
     {"odkryj": {"quiz": 3}},
     {"podswietl": {"quiz": 3, "czesc": "odpowiedz"}, "kolor": "zielony"},
-    "Dwanaście, a dokładniej jeden i dwa sklejone razem. To napisy, więc plus je skleja. Gdyby to były inty, wyszłoby trzy.",
+    {"mow": [
+      {"sym": {"wynik": {"dopisz": "2"}, "pam": {"zaznacz": ["a", "b"]}}},
+      "Dwanaście, a dokładniej jeden i dwa sklejone razem. To napisy, więc plus je skleja. ",
+      {"sym": {"rach": {"pokaz": true, "zamien": {"co": "1 + 2", "na": "3"}}}},
+      "Gdyby to były inty, wyszłoby trzy."
+    ]},
     {"podswietl": {"quiz": 2}},
+    {"sym": {"pam": {"ukryj": true}, "wynik": {"ukryj": true}, "rach": {"ukryj": true}, "s": {"pokaz": true}}},
     {"pytanie": "Co wypisze program z drugiego pytania dla napisu „kajak”?", "odpowiedzi": ["`5k`", "`5a`", "`4a`"], "dobra": 2,
      "dobrze": "Tak! Kajak ma pięć liter, a litera numer jeden to druga litera, czyli a.",
      "zle": "Nie tym razem. Kajak ma pięć liter, a numeracja zaczyna się od zera, więc litera numer jeden to a."},
     {"odkryj": {"quiz": 2}},
+    {"sym": {"s": {"zaznacz": 1}}},
+    {"czekaj": 1.5},
+    {"scena": null},
 
     {"rozdzial": "Ćwiczenia"},
     {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
     "Podsumujmy. `string` to napis w cudzysłowie, `cin` wczytuje do niego jedno słowo, a plus skleja napisy bez spacji.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
     "Długość podaje [[`length()`|lengf]], a litery mają numery od zera do długości minus jeden.",
     {"podswietl": {"cwiczenia": "tz-powitanie"}, "kolor": "zielony"},
     "Zacznij od ćwiczenia Powitanie. Powodzenia!"

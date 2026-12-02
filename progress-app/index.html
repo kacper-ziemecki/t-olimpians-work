@@ -32,6 +32,8 @@
     --violet-dim:rgba(167,139,250,0.13);
     --pink:#e87ba4;                    /* materiały (filmy i artykuły) — trzecia seria wykresu */
     --pink-dim:rgba(232,123,164,0.13);
+    --orange:#fb923c;                  /* zadania z OIJ (sprawdziany wiedzy) */
+    --orange-dim:rgba(251,146,60,0.13);
     --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --display: "Syne", var(--sans);
@@ -632,6 +634,43 @@
   .cp-sync button:hover{background:#10b981;border-color:#10b981;color:#fff;}
   .cp-foot{display:flex;flex-wrap:wrap;gap:6px 16px;}
 
+  /* zadania z OIJ — krok „oij” kursu z planera; szczegóły z /zadania-oij/sprawdziany.json (jak na stronie Materiały) */
+  .pk-step.o{--c:var(--orange);--cd:var(--orange-dim);}
+  .oj-tasks{list-style:none;margin:0;padding:0;}
+  .oj-t{display:flex;align-items:flex-start;gap:11px;padding:11px 2px;border-top:1px solid var(--border);}
+  .oj-t:first-child{border-top:none;padding-top:4px;}
+  .oj-t > .mk-check{flex:none;margin-top:1px;}
+  .oj-main{flex:1;min-width:0;}
+  .oj-head{display:flex;align-items:baseline;gap:8px;}
+  .oj-nr{font-family:var(--mono);font-size:11px;color:var(--muted-2);flex:none;}
+  .oj-name{font-weight:600;font-size:15px;line-height:1.3;min-width:0;word-break:break-word;}
+  .oj-name a{color:var(--text);text-decoration:none;}
+  .oj-name a:hover{color:var(--accent-bright);text-decoration:underline;}
+  .oj-rt{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding-left:8px;flex:none;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .oj-rt::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 7px var(--c);}
+  .oj-meta{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;}
+  .oj-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .oj-tag{font-size:12px;line-height:1.35;color:#a5b4fc;text-decoration:none;background:rgba(129,140,248,.08);border:1px solid rgba(129,140,248,.22);border-radius:6px;padding:2px 8px;}
+  .oj-tag:hover{color:#e0e7ff;background:rgba(129,140,248,.18);border-color:rgba(129,140,248,.45);}
+  .oj-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
+  .oj-links .mk-link{margin:0;font-size:12.5px;padding:4px 11px;}
+  .oj-links .oj-sub{color:var(--accent-bright);border-color:var(--border-accent);background:var(--accent-dim);}
+  .oj-links .oj-sol{color:var(--orange);border-color:rgba(251,146,60,.32);}
+  .oj-t.done .oj-name a,.oj-t.done .oj-name > span{color:var(--muted);text-decoration:line-through;}
+  .oj-t.done .oj-tags,.oj-t.done .oj-links,.oj-t.done .oj-meta{opacity:.55;}
+  .oj-warn{font-size:12.5px;color:var(--amber);margin:0 0 8px;}
+  /* telefon: kwadracik obok nazwy, a tagi i przyciski na całą szerokość pod spodem */
+  @media (max-width:560px){
+    .oj-t{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;}
+    .oj-main{display:contents;}
+    .oj-t > .mk-check{grid-row:1 / span 2;}
+    .oj-head,.oj-meta{grid-column:2;}
+    .oj-tags,.oj-links{grid-column:1 / -1;}
+    .oj-links{gap:5px;}
+    .oj-links .mk-link{padding:4px 9px;font-size:12px;}
+    .oj-long,.oj-ar{display:none;}
+  }
+
   /* ═══ LOGOWANIE HASZEM UCZNIA ═══ */
   [hidden]{display:none !important;}
   .gate{display:flex;justify-content:center;padding:3vh 0 20px;}
@@ -965,7 +1004,7 @@ import {
 } from "/progress-app/uczniowie.js";
 import {
   KIND_CAT, KIND_LABEL, kParseLink, itemKompRef, kResolve, kVideoKey, kTaskKey, kLinkKey, kSecStats, kStats,
-  pkKey, pkSteps, pkStepDone, pkStats, pkLesson, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
+  pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats
 } from "/progress-app/postep.js";
 
@@ -1550,14 +1589,20 @@ function pkParsePlan(o){
   const seen = new Set(), steps = [];
   const slug = v => typeof v === "string" && /^[\w-]{1,60}$/.test(v) ? v : "";
   for(const i of raw){
-    if(!i || (i.type !== "temat" && i.type !== "zadanie" && i.type !== "lekcja")) continue;
+    if(!i || (i.type !== "temat" && i.type !== "zadanie" && i.type !== "lekcja" && i.type !== "oij")) continue;
     if(i.type === "lekcja" && !slug(i.lekcja)) continue;
+    // zestaw zadań z OIJ: { id, nazwa, url } każdego zadania (szczegóły z katalogu sprawdzianów)
+    const oz = i.type === "oij" ? (Array.isArray(i.zadania) ? i.zadania : []).slice(0, 300)
+      .filter((z, k, a) => z && slug(z.id) && a.findIndex(x => x && x.id === z.id) === k)
+      .map(z => ({ id: z.id, nazwa: pkStr(z.nazwa, 200).trim() || z.id, url: pkSafe(pkStr(z.url, 600)) })) : null;
+    if(oz && !oz.length) continue;
     let id = typeof i.id === "string" && /^[\w-]{1,40}$/.test(i.id) ? i.id : "";
     while(!id || seen.has(id)) id = Math.random().toString(36).slice(2, 11);
     seen.add(id);
     const s = { id, type: i.type, title: pkStr(i.title, 200).trim() || "(bez nazwy)", url: pkSafe(pkStr(i.url, 600)), note: pkStr(i.note, 600) };
     if(i.type === "zadanie") s.level = KOMP_LEVELS[i.level] ? i.level : "";
     else if(i.type === "lekcja"){ s.lekcja = slug(i.lekcja); s.czesc = slug(i.czesc); }   // części i zadania z katalogu lekcji C++
+    else if(i.type === "oij"){ s.spr = Number.isInteger(i.spr) && i.spr > 0 && i.spr < 100 ? i.spr : 0; s.zadania = oz; }
     else s.materials = (Array.isArray(i.materials) ? i.materials : []).slice(0, 80)
       .filter(m => m && typeof m === "object")
       .map(m => ({ kind: m.kind === "film" ? "film" : "artykul", title: pkStr(m.title, 200), url: pkSafe(pkStr(m.url, 600)), meta: pkStr(m.meta, 120) }))
@@ -1565,6 +1610,64 @@ function pkParsePlan(o){
     steps.push(s);
   }
   return steps.length ? steps : null;
+}
+
+/* ─ ZADANIA Z OIJ (krok „oij” — zestaw zadań ze sprawdzianu wiedzy na stronie Materiały) ─
+   Id, nazwa i link na Szkopule są w samym kroku (postęp i statystyka ich nie potrzebują katalogu). Numer w sprawdzianie,
+   edycja, trudność, tagi z lekcji, rozwiązanie i omówienie biorą się z /zadania-oij/sprawdziany.json — tego samego pliku,
+   z którego strona Materiały rysuje sprawdziany. Plik wczytuje się dopiero, gdy na liście jest taki krok. */
+const OJ_URL = "/zadania-oij/sprawdziany.json";
+const OJ_GRUPY = ["rozgrzewka", "średnie", "trudne"];    // jak na stronie Materiały (progi trudności z pliku)
+let ojData = null;                   // null = jeszcze nie ma (wczytywanie), false = błąd, obiekt = { byId }
+let ojAsked = false;
+function ojLoad(){
+  if(ojAsked) return;
+  ojAsked = true;
+  fetch(OJ_URL)
+    .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => {
+      const byId = new Map();
+      for(const s of (d && Array.isArray(d.sprawdziany) ? d.sprawdziany : [])){
+        const pr = Array.isArray(s.progi) ? s.progi : [];
+        (Array.isArray(s.zadania) ? s.zadania : []).forEach((z, k) => {
+          if(!z || typeof z.id !== "string" || byId.has(z.id)) return;
+          const r = +z.rating || 0;
+          byId.set(z.id, {
+            nr: k + 1, spr: s.nr, etap: s.etap, nazwa: String(z.nazwa || z.id), edycja: String(z.edycja || ""), rating: r, szac: !!z.szac,
+            grupa: r && pr.length >= 2 ? (r < pr[0] ? 0 : r < pr[1] ? 1 : 2) : -1,
+            szkopul: pkSafe(String(z.szkopul || "")), omowienie: pkSafe(String(z.omowienie || "")),
+            tagi: (Array.isArray(z.tagi) ? z.tagi : []).filter(t => t && t.e && t.u).map(t => ({ e: String(t.e), u: String(t.u) }))
+          });
+        });
+      }
+      ojData = { byId };
+    })
+    .catch(e => { ojData = false; console.error("Nie udało się wczytać zadań z OIJ:", e); })
+    .finally(() => { lastListSig = listSig(currentItems); render(currentItems); });
+}
+/* te same progi kolorów co przy ratingach na stronie Materiały i liście zadań OI i OIJ */
+function ojColor(r){
+  if(!r) return "#9090aa";
+  return r < 1200 ? "#34d399" : r < 1600 ? "#22d3ee" : r < 2000 ? "#60a5fa" : r < 2400 ? "#fbbf24" : r < 2800 ? "#fb923c" : r < 3200 ? "#f87171" : "#b98a5a";
+}
+/* tagi w pliku mają adresy względem strony głównej (c++_logika/…) */
+const ojTagHref = u => /^https?:\/\//i.test(u) ? u : "/" + u.replace(/^\/+/, "");
+/* jedno zadanie: kwadracik, nazwa (treść), trudność, edycja, tagi z lekcji, treść / wysyłanie, rozwiązanie, omówienie */
+function ojTaskHTML(z){
+  const d = ojData ? ojData.byId.get(z.id) || null : null;
+  const sz = (d && d.szkopul) || pkSafe(z.url);
+  const key = k => esc(sz + (sz.includes("?") ? "&" : "?") + "key=" + k);
+  const name = esc(d ? d.nazwa : z.nazwa);
+  const tip = "Trudność w tej samej skali co na liście zadań OI i OIJ" + (d && d.szac ? " — tu tylko oszacowana" : "");
+  return `<li class="oj-t" data-o="${esc(z.id)}">
+    <button type="button" class="mk-check" data-pk="oj">✓</button>
+    <div class="oj-main">
+      <div class="oj-head">${d ? `<span class="oj-nr">${String(d.nr).padStart(2, "0")}</span>` : ""}<span class="oj-name">${sz ? `<a href="${key("statement")}" target="_blank" rel="noopener noreferrer" title="Treść zadania na Szkopule">${name}</a>` : `<span>${name}</span>`}</span>${d && d.rating ? `<span class="oj-rt" style="--c:${ojColor(d.rating)}" title="${esc(tip)}">${d.rating}${d.szac ? "*" : ""}</span>` : ""}</div>
+      ${d ? `<div class="oj-meta">${esc(d.edycja)}${d.grupa > -1 ? " · " + OJ_GRUPY[d.grupa] : ""}</div>` : ""}
+      ${d && d.tagi.length ? `<div class="oj-tags">${d.tagi.map(t => `<a class="oj-tag" href="${esc(ojTagHref(t.u))}" target="_blank" rel="noopener" title="Wróć do tej części lekcji">${esc(t.e)}</a>`).join("")}</div>` : ""}
+      <div class="oj-links">${sz ? `<a class="mk-link" href="${key("statement")}" target="_blank" rel="noopener noreferrer"><span>📄 Treść<span class="oj-ar"> ↗</span></span></a><a class="mk-link oj-sub" href="${key("submit")}" target="_blank" rel="noopener noreferrer" title="Wyślij swoje rozwiązanie na Szkopuł"><span>📤 Wyślij<span class="oj-long"> na Szkopuł</span><span class="oj-ar"> ↗</span></span></a>` : ""}${d ? `<a class="mk-link oj-sol" href="/materialy.html#zadanie-${esc(z.id)}" target="_blank" rel="noopener" title="Pomysł i kod na stronie Materiały — najpierw spróbuj sam"><span>💡 Rozwiązanie<span class="oj-ar"> ↗</span></span></a>` : ""}${d && d.omowienie ? `<a class="mk-link" href="${esc(d.omowienie)}" target="_blank" rel="noopener noreferrer" title="Oficjalne omówienie zadania (PDF)"><span>Omówienie<span class="oj-long"> OIJ</span><span class="oj-ar"> ↗</span></span></a>` : ""}</div>
+    </div>
+  </li>`;
 }
 
 /* karta elementu: przycisk, pasek postępu, następny krok i sam panel kursu */
@@ -1601,6 +1704,28 @@ function pkStepHTML(s, i, open, item){
           ${s.note ? `<div class="mk-sec-note">💡 ${esc(s.note)}</div>` : ""}
           ${inner}
           ${k ? `<div class="mk-foot"><a href="${esc(cpLessonHref(k, res.part && res.part.id))}" target="_blank" rel="noopener">Otwórz lekcję ↗</a></div>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }
+  if(s.type === "oij"){
+    // zestaw zadań z OIJ: każde zadanie do odhaczenia — z treścią i wysyłaniem na Szkopule, rozwiązaniem i tagami z lekcji
+    if(ojData === null) ojLoad();
+    const zs = pkOijTasks(s);
+    const first = ojData && zs.length ? ojData.byId.get(zs[0].id) : null;
+    const spr = s.spr || (first ? first.spr : 0), etap = first ? first.etap : 0;
+    return `<div class="pk-step o${open ? " open" : ""}" data-s="${i}">${rail}
+      <div class="pk-card">
+        <div class="pk-head" data-pk="sec">
+          <div class="pk-main"><div class="pk-kind">Zadania OIJ${etap ? " · Etap " + esc(etap) : ""}<span class="pk-now">teraz</span></div><div class="pk-title">${esc(s.title)}</div><div class="pk-meta"></div></div>
+          <span class="mk-sec-chev">▼</span>
+        </div>
+        <div class="pk-body">
+          ${s.note ? `<div class="mk-sec-note">💡 ${esc(s.note)}</div>` : ""}
+          ${ojData === false ? `<div class="oj-warn">⚠ Nie wczytały się szczegóły zadań (trudność, tematy z lekcji, rozwiązania) — odśwież stronę. Treść i wysyłanie działają.</div>` : ""}
+          <div class="mk-label">Zadania z Olimpiady Informatycznej Juniorów — kwadracik ✓ = zrobione</div>
+          <ol class="oj-tasks">${zs.map(z => ojTaskHTML(z)).join("")}</ol>
+          ${spr ? `<div class="mk-foot"><a href="/materialy.html#sprawdzian-${esc(spr)}" target="_blank" rel="noopener">Cały Sprawdzian wiedzy ${esc(spr)}.0 na stronie Materiały ↗</a></div>` : ""}
         </div>
       </div>
     </div>`;
@@ -1711,6 +1836,16 @@ function pkRefresh(item){
       el.querySelector(".pk-meta").textContent = done ? "przerobiona — " + bits.join(" · ") : bits.join(" · ");
       const box = el.querySelector(".cp-box");
       if(box) cpRefreshParts(box, res, kp);
+      return;
+    }
+    if(s.type === "oij"){
+      const zs = pkOijTasks(s), n = zs.filter(z => kp[pkKey.oij(z.id)]).length;
+      el.querySelector(".pk-meta").textContent = done ? `wszystkie zrobione — ${n}/${zs.length}` : `zrobione ${n}/${zs.length}`;
+      el.querySelectorAll(".oj-t[data-o]").forEach(li => {
+        const on = !!kp[pkKey.oij(li.dataset.o)];
+        li.classList.toggle("done", on);
+        setCheck(li.querySelector(".mk-check"), on, "Zrobione", "Oznacz jako zrobione");
+      });
       return;
     }
     if(s.type !== "temat") return;
@@ -1833,6 +1968,12 @@ list.addEventListener("click", (e) => {
   }else if(act === "mat"){
     e.stopPropagation();
     const key = pkKey.mat(s, +el.dataset.m);
+    pkSetProgress(id, key, !kp[key]);
+  }else if(act === "oj"){
+    e.stopPropagation();
+    const li = el.closest("[data-o]");
+    if(!li) return;
+    const key = pkKey.oij(li.dataset.o);
     pkSetProgress(id, key, !kp[key]);
   }else if(act === "pwatch"){
     const p = pkPlayer.get(id);

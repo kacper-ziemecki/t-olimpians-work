@@ -14,7 +14,11 @@
        z|<id kroku>              zadanie zrobione
        t|<id kroku>              temat bez materiałów przerobiony
        m|<id kroku>|<nr>         film obejrzany / artykuł przeczytany (nr w materials)
-     Krok może też być lekcją C++ (type "lekcja") — jej części i zadania mają klucze jak niżej.
+     Krok może też być lekcją C++ (type "lekcja") — jej części i zadania mają klucze jak niżej —
+     albo zestawem zadań z OIJ ze sprawdzianu wiedzy na stronie Materiały (type "oij", pola spr i zadania):
+       oij|<id zadania>          zadanie z OIJ zrobione (id jak w zadania-oij/sprawdziany.json, np. oij14-1-hax)
+     Krok „oij” ma w sobie zadania [{ id, nazwa, url }] (url = zadanie na Szkopule), więc liczniki i ukończenia
+     nie potrzebują katalogu — z katalogu lista ucznia bierze tylko szczegóły do wyświetlenia (trudność, tagi…).
    • MINI KURS Z KOMPENDIUM — temat albo zadanie z linkiem …/net#temat=<kat>/<temat>[/<zagadnienie>]
      (pole komp), treść z /network-data.json:
        v|<zagadnienie>|<tytuł>   film obejrzany
@@ -30,7 +34,8 @@
        kind  "zadanie" | "film" | "artykul" | "czesc" | "temat"  (KIND_CAT: seria wykresu, KIND_LABEL: podpis)
        from  tytuł kursu, z którego pochodzi, via: "kurs" | "mini kurs" | "lekcja C++" (zwykły element listy: brak)
    Każde zadanie, film, artykuł i część lekcji w kursie to osobne ukończenie; temat i lekcja z planera dochodzą
-   jeszcze jako „temat”, gdy odhaczone jest w nich wszystko (tak jak zwykły temat z listy).
+   jeszcze jako „temat”, gdy odhaczone jest w nich wszystko (tak jak zwykły temat z listy). Zestaw zadań z OIJ
+   to tylko jego zadania (bez „tematu”), a to samo zadanie w dwóch krokach kursu liczy się raz.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const KOMP_VIDEO_HOSTS = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com/i;
@@ -48,10 +53,14 @@ export const KIND_LABEL = { zadanie: "zadanie", film: "film", artykul: "artykuł
 export const pkKey = {
   task: s => "z|" + s.id,
   topic: s => "t|" + s.id,           // temat bez materiałów odhacza się w całości
-  mat: (s, k) => "m|" + s.id + "|" + k
+  mat: (s, k) => "m|" + s.id + "|" + k,
+  oij: id => "oij|" + id             // zadanie z OIJ: klucz od zadania, nie od kroku
 };
 export const pkSteps = item => (item && item.plan && Array.isArray(item.plan.steps)) ? item.plan.steps : [];
 const stepMats = s => Array.isArray(s.materials) ? s.materials : [];
+/** zadania kroku „oij” (zestaw zadań z OIJ): [{ id, nazwa, url }] — tylko te z id */
+export const pkOijTasks = s => (s && s.type === "oij" && Array.isArray(s.zadania))
+  ? s.zadania.filter(z => z && typeof z.id === "string" && z.id) : [];
 /** krok-lekcja C++ → rozwiązana lekcja (cpResolve) albo null, gdy katalog się wczytuje / nie ma lekcji */
 export function pkLesson(s, cpp){
   if(!s || s.type !== "lekcja") return null;
@@ -68,6 +77,10 @@ export function pkStepDone(s, kp, cpp){
     const st = cpStats(res, kp);
     return st.all > 0 && st.done === st.all;
   }
+  if(s.type === "oij"){
+    const zs = pkOijTasks(s);
+    return zs.length > 0 && zs.every(z => kp[pkKey.oij(z.id)]);
+  }
   const mats = stepMats(s);
   return mats.length ? mats.every((m, k) => kp[pkKey.mat(s, k)]) : !!kp[pkKey.topic(s)];
 }
@@ -76,15 +89,16 @@ export function pkStepTime(s, kp, cpp){
   if(!pkStepDone(s, kp, cpp)) return null;
   const mats = stepMats(s);
   const keys = s.type === "zadanie" ? [pkKey.task(s)] : s.type === "lekcja" ? cpKeys(pkLesson(s, cpp))
+    : s.type === "oij" ? pkOijTasks(s).map(z => pkKey.oij(z.id))
     : mats.length ? mats.map((m, k) => pkKey.mat(s, k)) : [pkKey.topic(s)];
   return markTime(Math.max(...keys.map(k => markTime(kp[k]) || 0)));
 }
 /** Liczniki kursu. Jednostki (u…) = wszystko, co da się odhaczyć: zadania, filmy, artykuły, części lekcji C++
  *  i tematy bez materiałów — po nich idzie pasek postępu, więc rusza się przy każdym odhaczeniu.
- *  Zadania lekcji C++ liczą się do zadań (z…), przeczytane części lekcji — do c… */
+ *  Zadania lekcji C++ i zestawów OIJ liczą się do zadań (z…), przeczytane części lekcji — do c…, kroki „oij” — do o… */
 export function pkStats(steps, kp, cpp){
   const st = { sDone: 0, sAll: steps.length, zDone: 0, zAll: 0, tDone: 0, tAll: 0, lDone: 0, lAll: 0, cDone: 0, cAll: 0,
-               fDone: 0, fAll: 0, aDone: 0, aAll: 0, mDone: 0, mAll: 0, uDone: 0, uAll: 0, next: -1 };
+               oDone: 0, oAll: 0, fDone: 0, fAll: 0, aDone: 0, aAll: 0, mDone: 0, mAll: 0, uDone: 0, uAll: 0, next: -1 };
   steps.forEach((s, i) => {
     const done = pkStepDone(s, kp, cpp);
     if(done) st.sDone++; else if(st.next < 0) st.next = i;
@@ -98,6 +112,15 @@ export function pkStats(steps, kp, cpp){
       st.zDone += ls.zDone; st.zAll += ls.zAll;
       st.cDone += ls.cDone; st.cAll += ls.cAll;
       st.uDone += ls.done; st.uAll += ls.all;
+      return;
+    }
+    if(s.type === "oij"){
+      st.oAll++;
+      if(done) st.oDone++;
+      for(const z of pkOijTasks(s)){
+        st.zAll++; st.uAll++;
+        if(kp[pkKey.oij(z.id)]){ st.zDone++; st.uDone++; }
+      }
       return;
     }
     st.tAll++;
@@ -394,11 +417,21 @@ export function itemEvents(item, komp, cpp){
   if(item.type === "kurs"){
     const from = item.title || "Kurs", via = "kurs";
     for(const e of cpEvents(kp, cpp, from, via)) out.push(e);            // części i zadania kroków-lekcji
+    const ojSeen = new Set();                                            // zadanie z OIJ w dwóch krokach liczy się raz
     for(const s of pkSteps(item)){
       const title = s.title || "(bez nazwy)", url = s.url || "";
       if(s.type === "zadanie"){
         const t = markTime(kp[pkKey.task(s)]);
         if(t) out.push({ t, kind: "zadanie", title, url, from, via });
+        continue;
+      }
+      if(s.type === "oij"){                // zestaw to tylko jego zadania — bez osobnego „tematu”
+        for(const z of pkOijTasks(s)){
+          if(ojSeen.has(z.id)) continue;
+          ojSeen.add(z.id);
+          const t = markTime(kp[pkKey.oij(z.id)]);
+          if(t) out.push({ t, kind: "zadanie", title: String(z.nazwa || z.id), url: typeof z.url === "string" ? z.url : "", from, via });
+        }
         continue;
       }
       if(s.type === "lekcja"){

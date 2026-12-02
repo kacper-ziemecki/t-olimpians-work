@@ -9,7 +9,9 @@
 
 const SKRYPT = document.currentScript;
 const WERSJA = 'lektor/1';
-const ZNAKI_NA_S = 14;          // punkt wyjścia szacunku długości zdania (znaki na sekundę przy 1×)
+const TEMPO_MOWY = 17;          // punkt wyjścia: „znaki mowy” na sekundę przy 1× (dalej tempo głosu jest mierzone)
+const NARZUT_MOWY = 0.6;        // s — cisza na początku i na końcu wypowiedzi (też mierzona)
+const LUZ_GRANIC = 0.6;         // s — przy wiarygodnych zdarzeniach o słowach zegar odpala akcję dopiero z takim zapasem
 const PRZERWA = 0.3;            // s przerwy po zdaniu
 const MAX_ZDANIE = 180;         // dłuższe zdania tniemy (Chrome urywa długie wypowiedzi)
 const SKOK = 10;                // s — przyciski −10 s / +10 s
@@ -170,6 +172,50 @@ function przetworz(src, sl) {
 }
 const tekstHtml = s => przetworz(String(s == null ? '' : s), BEZ_SLOWNIKA).html;
 
+// „Znaki mowy”: skala, na której liczymy, kiedy lektor dojdzie do danego miejsca zdania. Litera = 1,
+// ale liczbę czyta się długo („17” → „siedemnaście”), a przecinek czy kropka to krótka pauza.
+const L_JEDN = ['zero', 'jeden', 'dwa', 'trzy', 'cztery', 'pięć', 'sześć', 'siedem', 'osiem', 'dziewięć', 'dziesięć', 'jedenaście', 'dwanaście', 'trzynaście', 'czternaście', 'piętnaście', 'szesnaście', 'siedemnaście', 'osiemnaście', 'dziewiętnaście'];
+const L_DZIES = ['', '', 'dwadzieścia', 'trzydzieści', 'czterdzieści', 'pięćdziesiąt', 'sześćdziesiąt', 'siedemdziesiąt', 'osiemdziesiąt', 'dziewięćdziesiąt'];
+const L_SETKI = ['', 'sto', 'dwieście', 'trzysta', 'czterysta', 'pięćset', 'sześćset', 'siedemset', 'osiemset', 'dziewięćset'];
+const L_RZEDY = ['', 'tysięcy', 'milionów', 'miliardów', 'bilionów', 'biliardów'];
+const WAGA_ZNAKU = { ',': 3, ';': 4, ':': 4, '.': 5, '!': 5, '?': 5, '…': 6, '—': 3, '–': 3, '(': 1, ')': 2, '+': 4, '=': 8, '%': 7, '/': 5, '*': 7, '<': 8, '>': 8, '#': 4, '_': 6, '"': 0, '„': 0, '”': 0, "'": 0 };
+// ile liter ma liczba naturalna przeczytana po polsku (w przybliżeniu — tyle trwa jej wymówienie)
+function dlugoscSlownie(s) {
+    s = s.replace(/^0+(?=\d)/, '');
+    if (s.length > 18) return s.length * 7;
+    if (s === '0') return 4;
+    let n = 0, slowa = 0;
+    for (let i = s.length, rzad = 0; i > 0; i -= 3, rzad++) {
+        const g = +s.slice(Math.max(0, i - 3), i), r = g % 100;
+        if (!g) continue;
+        const cz = rzad && g === 1 ? [] : [L_SETKI[Math.floor(g / 100)], r >= 20 ? L_DZIES[Math.floor(r / 10)] : '', r >= 20 ? (r % 10 ? L_JEDN[r % 10] : '') : (r ? L_JEDN[r] : '')];
+        cz.push(L_RZEDY[rzad] || '');
+        for (const c of cz) if (c) { n += c.length; slowa++; }
+    }
+    return n + Math.max(0, slowa - 1);
+}
+// W[i] = „znaki mowy” do i-tego znaku tekstu (W[s.length] — całe zdanie)
+function wagiMowy(s) {
+    const W = [0], liczba = /-?\d+(?:[.,]\d+)?/y;
+    let w = 0, i = 0;
+    while (i < s.length) {
+        liczba.lastIndex = i;
+        const m = /[\d-]/.test(s[i]) && (s[i] !== '-' || i === 0 || /[\s(]/.test(s[i - 1])) ? liczba.exec(s) : null;
+        if (m) {
+            const [cala, ulamek] = m[0].replace('-', '').split(/[.,]/);
+            const ile = (m[0][0] === '-' ? 6 : 0) + dlugoscSlownie(cala) + (ulamek ? 10 + dlugoscSlownie(ulamek) : 0);
+            for (let j = 1; j <= m[0].length; j++) W.push(w + ile * j / m[0].length);
+            w += ile;
+            i += m[0].length;
+            continue;
+        }
+        w += WAGA_ZNAKU[s[i]] !== undefined ? WAGA_ZNAKU[s[i]] : 1;
+        W.push(w);
+        i++;
+    }
+    return W;
+}
+
 // Krok „mow” → lista zdań z akcjami ze środka zdania.
 function zdaniaKroku(krok, sl) {
     let src = '';
@@ -184,13 +230,18 @@ function zdaniaKroku(krok, sl) {
     const doZdania = x => { const j = zakresy.findIndex(([, b]) => x.poz < b); return j < 0 ? zakresy.length - 1 : j; };
     return zakresy.map(([a, b], idx) => {
         const p = przetworz(src.slice(a, b), sl);
+        const W = wagiMowy(p.mowa);
         const moje = akcje.filter(x => doZdania(x) === idx);
         return {
             html: p.html,
             mowa: p.mowa,
+            wagi: W,
+            waga: W[W.length - 1],
+            // offMowy — miejsce akcji w tekście mowy (porównujemy z charIndex syntezatora), waga — to samo w „znakach mowy”
             akcje: moje.map(x => {
                 const off = ogranicz(x.poz - a, 0, b - a);
-                return { ulamek: off / Math.max(1, b - a), offMowy: off ? przetworz(src.slice(a, a + off), sl).mowa.length : 0, akcja: x.akcja };
+                const offMowy = off ? Math.min(p.mowa.length, przetworz(src.slice(a, a + off), sl).mowa.length) : 0;
+                return { offMowy, waga: W[offMowy], akcja: x.akcja };
             }),
         };
     });
@@ -1588,8 +1639,9 @@ const P = {
     stan: 'brak',            // brak | gra | pauza | czeka | koniec
     i: 0, offset: 0, start: 0, odpalone: 0,
     gen: 0, utId: 0, timery: [],
-    predkosc: 1, cps: ZNAKI_NA_S, zmierzone: [], cache: null,
-    glos: null, granice: false, ut: null, odblokowane: false,
+    predkosc: 1, wps: TEMPO_MOWY, narzut: NARZUT_MOWY, kal: null, zmierzone: [], cache: null,
+    // granice: zdarzenia głosu o kolejnych słowach — 0 nie wiadomo, 1 idą z dźwiękiem (im ufamy), −1 przychodzą paczkami / nie w porę
+    glos: null, granice: 0, podejrzane: 0, ut: null, odblokowane: false,
     podsw: [], przew: null, otwarte: new Map(), przewiniete: new Map(), biezaca: null, widoczna: null, rozdzial: '',
     napisy: false,           // napisy mowy na pasku — domyślnie wyłączone
 };
@@ -1607,10 +1659,27 @@ function dlugosc(k) {
     if (!u) return 0;
     if (u.typ === 'zdanie') {
         const r = tempoMowy(u), m = P.zmierzone[k];
-        return m ? m.d * m.r / r : u.mowa.length / (P.cps * r) + PRZERWA;
+        return m ? m.d * m.r / r : (P.narzut + u.waga / P.wps) / r + PRZERWA;
     }
     return u.typ === 'cisza' ? u.sek / P.predkosc : 0;
 }
+// Tempo głosu: wypowiedź trwa ≈ a + W / v (W — „znaki mowy” zdania, v — ile ich lektor mówi na sekundę przy 1×,
+// a — cisza na początku i na końcu). Prostą dopasowujemy do ostatnich zdań (nowsze ważą więcej) i pamiętamy
+// osobno dla każdego głosu, więc kolejna lekcja startuje już z dobrym tempem.
+const tempaGlosow = {
+    wszystkie() { try { const m = JSON.parse(zapamietane.czytaj('lektor-tempo') || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } },
+    czytaj(glos) { const x = glos ? this.wszystkie()[glos.name] : null; return x && x.v >= 6 && x.v <= 40 && x.a >= 0 && x.a <= 1.5 ? x : null; },
+    zapisz(glos) { if (!glos) return; const m = this.wszystkie(); m[glos.name] = { v: Math.round(P.wps * 100) / 100, a: Math.round(P.narzut * 100) / 100 }; zapamietane.zapisz('lektor-tempo', JSON.stringify(m)); },
+};
+function ustawTempoGlosu(glos) {
+    const zap = tempaGlosow.czytaj(glos);
+    P.wps = zap ? zap.v : TEMPO_MOWY;
+    P.narzut = zap ? zap.a : NARZUT_MOWY;
+    // założenie = dwa punkty na prostej; zapamiętane tempo waży więcej niż domyślne, ale pomiary szybko je przeważają
+    P.kal = { s0: 0, s1: 0, s2: 0, sd: 0, swd: 0, zal: { v: P.wps, a: P.narzut, w: zap ? 1 : 0.4 } };
+}
+// początek zegara zdania: tyle mija od „start” do pierwszego słowa (część narzutu)
+const wyprzedzenie = u => Math.min(0.2, P.narzut * 0.25) / tempoMowy(u);
 function czasy() {
     if (P.cache) return P.cache;
     const s = [];
@@ -1629,8 +1698,23 @@ function zmierz(k, u, d) {
     if (!(d > 0.25)) return;
     const r = tempoMowy(u);
     P.zmierzone[k] = { d: d + PRZERWA, r };
-    const obs = u.mowa.length / (d * r);
-    if (obs > 4 && obs < 40) P.cps = P.cps * 0.75 + obs * 0.25;
+    const dn = d * r;                                        // czas przy 1×
+    if (u.waga >= 8 && dn > 0.3 && u.waga / dn > 4 && u.waga / dn < 60) {
+        if (!P.kal) ustawTempoGlosu(P.glos);
+        const kal = P.kal, s = { s0: 0, s1: 0, s2: 0, sd: 0, swd: 0 };
+        const dodaj = (o, W, t, w) => { o.s0 += w; o.s1 += w * W; o.s2 += w * W * W; o.sd += w * t; o.swd += w * W * t; };
+        for (const x of Object.keys(s)) kal[x] *= 0.85;      // nowsze zdania ważą więcej
+        dodaj(kal, u.waga, dn, 1);
+        for (const x of Object.keys(s)) s[x] = kal[x];
+        for (const W of [30, 90]) dodaj(s, W, kal.zal.a + W / kal.zal.v, kal.zal.w);
+        const mian = s.s0 * s.s2 - s.s1 * s.s1;
+        if (mian > 1e-6) {
+            const b = ogranicz((s.s0 * s.swd - s.s1 * s.sd) / mian, 1 / 40, 1 / 6);
+            P.wps = 1 / b;
+            P.narzut = ogranicz((s.sd - b * s.s1) / s.s0, 0, 1.5);
+            tempaGlosow.zapisz(P.glos);
+        }
+    }
     P.cache = null;
 }
 function timer(fn, ms) { const id = setTimeout(fn, Math.max(0, ms)); P.timery.push(id); return id; }
@@ -1666,36 +1750,72 @@ function mowZdanie(u, g) {
     pokazNapis(u.html);
     const odpalone = new Set();
     const odpal = j => { if (g !== P.gen || odpalone.has(j)) return; odpalone.add(j); P.odpalone++; zastosuj(u.akcje[j].akcja, true); };
-    u.akcje.forEach((a, j) => { if (a.ulamek <= 0) odpal(j); });
-    const akcjeZCzasu = () => u.akcje.forEach((a, j) => { if (a.ulamek > 0) timer(() => { if (!P.granice) odpal(j); }, a.ulamek * Math.max(0.2, est - PRZERWA) * 1000); });
-    let skonczone = false;
+    u.akcje.forEach((a, j) => { if (a.offMowy <= 0) odpal(j); });
+    // Zegar zdania: w którym miejscu zdania jest lektor (w „znakach mowy”). Rusza z mową i idzie zmierzonym tempem głosu;
+    // zdarzenia o słowach — jeśli głos je wysyła i idą z dźwiękiem — przestawiają go na właściwe miejsce.
+    // Akcja odpala się, gdy lektor dojdzie do jej miejsca: nie czeka na koniec zdania, nawet gdy zdarzeń brak.
+    const kotwica = { w: 0, t: 0 };                  // zegar: w chwili t (s od startu mowy) lektor był w miejscu w
+    const odStartu = () => { kotwica.w = 0; kotwica.t = wyprzedzenie(u); };
+    let tyk = 0, skonczone = false;
+    const tempoW = () => P.wps * tempoMowy(u);
+    const sprawdz = () => {
+        if (g !== P.gen || skonczone || !P.start) return;
+        const poz = kotwica.w + (teraz() - P.start - kotwica.t) * tempoW();
+        const luz = P.granice > 0 ? LUZ_GRANIC * tempoW() : 0;   // ufamy zdarzeniom — zegar jest tylko zabezpieczeniem
+        u.akcje.forEach((a, j) => { if (!odpalone.has(j) && poz >= a.waga + luz) odpal(j); });
+    };
+    const ruszZegar = () => {
+        P.start = teraz();
+        odStartu();
+        clearInterval(tyk);
+        tyk = setInterval(sprawdz, 40);
+        P.timery.push(tyk);                          // ucisz() czyści też interwały (clearTimeout działa i na nie)
+    };
     const koniec = zmierzony => {
         if (g !== P.gen || skonczone) return;
         skonczone = true;
+        clearInterval(tyk);
         u.akcje.forEach((_, j) => odpal(j));
         if (zmierzony && P.start) zmierz(k, u, teraz() - P.start);
         timer(() => nastepna(g), zmierzony ? 150 / P.predkosc : 0);
     };
-    if (!P.glos) {                                   // tryb napisów: zegar według szacunku
-        P.start = teraz();
-        akcjeZCzasu();
+    if (!P.glos) {                                   // tryb napisów: sam zegar
+        ruszZegar();
         timer(() => koniec(false), est * 1000);
         return;
     }
     const id = ++P.utId;
-    let ruszyla = false;
+    let ruszyla = false, ostCi = -1, ostT = -1, szybkie = 0, dobre = 0;
+    const nieufaj = () => {
+        if (P.granice < 0) return;
+        P.granice = -1;
+        odStartu();                                  // dalej sam zegar, jakby zdarzeń nie było
+        ostrzez('zdarzenia głosu o słowach nie idą z dźwiękiem — momenty akcji liczę z czasu');
+    };
+    const granica = e => {
+        if (id !== P.utId || !ruszyla || skonczone || P.granice < 0 || typeof e.charIndex !== 'number') return;
+        if (e.name && e.name !== 'word') return;     // „sentence” itp. nic nie mówią o tym, gdzie jest lektor
+        const ci = e.charIndex, t = teraz() - P.start;
+        if (ci <= ostCi) return;
+        szybkie = ostT >= 0 && t - ostT < 0.015 ? szybkie + 1 : 0;
+        ostCi = ci;
+        ostT = t;
+        if (szybkie >= 2) { nieufaj(); return; }    // kilka słów w jednej chwili: zdarzenia przychodzą paczkami
+        const w = u.wagi[Math.min(ci, u.wagi.length - 1)];
+        if (ci > u.mowa.length || t < (w / tempoW()) * 0.5 - 0.5) { if (++P.podejrzane >= 3) nieufaj(); return; }   // dużo przed czasem
+        kotwica.w = w;
+        kotwica.t = t;
+        if (++dobre >= 3 && P.granice === 0) P.granice = 1;
+        u.akcje.forEach((a, j) => { if (a.offMowy <= ci) odpal(j); });
+    };
     const wypowiedz = () => {
         const ut = new SpeechSynthesisUtterance(u.mowa);
         ut.voice = P.glos;
         ut.lang = P.glos.lang;
         ut.rate = tempoMowy(u);
         ut.pitch = ogranicz(+G().wysokosc || 1, 0, 2);
-        ut.onstart = () => { if (id !== P.utId || ruszyla) return; ruszyla = true; P.nieudane = 0; P.start = teraz(); akcjeZCzasu(); };
-        ut.onboundary = e => {
-            if (id !== P.utId || typeof e.charIndex !== 'number') return;
-            P.granice = true;
-            u.akcje.forEach((a, j) => { if (a.offMowy <= e.charIndex) odpal(j); });
-        };
+        ut.onstart = () => { if (id !== P.utId || ruszyla) return; ruszyla = true; P.nieudane = 0; ruszZegar(); };
+        ut.onboundary = granica;
         ut.onend = () => { if (id === P.utId && ruszyla) koniec(true); };
         ut.onerror = e => {
             if (id !== P.utId || e.error === 'interrupted' || e.error === 'canceled') return;
@@ -1715,8 +1835,7 @@ function mowZdanie(u, g) {
         P.utId++;
         speechSynthesis.cancel();
         if (P.nieudane >= 2) ustawTrybNapisow();
-        P.start = teraz();
-        akcjeZCzasu();
+        ruszZegar();
         timer(() => koniec(false), est * 1000);
     }, 6000);
     timer(() => { if (id === P.utId && !skonczone) { ostrzez('wypowiedź się nie skończyła — idę dalej'); P.utId++; speechSynthesis.cancel(); koniec(false); } }, (est * 3 + 8) * 1000);
@@ -2137,8 +2256,9 @@ async function start(wpis) {
     for (const [id, def] of Object.entries(dane.sceny || {})) P.sceny[id] = new Scena(id, def);
     P.zmierzone = [];
     P.cache = null;
-    P.cps = ZNAKI_NA_S;
-    P.granice = false;
+    ustawTempoGlosu(glos);
+    P.granice = 0;
+    P.podejrzane = 0;
     P.nieudane = 0;
     P.glos = glos;
     UI.info.hidden = !!glos;
@@ -2318,7 +2438,7 @@ async function trybSprawdzania() {
             if (sekcja) stopy = sprawdzNaSucho(dane, sekcja, R).stopy;
             os = zbudujOs(dane, utworzSlownik(P.manifest.wymowa, dane.wymowa));
             const t0 = +G().tempo || 1;
-            for (const u of os) { u.t = T; T += u.typ === 'zdanie' ? u.mowa.length / (ZNAKI_NA_S * t0 * u.tempo) + PRZERWA : u.typ === 'cisza' ? u.sek : 0; }
+            for (const u of os) { u.t = T; T += u.typ === 'zdanie' ? (NARZUT_MOWY + u.waga / TEMPO_MOWY) / (t0 * u.tempo) + PRZERWA : u.typ === 'cisza' ? u.sek : 0; }
         }
         const zdania = os.filter(u => u.typ === 'zdanie');
         const b = lista.filter(x => x[0] === 'b').length, uw = lista.length - b;

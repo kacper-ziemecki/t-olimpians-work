@@ -2206,6 +2206,97 @@ const LEKCJE = [
             },
         ],
     },
+    {
+        temat: 'Stringstream',
+        prefix: 'ss-',
+        plik: 'c++_logika/stringstream.html',
+        pliki: ['stringstream-cwiczenia-1.js', 'stringstream-cwiczenia-2.js', 'stringstream-cwiczenia-3.js', 'stringstream-baza.js'],
+        note: 'Lekcja o stringstream od podstaw: napis zamieniony w strumień, z którego czyta się tak samo jak z cin (ss >> x, while (ss >> slowo)), ' +
+            'wiersz po wierszu z getline i nowym strumieniem, własne separatory (getline(ss, pole, \',\'), puste pola, zjadanie znaków), ' +
+            'stan strumienia i sprawdzanie, czy napis jest liczbą, zamiana liczb na napisy i z powrotem (to_string, stoi, stod, hex), ' +
+            'budowanie napisów przez << i str(), polecenia w wierszach oraz parsowanie formatów z prawdziwego świata.',
+        bazaOpisy: {
+            latwe: 'Strumień w prostych przebraniach: temperatury tygodnia, głosowanie w klasie, wyniki meczu siatkówki, czasy okrążeń, pole wielokąta, ' +
+                'faktura, kolory w zapisie szesnastkowym, zegar 12- i 24-godzinny, numery telefonów i zamówienia pizzy.',
+            srednie: 'Formaty z prawdziwego życia: numery wersji, zawijanie tekstu, skrócone liczby 1.5k, daty w różnych zapisach, adresy URL, podsieci IP, ' +
+                'sortowanie naturalne, formularz do sprawdzenia, CSV zamieniany na JSON i dzielenie rachunku między znajomych.',
+            trudne: 'Prawdziwe parsery: równanie liniowe, liczby zapisane słowami, tabela przestawna, makra rozwijane rekurencyjnie, pochodna wielomianu, ' +
+                'masa cząsteczkowa ze wzoru z nawiasami i przeliczanie jednostek — a na koniec wielki finał: zapytania do tabeli w stylu SQL.',
+        },
+        kroki: [
+            {
+                nr: 1, kotwica: 'pierwszy-strumien', spis: 'Pierwszy stringstream',
+                nazwa: 'Krok 1 · Pierwszy stringstream — napis, który czyta się jak cin',
+                kategoria: 'Stringstream / krok 1: pierwszy strumień',
+                note: 'Strumień z napisu (stringstream ss(s)), ss >> x jak cin >> x, typ zmiennej decyduje, while (ss >> slowo), spacje nie mają znaczenia, ' +
+                    'strumień to kopia napisu, getline i strumień: suma z wiersza, wizytówka, ile słów, słowa w kolumnie, najdłuższe słowo, większe od k, ' +
+                    'dwie drużyny i średnia z wiersza.',
+            },
+            {
+                nr: 2, kotwica: 'wiersze', spis: 'Wiersz po wierszu',
+                nazwa: 'Krok 2 · Wiersz po wierszu — getline i nowy strumień',
+                kategoria: 'Stringstream / krok 2: wiersz po wierszu',
+                note: 'Dlaczego cin >> nie widzi końca wiersza, while (getline(cin, linia)) i nowy strumień dla każdego wiersza, puste wiersze, cin >> n i getline, ' +
+                    'liczniki zerowane w każdym wierszu, wiersze różnej długości: najmniejsza w wierszach, ile liczb w każdym wierszu, wiersz z największą sumą, ' +
+                    'oceny uczniów, rosnące wiersze, sumy kolumn, transpozycja i słowa obecne w każdym wierszu.',
+            },
+            {
+                nr: 3, kotwica: 'separatory', spis: 'Separatory: przecinki i dwukropki',
+                nazwa: 'Krok 3 · Własny separator — getline(ss, pole, \',\') i zjadanie znaków',
+                kategoria: 'Stringstream / krok 3: separatory',
+                note: 'getline(ss, pole, \',\'), puste pola i separator na końcu, spacje w polach, zjadanie separatorów zmienną char (12:30, 15.03.2024), ' +
+                    'dwa poziomy separatorów, nagłówek CSV: pola w nawiasach, suma po przecinkach, zegar cyfrowy, data na odwrót, brakujące odpowiedzi, ' +
+                    'ścieżka do pliku, kolumna z nagłówkiem i dwa poziomy separatorów.',
+            },
+            {
+                nr: 4, kotwica: 'stan-strumienia', spis: 'Stan strumienia: czy się udało?',
+                nazwa: 'Krok 4 · Gdy czytanie się nie udaje — stan strumienia i sprawdzanie danych',
+                kategoria: 'Stringstream / krok 4: stan strumienia',
+                note: 'if (ss >> x), fail i eof, x = 0 po nieudanym wczytaniu, 12abc i 3.7 wczytane do int, przepełnienie, czy słowo jest liczbą (t >> x && !(t >> c)), ' +
+                    'clear i str przy ponownym użyciu, pułapka while (!ss.eof()): tylko prawdziwe liczby, liczba z jednostką, pierwszy błąd, dokładnie trzy liczby, ' +
+                    'czy zmieści się w int, rodzaj liczby, pomiary z brakami i kontrola danych.',
+            },
+            {
+                nr: 5, kotwica: 'zamiana', spis: 'Liczba ↔ napis',
+                nazwa: 'Krok 5 · Liczby na napisy i z powrotem — to_string, stoi i strumień',
+                kategoria: 'Stringstream / krok 5: zamiana',
+                note: 'to_string, stoi, stoll i stod, liczba przez strumień w obie strony, to_string(3.5) kontra ss << 3.5, fixed i setprecision w napisie, ' +
+                    'zera z przodu, stoi, które zatrzymuje program, hex w strumieniu: cyfry wielkiej liczby, liczba wspak, palindromy liczbowe, sklejanie liczb, ' +
+                    'kody z zerami, numery domów z literą, cena z VAT i największa sklejka.',
+            },
+            {
+                nr: 6, kotwica: 'budowanie', spis: 'Budowanie napisu',
+                nazwa: 'Krok 6 · Budowanie napisu — << do strumienia i str()',
+                kategoria: 'Stringstream / krok 6: budowanie napisu',
+                note: 'out << … i out.str(), długość gotowego napisu, ostringstream i istringstream, łączenie z separatorami bez nadmiarowego przecinka, ' +
+                    'setw i setfill w napisie, czyszczenie przez str(""): wynik w ramce, lista po polsku, czas po ludzku, do prawej krawędzi, zakresy liczb, ' +
+                    'paragon z kropkami, kompresja serii i szyfr numerów liter.',
+            },
+            {
+                nr: 7, kotwica: 'polecenia', spis: 'Polecenia w wierszach',
+                nazwa: 'Krok 7 · Wiersz jako polecenie — słowo, argumenty i reszta wiersza',
+                kategoria: 'Stringstream / krok 7: polecenia',
+                note: 'Pierwsze słowo mówi, co dalej, zmienna liczba argumentów, reszta wiersza przez ws i getline, argumenty opcjonalne, ' +
+                    'sprawdzanie liczby i typu argumentów, mapy jako pamięć: kalkulator poleceń, polecenia na tekście, kasa sklepowa, lista zadań, ' +
+                    'dziennik ocen, figury z błędami, terminarz i opcje programu.',
+            },
+            {
+                nr: 8, kotwica: 'parsowanie', spis: 'Parsowanie formatów',
+                nazwa: 'Krok 8 · Parsowanie — formaty z prawdziwego świata',
+                kategoria: 'Stringstream / krok 8: parsowanie',
+                note: 'Liczba i litera jednostki w pętli, ułamki, szablony z polami, adresy, punkty w różnych zapisach, zdania i interpunkcja, ' +
+                    'wywołania funkcji z zagnieżdżeniem, wielomian zapisany tekstem: czasy mieszane, ułamki, szablon, adres pocztowy, ' +
+                    'punkty w różnych formatach, zdania i słowa, wywołania funkcji i wielomian w punkcie.',
+            },
+            {
+                nr: 9, kotwica: 'baza', spis: 'Baza zadań', baza: true,
+                nazwa: 'Baza zadań — podsumowanie tematu',
+                kategoria: 'Stringstream / baza zadań',
+                note: '28 zadań na cały temat — od temperatur tygodnia, głosowania i wyników siatkówki, przez numery wersji, adresy URL, podsieci i CSV zamieniany na JSON, ' +
+                    'po równania, liczby zapisane słowami, makra, pochodne i masy cząsteczkowe — a na koniec wielki finał: zapytania do tabeli w stylu SQL.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

@@ -20,7 +20,8 @@ const FORMAT_NAGRAN = 'lektor-nagrania/2';
 const CISZA_WAV = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 const MAX_ZDANIE = 180;         // dłuższe zdania tniemy (Chrome urywa długie wypowiedzi)
 const SKOK = 10;                // s — przyciski −10 s / +10 s
-const PREDKOSCI = [0.75, 1, 1.25, 1.5];
+const PREDKOSCI = [0.75, 1, 1.25, 1.5, 2];  // gotowe prędkości w okienku prędkości; suwak ma cały zakres niżej
+const PREDKOSC_MIN = 0.5, PREDKOSC_MAX = 2, PREDKOSC_KROK = 0.05;
 const KOLORY = ['niebieski', 'zielony', 'fioletowy', 'pomaranczowy', 'czerwony'];
 const STYLE = ['ramka', 'marker', 'podkreslenie'];
 const SKROTY = ['np', 'm.in', 'itd', 'itp', 'tzn', 'tj', 'tzw', 'ok', 'wg'];
@@ -1651,6 +1652,9 @@ const P = {
     // od, do — granice zdania w sekundach bloku, s: [[miejsce w tekście, sekunda bloku], …] — początki słów };
     // teksty: mowa pytania → { plik, d, url }; audioZrodlo: adres bloku, który siedzi w elemencie <audio>
     nagrania: null, teksty: null, nagraniaUrl: null, audio: null, audioZrodlo: null, audioOdblokowane: false, wstrzymane: null,
+    // audioMaGrac: odtwarzacz chce, żeby nagranie grało — pauza, której sam nie zrobił, przyszła z zewnątrz (słuchawki,
+    // klawisze multimediów, sterowanie przeglądarki albo systemu, telefon); ms: co ostatnio dostała Media Session
+    audioMaGrac: false, ms: null,
     poZdaniu: -1,            // numer zdania, które już wybrzmiało (trwa przerwa przed następnym — głos przeglądarki)
     podsw: [], przew: null, otwarte: new Map(), przewiniete: new Map(), biezaca: null, widoczna: null, rozdzial: '',
     napisy: false,           // napisy mowy na pasku — domyślnie wyłączone
@@ -1747,7 +1751,7 @@ function ucisz() {
     P.timery = [];
     P.wstrzymane = null;
     P.poZdaniu = -1;
-    if (P.audio && !P.audio.paused) P.audio.pause();
+    zatrzymajAudio();
     if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
@@ -1803,7 +1807,7 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
         let k2 = k + 1;
         while (k2 < P.os.length && P.os[k2].typ === 'akcja') k2++;
         const n2 = nagranie(k2);
-        if (P.stan !== 'gra' || !n2 || n2.blok !== n.blok || n2.i !== n.i + 1 || a.ended) a.pause();
+        if (P.stan !== 'gra' || !n2 || n2.blok !== n.blok || n2.i !== n.i + 1 || a.ended) zatrzymajAudio();
         if (P.stan !== 'gra') {                      // zdanie skończyło się tuż po pauzie: po wznowieniu mówi już następne
             P.i = k + 1;
             P.offset = 0;
@@ -1817,6 +1821,7 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
     const sprawdz = () => {
         if (id !== P.utId || skonczone) return;
         if (a.ended || a.currentTime >= n.do) { koniec(); return; }
+        if (ruszylo && a.paused && P.audioMaGrac) { audioStanelo(); return; }   // dźwięk stanął bez zdarzenia „pause”
         if (ruszylo && !a.paused) {
             zegarZDzwieku();                         // pasek postępu idzie za dźwiękiem
             // granica tuż-tuż: koniec z osobnego timera, a nie z następnego sprawdzenia (do 30 ms później) — pauza na
@@ -1836,7 +1841,7 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
         stopTimery();
         P.wstrzymane = null;
         P.audioZrodlo = null;
-        a.pause();
+        zatrzymajAudio();
         zapasowo();
     };
     const zagraj = () => {                           // gra od miejsca, w którym stoi nagranie
@@ -1846,6 +1851,7 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
         stopTimery();
         tyk = setInterval(sprawdz, 30);
         P.timery.push(tyk);                          // ucisz() czyści też interwały
+        P.audioMaGrac = true;
         if (!a.paused) { ruszylo = true; zegarZDzwieku(); return; }   // blok gra dalej — nic nie trzeba ruszać
         ruszylo = false;
         const p = a.play();
@@ -1856,7 +1862,7 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
     const naMiejscu = () => {                        // nagranie stoi na początku zdania (albo już w nim gra)
         gotowe = true;
         if (P.stan === 'gra') zagraj();
-        else if (!a.paused) a.pause();
+        else zatrzymajAudio();
     };
     a.onplaying = () => { if (id !== P.utId) return; ruszylo = true; zegarZDzwieku(); };
     a.onended = () => { if (id === P.utId) koniec(); };
@@ -1866,15 +1872,32 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
         wstrzymaj() {                                // pauza: nagranie staje w miejscu, strona zostaje taka, jaka jest
             if (id !== P.utId || skonczone) return false;
             stopTimery();
-            a.pause();
+            zatrzymajAudio();
             P.offset = gotowe ? ogranicz((a.currentTime - n.od) / r, 0, dlugosc(k)) : 0;
             P.start = 0;
             return true;
         },
-        wznow() {
-            if (id !== P.utId || skonczone || !gotowe) return;   // jeszcze się wczytuje — zagra zaraz po wczytaniu
+        wznow() {                                    // false: tego nagrania już nie wznowimy — zdanie trzeba zacząć od nowa
+            if (id !== P.utId || skonczone) return false;
+            if (!gotowe) return true;                // jeszcze się wczytuje — zagra zaraz po wczytaniu
             if (a.ended || a.currentTime >= n.do) koniec();       // pauza trafiła w sam koniec zdania
             else zagraj();
+            return true;
+        },
+        tempo() {                                    // nowa prędkość od razu, bez zatrzymywania dźwięku
+            if (id !== P.utId || skonczone) return false;
+            if (!gotowe) return true;                // zagraj() i tak weźmie bieżącą prędkość
+            if (P.stan !== 'gra') {                  // pauza: to samo miejsce na osi czasu przy nowej prędkości
+                P.offset = ogranicz((a.currentTime - n.od) / tempoNagrania(), 0, dlugosc(k));
+                return true;
+            }
+            r = tempoNagrania();
+            a.defaultPlaybackRate = r;
+            if (a.playbackRate !== r) a.playbackRate = r;
+            clearTimeout(dokladnie);                 // koniec zdania policzy się od nowa przy nowej prędkości
+            dokladnie = 0;
+            if (ruszylo && !a.paused) zegarZDzwieku();
+            return true;
         },
     };
     if (P.audioZrodlo === url && !a.paused && !a.ended && a.currentTime > n.od - 1) naMiejscu();   // blok gra dalej
@@ -2023,7 +2046,7 @@ function powiedz(src) {
         const id = ++P.utId, a = audio();
         if (window.speechSynthesis) speechSynthesis.cancel();
         a.onplaying = a.onended = a.onerror = a.onloadedmetadata = null;
-        a.pause();
+        zatrzymajAudio();
         P.audioZrodlo = null;                        // blok lekcji trzeba będzie wczytać od nowa
         plikNagrania(n.url).then(url => {
             if (id !== P.utId) return;
@@ -2063,7 +2086,11 @@ function graj() {
     if (P.stan === 'czeka') { dalejZeStopu(); return; }
     if (P.stan === 'koniec') { przejdzDo(0, 0, true); return; }
     const w = P.wstrzymane;
-    if (w && w.gen === P.gen) { P.stan = 'gra'; odswiezPasek(); w.wznow(); return; }   // nagranie gra dalej od miejsca pauzy
+    if (w && w.gen === P.gen) {                     // nagranie gra dalej od miejsca pauzy
+        P.stan = 'gra';
+        if (w.wznow()) { odswiezPasek(); return; }
+        P.stan = 'pauza';                           // nagranie przepadło: zdanie zaczyna się niżej od nowa, a nie stoi pod ❚❚
+    }
     // zdanie zaczyna się od początku, więc cofamy akcje, które w nim już się wykonały
     if (P.odpalone && P.os[P.i] && P.os[P.i].typ === 'zdanie') odtworzStan(P.i, false);
     P.odpalone = 0;
@@ -2293,6 +2320,7 @@ function odswiezPasek() {
     UI.graj.textContent = gra ? '❚❚' : '▶';
     UI.graj.setAttribute('aria-label', gra ? 'Pauza' : 'Odtwórz');
     UI.graj.classList.toggle('lk-gra', gra);
+    odswiezMediaSesje(gra, t, T);
     UI.rozdzial.textContent = P.rozdzial;
     UI.rozdzial.hidden = !P.rozdzial;
     if (UI.ostatniRozdzial !== P.rozdzial) { UI.ostatniRozdzial = P.rozdzial; Panel.odswiezPlan(); }
@@ -2319,13 +2347,63 @@ function ustawTrybNapisow() {
     if (UI.info) UI.info.hidden = !!P.nagrania;
     odswiezNapisy();
 }
-function zmienPredkosc() {
-    P.predkosc = PREDKOSCI[(PREDKOSCI.indexOf(P.predkosc) + 1) % PREDKOSCI.length];
-    UI.predkosc.textContent = String(P.predkosc).replace('.', ',') + '×';
-    P.cache = null;
-    if (P.stan === 'gra' && P.os[P.i] && P.os[P.i].typ === 'zdanie') { pauza(); graj(); }
-    else if (P.stan === 'pauza' && P.wstrzymane && nagranie(P.i)) P.offset = Math.max(0, P.audio.currentTime - nagranie(P.i).od) / tempoNagrania();
-    odswiezPasek();
+/* ── prędkość: przycisk na pasku otwiera okienko z suwakiem, −/+ i gotowymi prędkościami ── */
+const tekstPredkosci = v => String(+v.toFixed(2)).replace('.', ',') + '×';
+let restartTempa = 0;
+function ustawPredkosc(v) {
+    v = +(Math.round(ogranicz(+v || 1, PREDKOSC_MIN, PREDKOSC_MAX) / PREDKOSC_KROK) * PREDKOSC_KROK).toFixed(2);
+    if (v !== P.predkosc) {
+        P.predkosc = v;
+        P.cache = null;
+        const w = P.wstrzymane, u = P.os[P.i];
+        if (w && w.gen === P.gen && w.tempo()) { /* nagranie gra dalej, od razu w nowym tempie */ }
+        else if (P.stan === 'gra' && u && u.typ === 'zdanie') {
+            // synteza nie zmienia tempa w trakcie wypowiedzi: zdanie zaczyna się od nowa, gdy suwak na chwilę stanie
+            const k = P.i, g = P.gen;
+            clearTimeout(restartTempa);
+            restartTempa = setTimeout(() => { if (P.stan === 'gra' && P.i === k && P.gen === g) { pauza(); graj(); } }, 400);
+        }
+        odswiezPasek();
+    }
+    odswiezTempo();
+}
+function odswiezTempo() {
+    if (!UI.predkosc) return;
+    const v = P.predkosc, t = tekstPredkosci(v);
+    UI.predkosc.textContent = t;
+    UI.predkosc.setAttribute('aria-label', 'Prędkość mowy: ' + t);
+    if (!UI.tempo) return;
+    UI.tempoWart.textContent = t;
+    if (+UI.tempoZakres.value !== v) UI.tempoZakres.value = String(v);
+    UI.tempoZakres.setAttribute('aria-valuetext', t);
+    UI.tempoZakres.style.setProperty('--lk-proc', (100 * (v - PREDKOSC_MIN) / (PREDKOSC_MAX - PREDKOSC_MIN)).toFixed(2) + '%');
+    UI.tempo.querySelectorAll('.lk-tempo-gotowa').forEach(b => {
+        const wl = Math.abs(+b.dataset.v - v) < 0.001;
+        b.classList.toggle('lk-wl', wl);
+        b.setAttribute('aria-pressed', String(wl));
+    });
+}
+function otworzTempo() {
+    UI.tempo.hidden = false;
+    UI.predkosc.setAttribute('aria-expanded', 'true');
+    odswiezTempo();
+    ustawPozycjeTempa();
+    UI.tempoZakres.focus({ preventScroll: true });   // strzałki od razu zmieniają prędkość
+}
+function zamknijTempo(wrocFokus) {
+    if (!UI.tempo || UI.tempo.hidden) return;
+    UI.tempo.hidden = true;
+    UI.predkosc.setAttribute('aria-expanded', 'false');
+    if (wrocFokus) UI.predkosc.focus({ preventScroll: true });
+}
+// okienko stoi nad przyciskiem prędkości, ale nie wychodzi poza ekran; strzałka pod nim wskazuje przycisk
+function ustawPozycjeTempa() {
+    if (!UI.tempo || UI.tempo.hidden) return;
+    const p = UI.pasek.getBoundingClientRect(), b = UI.predkosc.getBoundingClientRect(), w = UI.tempo.offsetWidth;
+    const srodek = b.left + b.width / 2, x = ogranicz(srodek - w / 2, 8, Math.max(8, document.documentElement.clientWidth - w - 8));
+    UI.tempo.style.left = (x - p.left) + 'px';
+    UI.tempo.style.bottom = (p.bottom - b.top + 10) + 'px';
+    UI.tempo.style.setProperty('--lk-strzalka', ogranicz(srodek - x, 18, w - 18) + 'px');
 }
 
 function zbudujUI() {
@@ -2346,19 +2424,38 @@ function zbudujUI() {
   <button type="button" class="lk-b lk-naprzod" title="10 s do przodu (strzałka w prawo)" aria-label="10 sekund do przodu">+10 s</button>
   <div class="lk-meta"><span class="lk-kto"></span><span class="lk-rozdzial" hidden></span><span class="lk-info" hidden title="Ta przeglądarka nie ma polskiego głosu — lekcja pokazuje same napisy">tylko napisy</span></div>
   <span class="lk-czas">0:00 / 0:00</span>
-  <button type="button" class="lk-b lk-predkosc" title="Prędkość mowy">1×</button>
+  <button type="button" class="lk-b lk-predkosc" title="Prędkość mowy" aria-haspopup="dialog" aria-expanded="false" aria-controls="lk-tempo">1×</button>
   <button type="button" class="lk-b lk-cc" title="Włącz napisy" aria-pressed="false">CC</button>
   <button type="button" class="lk-b lk-zamknij" title="Zamknij lekcję (Esc)" aria-label="Zamknij lekcję">✕</button>
+</div>
+<div class="lk-tempo" id="lk-tempo" role="dialog" aria-label="Prędkość mowy" hidden>
+  <div class="lk-tempo-tytul">Prędkość mowy</div>
+  <div class="lk-tempo-wart" aria-hidden="true">1×</div>
+  <div class="lk-tempo-suwak">
+    <button type="button" class="lk-tempo-krok" data-krok="-1" aria-label="Wolniej">−</button>
+    <input type="range" class="lk-tempo-zakres" min="${PREDKOSC_MIN}" max="${PREDKOSC_MAX}" step="${PREDKOSC_KROK}" value="1" aria-label="Prędkość mowy">
+    <button type="button" class="lk-tempo-krok" data-krok="1" aria-label="Szybciej">+</button>
+  </div>
+  <div class="lk-tempo-gotowe">${PREDKOSCI.map(v => `<button type="button" class="lk-tempo-gotowa" data-v="${v}" aria-pressed="false">${tekstPredkosci(v)}</button>`).join('')}</div>
 </div>`;
     document.body.appendChild(p);
     const q = s => p.querySelector(s);
-    Object.assign(UI, { pasek: p, gora: q('.lk-gora'), napis: q('.lk-napis'), wroc: q('.lk-wroc'), stop: q('.lk-stop'), graj: q('.lk-graj'), czas: q('.lk-czas'), rozdzial: q('.lk-rozdzial'), postep: q('.lk-postep'), pelny: q('.lk-postep-pelny'), znaczniki: q('.lk-znaczniki'), predkosc: q('.lk-predkosc'), cc: q('.lk-cc'), info: q('.lk-info'), kto: q('.lk-kto') });
+    Object.assign(UI, { pasek: p, gora: q('.lk-gora'), napis: q('.lk-napis'), wroc: q('.lk-wroc'), stop: q('.lk-stop'), graj: q('.lk-graj'), czas: q('.lk-czas'), rozdzial: q('.lk-rozdzial'), postep: q('.lk-postep'), pelny: q('.lk-postep-pelny'), znaczniki: q('.lk-znaczniki'), predkosc: q('.lk-predkosc'), cc: q('.lk-cc'), info: q('.lk-info'), kto: q('.lk-kto'),
+        tempo: q('.lk-tempo'), tempoWart: q('.lk-tempo-wart'), tempoZakres: q('.lk-tempo-zakres') });
     Uklad.pasek = p;
     q('.lk-wstecz').addEventListener('click', () => skocz(-SKOK));
     q('.lk-naprzod').addEventListener('click', () => skocz(SKOK));
     UI.graj.addEventListener('click', przelacz);
     q('.lk-zamknij').addEventListener('click', () => zamknij(false));
-    UI.predkosc.addEventListener('click', zmienPredkosc);
+    UI.predkosc.addEventListener('click', () => (UI.tempo.hidden ? otworzTempo() : zamknijTempo(false)));
+    UI.tempoZakres.addEventListener('input', () => ustawPredkosc(UI.tempoZakres.value));
+    p.querySelectorAll('.lk-tempo-krok').forEach(b => b.addEventListener('click', () => ustawPredkosc(P.predkosc + (+b.dataset.krok) * PREDKOSC_KROK)));
+    p.querySelectorAll('.lk-tempo-gotowa').forEach(b => b.addEventListener('click', () => ustawPredkosc(+b.dataset.v)));
+    UI.tempo.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zamknijTempo(true); } });
+    UI.tempo.addEventListener('focusout', e => { const r = e.relatedTarget; if (r && !UI.tempo.contains(r) && r !== UI.predkosc) zamknijTempo(false); });
+    // kliknięcie poza okienkiem je zamyka (i robi swoje — np. ▶ gra dalej)
+    document.addEventListener('pointerdown', e => { if (!UI.tempo.hidden && !UI.tempo.contains(e.target) && !UI.predkosc.contains(e.target)) zamknijTempo(false); }, true);
+    odswiezTempo();
     UI.cc.addEventListener('click', () => {
         P.napisy = !P.napisy;
         zapamietane.zapisz('lektor-napisy', P.napisy ? '1' : '0');
@@ -2402,8 +2499,68 @@ function odblokujMowe() {   // iOS: pierwsza wypowiedź musi paść w obsłudze 
 }
 /* ── nagrania lektora: jeden element <audio> na wszystko, pliki pobierane z wyprzedzeniem ── */
 function audio() {
-    if (!P.audio) { P.audio = new Audio(); P.audio.preload = 'auto'; }
+    if (!P.audio) {
+        P.audio = new Audio();
+        P.audio.preload = 'auto';
+        P.audio.addEventListener('pause', audioStanelo);
+        P.audio.addEventListener('play', audioRuszylo);
+    }
     return P.audio;
+}
+// Odtwarzacz zatrzymuje nagranie zawsze tutaj. Dzięki temu pauzę z zewnątrz (przycisk na słuchawkach, klawisz multimediów,
+// sterowanie przeglądarki albo systemu, telefon) poznajemy po tym, że nikt jej nie zamówił.
+function zatrzymajAudio() {
+    P.audioMaGrac = false;
+    if (P.audio && !P.audio.paused) P.audio.pause();
+}
+// Dźwięk stanął, choć odtwarzacz chciał, żeby grał: lekcja staje razem z nim (przycisk pokazuje ▶, zegar stoi),
+// a ▶ gra dalej od tego miejsca. Bez tego pasek pokazywał ❚❚ nad ciszą, a oś czasu biegła dalej.
+function audioStanelo() {
+    const a = P.audio;
+    if (!P.audioMaGrac || !a || !a.paused || a.ended || P.stan !== 'gra') return;
+    pauza();
+}
+// Nagranie lekcji ruszyło bez odtwarzacza (np. przeglądarka wznawia dźwięk po rozmowie telefonicznej): lekcja gra
+// dalej razem z nim. Gdy w tej chwili grać nie może (stop, pytanie, koniec), dźwięk staje.
+function audioRuszylo() {
+    const a = P.audio;
+    if (!a || a.paused || P.audioMaGrac || !P.dane || !P.audioZrodlo || P.stan === 'gra') return;
+    if (P.stan === 'pauza') graj();
+    else zatrzymajAudio();
+}
+// Przyciski multimediów (klawiatura, słuchawki, ekran blokady, sterowanie w przeglądarce) sterują całą lekcją, a nie
+// samym elementem <audio>; system widzi tytuł lekcji i jej czas, a nie plik bloku.
+function mediaSesja(wpis) {
+    const ms = navigator.mediaSession;
+    if (!ms) return;
+    const akcja = (nazwa, fn) => { try { ms.setActionHandler(nazwa, fn); } catch (e) { /* tej akcji przeglądarka nie zna */ } };
+    akcja('play', () => graj());
+    akcja('pause', () => { if (P.stan === 'gra') pauza(); else zatrzymajAudio(); });
+    akcja('seekbackward', d => skocz(-((d && d.seekOffset) || SKOK)));
+    akcja('seekforward', d => skocz((d && d.seekOffset) || SKOK));
+    akcja('seekto', d => { if (P.dane && d && isFinite(d.seekTime)) skocz(d.seekTime - czasTeraz()); });
+    try { if (window.MediaMetadata) ms.metadata = new MediaMetadata({ title: wpis.tytul || document.title, artist: P.manifest.nauczyciel || 'Nauczyciel AI', album: document.title }); }
+    catch (e) { /* bez znaczenia */ }
+    P.ms = null;
+}
+function odswiezMediaSesje(gra, t, T) {
+    const ms = navigator.mediaSession;
+    if (!ms) return;
+    const stan = gra ? 'playing' : 'paused', kiedy = teraz(), m = P.ms || (P.ms = { stan: '', t: 0, T: 0, kiedy: 0 });
+    if (m.stan !== stan) ms.playbackState = stan;   // także w ciszy między zdaniami — wtedy <audio> stoi, a lekcja gra
+    // pozycję w lekcji przeglądarka przesuwa sama, póki gra; poprawiamy ją po przeskoku, zmianie prędkości albo pauzie
+    const przewidziana = m.t + (m.stan === 'playing' ? kiedy - m.kiedy : 0);
+    if (ms.setPositionState && T > 0 && (m.stan !== stan || Math.abs(T - m.T) > 0.5 || Math.abs(t - przewidziana) > 1)) {
+        try { ms.setPositionState({ duration: T, playbackRate: 1, position: ogranicz(t, 0, T) }); } catch (e) { /* bez znaczenia */ }
+        Object.assign(m, { t, T, kiedy });
+    }
+    m.stan = stan;
+}
+function zamknijMediaSesje() {
+    const ms = navigator.mediaSession;
+    if (!ms) return;
+    try { ms.metadata = null; ms.playbackState = 'none'; if (ms.setPositionState) ms.setPositionState(); } catch (e) { /* bez znaczenia */ }
+    P.ms = null;
 }
 function odblokujAudio() {  // iOS: <audio> musi pierwszy raz zagrać w obsłudze kliknięcia — potem gra już sam
     if (P.audioOdblokowane) return;
@@ -2486,6 +2643,7 @@ async function start(wpis) {
     UI.pasek.hidden = false;
     document.body.classList.add('lk-aktywny');
     UI.kto.textContent = (P.manifest.nauczyciel || 'Nauczyciel AI') + ' · ' + (wpis.tytul || '');
+    mediaSesja(wpis);
     pokazNapis('Wczytuję lekcję…', true);
     let dane;
     try { dane = wpis.kroki ? wpis : await pobierzJson(new URL(wpis.plik, P.manifestUrl)); }
@@ -2529,6 +2687,8 @@ function zamknij(zostawPasek) {
     if (P.dane) resetStrony();
     Panel.zamknij();
     ukryjStop();
+    zamknijTempo(false);
+    zamknijMediaSesje();
     P.dane = null;
     P.os = [];
     P.sceny = {};
@@ -2778,7 +2938,7 @@ async function sprawdzGraniceNagran(os, mapa, R) {
 function zagrajFragment(n) {
     const a = audio(), id = ++P.utId;
     a.onplaying = a.onended = a.onerror = a.onloadedmetadata = null;
-    a.pause();
+    zatrzymajAudio();
     P.audioZrodlo = null;
     plikNagrania(n.blok.url).then(url => {
         if (id !== P.utId) return;
@@ -2789,7 +2949,7 @@ function zagrajFragment(n) {
             a.defaultPlaybackRate = a.playbackRate = 1;
             const p = a.play();
             if (p && p.catch) p.catch(() => {});
-            const tyk = setInterval(() => { if (id !== P.utId || a.paused || a.currentTime >= n.do) { clearInterval(tyk); if (id === P.utId) a.pause(); } }, 30);
+            const tyk = setInterval(() => { if (id !== P.utId || a.paused || a.currentTime >= n.do) { clearInterval(tyk); if (id === P.utId) zatrzymajAudio(); } }, 30);
         };
         a.src = url;
     }, e => ostrzez(e));
@@ -2798,15 +2958,16 @@ function zagrajFragment(n) {
 /* ───────────────────────── start ───────────────────────── */
 function klawisze(e) {
     if (!P.wpis || !UI.pasek || UI.pasek.hidden || e.altKey || e.ctrlKey || e.metaKey) return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const t = e.target, suwak = !!t && t === UI.tempoZakres;   // suwak prędkości: strzałki zmieniają prędkość, spacja jak wszędzie
+    if (t && !suwak && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (e.key === ' ' || e.code === 'Space') {
         if (t && t.tagName === 'BUTTON' && t.closest('.lk-ui')) return;
         e.preventDefault();
         przelacz();
-    } else if (e.key === 'ArrowLeft') { e.preventDefault(); skocz(-SKOK); }
+    } else if (suwak) return;
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); skocz(-SKOK); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); skocz(SKOK); }
-    else if (e.key === 'Escape') zamknij(false);
+    else if (e.key === 'Escape') { if (UI.tempo && !UI.tempo.hidden) zamknijTempo(true); else zamknij(false); }   // Esc najpierw zamyka okienko prędkości
 }
 async function init() {
     if (!SKRYPT || !SKRYPT.dataset.skrypt) return;
@@ -2817,7 +2978,7 @@ async function init() {
     dodajPrzyciski();
     let ramka = 0;
     window.addEventListener('scroll', () => { if (P.dane && !ramka) ramka = requestAnimationFrame(() => { ramka = 0; sprawdzWroc(); }); }, { passive: true });
-    window.addEventListener('resize', () => { if (P.dane) rysuj(true); });
+    window.addEventListener('resize', () => { if (P.dane) rysuj(true); ustawPozycjeTempa(); });
     // strona się rusza (animacje, rozwijane odpowiedzi, wczytane obrazki i czcionki) → podświetlenia idą za celem
     const ruchStrony = e => {
         if (!P.dane || !P.podsw.length) return;

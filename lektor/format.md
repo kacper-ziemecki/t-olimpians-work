@@ -2,7 +2,7 @@
 
 Wersja formatu: **`lektor/1`** · pierwsza strona: `c++_logika/typy-zmiennych.html` (przyciski „▶ Lekcja z AI” w Mapie lekcji).
 
-Skrypt lekcji to plik JSON z listą **kroków**: co mówi lektor (w interfejsie: „Nauczyciel AI”), w którym momencie, co w tym czasie jest podświetlone na stronie i co dzieje się w symulacji. Odtwarzacz `lektor/lektor.js` wczytuje skrypt w przeglądarce i wykonuje go krok po kroku. Lektor mówi nagranym głosem z ElevenLabs (głos „Niemek”, nagrania przygotowuje `lektor/nagraj.js` — 9.3); zdanie bez nagrania mówi synteza mowy przeglądarki (Web Speech API, głos polski). Uczeń może go w każdej chwili zatrzymać, cofnąć o 10 sekund albo przeskoczyć 10 sekund do przodu — podświetlenia i symulacje cofają się i przeskakują razem z mową.
+Skrypt lekcji to plik JSON z listą **kroków**: co mówi lektor (w interfejsie: „Nauczyciel AI”), w którym momencie, co w tym czasie jest podświetlone na stronie i co dzieje się w symulacji. Odtwarzacz `lektor/lektor.js` wczytuje skrypt w przeglądarce i wykonuje go krok po kroku. Lektor mówi nagranym głosem z ElevenLabs (głos „Niemek”, model Eleven v4; nagrania w długich blokach przygotowuje `lektor/nagraj.js` — 9.3); zdanie bez nagrania mówi synteza mowy przeglądarki (Web Speech API, głos polski). Zasady dla nowych stron z lektorem: [14](#14-zalecenia-dla-nowych-stron-z-lektorem). Uczeń może go w każdej chwili zatrzymać, cofnąć o 10 sekund albo przeskoczyć 10 sekund do przodu — podświetlenia i symulacje cofają się i przeskakują razem z mową.
 
 > Ten dokument jest specyfikacją: opisuje format dla autorów skryptów i zachowanie, które musi zapewnić odtwarzacz. Odtwarzacz i skrypty powstają na jego podstawie.
 
@@ -21,6 +21,7 @@ Skrypt lekcji to plik JSON z listą **kroków**: co mówi lektor (w interfejsie:
 11. [Przykład: lekcja 01](#11-przykład-lekcja-01)
 12. [Ściąga](#12-ściąga)
 13. [Uwagi do implementacji](#13-uwagi-do-implementacji)
+14. [Zalecenia dla nowych stron z lektorem](#14-zalecenia-dla-nowych-stron-z-lektorem)
 
 ## 1. Jak to działa
 
@@ -33,7 +34,7 @@ lektor.js ──► manifest strony ──► plik lekcji: sceny + kroki
    ▼
 oś czasu:  zdanie │ akcja │ zdanie │ cisza │ akcja │ zdanie │ stop │ …
    │
-   ├── mowa ──────────► nagranie zdania (ElevenLabs) albo synteza mowy (pl-PL) + napisy
+   ├── mowa ──────────► blok nagrania (ElevenLabs v4, wiele zdań ciągiem) albo synteza mowy (pl-PL) + napisy
    ├── podświetlanie ─► warstwa nad stroną: ramki, markery, dymki
    └── symulacje ─────► panel sceny: kod, ekran, pamięć, obliczenia…
 ```
@@ -41,7 +42,7 @@ oś czasu:  zdanie │ akcja │ zdanie │ cisza │ akcja │ zdanie │ stop 
 Format opiera się na trzech zasadach:
 
 1. **Kolejność zamiast sekund.** Skrypt nie podaje znaczników czasu, tylko kolejność: to zdanie, potem to podświetlenie, potem pauza. Czas wynika z długości zdań, więc skrypt działa z każdym głosem i przy każdej prędkości.
-2. **Zdanie to najmniejsza jednostka mowy.** Odtwarzacz czyta (i nagrywa) każde zdanie osobno. Przeskok o 10 s zaczyna mowę zawsze od początku zdania; wznowienie po pauzie — przy nagraniu od miejsca pauzy, przy syntezie od początku zdania.
+2. **Zdanie to najmniejsza jednostka osi czasu.** Synteza czyta każde zdanie osobno; nagranie mówi wiele zdań jednym ciągiem (blok, 9.3), a odtwarzacz zna granice zdań w bloku. Przeskok o 10 s zaczyna mowę zawsze od początku zdania; wznowienie po pauzie — przy nagraniu od miejsca pauzy, przy syntezie od początku zdania.
 3. **Stan strony wynika z miejsca w lekcji.** Każdą akcję da się wykonać natychmiast i bez losowości. Po przeskoku odtwarzacz czyści swoje zmiany i w ułamku sekundy odgrywa wszystkie akcje od początku lekcji do nowego miejsca — dlatego cofnięcie o 10 s cofa też podświetlenia i symulacje.
 
 Lektor nie rozmawia z uczniem: wszystko, co mówi, jest zapisane w skrypcie (skrypty pisze AI z wyprzedzeniem). Format nie ma rozgałęzień — lekcja zawsze idzie tą samą ścieżką, a pytania tylko na chwilę ją zatrzymują.
@@ -53,12 +54,12 @@ lektor/
 ├── format.md                  ← ten dokument
 ├── lektor.js                  ← odtwarzacz, wspólny dla wszystkich stron
 ├── lektor.css
-├── nagraj.js                  ← nagrywa zdania głosem z ElevenLabs (9.3)
+├── nagraj.js                  ← nagrywa lekcje w blokach głosem z ElevenLabs (9.3)
 ├── nagrania/
-│   ├── glos.json              ← głos, model i ustawienia nagrań
+│   ├── glos.json              ← głos, model (Eleven v4) i ustawienia nagrań
 │   └── typy-zmiennych/
-│       ├── cout.json          ← spis nagrań lekcji: zdanie → plik, długość, początki słów
-│       └── cout/<klucz>.mp3   ← po jednym pliku na zdanie
+│       ├── cout.json          ← spis nagrań lekcji: bloki, granice zdań, początki słów, teksty pytań
+│       └── cout/<klucz>.mp3   ← bloki lekcji (po kilkadziesiąt zdań) i teksty pytań
 └── skrypty/
     ├── typy-zmiennych.json    ← manifest strony c++_logika/typy-zmiennych.html
     └── typy-zmiennych/
@@ -155,14 +156,14 @@ Kroki z czasem 0 wykonują się natychmiast, jeden po drugim, więc kilka takich
 ```
 
 - `mow` — tekst albo tablica z akcjami w środku zdania ([4.5](#45-akcje-w-środku-zdania)). Zwykły tekst w `kroki` to to samo co `{"mow": tekst}`.
-- `tempo` (opcjonalnie) — mnożnik prędkości tylko dla tego kroku, np. `0.85` dla ważnej definicji.
+- `tempo` (opcjonalnie) — mnożnik prędkości tylko dla tego kroku, np. `0.85` dla ważnej definicji. Działa tylko na syntezę: blok nagrania gra jednym tempem (8.4), więc na stronach z nagraniami `tempo` nie ma sensu (14).
 
-Odtwarzacz dzieli tekst na **zdania** i każde mówi osobno — jako osobne nagranie (9.3) albo osobną wypowiedź syntezatora:
+Odtwarzacz dzieli tekst na **zdania** — jednostki osi czasu. Synteza mówi każde zdanie osobną wypowiedzią; nagranie mówi je jednym ciągiem w bloku (9.3), a podział na zdania służy przeskokom, napisom i akcjom:
 
 - zdanie kończy się na `.`, `!`, `?` albo `…` (także `?!` i `...`), jeśli dalej jest spacja lub koniec tekstu, oraz na znaku nowej linii;
 - kropka bez spacji (`3.5`) i wszystko wewnątrz znaczników z 4.2 zdania nie dzieli;
 - po skrótach `np.`, `m.in.`, `itd.`, `itp.`, `tzn.`, `tj.`, `tzw.`, `ok.`, `wg.` zdanie się nie kończy — ale lepiej ich nie używać, bo syntezatory czytają je różnie;
-- zdanie dłuższe niż ok. 180 znaków odtwarzacz tnie dodatkowo przy przecinku, średniku albo myślniku (Chrome urywa długie wypowiedzi) — więc pisz krótko.
+- zdanie dłuższe niż ok. 180 znaków odtwarzacz tnie dodatkowo przy przecinku, średniku albo myślniku (Chrome urywa długie wypowiedzi) — więc pisz krótko. W nagraniu cięcie nic nie zmienia (blok mówi dalej), ale przeskok trafi wtedy w środek zdania.
 
 ### 4.2 Znaczniki w tekście
 
@@ -224,6 +225,8 @@ Liczby całkowite syntezator czyta dobrze („2147483647” → „dwa miliardy 
 ```
 
 `czekaj` — liczba sekund ciszy (przy prędkości 1×; przy 1,5× odpowiednio krócej). `napis` (opcjonalnie) — tekst na pasku napisów w czasie ciszy.
+
+Przy nagraniach `czekaj` zatrzymuje blok w naturalnej przerwie między zdaniami, więc cisza jest czysta, ale każde `czekaj` przerywa płynną mowę. Stawiaj je tylko wtedy, gdy uczeń ma na coś popatrzeć (animacja sceny, wynik na ekranie), na 0,5–1,5 s — przerwy między zdaniami są już w nagraniu (14).
 
 ```json
 {"rozdzial": "Nowa linia i endl"}
@@ -754,7 +757,7 @@ Przed startem odtwarzacz zamienia `kroki` w listę jednostek:
 
 | Jednostka | Z jakich kroków | Czas trwania |
 |---|---|---|
-| zdanie | każde zdanie z `mow` i z gołego tekstu | z nagraniem: długość nagrania + przerwa; bez nagrania: szacowany, potem mierzony |
+| zdanie | każde zdanie z `mow` i z gołego tekstu | z nagraniem: jego odcinek bloku (od środka przerwy przed nim do środka przerwy po nim); bez nagrania: szacowany, potem mierzony |
 | cisza | `czekaj` | podany, podzielony przez prędkość |
 | akcja | `podswietl`, `odznacz`, `przewin`, `odkryj`, `zakryj`, `scena`, `sym`, `rozdzial` | 0 |
 | stop | `zatrzymaj`, `pytanie` | 0 — zegar stoi, dopóki uczeń nie kliknie |
@@ -763,7 +766,7 @@ Akcje ze środka zdania (4.5) należą do swojego zdania i mają w nim przesuni�
 
 Szacowana długość zdania = liczba znaków do wypowiedzenia (już po słowniku) / (14 × tempo) + 0,3 s przerwy. 14 znaków na sekundę to punkt wyjścia dla polskiej syntezy przy prędkości 1×. Po każdym wypowiedzianym zdaniu odtwarzacz zapamiętuje jego prawdziwą długość i poprawia szacunek dla kolejnych, więc zegar i całkowity czas lekcji z minuty na minutę są dokładniejsze.
 
-Zdanie z nagraniem (9.3) trwa tyle, ile nagranie, plus przerwa: 0,45 s, gdy kończy się kropką, pytajnikiem, wykrzyknikiem, wielokropkiem albo dwukropkiem, a 0,12 s, gdy urywa się w pół (dalszy ciąg jest w następnej jednostce) — całość podzielona przez prędkość. Lekcja, której wszystkie zdania mają nagrania, zna więc swój czas dokładnie od pierwszej sekundy.
+Zdanie z nagraniem (9.3) trwa tyle, ile jego odcinek bloku: od środka przerwy przed nim do środka przerwy po nim — naturalne przerwy między zdaniami są już w nagraniu, odtwarzacz niczego nie dokłada — podzielone przez prędkość. Lekcja, której wszystkie zdania mają nagrania, zna więc swój czas dokładnie od pierwszej sekundy.
 
 ### 8.2 Przeskok o 10 s
 
@@ -788,16 +791,16 @@ Przykład:
 ### 8.3 Pauza i wznowienie
 
 - Pauza od razu ucisza lektora.
-- **Nagranie** staje w miejscu, a wznowienie gra dalej od tego samego słowa. Akcje, które już się wykonały, zostają; pozostałe czekają na swoje słowa.
+- **Nagranie** staje w miejscu, a wznowienie gra dalej od tego samego słowa — także wtedy, gdy blok stanął sam przed ciszą albo stopem. Akcje, które już się wykonały, zostają; pozostałe czekają na swoje słowa.
 - **Syntezę** odtwarzacz przerywa, zamiast ją wstrzymywać (`pause()` syntezatora działa zawodnie). Wznowienie zaczyna bieżące zdanie od początku, a stan strony wraca do chwili sprzed tego zdania, więc akcje ze środka zdania wykonają się znowu we właściwym miejscu.
-- Pauza w przerwie tuż po zdaniu przechodzi do następnej jednostki — wznowienie nie powtarza zdania, które już padło. W ciszy odliczanie rusza od miejsca, w którym stanęło.
+- Przy syntezie pauza w przerwie tuż po zdaniu przechodzi do następnej jednostki — wznowienie nie powtarza zdania, które już padło. W ciszy odliczanie rusza od miejsca, w którym stanęło.
 - Gdy karta przechodzi w tło (np. uczeń otworzył ćwiczenie w nowej karcie), odtwarzacz sam się zatrzymuje.
 
 ### 8.4 Prędkość
 
 Uczeń wybiera 0,75×, 1×, 1,25× albo 1,5×. Prędkość mnoży `glos.tempo` i `tempo` kroków, a cisza skraca się lub wydłuża proporcjonalnie. Zegar pokazuje czas przy bieżącej prędkości.
 
-Nagranie przyspiesza przeglądarka (`playbackRate`, bez zmiany wysokości głosu): `tempo` kroku × prędkość, w granicach 0,5–2 (`glos.tempo` dotyczy tylko syntezy). Zmiana prędkości w trakcie zdania działa od razu, bez zaczynania go od nowa.
+Nagranie przyspiesza przeglądarka (`playbackRate`, bez zmiany wysokości głosu): sama prędkość ucznia, w granicach 0,5–2. `tempo` kroków i `glos.tempo` dotyczą tylko syntezy — blok nagrania gra jednym tempem. Zmiana prędkości w trakcie zdania działa od razu, bez zaczynania go od nowa.
 
 ### 8.5 Koniec lekcji
 
@@ -812,7 +815,7 @@ Po ostatnim kroku odtwarzacz zdejmuje podświetlenia, chowa panel i pokazuje „
 - Napisy: bieżące zdanie tak, jak w skrypcie (z czcionką kodu) — **domyślnie wyłączone**, włącza je przycisk CC, a przeglądarka zapamiętuje wybór (`localStorage`, klucz `lektor-napisy`; w kluczu `lektor-tempo` odtwarzacz pamięta zmierzone tempo każdego głosu). Komunikaty odtwarzacza („Wczytuję lekcję…”, napis z `czekaj`) widać zawsze, a bez nagrań i bez polskiego głosu napisy są włączone na stałe, bo to jedyny przekaz.
 - Klawiatura (poza polami tekstowymi): spacja — start, pauza, „Dalej”; strzałki ← i → — −10 s i +10 s; Esc — zamknięcie.
 - Głos: gdy manifest ma `glos.nagrania`, lektor mówi **nagraniami** (9.3) — także teksty `pytanie`, `dobrze` i `zle`. Syntezę słychać tylko w zdaniach bez nagrania. Głos syntezy: najpierw głos w języku `glos.jezyk`, którego nazwa zawiera kolejny fragment z `glos.preferowane`; potem dowolny głos w tym języku. Bez nagrań i bez polskiego głosu lekcja działa w **trybie napisów**: zegar idzie według szacunku, a pasek informuje: „Ta przeglądarka nie ma polskiego głosu — lekcja pokaże napisy”.
-- Nagranie, które się nie wczyta albo nie ruszy w 8 s, zastępuje synteza — tylko w tym jednym zdaniu.
+- Blok nagrania, który nie wczyta się w 30 s albo nie ruszy w 8 s od wczytania, zastępuje synteza — tylko w bieżącym zdaniu; następne zdanie znowu próbuje nagrania.
 - Gdy wypowiedź syntezy nie ruszy w ciągu 2,5 s, odtwarzacz ponawia ją raz. Gdy nie ruszy w 6 s, to zdanie pokazuje tylko w napisach, a po dwóch takich zdaniach z rzędu przechodzi w tryb napisów do końca lekcji.
 - Lekcja startuje tylko po kliknięciu (przeglądarki blokują dźwięk bez kliknięcia) i nigdy sama. Jeśli przeglądarka mimo to nie pozwoli zagrać nagrania, lekcja staje z napisem „Kliknij ▶, żeby lektor zaczął mówić.”
 - Naraz gra jedna lekcja; start innej kończy poprzednią.
@@ -828,52 +831,69 @@ Strona otwarta z `?lektor=sprawdz` (albo `?lektor=sprawdz&lekcja=cout` dla jedne
 - błędy JSON-a i budowy: nieznane klucze, brakujące pola, dwa klucze główne w kroku;
 - cele, których nie ma na stronie, i cele wieloznaczne bez `ktory`;
 - operacje na nieistniejących scenach, elementach i zmiennych, linie poza kodem, `zamien` bez dopasowania — bo odtwarzacz „na sucho” wykonuje całą lekcję;
-- dla każdej lekcji: liczbę zdań, liczbę nagranych zdań, czas (dokładny dla zdań z nagraniem, szacowany dla reszty) i najdłuższe zdania;
-- **brakujące nagrania**: w manifeście z `glos.nagrania` każde zdanie i każdy tekst pytania bez nagrania to błąd „brak nagrania (uruchom: node lektor/nagraj.js)”, a brak spisu nagrań lekcji — błąd lekcji;
-- wszystkie zdania dokładnie tak, jak trafią do mowy (po słowniku), każde z przyciskiem odsłuchu — gra nagranie, a bez niego syntezę — do sprawdzenia wymowy.
+- dla każdej lekcji: liczbę zdań, ile z nich ma nagranie i w ilu blokach, czas (dokładny dla zdań z nagraniem, szacowany dla reszty) i najdłuższe zdania;
+- **brakujące nagrania**: w manifeście z `glos.nagrania` każde zdanie i każdy tekst pytania bez nagrania to błąd „brak nagrania (uruchom: node lektor/nagraj.js)”, a brak spisu nagrań lekcji (albo spis w starym formacie) — błąd lekcji;
+- **granice nagrań**: odtwarzacz dekoduje bloki (Web Audio) i sprawdza, że każde miejsce, w którym nagranie rusza albo staje — początek odtwarzania, przed `czekaj`, `zatrzymaj` i `pytanie`, koniec bloku — wypada w ciszy (poniżej −50 dB w ±40 ms). Inne miejsce to ostrzeżenie „nagranie staje w dźwięku…”: słychać by tam ucięte słowo. W statystykach lekcji: „ruszają i stają w ciszy: N/N”;
+- wszystkie zdania dokładnie tak, jak trafią do mowy (po słowniku), każde z przyciskiem odsłuchu — gra odcinek bloku z tym zdaniem, a bez nagrania syntezę — do sprawdzenia wymowy.
 
 Do testów służą też:
 
 - `?lektor-glos=brak` — wymusza tryb napisów (np. żeby przejść lekcję bez dźwięku), a `?lektor-glos=Paulina` wybiera głos syntezy po fragmencie nazwy, w dowolnym języku; oba wyłączają nagrania;
-- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')` (albo `start({sekcja, tytul, sceny, kroki})` — lekcja próbna podana wprost, np. do wypróbowania nowej sceny; taka lekcja nie ma nagrań), `stan()` (m.in. `nagrania` — ile nagrań wczytał dla lekcji, `nagranie` — czy bieżąca jednostka gra z nagrania), `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `doJednostki(k)` (przeskok do k-tej jednostki osi czasu), `os()`, `podswietlenia()` (dla bieżących podświetleń: styl, typ celu, `prostokaty` — widoczna część celu, którą ma obrysować warstwa, i `calosc` — cały cel; do porównania z tym, co narysowane), `zamknij()`.
+- w konsoli przeglądarki obiekt `window.lektor`: `start('cout')` (albo `start({sekcja, tytul, sceny, kroki})` — lekcja próbna podana wprost, np. do wypróbowania nowej sceny; taka lekcja nie ma nagrań), `stan()` (m.in. `nagrania` — ile zdań lekcji ma nagranie, `nagranie` — czy bieżąca jednostka gra z nagrania, `blok` — plik jej bloku, `wNagraniu` — sekunda bloku w elemencie audio), `graj()`, `pauza()`, `skocz(10)`, `dalej()`, `doZdania('fragment napisu')`, `doJednostki(k)` (przeskok do k-tej jednostki osi czasu), `os()`, `podswietlenia()` (dla bieżących podświetleń: styl, typ celu, `prostokaty` — widoczna część celu, którą ma obrysować warstwa, i `calosc` — cały cel; do porównania z tym, co narysowane), `zamknij()`.
 
 ### 9.3 Nagrania głosu (ElevenLabs)
 
-Lektor mówi głosem „Niemek - Socail Media” z ElevenLabs (tak, z literówką, nazywa się ten głos w ElevenLabs). Każde zdanie lekcji to osobny plik mp3 nagrany z wyprzedzeniem. Strona niczego nie generuje i nie łączy się z ElevenLabs — odtwarza gotowe pliki z serwera, więc klucz API nigdy nie trafia do przeglądarki.
+Lektor mówi głosem „Niemek - Socail Media” z ElevenLabs (tak, z literówką, nazywa się ten głos w ElevenLabs), model **Eleven v4** (`eleven_v4`). Nagrania powstają z wyprzedzeniem; strona niczego nie generuje i nie łączy się z ElevenLabs — odtwarza gotowe pliki z serwera, więc klucz API nigdy nie trafia do przeglądarki.
 
-**Pliki.** `lektor/nagrania/glos.json` ustala głos (`glosId`), model (`eleven_multilingual_v2`), format (`mp3_44100_64`) i ustawienia głosu. Dla każdej lekcji generator zapisuje spis `lektor/nagrania/<strona>/<lekcja>.json` i folder `<lekcja>/` z plikami mp3. Manifest wskazuje folder spisów polem `glos.nagrania` (względem manifestu); bez tego pola lekcje mówi synteza.
+**Bloki zamiast zdań.** Lekcji nie nagrywamy zdanie po zdaniu, tylko w długich **blokach**: kilkadziesiąt kolejnych zdań (do 1800 znaków, ok. 2 minut mowy) w jednym zapytaniu — także ponad akcjami, `czekaj`, `zatrzymaj` i `pytanie`. Lektor mówi więc jednym ciągiem, z naturalnymi przerwami między zdaniami. Osobne nagrania zdań (do grudnia 2026) dawały przerwy po każdym zdaniu, szum ucinany na brzegach plików i skoki barwy oraz głośności (do 7 dB) między zdaniami — w bloku tego nie ma, a tło v4 to czysta cisza (ok. −86 dB). Z czasów znaków, które zwraca ElevenLabs, generator zapisuje początki słów i granice każdego zdania w bloku, a granice wyrównuje potem do ciszy w samym pliku.
+
+Odtwarzacz gra blok ciągiem: na granicy zdań przesuwa tylko oś czasu, a dźwięk biegnie dalej. Nagranie staje dopiero przed ciszą (`czekaj`), stopem (`zatrzymaj`, `pytanie`), zdaniem z innego bloku albo zdaniem bez nagrania — w połowie naturalnej przerwy między zdaniami, gdzie jest cisza — i potem rusza z tego samego miejsca. Przeskok i znacznik rozdziału przewijają blok na początek zdania. Teksty `pytanie`, `dobrze` i `zle` to osobne krótkie nagrania (mówione poza osią czasu).
+
+**Pliki.** `lektor/nagrania/glos.json` ustala głos (`glosId`), model (`eleven_v4`), format (`mp3_44100_64`), ziarno (`seed`) i ustawienia głosu. Dla każdej lekcji generator zapisuje spis `lektor/nagrania/<strona>/<lekcja>.json` i folder `<lekcja>/` z plikami mp3 bloków i tekstów pytań. Manifest wskazuje folder spisów polem `glos.nagrania` (względem manifestu); bez tego pola lekcje mówi synteza.
 
 ```json
 {
-  "format": "lektor-nagrania/1",
+  "format": "lektor-nagrania/2",
   "glos": "Niemek - Socail Media",
-  "model": "eleven_multilingual_v2",
-  "nagrania": {
-    "Czas na konkrety.": {"plik":"int/d53a585cdef5.mp3","d":1.202,"s":[[0,0],[5,0.337],[8,0.464]]}
+  "model": "eleven_v4",
+  "bloki": [
+    {"plik": "int/3f2a9c01d4e7.mp3", "d": 98.412, "zdania": [
+      {"m": "Czas na konkrety.", "od": 0, "do": 1.42, "s": [[0,0.04],[5,0.41],[8,0.55]]},
+      {"m": "Typ int przechowuje liczby całkowite.", "od": 1.42, "do": 4.1, "s": [[0,1.6],[4,1.83]]}
+    ]}
+  ],
+  "teksty": {
+    "Ile bajtów zajmuje int?": {"plik": "int/9c1d77e0b2aa.mp3", "d": 1.9}
   }
 }
 ```
 
-- klucz — tekst dokładnie tak, jak trafia do mowy (po słowniku 4.3, bez znaczników). Po nim odtwarzacz szuka nagrania, więc każda zmiana zdania albo słownika wymaga nowego nagrania;
-- `plik` — względem folderu spisu; nazwa to początek skrótu SHA-1 z głosu, modelu, formatu, ustawień i tekstu — ten sam tekst w tym samym głosie ma zawsze ten sam plik;
-- `d` — długość nagrania w sekundach;
-- `s` — początki słów: `[miejsce w tekście, sekunda]`, z czasów znaków, które zwraca ElevenLabs. Akcja ze środka zdania (4.5) rusza z początkiem pierwszego słowa od swojego miejsca.
+- `bloki` — w kolejności lekcji. `plik` — względem folderu spisu; nazwa to początek skrótu SHA-1 z głosu, modelu, formatu, ustawień, ziarna i tekstu bloku, więc ten sam tekst w tym samym głosie ma zawsze ten sam plik. `d` — długość w sekundach;
+- `zdania` — kolejne zdania bloku: `m` — tekst dokładnie tak, jak trafia do mowy (po słowniku 4.3, bez znaczników); `od`, `do` — granice zdania w sekundach bloku; `s` — początki słów `[miejsce w tekście zdania, sekunda bloku]`. Akcja ze środka zdania (4.5) rusza z początkiem pierwszego słowa od swojego miejsca;
+- granica dwóch zdań leży **w środku ciszy** między nimi, odczytanej z samego pliku mp3. Czasy znaków z ElevenLabs tu nie wystarczą: v4 rozciąga je na przerwę (kropka, spacja, a czasem i ostatnia litera trwają aż do następnego słowa), więc granica liczona z nich — nawet od końca ostatniej litery — trafiała w słowo: 230 z 711 granic na pierwszej stronie leżało głośniej niż −50 dB, 201 z nich w środku słowa. Generator czyta więc z każdej granulki mp3 (13 ms) jej `global_gain` — krok kwantyzacji, który koder ustawia według głośności: przy ciszy do ok. 146, w mowie 150–185 — i stawia granicę na środku najdłuższej ciszy (co najmniej 6 granulek, ok. 80 ms) między początkiem ostatniego słowa zdania a początkiem pierwszego słowa następnego (+0,25 s, bo i on bywa spóźniony); przy krótszej przerwie — w najcichszym miejscu. Po wyrównaniu 701 z 711 granic leży w ciszy poniżej −50 dB, a pozostałe poniżej −37 dB (cichy wdech albo dźwięczny początek „d”). Wyrównanie nie dekoduje dźwięku i nic nie kosztuje: generator robi je także dla bloków nagranych wcześniej, a kolejne uruchomienie niczego już nie przesuwa. Pierwsze zdanie bloku zaczyna się 0,35 s przed pierwszą literą, ostatnie kończy 0,35 s po ostatniej; dłuższa cisza na brzegach pliku odpada;
+- `teksty` — nagrania tekstów `pytanie`, `dobrze` i `zle` (klucz — tekst po słowniku).
 
-**Nagrywanie.** Po każdej zmianie tekstów lekcji — `mow`, gołego tekstu, `pytanie`, `dobrze`, `zle` albo słownika `wymowa` — trzeba nagrać nowe zdania:
+Blok pasuje do lekcji tylko w całości: jego zdania muszą stać w lekcji kolejno, tak jak zostały nagrane. Zdania spoza pasujących bloków (skrypt zmieniony, a nie nagrany od nowa) mówi synteza, a tryb sprawdzania pokazuje je jako błąd.
+
+**Nagrywanie.** Po każdej zmianie tekstów lekcji — `mow`, gołego tekstu, `pytanie`, `dobrze`, `zle` albo słownika `wymowa` — trzeba nagrać zmienione bloki:
 
 ```
-node lektor/nagraj.js                    nagrywa brakujące zdania wszystkich stron z glos.nagrania
+node lektor/nagraj.js --sucho            podział na bloki, szwy i to, co trzeba nagrać (bez klucza i kosztów)
+node lektor/nagraj.js                    nagrywa brakujące bloki wszystkich stron z glos.nagrania
 node lektor/nagraj.js --lekcja=int,cin   tylko te lekcje
-node lektor/nagraj.js --sucho            tylko liczy, co trzeba nagrać i ile to znaków (bez klucza i kosztów)
-node lektor/nagraj.js --sprzataj         do tego usuwa mp3, których nie używa już żadne zdanie
+node lektor/nagraj.js --sprzataj         do tego usuwa mp3, których nie używa już żaden spis
+node lektor/nagraj.js --od-nowa          dzieli lekcje na bloki od zera (zwykle zostają bloki poprzedniego nagrania)
+node lektor/nagraj.js --mimo             nagrywa, nawet gdy według konta może zabraknąć kredytów
 ```
 
-- Generator dzieli lekcje na zdania tymi samymi funkcjami co odtwarzacz (uruchamia `lektor.js` w Node), więc teksty w spisie zgadzają się co do znaku. Gotowe nagrania zostają — płaci się tylko za nowe zdania. Spis zapisuje się po każdym nagraniu, więc przerwane nagrywanie wystarczy uruchomić jeszcze raz.
-- Każde zdanie dostaje sąsiednie jako kontekst (`previous_text`, `next_text`), żeby intonacja płynęła jak w ciągłej wypowiedzi; `czekaj`, `zatrzymaj` i `pytanie` ten kontekst przerywają.
+- Generator dzieli lekcje na zdania tymi samymi funkcjami co odtwarzacz (uruchamia `lektor.js` w Node), więc teksty w spisie zgadzają się co do znaku. Spis zapisuje się po każdym nagraniu, więc przerwane nagrywanie wystarczy uruchomić jeszcze raz.
+- **Podział na bloki.** Blok ma najwyżej 1800 znaków. Dłuższą lekcję generator dzieli tam, gdzie szew najmniej słychać: na stopie (uczeń i tak klika „Dalej”), potem w ciszy `czekaj`, na początku rozdziału, między zdaniami — nigdy w środku zdania; z równie dobrych miejsc bierze najpóźniejsze, żeby bloków było jak najmniej. `--sucho` pokazuje rozmiary bloków i szwy między nimi: `‖` stop, `~` cisza, `§` rozdział, `/` zwykła granica zdań, `!` środek zdania (przeciętego przy 180 znakach). Na szwie `‖` i `~` nic nie słychać; na `§`, `/` i `!` przerwa jest trochę dłuższa (ok. 0,7 s) i może się lekko zmienić barwa głosu.
+- **Poprawki.** Blok z poprzedniego nagrania zostaje, dopóki jego zdania stoją w lekcji kolejno — zmiana jednego zdania nagrywa od nowa tylko blok, w którym ono jest. Krótki nowy kawałek (poniżej 500 znaków) nie zostaje osobnym blokiem, jeśli szew przy nim nie wypada na stopie: generator nagrywa go razem z sąsiednim blokiem.
+- **Równa barwa.** Każdy blok dostaje jako kontekst koniec poprzedniego i początek następnego (`previous_text`, `next_text`, po 400 znaków), a tekst pytania — mowę tuż przed nim; wszystko z tym samym ziarnem (`seed`).
 - Klucz API: zmienna `ELEVENLABS_API_KEY` albo plik `.claude/elevenlabs-klucz.txt`. Folder `.claude/` jest poza gitem, a repozytorium jest publiczne — klucza nie wolno commitować. Klucz potrzebuje uprawnienia Text to Speech; gdy może też czytać dane konta (User), generator przed nagrywaniem sprawdza, czy starczy kredytów (`--mimo` nagrywa mimo ostrzeżenia). Błąd klucza albo brak kredytów przerywa nagrywanie.
-- Koszt: najwyżej 1 kredyt za znak (`--sucho` podaje liczbę znaków). Cała strona typy-zmiennych — 776 tekstów, ok. 41 min mowy — zużyła ok. 17,5 tys. kredytów.
-- Zmiana `glos.json` (inny głos, model albo ustawienia) zmienia nazwy wszystkich plików, czyli oznacza nagranie wszystkiego od nowa; `--sprzataj` usuwa potem stare pliki.
-- Po nagraniu: `?lektor=sprawdz` (9.2) — zero błędów znaczy, że każde zdanie ma nagranie. Zdanie bez nagrania i tak zadziała (mówi je synteza), ale innym głosem.
+- **Koszt:** Eleven v4 liczy ok. 0,2 kredytu za znak, krótkie teksty trochę więcej (nagłówek `character-cost`; `--sucho` podaje liczbę znaków). Cała strona typy-zmiennych — 11 lekcji, 40 tys. znaków w 29 blokach i 36 tekstach pytań — kosztowała 8201 kredytów.
+- Zmiana `glos.json` (inny głos, model, ziarno albo ustawienia) zmienia nazwy wszystkich plików, czyli oznacza nagranie wszystkiego od nowa; `--sprzataj` usuwa potem stare pliki.
+- Po nagraniu: `?lektor=sprawdz` (9.2) — zero błędów znaczy, że każde zdanie ma nagranie, a „ruszają i stają w ciszy: N/N” bez ostrzeżeń — że nigdzie nie słychać uciętego słowa. Ostrzeżenie mimo wyrównania znaczy, że lektor nie zrobił tam prawie żadnej przerwy: zmień trochę tekst wokół tego miejsca (np. zakończ zdanie kropką albo podziel je) i nagraj blok jeszcze raz. Zdanie bez nagrania i tak zadziała (mówi je synteza), ale innym głosem.
 
 ## 10. Jak pisać dla początkujących
 
@@ -887,7 +907,7 @@ Odbiorca: osoba, która nigdy nie programowała i przerobiła wcześniejsze tema
 5a. **Pokazuj, o czym mówisz.** Każdy rozdział ma scenę, a obraz zmienia się w trakcie zdania, przy słowie, którego dotyczy: cukierki grupują się, gdy mówisz „pełne grupy”, lampka gaśnie przy „fałsz”, ułamek odpada przy „znika”. Metafory ze strony (pudełko, licznik kilometrów, szuflady) zamieniaj w animację, a w „Sprawdź się” po odsłonięciu odpowiedzi pokaż, jak do niej dojść.
 6. **Zgaduj, zanim sprawdzisz** (tak jak radzi strona): przed odkryciem odpowiedzi quizu albo wyniku programu zadaj pytanie i daj `zatrzymaj` lub `pytanie`. Co najmniej dwa takie miejsca na lekcję.
 7. **Podświetlaj to, o czym właśnie mówisz** — w chwili, gdy zaczynasz o tym mówić. Jedna rzecz naraz; przy zmianie tematu `odznacz`.
-8. **Pauzy:** 0,5–1 s po ważnym zdaniu; 2–4 s po pytaniu bez `zatrzymaj`.
+8. **Pauzy:** mało. Przerwy między zdaniami są już w nagraniu, więc `czekaj` (0,5–1,5 s) stawiaj tylko wtedy, gdy uczeń ma na coś popatrzeć — krok animacji, wynik na ekranie. Gdy uczeń ma pomyśleć, użyj `zatrzymaj` albo `pytanie`, a nie długiej ciszy (14).
 9. **Wymowa:** kod w `` ` ``; ułamki, działania i symbole przez `[[…|…]]`; bez skrótów. Sprawdź w trybie sprawdzania.
 10. **Nie wychodź poza sekcję.** Nie używaj tego, czego uczeń jeszcze nie zna (np. `if` w części o zmiennych). Jeśli coś przyjdzie później, powiedz: „wrócimy do tego w części o …”.
 11. **Na koniec:** podsumowanie w 2–3 zdaniach, podświetlenie ćwiczeń (`{"cwiczenia": true}`) i zachęta, żeby zacząć od łatwych. W pierwszej lekcji strony można pokazać filmy OKI (`{"css": "#filmy", "zakres": "strona"}`) jako uzupełnienie dla tych, którzy wolą oglądać.
@@ -1057,9 +1077,10 @@ ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz (+z) wpisz wycz
            licznik: dodaj ustaw                  bity: ustaw dodaj zaznacz
            lampki: ustaw dodaj wyczysc           prosta: punkt usun zaznacz
            przemiana: przemien ustaw cofnij      każdy: pokaz ukryj mrugnij
-NAGRANIA   manifest: glos.nagrania · głos: lektor/nagrania/glos.json
-           po zmianie tekstów: node lektor/nagraj.js (+--lekcja= --sucho --sprzataj --mimo)
-           potem ?lektor=sprawdz — 0 błędów = każde zdanie ma nagranie
+NAGRANIA   manifest: glos.nagrania · głos: lektor/nagrania/glos.json (Eleven v4, bloki do 1800 znaków)
+           po zmianie tekstów: node lektor/nagraj.js (+--lekcja= --sucho --sprzataj --od-nowa --mimo)
+           potem ?lektor=sprawdz — 0 błędów i „ruszają i stają w ciszy: N/N”
+ZALECENIA  v4 · nagrania tylko w blokach · mało czekaj (tylko na animację) · bez tempo · 2–3 stopy na lekcję (14)
 ```
 
 ## 13. Uwagi do implementacji
@@ -1070,10 +1091,11 @@ NAGRANIA   manifest: glos.nagrania · głos: lektor/nagrania/glos.json
 - **Zegar zdania (moment akcji):** miejsce w zdaniu liczymy w „znakach mowy”: litera = 1, liczba tyle, ile liter ma przeczytana słownie („17” → „siedemnaście”), przecinek i kropka to krótkie pauzy. Wypowiedź trwa ≈ a + W / v, gdzie W to „znaki mowy” zdania, v — tempo głosu, a — cisza na początku i na końcu (Paulina: v ≈ 19, a ≈ 0,9 s; pierwsze słowo pada po ok. 0,15 s). Prostą dopasowujemy do czasów od `start` do `end` ostatnich zdań (nowsze ważą więcej) i pamiętamy dla każdego głosu w `localStorage` (`lektor-tempo`). Samo „długość / tempo” bez narzutu sprawia, że zegar w środku zdania się spóźnia — tak wcześniej akcje czekały i dopiero na końcu zdania wykonywały się naraz.
 - **Zdarzenia `boundary` nie są pewne:** bywa tylko `sentence` na starcie, słowa przychodzą paczkami (kilka w jednej chwili) albo dużo przed dźwiękiem. Bierz tylko `word`, a głosowi zaufaj dopiero po kilku słowach w rozsądnym rytmie; przy paczkach lub zdarzeniach mocno przed czasem przejdź na sam zegar. Zegar działa zawsze — przy zaufanych zdarzeniach jako zabezpieczenie z zapasem 0,6 s — żeby żadna akcja nie czekała do końca zdania.
 - **Pauza syntezy:** `pause()` i `resume()` syntezatora bywają zepsute (Android, głosy sieciowe), dlatego pauza to `cancel()`, a wznowienie — zdanie od początku. Po `cancel()` ignoruj spóźnione zdarzenia `end` starej wypowiedzi (np. po jej numerze). Nagranie wstrzymuje zwykłe `pause()` elementu audio.
-- **Nagrania:** jeden `HTMLAudioElement` na całą lekcję. iOS pozwala grać tylko elementowi, który ruszył w obsłudze kliknięcia, dlatego kliknięcie startu od razu gra w nim ułamek sekundy ciszy (WAV w `data:`). Nagrania 4 następnych jednostek pobieraj z wyprzedzeniem jako `blob:` (`fetch` → `URL.createObjectURL`), żeby między zdaniami nie czekać na sieć; po zamknięciu lekcji zwolnij je (`revokeObjectURL`).
-- **Moment akcji w nagraniu:** co 30 ms porównuj `currentTime` z początkiem słowa ze spisu, z wyprzedzeniem 0,05 s × prędkość, żeby zmiana na ekranie zdążyła razem ze słowem. Zegar lekcji ustawiaj w zdarzeniu `playing` według `currentTime`, a nie w chwili wywołania `play()`, bo dźwięk rusza z opóźnieniem. Zmierzone: akcje trafiają w swoje słowo z dokładnością ok. ±0,07 s, także przy 1,5×.
+- **Nagrania:** jeden `HTMLAudioElement` na całą lekcję. iOS pozwala grać tylko elementowi, który ruszył w obsłudze kliknięcia, dlatego kliknięcie startu od razu gra w nim ułamek sekundy ciszy (WAV w `data:`). Bieżący i następny blok pobieraj z wyprzedzeniem jako `blob:` (`fetch` → `URL.createObjectURL`) — wtedy zmiana bloku i przewijanie nie czekają na sieć (zmierzone: następny blok rusza ok. 0,2 s po „Dalej”); po zamknięciu lekcji zwolnij je (`revokeObjectURL`).
+- **Ciągłość bloku:** na granicy zdań nie dotykaj elementu audio. Koniec zdania wykrywa pętla co 30 ms (`currentTime >= do`), a gdy do granicy zostaje mniej niż 70 ms, kończy je osobny `setTimeout` — 20 ms przed granicą. Sama pętla zatrzymywała blok do 30 ms za granicą, a timer bywa spóźniony o kilkanaście ms, gdy strona rysuje animacje; granica leży w środku ciszy, więc pauza 20 ms wcześniej to wciąż cisza (zmierzone: pauza 1–21 ms przed granicą zamiast 2–25 ms za nią). Następne zdanie tego samego bloku tylko przejmuje zegar (`start = teraz − (currentTime − od) / prędkość`). `pause()` — przed ciszą, stopem, zdaniem z innego bloku albo bez nagrania; potem `play()` bez przewijania, jeśli element stoi bliżej niż 0,3 s od początku zdania. `currentTime = od` ustawiaj tylko po przeskoku, a po zmianie pliku — dopiero w `loadedmetadata`. Pamiętaj, który blok siedzi w elemencie: teksty pytań i odsłuch w trybie sprawdzania podmieniają `src`.
+- **Moment akcji w nagraniu:** co 30 ms porównuj `currentTime` z początkiem słowa ze spisu (w sekundach bloku), z wyprzedzeniem 0,05 s × prędkość, żeby zmiana na ekranie zdążyła razem ze słowem. Zegar lekcji ustawiaj w zdarzeniu `playing` i w każdym obiegu pętli według `currentTime`, a nie w chwili wywołania `play()`, bo dźwięk rusza z opóźnieniem.
 - **`play()` zwraca obietnicę:** `AbortError` (zaraz po nim przyszło `pause()` albo nowe `src`) ignoruj; `NotAllowedError` (przeglądarka nie widzi kliknięcia) → pauza i „Kliknij ▶…”; każdy inny błąd albo brak startu w 8 s → to zdanie mówi synteza.
-- **Pauza tuż przy końcu zdania:** pauza w przerwie po zdaniu nie może powtórzyć tego zdania — odtwarzacz pamięta, które zdanie właśnie skończył. Zdarzenie `ended`, które przyjdzie tuż po pauzie, tylko domyka zdanie (wykonuje jego pozostałe akcje) i nie planuje następnego — to ruszy dopiero po wznowieniu.
+- **Pauza tuż przy końcu zdania:** pauza w przerwie po zdaniu (synteza) nie może powtórzyć tego zdania — odtwarzacz pamięta, które zdanie właśnie skończył. Koniec zdania nagrania, który przyjdzie tuż po pauzie (pętla albo `ended`), tylko domyka zdanie (wykonuje jego pozostałe akcje) i nie planuje następnego — to ruszy dopiero po wznowieniu.
 - **Karta w tle:** Chrome nie zaczyna odtwarzania w karcie w tle i spowalnia jej timery — odtwarzacz i tak pauzuje na `visibilitychange`. Test automatyczny w ukrytym podglądzie: przechwyć `visibilitychange` w fazie capture (`stopImmediatePropagation`) i ścisz nagrania do 0,001 zamiast wyciszać — karta, która gra dźwięk, nie jest spowalniana.
 - **Podświetlenia** rysuj w osobnej warstwie nad stroną: prostokąty z `Range.getClientRects()` dla linii i fragmentów, obrys elementu dla całych bloków. Pozycję licz względem zmierzonego początku warstwy (`getBoundingClientRect()` warstwy), a nie zakładanego (0,0) dokumentu. Poza przyciskami przy Mapie lekcji, dodawaniem klas i otwieraniem `<details>` nie zmieniaj DOM-u strony — jej skrypty (ćwiczenia, filmy) muszą działać dalej.
 - **Klasy odtwarzacza tylko z przedrostkiem `lk-`.** Strony mają własne ogólne klasy (`.ramka`, `.pod`, `.ok`, `.zle`, `.blad`, `.akt`, `.nowe`, `.kursor`…), a ich reguły trafiają też w elementy odtwarzacza. Tak właśnie podświetlenie w stylu „ramka” dostawało `margin: 22px 0`, `max-width: 820px` i tło strony — było za nisko, ucięte i zasłaniało tekst. Geometrię warstwy (`margin`, `max-width`, `transform`) dodatkowo zabezpiecza `!important`.
@@ -1087,3 +1109,43 @@ NAGRANIA   manifest: glos.nagrania · głos: lektor/nagrania/glos.json
 - **Animacje scen:** elementy z `data-k` płyną na nowe miejsce techniką FLIP (zapamiętaj położenie, przerysuj, odwróć różnicę transformacją, puść przejście) — tak kropki wpadają do grup. Przeloty wartości (`wypisz` + `z`, `kopiuj`, `wczytaj` … `do`, `przemien`) to żeton `position: fixed` lecący między dwoma prostokątami. Przy przeskoku (8.2) wszystko rysuje się od razu w stanie końcowym.
 - **Duże liczby:** w `zakres` (i w dużych wartościach `pamiec`) używaj `BigInt`.
 - **Wersje formatu:** odtwarzacz obsługuje `lektor/1`. Nowe pola w ramach wersji 1 muszą być opcjonalne, z domyślnym zachowaniem zgodnym z tym dokumentem; zmiana znaczenia istniejącego pola to `lektor/2`.
+
+## 14. Zalecenia dla nowych stron z lektorem
+
+Te zasady obowiązują przy każdej nowej stronie z lektorem AI i przy przeróbkach starych. Wynikają z odsłuchu pierwszej strony (typy zmiennych): osobne nagrania zdań dawały słyszalne przerwy po każdym zdaniu, szum na przejściach i skoki barwy głosu między zdaniami.
+
+**Głos i nagrania**
+
+1. **Model Eleven v4** (`eleven_v4` w `lektor/nagrania/glos.json`), głos „Niemek - Socail Media”, stałe `seed`. Wszystkie strony mówią tym samym głosem, więc nie zmieniaj modelu ani ustawień dla jednej strony. Nie wracaj do `eleven_multilingual_v2`: zostawia szum (ok. −36 dB) ucinany na brzegach nagrań.
+2. **Nagrania tylko w blokach**, zawsze przez `node lektor/nagraj.js` — nigdy zdanie po zdaniu ani ręcznie wycięte pliki. Generator sam składa bloki do 1800 znaków, dzieli lekcję tam, gdzie szew najmniej słychać, i stawia granice zdań w ciszy odczytanej z pliku (9.3) — nie poprawiaj ich ręcznie w spisie, bo następne uruchomienie i tak je wyrówna.
+3. **Pauz nie robi się w tekście:** v4 pomija znaczniki `<break time="…"/>` (sprawdzone) — przerwę robi tylko `czekaj` w skrypcie.
+
+**Mało przerw**
+
+4. **`czekaj` tylko wtedy, gdy uczeń ma na coś popatrzeć** — krok animacji sceny, wynik na ekranie symulacji, chwila na przeczytanie linijki kodu. Zwykle 0,5–1,5 s; dłużej (do 3 s) tylko z `napis`. Nie stawiaj `czekaj` „dla oddechu” po zdaniu, przed rozdziałem ani po nim — przerwy między zdaniami są już w nagraniu. Na pierwszej stronie wszystkie 55 `czekaj` (łącznie 47 s na 11 lekcji) to czekanie na animację.
+5. **Kilka akcji pod rząd nie robi przerwy** — podświetlenia, `sym` i `scena` dzieją się w tej samej chwili. Gdy akcja ma trafić w konkretne słowo, wstaw ją w środek zdania (4.5), zamiast dzielić zdanie i dokładać `czekaj`.
+6. **`zatrzymaj` i `pytanie` tam, gdzie uczeń naprawdę ma pomyśleć** — 2–4 na lekcję (pierwsza strona: 32 na 11 lekcji). Stop to najlepsze miejsce na szew między blokami: uczeń i tak klika „Dalej”, więc nic nie słychać.
+7. **Bez `tempo` w krokach** — blok nagrania gra jednym tempem i `tempo` go nie zmienia (działa tylko na syntezę). Ważne zdanie podkreśl treścią, podświetleniem albo pytaniem.
+8. **Między stopami najwyżej ok. 1800 znaków ciągłej mowy** (ok. 2 minuty). Gdy `--sucho` pokazuje szew `/` albo `!`, wstaw w tym fragmencie pytanie, `zatrzymaj` albo rozdział z animacją — albo skróć tekst. Szwy `‖`, `~` i `§` są w porządku.
+
+**Tekst pod nagranie**
+
+9. Zdania do ok. 150 znaków (10, punkt 2). Zdanie dłuższe niż 180 znaków odtwarzacz tnie w środku, a przeskok o 10 s trafia wtedy w pół zdania.
+10. Wymowę kodu ustal **przed** nagraniem: słownik `wymowa` (4.3) i odsłuch w `?lektor=sprawdz`. Późniejsza zmiana słownika to nowe nagranie bloków, w których słowo występuje.
+11. Każda poprawka tekstu po nagraniu to nowe nagranie całego bloku (do 1800 znaków, ok. 400 kredytów) — poprawiaj hurtem, a potem nagraj raz.
+
+**Kolejność pracy**
+
+```
+1. skrypty lekcji (lektor/skrypty/<strona>/…) i manifest z glos.nagrania
+2. ?lektor=sprawdz            → 0 błędów; odsłuch wymowy syntezą, poprawki słownika
+3. node lektor/nagraj.js --sucho
+                              → bloki i szwy: chcemy ‖ ~ §, bez / i !
+4. node lektor/nagraj.js --lekcja=<jedna>
+                              → pilot: przesłuchaj całą lekcję z dźwiękiem
+5. node lektor/nagraj.js --sprzataj
+                              → reszta lekcji
+6. ?lektor=sprawdz            → 0 błędów, w każdej lekcji „ruszają i stają w ciszy: N/N” bez ostrzeżeń
+7. „czas” lekcji w manifeście → z trybu sprawdzania (zaokrąglony w górę do minuty)
+8. podgląd Netlify z dźwiękiem → przejścia między blokami, pytania, ciszy, przeskoki ±10 s
+```

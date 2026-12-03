@@ -13,10 +13,10 @@ const TEMPO_MOWY = 17;          // punkt wyjścia: „znaki mowy” na sekundę 
 const NARZUT_MOWY = 0.6;        // s — cisza na początku i na końcu wypowiedzi (też mierzona)
 const LUZ_GRANIC = 0.6;         // s — przy wiarygodnych zdarzeniach o słowach zegar odpala akcję dopiero z takim zapasem
 const PRZERWA = 0.3;            // s przerwy po zdaniu
-const PAUZA_ZDANIA = 0.45;      // s ciszy po nagranym zdaniu (lektor/nagraj.js) …
-const PAUZA_CZESCI = 0.12;      // … i po części długiego zdania przeciętego na przecinku
 const WYPRZEDZENIE_NAGRAN = 0.05; // s — przy nagraniach akcja rusza tuż przed swoim słowem
-const FORMAT_NAGRAN = 'lektor-nagrania/1';
+const BLISKO_NAGRANIA = 0.3;    // s — nagranie stoi tak blisko początku zdania, że gra stamtąd bez przewijania
+const KONIEC_PRZED_GRANICA = 0.02;   // s — tyle przed granicą zdań w bloku odtwarzacz kończy zdanie (pauza w ciszy)
+const FORMAT_NAGRAN = 'lektor-nagrania/2';
 const CISZA_WAV = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 const MAX_ZDANIE = 180;         // dłuższe zdania tniemy (Chrome urywa długie wypowiedzi)
 const SKOK = 10;                // s — przyciski −10 s / +10 s
@@ -1647,9 +1647,11 @@ const P = {
     predkosc: 1, wps: TEMPO_MOWY, narzut: NARZUT_MOWY, kal: null, zmierzone: [], cache: null,
     // granice: zdarzenia głosu o kolejnych słowach — 0 nie wiadomo, 1 idą z dźwiękiem (im ufamy), −1 przychodzą paczkami / nie w porę
     glos: null, granice: 0, podejrzane: 0, ut: null, odblokowane: false,
-    // nagrania lektora: mowa zdania → { plik, d (s), s: [[miejsce w tekście, sekunda], …] — początki słów }
-    nagrania: null, nagraniaUrl: null, audio: null, audioOdblokowane: false, wstrzymane: null,
-    poZdaniu: -1,            // numer zdania, które już wybrzmiało (trwa przerwa przed następnym)
+    // nagrania lektora (lektor/nagraj.js): numer zdania na osi → { blok: {plik, d, url}, i — miejsce w bloku,
+    // od, do — granice zdania w sekundach bloku, s: [[miejsce w tekście, sekunda bloku], …] — początki słów };
+    // teksty: mowa pytania → { plik, d, url }; audioZrodlo: adres bloku, który siedzi w elemencie <audio>
+    nagrania: null, teksty: null, nagraniaUrl: null, audio: null, audioZrodlo: null, audioOdblokowane: false, wstrzymane: null,
+    poZdaniu: -1,            // numer zdania, które już wybrzmiało (trwa przerwa przed następnym — głos przeglądarki)
     podsw: [], przew: null, otwarte: new Map(), przewiniete: new Map(), biezaca: null, widoczna: null, rozdzial: '',
     napisy: false,           // napisy mowy na pasku — domyślnie wyłączone
 };
@@ -1661,22 +1663,22 @@ const zapamietane = {
 const G = () => (P.manifest && P.manifest.glos) || {};
 const ctxCelu = R => ({ sekcja: P.sekcja || document.body, raport: R || RAPORT_CICHY });
 const tempoMowy = u => ogranicz((+G().tempo || 1) * ((u && u.tempo) || 1) * P.predkosc, 0.3, 3);
-// nagranie zdania (głos z ElevenLabs) — albo null: wtedy mówi synteza przeglądarki
-const nagranie = u => (u && u.typ === 'zdanie' && P.nagrania && P.nagrania.get(u.mowa)) || null;
-const tempoNagrania = u => ogranicz(((u && u.tempo) || 1) * P.predkosc, 0.5, 2);
-const pauzaPoNagraniu = u => (/[.!?…:]["”')]*$/.test(u.mowa) ? PAUZA_ZDANIA : PAUZA_CZESCI);
-// sekunda nagrania, w której lektor zaczyna słowo stojące w miejscu off (albo koniec nagrania)
+// nagranie zdania k osi czasu (głos z ElevenLabs) — albo null: wtedy mówi synteza przeglądarki
+const nagranie = k => (P.nagrania && P.nagrania.get(k)) || null;
+// blok nagrania gra jednym tempem — „tempo” kroku działa tylko na głos przeglądarki
+const tempoNagrania = () => ogranicz(P.predkosc, 0.5, 2);
+// sekunda bloku, w której lektor zaczyna słowo stojące w miejscu off zdania (albo koniec zdania)
 function momentWNagraniu(n, off) {
     for (const [ci, t] of n.s || []) if (ci >= off) return t;
-    return n.d;
+    return n.do;
 }
 
 function dlugosc(k) {
     const u = P.os[k];
     if (!u) return 0;
     if (u.typ === 'zdanie') {
-        const n = nagranie(u);
-        if (n) return n.d / tempoNagrania(u) + pauzaPoNagraniu(u) / P.predkosc;
+        const n = nagranie(k);
+        if (n) return (n.do - n.od) / tempoNagrania();
         const r = tempoMowy(u), m = P.zmierzone[k];
         return m ? m.d * m.r / r : (P.narzut + u.waga / P.wps) / r + PRZERWA;
     }
@@ -1776,23 +1778,33 @@ function mowZdanie(u, g) {
     u.akcje.forEach((a, j) => { if (a.offMowy <= 0) odpal(j); });
     pobierzNaprzod(k + 1);
     const glosem = () => mowGlosem(u, g, k, est, odpal, odpalone);
-    const n = nagranie(u);
+    const n = nagranie(k);
     if (n) mowNagraniem(u, g, n, odpal, odpalone, glosem);
     else glosem();
 }
-// Nagranie (lektor/nagraj.js): moment każdej akcji znamy co do słowa, a zegarem jest samo nagranie —
-// pauza zatrzymuje je w miejscu, a wznowienie gra dalej. Gdy nagranie nie zagra, zdanie mówi głos przeglądarki.
+// Nagranie (lektor/nagraj.js): zdanie to odcinek [od, do] bloku, a blok gra jednym ciągiem — na granicy zdań
+// odtwarzacz przesuwa tylko oś czasu, dźwięk biegnie dalej, więc między zdaniami nie ma przerw, szumu ani skoków
+// barwy głosu. Nagranie staje dopiero przed ciszą, zatrzymaniem, pytaniem albo zdaniem z innego bloku — w połowie
+// naturalnej przerwy między zdaniami, gdzie nic nie słychać — i potem gra dalej z tego miejsca. Zegarem jest samo
+// nagranie, a moment każdej akcji znamy co do słowa. Gdy nagranie nie zagra, zdanie mówi głos przeglądarki.
 function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
-    const k = P.i, id = ++P.utId, a = audio();
+    const k = P.i, id = ++P.utId, a = audio(), url = n.blok.url;
     const momenty = u.akcje.map(x => momentWNagraniu(n, x.offMowy));
-    let r = tempoNagrania(u), tyk = 0, wczytane = false, ruszylo = false, skonczone = false;
+    let r = tempoNagrania(), tyk = 0, dokladnie = 0, gotowe = false, ruszylo = false, skonczone = false, proby = 0;
+    const zegarZDzwieku = () => { P.offset = 0; P.start = teraz() - Math.max(0, a.currentTime - n.od) / r; };
+    const stopTimery = () => { clearInterval(tyk); clearTimeout(dokladnie); dokladnie = 0; };
     const koniec = () => {
         if (id !== P.utId || skonczone) return;
         skonczone = true;
-        clearInterval(tyk);
+        stopTimery();
         if (P.wstrzymane && P.wstrzymane.id === id) P.wstrzymane = null;
         u.akcje.forEach((_, j) => odpal(j));
-        if (P.stan !== 'gra') {                      // nagranie skończyło się tuż po pauzie: po wznowieniu mówi już następne zdanie
+        // dźwięk biegnie dalej tylko wtedy, gdy po akcjach przychodzi następne zdanie tego samego bloku
+        let k2 = k + 1;
+        while (k2 < P.os.length && P.os[k2].typ === 'akcja') k2++;
+        const n2 = nagranie(k2);
+        if (P.stan !== 'gra' || !n2 || n2.blok !== n.blok || n2.i !== n.i + 1 || a.ended) a.pause();
+        if (P.stan !== 'gra') {                      // zdanie skończyło się tuż po pauzie: po wznowieniu mówi już następne
             P.i = k + 1;
             P.offset = 0;
             P.start = 0;
@@ -1800,61 +1812,90 @@ function mowNagraniem(u, g, n, odpal, odpalone, zapasowo) {
             odswiezPasek();
             return;
         }
-        P.poZdaniu = k;
-        timer(() => nastepna(g), pauzaPoNagraniu(u) / P.predkosc * 1000);
+        nastepna(g);
     };
     const sprawdz = () => {
         if (id !== P.utId || skonczone) return;
-        if (a.ended) { koniec(); return; }
+        if (a.ended || a.currentTime >= n.do) { koniec(); return; }
+        if (ruszylo && !a.paused) {
+            zegarZDzwieku();                         // pasek postępu idzie za dźwiękiem
+            // granica tuż-tuż: koniec z osobnego timera, a nie z następnego sprawdzenia (do 30 ms później) — pauza na
+            // stopie ma wypaść w ciszy między zdaniami, zanim ruszy następne słowo. Celujemy 20 ms przed granicą,
+            // bo timer bywa spóźniony, gdy strona rysuje animacje; granica leży w środku ciszy, więc to wciąż cisza
+            const zostalo = (n.do - a.currentTime) / r;
+            if (!dokladnie && zostalo < 0.07) dokladnie = timer(koniec, (zostalo - KONIEC_PRZED_GRANICA) * 1000);
+        }
         const t = a.currentTime + WYPRZEDZENIE_NAGRAN * r;
         momenty.forEach((m, j) => { if (!odpalone.has(j) && t >= m) odpal(j); });
     };
     const nieGra = e => {
         if (id !== P.utId || skonczone || (e && e.name === 'AbortError')) return;   // AbortError: play() przerwała pauza
         if (e && e.name === 'NotAllowedError') { pauza(); pokazNapis('Kliknij ▶, żeby lektor zaczął mówić.', true); return; }
-        ostrzez('nagranie nie gra — to zdanie powie głos przeglądarki:', n.plik, (e && e.message) || '');
+        ostrzez('nagranie nie gra — to zdanie powie głos przeglądarki:', n.blok.plik, (e && e.message) || '');
         skonczone = true;
-        clearInterval(tyk);
+        stopTimery();
         P.wstrzymane = null;
+        P.audioZrodlo = null;
         a.pause();
         zapasowo();
     };
-    const graj = () => {
-        const p = a.play();
-        if (p && p.catch) p.catch(nieGra);
-        clearInterval(tyk);
+    const zagraj = () => {                           // gra od miejsca, w którym stoi nagranie
+        r = tempoNagrania();                         // prędkość mogła się zmienić w czasie pauzy
+        a.defaultPlaybackRate = r;
+        if (a.playbackRate !== r) a.playbackRate = r;
+        stopTimery();
         tyk = setInterval(sprawdz, 30);
         P.timery.push(tyk);                          // ucisz() czyści też interwały
+        if (!a.paused) { ruszylo = true; zegarZDzwieku(); return; }   // blok gra dalej — nic nie trzeba ruszać
+        ruszylo = false;
+        const p = a.play();
+        if (p && p.catch) p.catch(nieGra);
+        const nr = ++proby;
+        timer(() => { if (id === P.utId && !skonczone && nr === proby && !ruszylo && P.stan === 'gra') nieGra(new Error('nie ruszyło w 8 s')); }, 8000);
     };
-    a.onplaying = () => { if (id !== P.utId) return; ruszylo = true; P.offset = 0; P.start = teraz() - a.currentTime / r; };
+    const naMiejscu = () => {                        // nagranie stoi na początku zdania (albo już w nim gra)
+        gotowe = true;
+        if (P.stan === 'gra') zagraj();
+        else if (!a.paused) a.pause();
+    };
+    a.onplaying = () => { if (id !== P.utId) return; ruszylo = true; zegarZDzwieku(); };
     a.onended = () => { if (id === P.utId) koniec(); };
     a.onerror = () => { if (id === P.utId) nieGra(new Error('błąd odtwarzania ' + (a.error ? a.error.code : ''))); };
     P.wstrzymane = {
         id, gen: g,
         wstrzymaj() {                                // pauza: nagranie staje w miejscu, strona zostaje taka, jaka jest
             if (id !== P.utId || skonczone) return false;
-            clearInterval(tyk);
+            stopTimery();
             a.pause();
-            P.offset = wczytane ? a.currentTime / r : 0;
+            P.offset = gotowe ? ogranicz((a.currentTime - n.od) / r, 0, dlugosc(k)) : 0;
             P.start = 0;
             return true;
         },
         wznow() {
-            if (id !== P.utId || skonczone) return;
-            r = tempoNagrania(u);                    // prędkość mogła się zmienić w czasie pauzy
-            a.defaultPlaybackRate = a.playbackRate = r;
-            if (wczytane && a.ended) koniec();       // pauza trafiła w sam koniec nagrania
-            else if (wczytane) graj();               // jeszcze się wczytuje — zagra zaraz po wczytaniu
+            if (id !== P.utId || skonczone || !gotowe) return;   // jeszcze się wczytuje — zagra zaraz po wczytaniu
+            if (a.ended || a.currentTime >= n.do) koniec();       // pauza trafiła w sam koniec zdania
+            else zagraj();
         },
     };
-    plikNagrania(n).then(url => {
-        if (id !== P.utId || skonczone) return;
-        a.src = url;
-        a.defaultPlaybackRate = a.playbackRate = r;
-        wczytane = true;
-        if (P.stan === 'gra') graj();
-    }, nieGra);
-    timer(() => { if (id === P.utId && !ruszylo && !skonczone && P.stan === 'gra') nieGra(new Error('nie ruszyło w 8 s')); }, 8000);
+    if (P.audioZrodlo === url && !a.paused && !a.ended && a.currentTime > n.od - 1) naMiejscu();   // blok gra dalej
+    else if (P.audioZrodlo === url && a.readyState >= 1 && !a.error) {   // blok już jest w elemencie: najwyżej przewijamy
+        if (a.ended || Math.abs(a.currentTime - n.od) > BLISKO_NAGRANIA) a.currentTime = n.od;
+        naMiejscu();
+    } else {
+        P.audioZrodlo = null;
+        plikNagrania(url).then(blob => {
+            if (id !== P.utId || skonczone) return;
+            a.onloadedmetadata = () => {
+                if (id !== P.utId || skonczone) return;
+                a.onloadedmetadata = null;
+                a.currentTime = n.od;
+                naMiejscu();
+            };
+            a.src = blob;
+            P.audioZrodlo = url;
+        }, nieGra);
+        timer(() => { if (id === P.utId && !gotowe && !skonczone && P.stan === 'gra') nieGra(new Error('nie wczytało się w 30 s')); }, 30000);
+    }
 }
 // Synteza mowy przeglądarki (a bez polskiego głosu — same napisy) z zegarem zdania.
 function mowGlosem(u, g, k, est, odpal, odpalone) {
@@ -1977,13 +2018,14 @@ function powiedz(src) {
     if (!src) return;
     const p = przetworz(String(src), P.sl);
     if (!p.mowa) return;
-    const n = P.nagrania && P.nagrania.get(p.mowa);
-    if (n) {                                         // pytania i odpowiedzi też mają nagrania
+    const n = P.teksty && P.teksty.get(p.mowa);
+    if (n) {                                         // pytania i odpowiedzi też mają nagrania (każde osobno)
         const id = ++P.utId, a = audio();
         if (window.speechSynthesis) speechSynthesis.cancel();
-        a.onplaying = a.onended = a.onerror = null;
+        a.onplaying = a.onended = a.onerror = a.onloadedmetadata = null;
         a.pause();
-        plikNagrania(n).then(url => {
+        P.audioZrodlo = null;                        // blok lekcji trzeba będzie wczytać od nowa
+        plikNagrania(n.url).then(url => {
             if (id !== P.utId) return;
             a.src = url;
             a.defaultPlaybackRate = a.playbackRate = ogranicz(P.predkosc, 0.5, 2);
@@ -2282,7 +2324,7 @@ function zmienPredkosc() {
     UI.predkosc.textContent = String(P.predkosc).replace('.', ',') + '×';
     P.cache = null;
     if (P.stan === 'gra' && P.os[P.i] && P.os[P.i].typ === 'zdanie') { pauza(); graj(); }
-    else if (P.stan === 'pauza' && P.wstrzymane && P.os[P.i]) P.offset = P.audio.currentTime / tempoNagrania(P.os[P.i]);
+    else if (P.stan === 'pauza' && P.wstrzymane && nagranie(P.i)) P.offset = Math.max(0, P.audio.currentTime - nagranie(P.i).od) / tempoNagrania();
     odswiezPasek();
 }
 
@@ -2368,14 +2410,14 @@ function odblokujAudio() {  // iOS: <audio> musi pierwszy raz zagrać w obsłudz
     try {
         const a = audio();
         a.src = CISZA_WAV;
+        P.audioZrodlo = null;
         const p = a.play();
         if (p && p.catch) p.catch(() => {});
         P.audioOdblokowane = true;
     } catch (e) { /* bez znaczenia */ }
 }
-const pamiecNagran = new Map();   // adres mp3 → obietnica adresu blob: (zdanie gra od razu, bez czekania na sieć)
-function plikNagrania(n, baza) {
-    const url = new URL(n.plik, baza || P.nagraniaUrl).href;
+const pamiecNagran = new Map();   // adres mp3 → obietnica adresu blob: (blok gra i przewija się od razu, bez czekania na sieć)
+function plikNagrania(url) {
     let p = pamiecNagran.get(url);
     if (!p) {
         p = fetch(url).then(r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.blob(); }).then(b => URL.createObjectURL(b));
@@ -2384,12 +2426,18 @@ function plikNagrania(n, baza) {
     }
     return p;
 }
-function pobierzNaprzod(k, ile = 4) {
-    for (let j = k; j < P.os.length && ile > 0; j++) { const n = nagranie(P.os[j]); if (n) { plikNagrania(n).catch(() => {}); ile--; } }
+// pobiera z wyprzedzeniem bloki, od których zaczyna się reszta lekcji (bieżący i następny)
+function pobierzNaprzod(k, ile = 2) {
+    const juz = new Set();
+    for (let j = k; j < P.os.length && juz.size < ile; j++) {
+        const n = nagranie(j);
+        if (n && !juz.has(n.blok.url)) { juz.add(n.blok.url); plikNagrania(n.blok.url).catch(() => {}); }
+    }
 }
 function zwolnijNagrania() {
     for (const p of pamiecNagran.values()) p.then(u => URL.revokeObjectURL(u), () => {});
     pamiecNagran.clear();
+    P.audioZrodlo = null;
 }
 // spis nagrań lekcji (glos.nagrania w manifeście + <id lekcji>.json); ?lektor-glos=… wymusza głos przeglądarki albo napisy
 async function wczytajNagrania(wpis) {
@@ -2398,12 +2446,31 @@ async function wczytajNagrania(wpis) {
     const url = new URL(String(kat).replace(/\/?$/, '/') + encodeURIComponent(wpis.id) + '.json', P.manifestUrl);
     try {
         const d = await pobierzJson(url);
-        if (d.format !== FORMAT_NAGRAN || !d.nagrania || typeof d.nagrania !== 'object') throw new Error(`spis nagrań ma format ${d.format}`);
-        return { mapa: new Map(Object.entries(d.nagrania)), url, glos: d.glos };
+        if (d.format !== FORMAT_NAGRAN || !Array.isArray(d.bloki)) throw new Error(`spis nagrań ma format ${d.format}, odtwarzacz zna ${FORMAT_NAGRAN} — uruchom: node lektor/nagraj.js`);
+        const teksty = new Map();
+        for (const [m, t] of Object.entries(d.teksty || {})) if (t && t.plik) teksty.set(m, { plik: t.plik, d: +t.d || 0, url: new URL(t.plik, url).href });
+        return { bloki: d.bloki, teksty, url, glos: d.glos };
     } catch (e) {
         ostrzez('brak nagrań lektora — mówi głos przeglądarki:', e.message || e);
         return null;
     }
+}
+// Bloki ze spisu → nagrania zdań osi czasu (Map: numer jednostki → { blok, i, od, do, s }). Blok pasuje tylko w całości:
+// jego zdania muszą stać w lekcji kolejno, dokładnie tak, jak zostały nagrane. Zdania spoza pasujących bloków
+// (skrypt zmieniony po nagraniu) mówi głos przeglądarki, a tryb sprawdzania pokazuje je jako błąd.
+function przypiszNagrania(os, bloki, baza) {
+    const mapa = new Map(), zd = [], gdzie = new Map();
+    os.forEach((u, k) => { if (u.typ === 'zdanie') zd.push(k); });
+    zd.forEach((k, j) => { const m = os[k].mowa; if (!gdzie.has(m)) gdzie.set(m, []); gdzie.get(m).push(j); });
+    for (const b of bloki || []) {
+        if (!b || !b.plik || !Array.isArray(b.zdania) || !b.zdania.length || !b.zdania.every(z => z && typeof z.m === 'string')) continue;
+        const pasuje = j => b.zdania.every((z, i) => j + i < zd.length && os[zd[j + i]].mowa === z.m && !mapa.has(zd[j + i]));
+        const j0 = (gdzie.get(b.zdania[0].m) || []).find(pasuje);
+        if (j0 === undefined) continue;
+        const blok = { plik: b.plik, d: +b.d || 0, url: new URL(b.plik, baza).href };
+        b.zdania.forEach((z, i) => mapa.set(zd[j0 + i], { blok, i, od: +z.od || 0, do: Math.max(+z.od || 0, +z.do || 0), s: Array.isArray(z.s) ? z.s : [] }));
+    }
+    return mapa;
 }
 async function pobierzJson(url) {
     const r = await fetch(String(url), { cache: 'no-cache' });
@@ -2427,12 +2494,14 @@ async function start(wpis) {
     if (dane.format && dane.format !== WERSJA) ostrzez(`plik ma format ${dane.format}, odtwarzacz zna ${WERSJA}`);
     const [glos, nag] = await Promise.all([wybierzGlos(), wczytajNagrania(wpis)]);
     if (P.wpis !== wpis) return;
-    P.nagrania = nag ? nag.mapa : null;
-    P.nagraniaUrl = nag ? nag.url : null;
     P.dane = dane;
     P.sekcja = document.getElementById(wpis.sekcja) || document.body;
     P.sl = utworzSlownik(P.manifest.wymowa, dane.wymowa);
     P.os = zbudujOs(dane, P.sl);
+    P.nagrania = nag ? przypiszNagrania(P.os, nag.bloki, nag.url) : null;
+    if (P.nagrania && !P.nagrania.size) P.nagrania = null;
+    P.teksty = nag ? nag.teksty : null;
+    P.nagraniaUrl = nag ? nag.url : null;
     P.sceny = {};
     for (const [id, def] of Object.entries(dane.sceny || {})) P.sceny[id] = new Scena(id, def);
     P.zmierzone = [];
@@ -2466,6 +2535,7 @@ function zamknij(zostawPasek) {
     P.podsw = [];
     P.stan = 'brak';
     P.nagrania = null;
+    P.teksty = null;
     Warstwa.rysuj([], true);
     if (!zostawPasek) {
         zwolnijNagrania();
@@ -2595,7 +2665,7 @@ async function trybSprawdzania() {
     const box = el('div', 'lk-raport lk-ui', '<div class="lk-raport-gora"><b>Lektor — tryb sprawdzania</b><span class="lk-raport-suma"></span><button type="button" class="lk-raport-x" aria-label="Zamknij raport">✕</button></div><div class="lk-raport-tresc"></div>');
     document.body.appendChild(box);
     box.querySelector('.lk-raport-x').addEventListener('click', () => box.remove());
-    const tresc = box.querySelector('.lk-raport-tresc'), suma = { b: 0, u: 0, t: 0, n: 0, zd: 0, nz: 0, glosN: '' };
+    const tresc = box.querySelector('.lk-raport-tresc'), suma = { b: 0, u: 0, t: 0, n: 0, zd: 0, nz: 0, bl: 0, glosN: '' };
     const glos = await wybierzGlos();
     const mg = [], R0 = { blad: m => mg.push(['b', m]), uwaga: m => mg.push(['u', m]) };
     for (const k of Object.keys(P.manifest)) if (!['format', 'strona', 'tytul', 'nauczyciel', 'glos', 'wymowa', 'lekcje', '//'].includes(k)) R0.blad(`manifest: nieznany klucz "${k}"`);
@@ -2615,7 +2685,7 @@ async function trybSprawdzania() {
         const lista = [], R = { blad: m => lista.push(['b', m]), uwaga: m => lista.push(['u', m]) };
         let dane = null;
         try { dane = wpis.kroki ? wpis : await pobierzJson(new URL(wpis.plik, P.manifestUrl)); } catch (e) { R.blad('nie udało się wczytać pliku: ' + e.message); }
-        let os = [], T = 0, stopy = 0, nag = null;
+        let os = [], T = 0, stopy = 0, nag = null, mapa = new Map(), cisza = null;
         const sekcja = document.getElementById(wpis.sekcja);
         if (dane) {
             if (dane.id !== undefined && dane.id !== wpis.id) R.blad(`id w pliku "${dane.id}" ≠ id w manifeście "${wpis.id}"`);
@@ -2625,41 +2695,39 @@ async function trybSprawdzania() {
             os = zbudujOs(dane, sl);
             nag = await wczytajNagrania(wpis);
             if (G().nagrania && !wpis.kroki && !nag) R.blad('nie ma spisu nagrań tej lekcji — uruchom: node lektor/nagraj.js');
+            if (nag) mapa = przypiszNagrania(os, nag.bloki, nag.url);
+            if (mapa.size) cisza = await sprawdzGraniceNagran(os, mapa, R);
             const t0 = +G().tempo || 1;
-            for (const u of os) {
+            os.forEach((u, k) => {
                 u.t = T;
-                const n = nag && u.typ === 'zdanie' ? nag.mapa.get(u.mowa) : null;
-                T += u.typ === 'zdanie' ? (n ? n.d / u.tempo + pauzaPoNagraniu(u) : (NARZUT_MOWY + u.waga / TEMPO_MOWY) / (t0 * u.tempo) + PRZERWA) : u.typ === 'cisza' ? u.sek : 0;
-            }
+                const n = mapa.get(k);
+                T += u.typ === 'zdanie' ? (n ? n.do - n.od : (NARZUT_MOWY + u.waga / TEMPO_MOWY) / (t0 * u.tempo) + PRZERWA) : u.typ === 'cisza' ? u.sek : 0;
+            });
             if (nag) {   // zdanie bez nagrania powie inny głos (przeglądarki) — trzeba je dograć
-                const brak = os.filter(u => u.typ === 'zdanie' && !nag.mapa.has(u.mowa)).map(u => u.mowa);
+                const brak = os.filter((u, k) => u.typ === 'zdanie' && !mapa.has(k)).map(u => u.mowa);
                 for (const u of os) if (u.typ === 'stop' && u.akcja.pytanie !== undefined)
-                    for (const x of [u.akcja.pytanie, u.akcja.dobrze, u.akcja.zle]) { const m = x ? przetworz(String(x), sl).mowa : ''; if (m && !nag.mapa.has(m)) brak.push(m); }
+                    for (const x of [u.akcja.pytanie, u.akcja.dobrze, u.akcja.zle]) { const m = x ? przetworz(String(x), sl).mowa : ''; if (m && !nag.teksty.has(m)) brak.push(m); }
                 brak.forEach(m => R.blad(`brak nagrania (uruchom: node lektor/nagraj.js): „${m.length > 70 ? m.slice(0, 70) + '…' : m}”`));
             }
         }
         const zdania = os.filter(u => u.typ === 'zdanie');
-        const nagrane = nag ? zdania.filter(u => nag.mapa.has(u.mowa)).length : 0;
+        const nagrane = mapa.size, bloki = new Set([...mapa.values()].map(n => n.blok.plik)).size;
         const b = lista.filter(x => x[0] === 'b').length, uw = lista.length - b;
         suma.b += b; suma.u += uw; suma.t += T; suma.n++;
-        if (nag) { suma.zd += zdania.length; suma.nz += nagrane; suma.glosN = nag.glos || 'nagrania'; }
+        if (nag) { suma.zd += zdania.length; suma.nz += nagrane; suma.bl += bloki; suma.glosN = nag.glos || 'nagrania'; }
         const najdl = zdania.slice().sort((x, y) => y.mowa.length - x.mowa.length).slice(0, 3);
         const blok = el('details', 'lk-raport-lekcja');
         if (b) blok.open = true;
         blok.innerHTML = `<summary><span class="lk-raport-tytul">${esc(wpis.id)} — ${esc(wpis.tytul || '')}</span><span class="${b ? 'lk-r-b' : uw ? 'lk-r-u' : 'lk-r-ok'}">${b ? `✗ ${b}` : uw ? `! ${uw}` : '✓'}</span></summary>
-<div class="lk-raport-staty">${zdania.length} zdań · ≈ ${zegar(T)}${nag ? ` · nagrania: ${nagrane}/${zdania.length}` : ''} · miejsca na myślenie: ${stopy} · kroków: ${dane && Array.isArray(dane.kroki) ? dane.kroki.length : 0}</div>
+<div class="lk-raport-staty">${zdania.length} zdań · ≈ ${zegar(T)}${nag ? ` · nagrania: ${nagrane}/${zdania.length} zdań w ${bloki} ${bloki === 1 ? 'bloku' : 'blokach'}${cisza ? ` · ruszają i stają w ciszy: ${cisza.dobre}/${cisza.wszystkie}` : ''}` : ''} · miejsca na myślenie: ${stopy} · kroków: ${dane && Array.isArray(dane.kroki) ? dane.kroki.length : 0}</div>
 ${lista.map(([t, m]) => `<div class="lk-r-${t}">${t === 'b' ? '✗' : '!'} ${esc(m)}</div>`).join('')}
 ${najdl.length ? `<div class="lk-raport-pod">Najdłuższe zdania</div>${najdl.map(u => `<div class="lk-r-zd">${u.mowa.length} zn.: ${esc(u.mowa)}</div>`).join('')}` : ''}
 <div class="lk-raport-pod">Co powie lektor (po słowniku wymowy)</div>
-<ol class="lk-raport-zdania">${os.map((u, i) => u.typ === 'zdanie' ? `<li><button type="button" class="lk-r-graj" data-i="${i}" title="Odsłuchaj" ${glos || (nag && nag.mapa.has(u.mowa)) ? '' : 'disabled'}>🔊</button><span class="lk-r-czas">${zegar(u.t)}</span> ${esc(u.mowa)}</li>` : u.rozdzial !== undefined ? `<li class="lk-r-rozdz">— ${esc(u.rozdzial)} —</li>` : u.typ === 'stop' ? `<li class="lk-r-stop">${u.akcja.pytanie !== undefined ? '❓ ' + esc(przetworz(String(u.akcja.pytanie), BEZ_SLOWNIKA).html.replace(/<[^>]+>/g, '')) : '⏸ ' + esc(u.akcja.zatrzymaj)}</li>` : '').join('')}</ol>`;
+<ol class="lk-raport-zdania">${os.map((u, i) => u.typ === 'zdanie' ? `<li><button type="button" class="lk-r-graj" data-i="${i}" title="Odsłuchaj" ${glos || mapa.has(i) ? '' : 'disabled'}>🔊</button><span class="lk-r-czas">${zegar(u.t)}</span> ${esc(u.mowa)}</li>` : u.rozdzial !== undefined ? `<li class="lk-r-rozdz">— ${esc(u.rozdzial)} —</li>` : u.typ === 'stop' ? `<li class="lk-r-stop">${u.akcja.pytanie !== undefined ? '❓ ' + esc(przetworz(String(u.akcja.pytanie), BEZ_SLOWNIKA).html.replace(/<[^>]+>/g, '')) : '⏸ ' + esc(u.akcja.zatrzymaj)}</li>` : '').join('')}</ol>`;
         blok.querySelectorAll('.lk-r-graj').forEach(x => x.addEventListener('click', () => {
-            const mowa = os[+x.dataset.i].mowa, n = nag && nag.mapa.get(mowa);
+            const k = +x.dataset.i, mowa = os[k].mowa, n = mapa.get(k);
             if (window.speechSynthesis) speechSynthesis.cancel();
-            if (n) {
-                const a = audio();
-                plikNagrania(n, nag.url).then(url => { a.src = url; a.defaultPlaybackRate = a.playbackRate = 1; a.play().catch(() => {}); }, e => ostrzez(e));
-                return;
-            }
+            if (n) { zagrajFragment(n); return; }
             if (!glos) return;
             const ut = new SpeechSynthesisUtterance(mowa);
             ut.voice = glos;
@@ -2669,8 +2737,62 @@ ${najdl.length ? `<div class="lk-raport-pod">Najdłuższe zdania</div>${najdl.ma
         }));
         tresc.appendChild(blok);
     }
-    box.querySelector('.lk-raport-suma').textContent = `${suma.n} lekcji · ≈ ${zegar(suma.t)} · błędy: ${suma.b} · ostrzeżenia: ${suma.u}${suma.glosN ? ` · nagrania (${suma.glosN}): ${suma.nz}/${suma.zd} zdań` : ''}${glos ? ' · głos przeglądarki: ' + glos.name : ' · brak polskiego głosu w przeglądarce'}`;
-    window.lektorRaport = { bledy: suma.b, ostrzezenia: suma.u, lekcje: suma.n, czas: suma.t, zdan: suma.zd, nagran: suma.nz };
+    box.querySelector('.lk-raport-suma').textContent = `${suma.n} lekcji · ≈ ${zegar(suma.t)} · błędy: ${suma.b} · ostrzeżenia: ${suma.u}${suma.glosN ? ` · nagrania (${suma.glosN}): ${suma.nz}/${suma.zd} zdań w ${suma.bl} blokach` : ''}${glos ? ' · głos przeglądarki: ' + glos.name : ' · brak polskiego głosu w przeglądarce'}`;
+    window.lektorRaport = { bledy: suma.b, ostrzezenia: suma.u, lekcje: suma.n, czas: suma.t, zdan: suma.zd, nagran: suma.nz, blokow: suma.bl };
+}
+// Tryb sprawdzania: nagranie rusza i staje (start zdania, przed ciszą, zatrzymaniem, pytaniem i na końcu bloku) tylko
+// w ciszy — inaczej słychać ucięte słowo albo trzask. Mierzymy to na zdekodowanym dźwięku bloków (±40 ms wokół granicy).
+async function sprawdzGraniceNagran(os, mapa, R) {
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC) return null;
+    const punkty = new Map(), skrot = m => (m.length > 60 ? m.slice(0, 60) + '…' : m);
+    const dodaj = (n, t, co, mowa) => { if (!punkty.has(n.blok.url)) punkty.set(n.blok.url, []); punkty.get(n.blok.url).push({ t, co, mowa }); };
+    const dzwiek = (k, krok) => { while (k >= 0 && k < os.length && os[k].typ === 'akcja') k += krok; return mapa.get(k); };
+    os.forEach((u, k) => {
+        const n = mapa.get(k);
+        if (!n) return;
+        const p = dzwiek(k - 1, -1), q = dzwiek(k + 1, 1);
+        if (!p || p.blok !== n.blok || p.i !== n.i - 1) dodaj(n, n.od, 'rusza', u.mowa);
+        if (!q || q.blok !== n.blok || q.i !== n.i + 1) dodaj(n, n.do, 'staje', u.mowa);
+    });
+    const ctx = new AC(1, 1, 44100);
+    let dobre = 0, wszystkie = 0;
+    for (const [url, lista] of punkty) {
+        let buf;
+        try { buf = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); }
+        catch (e) { R.uwaga(`nie udało się zdekodować nagrania ${url.split('/').pop()} — granic nie sprawdzę`); continue; }
+        const x = buf.getChannelData(0), sr = buf.sampleRate;
+        for (const { t, co, mowa } of lista) {
+            wszystkie++;
+            if ((co === 'rusza' && t < 0.05) || (co === 'staje' && t > buf.duration - 0.05)) { dobre++; continue; }   // brzeg pliku: nic się nie urywa
+            let suma = 0, ile = 0;
+            for (let i = Math.max(0, Math.floor((t - 0.04) * sr)); i < Math.min(x.length, Math.ceil((t + 0.04) * sr)); i++) { suma += x[i] * x[i]; ile++; }
+            const db = ile ? 10 * Math.log10(suma / ile + 1e-12) : -120;
+            if (db <= -50) dobre++;
+            else R.uwaga(`nagranie ${co} w dźwięku (${Math.round(db)} dB), a nie w ciszy — ${co === 'rusza' ? 'przed zdaniem' : 'po zdaniu'} „${skrot(mowa)}”`);
+        }
+    }
+    return { dobre, wszystkie };
+}
+// tryb sprawdzania: odsłuch jednego zdania — jego odcinek bloku
+function zagrajFragment(n) {
+    const a = audio(), id = ++P.utId;
+    a.onplaying = a.onended = a.onerror = a.onloadedmetadata = null;
+    a.pause();
+    P.audioZrodlo = null;
+    plikNagrania(n.blok.url).then(url => {
+        if (id !== P.utId) return;
+        a.onloadedmetadata = () => {
+            if (id !== P.utId) return;
+            a.onloadedmetadata = null;
+            a.currentTime = n.od;
+            a.defaultPlaybackRate = a.playbackRate = 1;
+            const p = a.play();
+            if (p && p.catch) p.catch(() => {});
+            const tyk = setInterval(() => { if (id !== P.utId || a.paused || a.currentTime >= n.do) { clearInterval(tyk); if (id === P.utId) a.pause(); } }, 30);
+        };
+        a.src = url;
+    }, e => ostrzez(e));
 }
 
 /* ───────────────────────── start ───────────────────────── */
@@ -2719,7 +2841,7 @@ async function init() {
     window.lektor = {
         // start('cout') — lekcja z manifestu; start({sekcja, tytul, sceny, kroki}) — lekcja próbna podana wprost
         start: id => { const w = id && typeof id === 'object' ? id : (P.manifest.lekcje || []).find(x => x.id === id); if (w) start(w); },
-        stan: () => ({ stan: P.stan, i: P.i, jednostek: P.os.length, czas: czasTeraz(), calosc: czasy().T, glos: P.glos && P.glos.name, nagrania: P.nagrania ? P.nagrania.size : 0, nagranie: !!nagranie(P.os[P.i]), rozdzial: P.rozdzial, podswietlenia: P.podsw.length, scena: P.widoczna }),
+        stan: () => ({ stan: P.stan, i: P.i, jednostek: P.os.length, czas: czasTeraz(), calosc: czasy().T, glos: P.glos && P.glos.name, nagrania: P.nagrania ? P.nagrania.size : 0, nagranie: !!nagranie(P.i), blok: nagranie(P.i) ? nagranie(P.i).blok.plik : null, wNagraniu: P.audio ? P.audio.currentTime : null, rozdzial: P.rozdzial, podswietlenia: P.podsw.length, scena: P.widoczna }),
         graj, pauza, skocz, dalej: dalejZeStopu, zamknij: () => zamknij(false),
         os: () => P.os,
         // prostokaty — widoczna część celu (to obrysowuje warstwa), calosc — cały cel, także poza przewijaną ramką

@@ -426,6 +426,7 @@ Domyślny tytuł: „Ekran”. Uwaga na dwa różne `\n`: w `wypisz` JSON-owe `"
 | Operacja | Przykład | Działanie |
 |---|---|---|
 | `wczytaj` | `{"wczytaj": "liczba", "do": "pam.n"}` | czyta kolejny kawałek danych jak `cin >>`; z `do` wkłada wynik do zmiennej `n` elementu `pam` tej samej sceny (wartość „przelatuje” do pudełka) |
+| `wczytaj` + `separator` | `{"wczytaj": "linia", "separator": ",", "do": "pam.s"}` | jak `getline(cin, s, ',')`: czyta do podanego znaku zamiast do końca wiersza; ten znak zostaje zjedzony, ale nie trafia do zmiennej (tylko z `linia`, jeden znak) |
 | `ustaw` | `{"ustaw": "7 2\n"}` | nowe dane, kursor na początek |
 | `pozycja` | `{"pozycja": 0}` | przestawia kursor (0 — początek) |
 
@@ -435,7 +436,7 @@ Rodzaje `wczytaj`:
 - `ulamek` (`double`) — cyfry z kropką i ewentualnym wykładnikiem (`2.5`, `-0.75`, `1e9`);
 - `znak` (`char`) — jeden znak;
 - `slowo` (`string`) — znaki do najbliższej spacji albo końca wiersza;
-- `linia` (`getline`) — wszystko do końca wiersza; `↵` zostaje zjedzony, ale nie trafia do zmiennej;
+- `linia` (`getline`) — wszystko do końca wiersza; `↵` zostaje zjedzony, ale nie trafia do zmiennej; z `separator` — wszystko do tego znaku (a gdy go nie ma — do końca danych, jak w C++);
 - liczba, np. `3` — dokładnie tyle znaków.
 
 Wszystkie rodzaje poza `linia` i liczbą najpierw pomijają spacje, tabulatory i końce wierszy — jak `cin >>`. Gdy wczytanie się nie uda: przy końcu danych zmienna zostaje bez zmian, a przy niepasującym znaku (litera zamiast liczby) kursor staje na tym znaku, a zmienna dostaje 0 — tak zachowuje się GCC. W obu przypadkach element pokazuje „błąd wczytania” i każde kolejne `wczytaj` też się nie uda, aż do `ustaw`. Wartość wkładana przez `do`: dla `liczba` i `ulamek` — liczba (powyżej 2⁵³ tekst, żeby nie zgubić cyfr), dla pozostałych — tekst. Domyślny tytuł: „Wejście”.
@@ -1082,7 +1083,8 @@ CELE       css · kod (+linie fragment) · wyjscie · wejscie · tekst · akapit
            ramka · karta · tabela (+wiersz kolumna) · quiz (+czesc) · cwiczenia
            do każdego: ktory · w · zakres
 ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz (+z) wpisz wyczysc ustaw
-           wejscie: wczytaj (+do) ustaw pozycja  pamiec: nowa ustaw usun zaznacz blad kopiuj
+           wejscie: wczytaj (+do separator) ustaw pozycja
+           pamiec: nowa ustaw usun zaznacz blad kopiuj
            wyrazenie: zaznacz zamien ustaw       tabela: zaznacz ustaw dodaj
            napis: zaznacz ustaw dopisz           zakres: ustaw dodaj pomnoz
            notatka: ustaw rodzaj                 kropki: grupuj ustaw zaznacz

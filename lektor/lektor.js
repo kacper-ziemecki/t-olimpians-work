@@ -781,13 +781,14 @@ function wartoscHtml(z, kody) {
     if (typeof w === 'boolean') return `<span class="lk-w-bool">${w}</span>`;
     return `<span class="lk-w-num">${esc(String(w))}</span>`;
 }
-function czytaj(st, rodzaj, R) {
+// sep — tylko przy "linia": znak, na którym kończy się wczytanie (jak trzeci argument getline); domyślnie koniec wiersza
+function czytaj(st, rodzaj, R, sep) {
     if (st.blad) { R.blad('wejście jest w stanie błędu — kolejne wczytanie się nie uda'); return undefined; }
     const t = st.tekst, ws = c => c === ' ' || c === '\t' || c === '\n' || c === '\r';
     let p = st.poz;
     if (rodzaj === 'linia') {
         if (p >= t.length) { st.blad = 'koniec danych — zmienna bez zmian'; st.ostatni = null; return undefined; }
-        const e = t.indexOf('\n', p), k = e < 0 ? t.length : e;
+        const e = t.indexOf(sep || '\n', p), k = e < 0 ? t.length : e;
         st.ostatni = [p, k];
         st.poz = e < 0 ? t.length : e + 1;
         return t.slice(p, k);
@@ -933,10 +934,15 @@ const TYP_EL = {
         tytul: () => 'Ekran',
     },
     wejscie: {
-        pola: ['tekst'], ops: ['wczytaj', 'do', 'ustaw', 'pozycja'],
+        pola: ['tekst'], ops: ['wczytaj', 'do', 'separator', 'ustaw', 'pozycja'],
         init: d => ({ tekst: String(d.tekst == null ? '' : d.tekst), poz: 0, blad: null, ostatni: null }),
         op(st, n, v, ops, c) {
             if (n === 'do') { if (ops.wczytaj === undefined) c.R.blad('"do" bez "wczytaj"'); return; }
+            if (n === 'separator') {                         // getline(cin, s, ','): "linia" kończy się na tym znaku, nie na końcu wiersza
+                if (ops.wczytaj !== 'linia') c.R.blad('"separator" działa tylko z "wczytaj": "linia"');
+                if (typeof v !== 'string' || v.length !== 1) c.R.blad('"separator" to jeden znak, np. ","');
+                return;
+            }
             if (n === 'ustaw') { st.tekst = String(v); st.poz = 0; st.blad = null; st.ostatni = null; return; }
             if (n === 'pozycja') {
                 if (!(Number.isInteger(v) && v >= 0 && v <= st.tekst.length)) c.R.blad(`pozycja ${v} poza 0–${st.tekst.length}`);
@@ -944,7 +950,7 @@ const TYP_EL = {
                 st.ostatni = null;
                 return;
             }
-            const w = czytaj(st, v, c.R);
+            const w = czytaj(st, v, c.R, typeof ops.separator === 'string' && ops.separator.length === 1 ? ops.separator : '');
             c.ef.push({ typ: 'czytaj' });
             if (ops.do === undefined) return;
             const [eid, nazwa] = String(ops.do).split('.');

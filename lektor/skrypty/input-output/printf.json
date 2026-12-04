@@ -1,0 +1,276 @@
+{
+  "format": "lektor/1",
+  "id": "printf",
+  "sceny": {
+    "c": {
+      "tytul": "Z języka C",
+      "elementy": [
+        {"id": "para", "typ": "tabela", "tytul": "Te same zadania, inne funkcje", "naglowki": ["zadanie", "C++", "C"], "wiersze": [["wypisz", "`cout`", "`printf`"], ["wczytaj", "`cin`", "`scanf`"]]},
+        {"id": "n", "typ": "notatka", "tekst": "Nagłówek: `<cstdio>`. Nie musisz ich używać, ale musisz umieć je **przeczytać**.", "ukryty": true}
+      ]
+    },
+    "szablon": {
+      "tytul": "printf: szablon i dziury",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "printf.cpp — środek main", "kod": "int a = 2, b = 3;\ndouble cena = 4.5;\nprintf(\"%d + %d = %d\\n\", a, b, a + b);\nprintf(\"Cena: %.2f zl\\n\", cena);\nprintf(\"[%5d] [%-5d] [%05d]\\n\", 42, 42, 42);"},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "a", "typ": "int", "wartosc": 2}, {"nazwa": "b", "typ": "int", "wartosc": 3}, {"nazwa": "cena", "typ": "double", "wartosc": 4.5}]},
+        {"id": "rach", "typ": "wyrazenie", "tytul": "Szablon", "tekst": "\"%d + %d = %d\\n\""},
+        {"id": "ekran", "typ": "konsola", "wiersze": 3}
+      ]
+    },
+    "scanf": {
+      "tytul": "scanf: ten sam szablon, ale z &",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "scanf.cpp", "kod": "int h, m;\nscanf(\"%d:%d\", &h, &m);\nprintf(\"%d minut\\n\", h * 60 + m);"},
+        {"id": "wej", "typ": "wejscie", "tekst": "14:35\n"},
+        {"id": "pam", "typ": "pamiec"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 3}
+      ]
+    },
+    "bledy": {
+      "tytul": "Trzy najczęstsze błędy",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "Tak nie wolno", "kod": "scanf(\"%d\", n);       // brak &\nscanf(\"%d\", &duza);   // long long: %lld\nscanf(\"%f\", &x);      // double: %lf"}
+      ]
+    },
+    "znak": {
+      "tytul": "Pojedynczy znak w scanf",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "Kod", "kod": "scanf(\"%d\", &n);\nscanf(\"%c\", &c);"},
+        {"id": "wej", "typ": "wejscie", "tekst": "5 x"},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "n", "typ": "int"}, {"nazwa": "c", "typ": "char"}]}
+      ]
+    },
+    "quiz": {
+      "tytul": "Sprawdzamy odpowiedzi",
+      "elementy": [
+        {"id": "rach", "typ": "wyrazenie", "tytul": "Szablon", "tekst": "\"[%04d]\\n\""},
+        {"id": "ekran", "typ": "konsola", "wiersze": 2}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`printf`: szablon z dziurami (`%d`, `%.2f`…), a po przecinkach wartości. Nic nie jest trwałe."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "`scanf`: ten sam szablon, ale **`&` przed zmienną**. `double` → `%lf`, `long long` → `%lld`.", "ukryty": true}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "Styl z języka C"},
+    {"przewin": {"naglowek": "printf i scanf — styl z języka C"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "C++ wyrósł z języka C"}},
+    {"scena": "c"},
+    {"mow": [
+      "C++ wyrósł z języka [[C|ce]]. ",
+      {"sym": {"para": {"zaznacz": {"kolumna": 3}}}},
+      "W języku [[C|ce]] do wypisywania i wczytywania służą funkcje `printf` i `scanf`."
+    ]},
+    "Działają także w C++. Spotkasz je w wielu rozwiązaniach olimpijskich, bo bywają wygodne i szybkie.",
+    {"mow": [
+      {"podswietl": {"tekst": "ale musisz umieć je przeczytać"}},
+      "Nie musisz ich używać, ale musisz umieć je przeczytać. ",
+      {"sym": {"n": {"pokaz": true}}},
+      {"podswietl": {"tekst": "Mieszkają w nagłówku <cstdio>"}, "dodaj": true, "kolor": "fioletowy"},
+      "Mieszkają w nagłówku [[`<cstdio>`|ce es te de i o]]."
+    ]},
+    {"scena": null},
+
+    {"rozdzial": "printf: szablon i dziury"},
+    {"przewin": {"naglowek": "printf: szablon i lista wartości"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "dostaje najpierw szablon"}},
+    {"scena": "szablon"},
+    {"mow": [
+      "`printf` dostaje najpierw szablon: ",
+      {"sym": {"rach": {"mrugnij": true}}},
+      "tekst w cudzysłowie z dziurami. ",
+      {"sym": {"rach": {"zaznacz": {"tekst": "%d", "ktory": 1}}}},
+      "Każda dziura zaczyna się od znaku procentu. Potem, po przecinkach, idą wartości, które po kolei wskakują w te dziury."
+    ]},
+    {"podswietl": {"kod": "printf.cpp", "linie": "7"}},
+    {"mow": [
+      {"sym": {"kod": {"linia": 3}}},
+      "Tu są trzy dziury i trzy wartości. ",
+      {"sym": {"rach": {"zamien": {"co": "%d", "na": "2", "opis": "a", "ktory": 1}}, "pam": {"zaznacz": "a"}}},
+      "Pierwsza dziura dostaje wartość a, czyli dwa, ",
+      {"sym": {"rach": {"zamien": {"co": "%d", "na": "3", "opis": "b", "ktory": 1}}, "pam": {"zaznacz": "b"}}},
+      "druga [[b|be]], czyli trzy, ",
+      {"sym": {"rach": {"zamien": {"co": "%d", "na": "5", "opis": "a + b", "ktory": 1}}, "pam": {"zaznacz": ["a", "b"]}}},
+      "a trzecia sumę: pięć."
+    ]},
+    {"mow": [
+      {"sym": {"ekran": {"wypisz": "2 + 3 = 5\n", "z": "rach"}, "pam": {"zaznacz": null}}},
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 1}},
+      "[[`%d`|procent de]] to dziura na `int`."
+    ]},
+    {"podswietl": {"kod": "printf.cpp", "linie": "8"}},
+    {"sym": {"kod": {"linia": 4}, "rach": {"ustaw": "\"Cena: %.2f zl\\n\""}}},
+    {"mow": [
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 4}},
+      {"sym": {"rach": {"zaznacz": "%.2f"}, "pam": {"zaznacz": "cena"}}},
+      "[[`%.2f`|procent kropka dwa ef]] to `double` z dwiema cyframi po kropce, ",
+      {"sym": {"rach": {"zamien": {"co": "%.2f", "na": "4.50", "opis": "cena"}}}},
+      "jak `fixed` i `setprecision` z dwójką. ",
+      {"sym": {"ekran": {"wypisz": "Cena: 4.50 zl\n", "z": "rach"}, "pam": {"zaznacz": null}}},
+      "Na ekranie: cztery kropka pięćdziesiąt."
+    ]},
+    {"podswietl": {"kod": "printf.cpp", "linie": "9"}},
+    {"sym": {"kod": {"linia": 5}, "rach": {"ustaw": "\"[%5d] [%-5d] [%05d]\\n\""}}},
+    {"mow": [
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 6}},
+      {"sym": {"rach": {"zaznacz": "%5d"}}},
+      "Liczba po procencie to szerokość pola, jak w `setw`. ",
+      {"sym": {"rach": {"zamien": {"co": "%5d", "na": "␣␣␣42", "opis": "pole 5, do prawej"}}}},
+      "Czterdzieści dwa dostaje trzy spacje z lewej. ",
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 7}},
+      {"sym": {"rach": {"zamien": {"co": "%-5d", "na": "42␣␣␣", "opis": "minus: do lewej"}}}},
+      "Minus przed szerokością dosuwa do lewej."
+    ]},
+    {"sym": {"rach": {"zaznacz": "%05d"}}},
+    {"pytanie": "A co wstawi [[`%05d`|procent zero pięć de]] w miejsce czterdziestu dwóch?", "odpowiedzi": ["`00042`", "`42000`", "`␣␣␣42`"], "dobra": 1,
+     "dobrze": "Tak! Zero przed szerokością daje zera z przodu, jak `setfill` z zerem.",
+     "zle": "Nie tym razem. Zero przed szerokością daje zera z przodu, jak `setfill` z zerem."},
+    {"mow": [
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 8}},
+      {"sym": {"rach": {"zamien": {"co": "%05d", "na": "00042", "opis": "zera z przodu"}}}},
+      "Zero zero zero czterdzieści dwa. ",
+      {"sym": {"ekran": {"wypisz": "[   42] [42   ] [00042]\n", "z": "rach"}}},
+      {"podswietl": {"wyjscie": "printf.cpp"}, "kolor": "zielony"},
+      "Na ekranie są wszystkie trzy pola."
+    ]},
+    {"podswietl": {"tekst": "Ustawienia w printf nie są trwałe"}},
+    "W `printf` nic nie jest trwałe: każdy znacznik opisuje tylko swoją dziurę.",
+    {"podswietl": {"tekst": "Napisów typu string printf nie przyjmuje wprost"}, "kolor": "pomaranczowy"},
+    "`printf` nie przyjmuje wprost napisów typu `string`, więc teksty wygodniej wypisywać przez `cout`.",
+    {"mow": [
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 3}},
+      "W tabeli jest więcej znaczników. Sam [[`%f`|procent ef]] daje zawsze sześć cyfr po kropce, ",
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 5}},
+      "[[`%c`|procent ce]] wstawia jeden znak, ",
+      {"podswietl": {"tabela": "Znacznik", "wiersz": 9}},
+      "a [[`%%`|dwa procenty]] wypisują sam znak procentu."
+    ]},
+    {"scena": null},
+
+    {"rozdzial": "scanf i znak &"},
+    {"przewin": {"naglowek": "scanf: ten sam szablon, ale z &"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "scanf.cpp", "linie": "1-3"}},
+    {"scena": "scanf"},
+    {"sym": {"kod": {"linia": 1}, "pam": {"nowa": [{"nazwa": "h", "typ": "int"}, {"nazwa": "m", "typ": "int"}]}}},
+    "`scanf` czyta według takiego samego szablonu.",
+    {"mow": [
+      {"podswietl": {"tekst": "przed nazwą każdej zmiennej stoi &"}},
+      {"sym": {"kod": {"linia": 2, "zaznacz": {"fragment": "&h"}}}},
+      "Różnica jest jedna, ale bardzo ważna: przed nazwą każdej zmiennej stoi [[`&`|ampersand]]. ",
+      {"sym": {"pam": {"zaznacz": ["h", "m"]}}},
+      "To znaczy: adres zmiennej. `scanf` musi wiedzieć, gdzie jest pudełko, żeby coś do niego włożyć."
+    ]},
+    {"mow": [
+      {"podswietl": {"tekst": "Za to w szablonie możesz od razu wpisać separatory"}},
+      {"sym": {"kod": {"zaznacz": {"fragment": "%d:%d"}}, "pam": {"zaznacz": null}}},
+      "Za to w szablonie możesz od razu wpisać separatory. ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.h"}}},
+      "Pierwszy [[`%d`|procent de]] wczytuje czternaście, ",
+      {"sym": {"wej": {"wczytaj": 1}}},
+      "dwukropek z szablonu zjada dwukropek z wejścia, ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.m"}}},
+      "a drugi wczytuje trzydzieści pięć."
+    ]},
+    {"podswietl": {"kod": "scanf.cpp", "linie": "3"}},
+    {"mow": [
+      {"sym": {"kod": {"linia": 3}}},
+      "Teraz `printf` wypisuje [[h|ha]] razy sześćdziesiąt plus [[m|em]]: ",
+      {"sym": {"ekran": {"wypisz": "875 minut\n", "z": "kod"}}},
+      "osiemset siedemdziesiąt pięć minut."
+    ]},
+    {"podswietl": {"kod": "scanf.cpp", "linie": "4"}},
+    {"sym": {"kod": {"ustaw": "double x;", "linia": 1}, "wej": {"ustaw": "2.5\n"}, "pam": {"usun": ["h", "m"]}}},
+    {"sym": {"pam": {"nowa": {"nazwa": "x", "typ": "double"}}}},
+    "Teraz liczba z przecinkiem. W `printf` liczbę typu `double` wstawia [[`%f`|procent ef]].",
+    {"pytanie": "A jakim znacznikiem `scanf` wczyta liczbę typu `double`?", "odpowiedzi": ["`%d`", "`%f`", "`%lf`"], "dobra": 3,
+     "dobrze": "Brawo! `scanf` czyta `double` przez [[`%lf`|procent el ef]].",
+     "zle": "Nie tym razem. W `scanf` dla `double` trzeba [[`%lf`|procent el ef]]."},
+    {"podswietl": {"kod": "scanf.cpp", "linie": "5"}},
+    {"mow": [
+      {"sym": {"kod": {"ustaw": "double x;\nscanf(\"%lf\", &x);\nprintf(\"%.3f\\n\", x);", "linia": 2}}},
+      {"sym": {"wej": {"wczytaj": "ulamek", "do": "pam.x"}}},
+      "W `printf` działają oba, ale w `scanf` musi być [[`%lf`|procent el ef]]. ",
+      {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "2.500\n", "z": "kod"}}},
+      "A [[`%.3f`|procent kropka trzy ef]] wypisuje dwa kropka pięćset."
+    ]},
+    {"podswietl": {"kod": "scanf.cpp", "linie": "9-10"}},
+    {"sym": {"kod": {"ustaw": "long long duza;\nscanf(\"%lld\", &duza);\nprintf(\"%lld\\n\", duza * 2);", "linia": 2}, "wej": {"ustaw": "5000000000\n"}, "pam": {"usun": "x"}}},
+    {"mow": [
+      {"sym": {"pam": {"nowa": {"nazwa": "duza", "typ": "long long"}}}},
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.duza"}}},
+      "A `long long` to [[`%lld`|procent el el de]], i w `scanf`, i w `printf`. ",
+      {"sym": {"kod": {"linia": 3}, "ekran": {"wypisz": "10000000000\n", "z": "kod"}}},
+      "Pięć miliardów razy dwa daje dziesięć miliardów."
+    ]},
+    {"podswietl": {"ramka": "Trzy najczęstsze błędy ze scanf"}, "kolor": "pomaranczowy"},
+    {"scena": "bledy"},
+    {"mow": [
+      {"sym": {"kod": {"zaznacz": "1"}}},
+      "Trzy najczęstsze błędy to: brak ampersanda, ",
+      {"sym": {"kod": {"zaznacz": "2"}}},
+      "[[`%d`|procent de]] dla `long long` ",
+      {"sym": {"kod": {"zaznacz": "3"}}},
+      "i [[`%f`|procent ef]] w `scanf` dla `double`."
+    ]},
+    "Kompilator często tylko ostrzega, więc łatwo je przegapić.",
+    {"podswietl": {"ramka": "Pojedynczy znak w scanf"}},
+    {"scena": "znak"},
+    {"mow": [
+      {"sym": {"kod": {"linia": 1}, "wej": {"wczytaj": "liczba", "do": "pam.n"}}},
+      "[[`%d`|procent de]] przeskakuje spacje i entery tak jak `cin`. ",
+      {"sym": {"kod": {"linia": 2}, "wej": {"wczytaj": 1, "do": "pam.c"}}},
+      "Ale [[`%c`|procent ce]] nie: wczyta nawet spację."
+    ]},
+    {"mow": [
+      {"sym": {"kod": {"ustaw": "scanf(\"%d\", &n);\nscanf(\" %c\", &c);", "linia": 2}, "wej": {"pozycja": 1}}},
+      "Żeby ją pominąć, wstaw w szablonie spację przed [[`%c`|procentem ce]]. ",
+      {"sym": {"wej": {"wczytaj": "znak", "do": "pam.c"}}},
+      "Teraz do [[c|ce]] trafia litera iks."
+    ]},
+    {"scena": null},
+
+    {"rozdzial": "Sprawdź się"},
+    {"podswietl": {"quiz": 2}},
+    {"scena": "quiz"},
+    "Drugie pytanie ze strony: siódemka wypisana przez [[`%04d`|procent zero cztery de]]. Co pojawi się na ekranie?",
+    {"zatrzymaj": "Policz znaki w nawiasie. Kliknij „Dalej”, gdy masz odpowiedź."},
+    {"odkryj": {"quiz": 2}},
+    {"podswietl": {"quiz": 2, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"rach": {"zamien": {"co": "%04d", "na": "0007", "opis": "pole 4, zera z przodu"}}}},
+      "Szerokość cztery i zera z przodu: ",
+      {"sym": {"ekran": {"wypisz": "[0007]\n", "z": "rach"}}},
+      "zero zero zero siedem."
+    ]},
+    {"podswietl": {"quiz": 4}},
+    {"sym": {"rach": {"ustaw": "\"%.1f%%\\n\""}, "ekran": {"wyczysc": true}}},
+    "Czwarte pytanie: trzydzieści siedem kropka pięćdziesiąt cztery i szablon z dwoma znakami procentu na końcu.",
+    {"pytanie": "Co wypisze [[`printf(\"%.1f%%\\n\", 37.54);`|ten fragment]]?", "odpowiedzi": ["`37.5%`", "`37.54%%`", "`37.5`"], "dobra": 1,
+     "dobrze": "Brawo! Jedna cyfra po kropce i sam znak procentu.",
+     "zle": "Nie tym razem. Dwa procenty w szablonie wypisują jeden znak procentu."},
+    {"odkryj": {"quiz": 4}},
+    {"mow": [
+      {"sym": {"rach": {"zamien": {"co": "%.1f", "na": "37.5", "opis": "jedna cyfra po kropce"}}}},
+      "[[`%.1f`|procent kropka jeden ef]] daje trzydzieści siedem kropka pięć. ",
+      {"sym": {"rach": {"zamien": {"co": "%%", "na": "%", "opis": "sam znak procentu"}}}},
+      "Dwa procenty to jeden znak procentu, ",
+      {"sym": {"ekran": {"wypisz": "37.5%\n", "z": "rach"}}},
+      "więc wychodzi trzydzieści siedem kropka pięć procent."
+    ]},
+    {"scena": null},
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
+    "Podsumujmy. `printf` dostaje szablon z dziurami, a po przecinkach wartości.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
+    "`scanf` czyta według tego samego szablonu, ale przed każdą zmienną stawiasz ampersand.",
+    {"podswietl": {"cwiczenia": "io-pierwsze-printf"}, "kolor": "zielony"},
+    "Zacznij od ćwiczenia Pierwsze printf. Powodzenia!"
+  ]
+}

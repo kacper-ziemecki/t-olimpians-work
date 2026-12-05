@@ -1,0 +1,332 @@
+{
+  "format": "lektor/1",
+  "id": "do-skutku",
+  "sceny": {
+    "wiadro": {
+      "tytul": "Dolewaj, dopóki wiadro nie jest pełne",
+      "elementy": [
+        {"id": "s", "typ": "schemat", "tytul": "Do skutku", "bloki": [
+          {"id": "war", "tekst": "wiadro niepełne?", "rodzaj": "warunek", "x": 0, "y": 0},
+          {"id": "dolej", "tekst": "dolej kubek wody", "rodzaj": "tak", "x": 0, "y": 1},
+          {"id": "stop", "tekst": "zakręć kran", "rodzaj": "nie", "x": 1, "y": 1}
+        ], "strzalki": [
+          {"z": "war", "do": "dolej", "podpis": "TAK"},
+          {"z": "dolej", "do": "war", "przez": [[-1, 1], [-1, 0]]},
+          {"z": "war", "do": "stop", "podpis": "NIE"}
+        ]},
+        {"id": "kr", "typ": "kropki", "tytul": "W wiadrze", "ile": 0, "ikona": "💧", "wzor": false}
+      ]
+    },
+    "polowienie": {
+      "tytul": "Dziel na pół, aż zostanie 1",
+      "elementy": [
+        {"id": "kr", "typ": "kropki", "tytul": "n", "ile": 13, "ikona": "🍪", "wzor": false},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "n", "typ": "long long", "wartosc": 13}, {"nazwa": "ile", "typ": "int", "wartosc": 0}]}
+      ]
+    },
+    "skarbonka": {
+      "tytul": "Oszczędzanie do celu",
+      "elementy": [
+        {"id": "os", "typ": "prosta", "tytul": "Uzbierane złotówki", "od": 0, "do": 100, "krok": 10, "punkty": [{"nazwa": "cel", "wartosc": 100, "kolor": "zielony"}]},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "suma", "typ": "int", "wartosc": 0}, {"nazwa": "tygodnie", "typ": "int", "wartosc": 0}]}
+      ]
+    },
+    "lokata": {
+      "tytul": "Odsetki w groszach",
+      "elementy": [
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "kwota", "typ": "long long", "wartosc": 100000}, {"nazwa": "p", "typ": "int", "wartosc": 5}]},
+        {"id": "wyr", "typ": "wyrazenie", "tekst": "kwota * (p / 100)"}
+      ]
+    },
+    "collatz": {
+      "tytul": "Ciąg Collatza od 6",
+      "elementy": [
+        {"id": "os", "typ": "prosta", "tytul": "n", "od": 0, "do": 16, "krok": 2},
+        {"id": "ekran", "typ": "konsola", "wiersze": 1}
+      ]
+    },
+    "nwd": {
+      "tytul": "Algorytm Euklidesa",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "z": "nwd.cpp"},
+        {"id": "pam", "typ": "pamiec"}
+      ]
+    },
+    "piramida": {
+      "tytul": "Piramida z klocków",
+      "elementy": [
+        {"id": "kr", "typ": "kropki", "tytul": "Klocki do ułożenia", "ile": 12, "ikona": "🧱", "wzor": false},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "n", "typ": "long long", "wartosc": 12}, {"nazwa": "rzad", "typ": "long long", "wartosc": 1}]}
+      ]
+    },
+    "quiz": {
+      "tytul": "Pytanie 4 ze strony",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "kod": "int s = 0, k = 0;\nwhile (s <= 10) {\n    k++;\n    s += k;\n}\ncout << k;"},
+        {"id": "pam", "typ": "pamiec"}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Pętla „aż do skutku”: nie wiesz, ile będzie obrotów — wiesz, **kiedy przestać**. Warunek opisuje sytuację „jeszcze nie”."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "ukryty": true, "tekst": "Licznik obrotów mówi, ile to trwało. Po pętli zmienna bywa **o krok za daleko** — sprawdź na małym przykładzie."},
+        {"id": "n3", "typ": "notatka", "rodzaj": "zapamietaj", "ukryty": true, "tekst": "Euklides: `(a, b)` → `(b, a % b)`, aż `b == 0`. Pieniądze licz w groszach, na `long long`."}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "Do skutku"},
+    {"przewin": {"naglowek": "Pętla, która sama wie, kiedy skończyć"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "W większości dotychczasowych pętli"}},
+    {"scena": "wiadro"},
+    "W większości dotychczasowych pętli liczba obrotów była znana od początku: `n` razy, od a do be, tyle razy, ile cyfr.",
+    "Ale prawdziwa siła pętli `while` ujawnia się wtedy, gdy nie wiadomo, ile będzie obrotów. Wiadomo tylko, kiedy przestać.",
+    {"podswietl": {"tekst": "„Dolewaj wody, dopóki wiadro nie jest pełne.”"}},
+    {"mow": [
+      "Na przykład: dolewaj wody, dopóki wiadro nie jest pełne. ",
+      {"sym": {"s": {"idz": "war"}}},
+      "Wiadro niepełne? ",
+      {"sym": {"s": {"ocen": true}}},
+      "Tak, ",
+      {"sym": {"s": {"idz": "dolej"}}},
+      "więc dolewasz kubek ",
+      {"sym": {"kr": {"ustaw": 1}, "s": {"idz": "war"}}},
+      "i sprawdzasz znowu."
+    ]},
+    {"mow": [
+      {"sym": {"s": {"ocen": true}}},
+      "Wciąż niepełne, ",
+      {"sym": {"s": {"idz": "dolej"}}},
+      "kolejny kubek, ",
+      {"sym": {"kr": {"ustaw": 2}, "s": {"idz": "war"}}},
+      "i tak dalej. ",
+      {"sym": {"kr": {"ustaw": 5}}},
+      "Nikt nie liczy kubków z góry. ",
+      {"sym": {"s": {"ocen": false}}},
+      "Gdy wiadro jest pełne, ",
+      {"sym": {"s": {"idz": "stop"}}},
+      "zakręcasz kran."
+    ]},
+    "Pętla po prostu powtarza krok, aż warunek przestanie być spełniony. A na końcu sprawdzasz, ile to trwało albo do czego doszło.",
+
+    {"rozdzial": "Połowienie"},
+    {"przewin": {"naglowek": "Ile razy można podzielić przez 2?"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "polowienie.cpp"}},
+    {"scena": "polowienie"},
+    {"mow": [
+      "Ten program dzieli liczbę na pół, aż zostanie jedynka. ",
+      {"sym": {"kr": {"ustaw": 6}, "pam": {"ustaw": {"n": 6, "ile": 1}}}},
+      "Trzynaście na pół to sześć, ",
+      {"sym": {"kr": {"ustaw": 3}, "pam": {"ustaw": {"n": 3, "ile": 2}}}},
+      "sześć na pół to trzy, ",
+      {"sym": {"kr": {"ustaw": 1}, "pam": {"ustaw": {"n": 1, "ile": 3}, "zaznacz": "ile"}}},
+      "a trzy na pół to jeden. Trzy dzielenia."
+    ]},
+    {"podswietl": {"css": ".output-box", "ktory": 2}, "kolor": "zielony"},
+    "Nikt nie mówi z góry, ile będzie obrotów. Pętla dzieli, dopóki ma co dzielić, a licznik zapisuje, ile razy to zrobiła.",
+    {"sym": {"kr": {"ukryj": true}, "pam": {"ustaw": {"n": "1000000000000", "ile": 0}, "zaznacz": "n"}}},
+    "A teraz zgadnij.",
+    {"pytanie": "Ile obrotów wykona ta pętla dla biliona?", "odpowiedzi": ["39", "około miliona", "około miliarda"], "dobra": 1,
+     "dobrze": "Tak! Tylko trzydzieści dziewięć. Połowienie bardzo szybko zmniejsza liczbę.",
+     "zle": "Nie tym razem. Wystarczy trzydzieści dziewięć obrotów. Połowienie bardzo szybko zmniejsza liczbę."},
+    {"mow": [
+      {"podswietl": {"css": ".output-box", "ktory": 4}, "kolor": "zielony"},
+      {"sym": {"pam": {"ustaw": {"n": 1, "ile": 39}, "zaznacz": "ile"}}},
+      "Każde dzielenie zabiera połowę. Po dziesięciu dzieleniach liczba jest już około tysiąc razy mniejsza."
+    ]},
+
+    {"rozdzial": "Do celu"},
+    {"przewin": {"naglowek": "Do celu: po ilu krokach?"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "skarbonka.cpp"}},
+    {"scena": "skarbonka"},
+    "Typowe zadanie aż do skutku: co tydzień odkładasz pieniądze. W pierwszym tygodniu dziesięć złotych, a w każdym następnym o pięć więcej. Po ilu tygodniach będziesz mieć co najmniej sto złotych?",
+    {"podswietl": {"kod": "skarbonka.cpp", "linie": "3"}},
+    "Warunek pętli opisuje sytuację: jeszcze nie. Dopóki suma jest mniejsza od celu, odkładaj dalej.",
+    {"mow": [
+      {"podswietl": {"tabela": "tydzień", "wiersz": 1}},
+      {"sym": {"os": {"punkt": {"nazwa": "suma", "wartosc": 10, "kolor": "pomaranczowy"}}, "pam": {"ustaw": {"suma": 10, "tygodnie": 1}}}},
+      "Dziesięć, ",
+      {"podswietl": {"tabela": "tydzień", "wiersz": 2}},
+      {"sym": {"os": {"punkt": {"nazwa": "suma", "wartosc": 25}}, "pam": {"ustaw": {"suma": 25, "tygodnie": 2}}}},
+      "dwadzieścia pięć, ",
+      {"podswietl": {"tabela": "tydzień", "wiersz": 3}},
+      {"sym": {"os": {"punkt": {"nazwa": "suma", "wartosc": 45}}, "pam": {"ustaw": {"suma": 45, "tygodnie": 3}}}},
+      "czterdzieści pięć, ",
+      {"podswietl": {"tabela": "tydzień", "wiersz": 4}},
+      {"sym": {"os": {"punkt": {"nazwa": "suma", "wartosc": 70}}, "pam": {"ustaw": {"suma": 70, "tygodnie": 4}}}},
+      "siedemdziesiąt ",
+      {"podswietl": {"tabela": "tydzień", "wiersz": 5}},
+      {"sym": {"os": {"punkt": {"nazwa": "suma", "wartosc": 100}}, "pam": {"ustaw": {"suma": 100, "tygodnie": 5}}}},
+      "i sto."
+    ]},
+    {"mow": [
+      {"podswietl": {"css": ".output-box", "ktory": 5}, "kolor": "zielony"},
+      {"sym": {"pam": {"zaznacz": "tygodnie"}}},
+      "Sto nie jest mniejsze od stu, więc koniec: pięć tygodni."
+    ]},
+    {"podswietl": {"tekst": "najmniejszą potęgę dwójki, która dogoni liczbę n"}},
+    "Tak samo znajdziesz najmniejszą potęgę dwójki, która dogoni liczbę `n`: mnożysz przez dwa, dopóki jest mniejsza od `n`.",
+
+    {"rozdzial": "Lokata w groszach"},
+    {"przewin": {"naglowek": "Lokata w banku — licz w groszach"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "Bank co roku dopisuje"}},
+    {"scena": "lokata"},
+    "Bank co roku dopisuje pięć procent odsetek. Po ilu latach tysiąc złotych zamieni się w co najmniej tysiąc pięćset?",
+    {"podswietl": {"kod": "lokata.cpp", "linie": "1-2"}},
+    {"sym": {"pam": {"zaznacz": "kwota"}}},
+    "Pieniądze najlepiej liczyć na liczbach całkowitych, w groszach. Tysiąc złotych to sto tysięcy groszy.",
+    {"podswietl": {"kod": "lokata.cpp", "linie": "6"}},
+    {"sym": {"pam": {"zaznacz": null}, "wyr": {"zaznacz": "p / 100"}}},
+    "Odsetki to kwota razy procent przez sto. Ale kolejność działań jest ważna. Zgadnij.",
+    {"pytanie": "Ile wynosi [[`kwota * (p / 100)`|kwota razy, w nawiasie, pe przez sto,]] w liczbach całkowitych?", "odpowiedzi": ["0", "5000", "5"], "dobra": 1,
+     "dobrze": "Tak! Pięć przez sto w liczbach całkowitych to zero, a cokolwiek razy zero to zero.",
+     "zle": "Nie tym razem. Pięć przez sto w liczbach całkowitych to zero, więc cały iloczyn też jest zerem."},
+    {"mow": [
+      {"sym": {"wyr": {"zamien": {"co": "(p / 100)", "na": "0", "opis": "5 / 100 w int"}}}},
+      "Nawias liczy się najpierw i daje zero. ",
+      {"sym": {"wyr": {"zamien": {"co": "kwota * 0", "na": "0"}}}},
+      "Odsetek nie ma wcale."
+    ]},
+    {"mow": [
+      {"sym": {"wyr": {"ustaw": "kwota * p / 100"}}},
+      "Dlatego najpierw mnożysz, ",
+      {"sym": {"wyr": {"zamien": {"co": "kwota * p", "na": "500000"}}}},
+      "a dopiero potem dzielisz. ",
+      {"sym": {"wyr": {"zamien": {"co": "500000 / 100", "na": "5000", "opis": "groszy = 50 zł"}}}},
+      "Wychodzi pięć tysięcy groszy, czyli pięćdziesiąt złotych. Dzielenie całkowite samo zaokrągla w dół do grosza."
+    ]},
+    {"mow": [
+      {"podswietl": {"css": ".output-box", "ktory": 6}, "kolor": "zielony"},
+      {"sym": {"pam": {"ustaw": {"kwota": 155130}, "nowa": {"nazwa": "lata", "typ": "int", "wartosc": 9}}}},
+      "Po dziewięciu latach na koncie jest tysiąc pięćset pięćdziesiąt jeden złotych i trzydzieści groszy. Iloczyn szybko rośnie, więc kwota siedzi w `long long`."
+    ]},
+
+    {"rozdzial": "Problem Collatza"},
+    {"przewin": {"naglowek": "Problem Collatza"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "Słynna zagadka matematyczna"}},
+    {"scena": "collatz"},
+    "Słynna zagadka matematyczna, którą zrozumie każdy, a której nikt nie umie rozwiązać. Weź dowolną liczbę. Jeśli jest parzysta, podziel ją przez dwa. Jeśli nieparzysta, pomnóż przez trzy i dodaj jeden. I powtarzaj.",
+    {"podswietl": {"kod": "collatz.cpp", "linie": "5-13"}},
+    {"mow": [
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 6}}, "ekran": {"wypisz": "6"}}},
+      "Sześć jest parzyste: ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 3}}, "ekran": {"wypisz": " 3"}}},
+      "trzy. Trzy jest nieparzyste: ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 10}}, "ekran": {"wypisz": " 10"}}},
+      "dziesięć. Potem ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 5}}, "ekran": {"wypisz": " 5"}}},
+      "pięć, ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 16}}, "ekran": {"wypisz": " 16"}}},
+      "szesnaście, ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 8}}, "ekran": {"wypisz": " 8"}}},
+      "osiem, ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 4}}, "ekran": {"wypisz": " 4"}}},
+      "cztery, ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 2}}, "ekran": {"wypisz": " 2"}}},
+      "dwa ",
+      {"sym": {"os": {"punkt": {"nazwa": "n", "wartosc": 1}}, "ekran": {"wypisz": " 1"}}},
+      "i jeden."
+    ]},
+    {"podswietl": {"css": ".output-box", "ktory": 8}, "kolor": "zielony"},
+    "Liczba skacze w górę i w dół, ale w końcu dochodzi do jedynki. Komputery sprawdziły to dla trylionów liczb, ale nikt nie umie udowodnić, że tak jest zawsze.",
+    {"podswietl": {"kod": "collatz.cpp", "linie": "5", "fragment": "n != 1"}},
+    "Dla nas to idealna pętla aż do skutku: nie da się przewidzieć, ile będzie kroków, więc liczysz je w trakcie. Warunek różne od jedynki jest tu bezpieczny, bo ciąg nie przeskakuje jedynki, tylko do niej dochodzi.",
+
+    {"rozdzial": "Algorytm Euklidesa"},
+    {"przewin": {"naglowek": "Największy wspólny dzielnik — algorytm Euklidesa"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "Największy wspólny dzielnik (NWD)"}},
+    {"scena": "nwd"},
+    "Największy wspólny dzielnik dwóch liczb to największa liczba, przez którą dzielą się obie. Przydaje się na przykład do skracania ułamków.",
+    {"podswietl": {"tekst": "NWD(a, b) jest takie samo jak NWD(b, a % b)"}},
+    "Ponad dwa tysiące lat temu Euklides zauważył, że para a i be ma ten sam największy wspólny dzielnik co para be i reszta z dzielenia a przez be.",
+    "Zamieniasz więc parę na coraz mniejszą, aż druga liczba będzie zerem. Wtedy wynikiem jest pierwsza liczba.",
+    {"sym": {"kod": {"linia": 2}, "pam": {"nowa": [{"nazwa": "a", "typ": "int", "wartosc": 48}, {"nazwa": "b", "typ": "int", "wartosc": 18}]}}},
+    "Zgadnij, zanim sprawdzisz.",
+    {"pytanie": "Ile wynosi największy wspólny dzielnik liczb [[48 i 18|czterdzieści osiem i osiemnaście]]?", "odpowiedzi": ["3", "6", "9"], "dobra": 2,
+     "dobrze": "Tak, sześć! Zobacz, jak szybko dochodzi do tego Euklides.",
+     "zle": "Nie tym razem. To sześć. Zobacz, jak szybko dochodzi do tego Euklides."},
+    {"mow": [
+      {"podswietl": {"tabela": "a", "wiersz": 1}},
+      {"sym": {"kod": {"linia": 4}, "pam": {"nowa": {"nazwa": "r", "typ": "int", "wartosc": 12}}}},
+      "Czterdzieści osiem przez osiemnaście daje resztę dwanaście. ",
+      {"sym": {"kod": {"linia": 5}, "pam": {"kopiuj": {"z": "b", "do": "a"}}}},
+      "Osiemnaście przechodzi do a, ",
+      {"sym": {"kod": {"linia": 6}, "pam": {"kopiuj": {"z": "r", "do": "b"}}}},
+      "a reszta do be."
+    ]},
+    {"mow": [
+      {"podswietl": {"tabela": "a", "wiersz": 2}},
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"r": 6}}}},
+      "Osiemnaście przez dwanaście: reszta sześć. ",
+      {"sym": {"kod": {"linia": 6}, "pam": {"ustaw": {"a": 12, "b": 6}}}},
+      "Para to teraz dwanaście i sześć. ",
+      {"podswietl": {"tabela": "a", "wiersz": 3}},
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"r": 0}}}},
+      "Dwanaście przez sześć: reszta zero. ",
+      {"podswietl": {"tabela": "a", "wiersz": 4}},
+      {"sym": {"kod": {"linia": 3}, "pam": {"ustaw": {"a": 6, "b": 0}, "zaznacz": "a"}}},
+      "Be jest zerem, więc wynik to sześć."
+    ]},
+    {"podswietl": {"tekst": "Zauważ trzecią zmienną r"}},
+    {"sym": {"kod": {"linia": null, "zaznacz": "4-6"}, "pam": {"zaznacz": "r"}}},
+    "Trzy obroty, a dla liczb rzędu miliarda najwyżej kilkadziesiąt. Zauważ trzecią zmienną, `r`: to ten sam trik co przy zamianie miejscami z lekcji o `if`. Bez niej wartość be przepadłaby, zanim zdążysz jej użyć.",
+
+    {"rozdzial": "Odejmowanie do skutku"},
+    {"przewin": {"naglowek": "Odejmowanie do skutku"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "piramida.cpp"}},
+    {"scena": "piramida"},
+    "Ostatni schemat: odejmuj, dopóki się da. Układasz piramidę z klocków: rzędy po jeden, dwa, trzy klocki i tak dalej. Ile pełnych rzędów ułożysz z dwunastu klocków?",
+    {"mow": [
+      {"sym": {"kr": {"ustaw": 11}, "pam": {"ustaw": {"n": 11, "rzad": 2}}}},
+      "Pierwszy rząd zabiera jeden klocek, ",
+      {"sym": {"kr": {"ustaw": 9}, "pam": {"ustaw": {"n": 9, "rzad": 3}}}},
+      "drugi dwa, ",
+      {"sym": {"kr": {"ustaw": 6}, "pam": {"ustaw": {"n": 6, "rzad": 4}}}},
+      "trzeci trzy, ",
+      {"sym": {"kr": {"ustaw": 2}, "pam": {"ustaw": {"n": 2, "rzad": 5}}}},
+      "a czwarty cztery. Zostają dwa klocki, a na piąty rząd już nie starczy."
+    ]},
+    {"mow": [
+      {"podswietl": {"kod": "piramida.cpp", "linie": "8", "fragment": "rzad - 1"}, "kolor": "pomaranczowy"},
+      {"sym": {"pam": {"zaznacz": "rzad"}}},
+      "Po pętli zmienna rząd ma numer rzędu, którego nie udało się ułożyć. Dlatego pełnych rzędów jest o jeden mniej: cztery."
+    ]},
+    {"podswietl": {"akapit": "Po pętli rzad jest numerem rzędu"}},
+    "To częsty motyw: po wyjściu z pętli zmienna jest o krok za daleko. Zawsze sprawdź na małym przykładzie, czy wypisujesz ją, czy wartość o jeden mniejszą.",
+
+    {"rozdzial": "Sprawdź się"},
+    {"podswietl": {"quiz": 4}},
+    {"scena": "quiz"},
+    "Czas na czwarte pytanie ze strony. Tu `k` rośnie co obrót, a suma zbiera kolejne wartości `k`. Co wypisze program? Uważaj na warunek pętli.",
+    {"zatrzymaj": "Prześledź sumy w głowie, a potem kliknij „Dalej”."},
+    {"odkryj": {"quiz": 4}},
+    {"podswietl": {"quiz": 4, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"kod": {"linia": 4}, "pam": {"nowa": [{"nazwa": "s", "typ": "int", "wartosc": 1}, {"nazwa": "k", "typ": "int", "wartosc": 1}]}}},
+      "Sumy to jeden, ",
+      {"sym": {"pam": {"ustaw": {"s": 3, "k": 2}}}},
+      "trzy, ",
+      {"sym": {"pam": {"ustaw": {"s": 6, "k": 3}}}},
+      "sześć ",
+      {"sym": {"pam": {"ustaw": {"s": 10, "k": 4}}}},
+      "i dziesięć. ",
+      {"sym": {"kod": {"linia": 2}, "pam": {"zaznacz": "s"}}},
+      "Przy dziesięciu warunek mniejsze lub równe dziesięć wciąż jest prawdziwy, ",
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"s": 15, "k": 5}, "zaznacz": "k"}}},
+      "więc jest jeszcze jeden obrót. Wynik to pięć."
+    ]},
+    "Pozostałe pytania najpierw rozwiąż w głowie, a dopiero potem sprawdzaj odpowiedzi.",
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
+    "Podsumujmy. W pętli aż do skutku nie wiesz, ile będzie obrotów. Wiesz tylko, kiedy przestać, a warunek opisuje sytuację: jeszcze nie.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
+    "Licznik obrotów mówi, ile to trwało. A po pętli zmienna bywa o krok za daleko.",
+    {"sym": {"n3": {"pokaz": true, "mrugnij": true}}},
+    "Euklides zamienia parę liczb na coraz mniejszą, a pieniądze liczysz w groszach.",
+    {"podswietl": {"cwiczenia": "wh-polowienie"}, "kolor": "zielony"},
+    "Teraz ćwiczenia. Zacznij od dzielenia na pół. Powodzenia!"
+  ]
+}

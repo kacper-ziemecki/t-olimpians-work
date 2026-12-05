@@ -863,6 +863,96 @@ function wartoscPrz(o, tryb) {
     return `<span class="${kl}">${esc(w)}</span>`;
 }
 
+// Schemat blokowy: bloki stoją w siatce (kolumna x, wiersz y), strzałki biegną pod kątem prostym
+// (albo prosto, jak gałęzie drzewa), a pionek przechodzi drogą, którą wybrał program.
+const RODZAJE_BLOKU = ['blok', 'warunek', 'tak', 'nie'];
+const SCH = { kol: 170, wiersz: 62, h: 34, znak: 7.9, margines: 22, pad: 10 };
+const r1 = v => Math.round(v * 10) / 10;
+function ukladSchematu(st) {
+    const [kol, wie] = st.siatka, g = {};
+    for (const b of st.bloki) {
+        const w = Math.max(64, b.tekst.length * SCH.znak + SCH.margines + (b.rodzaj === 'warunek' ? 10 : 0));
+        g[b.id] = { cx: (b.x + 0.5) * kol, cy: (b.y + 0.5) * wie, hw: w / 2, hh: SCH.h / 2, rodzaj: b.rodzaj };
+    }
+    // wyjście z bloku w stronę punktu: dół, góra albo bok — tam, gdzie punkt leży wyraźniej
+    const port = (A, [x, y]) => {
+        const dx = x - A.cx, dy = y - A.cy;
+        if (Math.abs(dy) * A.hw >= Math.abs(dx) * A.hh) return [A.cx, A.cy + Math.sign(dy || 1) * A.hh];
+        return [A.cx + Math.sign(dx) * A.hw, A.cy];
+    };
+    const trasa = s => {
+        const A = g[s.z], B = g[s.do], dx = B.cx - A.cx, dy = B.cy - A.cy, kier = Math.sign(dy || 1);
+        if (s.przez) {
+            const P = s.przez.map(([x, y]) => [(x + 0.5) * kol, (y + 0.5) * wie]);
+            return [port(A, P[0]), ...P, port(B, P[P.length - 1])];
+        }
+        if (s.prosto) return [[A.cx, A.cy + kier * A.hh], [B.cx, B.cy - kier * B.hh]];
+        if (Math.abs(dx) < 1) return [[A.cx, A.cy + kier * A.hh], [B.cx, B.cy - kier * B.hh]];
+        if (Math.abs(dy) < 1) return [[A.cx + Math.sign(dx) * A.hw, A.cy], [B.cx - Math.sign(dx) * B.hw, B.cy]];
+        if (A.rodzaj === 'warunek' && Math.abs(dx) > A.hw + 4) return [[A.cx + Math.sign(dx) * A.hw, A.cy], [B.cx, A.cy], [B.cx, B.cy - kier * B.hh]];
+        const ym = (A.cy + kier * A.hh + B.cy - kier * B.hh) / 2;
+        return [[A.cx, A.cy + kier * A.hh], [A.cx, ym], [B.cx, ym], [B.cx, B.cy - kier * B.hh]];
+    };
+    const kraw = st.strzalki.map(trasa);
+    // ocena nad blokiem („✗ false”) stoi po tej stronie środka, z której nie nadchodzi strzałka — kreska jej nie przetnie
+    for (const [id, q] of Object.entries(g)) {
+        let zLewej = 0, zPrawej = 0;
+        st.strzalki.forEach((s, i) => {
+            if (s.do !== id) return;
+            const p = kraw[i], ex = p[p.length - 1][0];
+            for (let k = p.length - 2; k >= 0; k--) if (Math.abs(p[k][0] - ex) > 1) { if (p[k][0] < ex) zLewej++; else zPrawej++; return; }
+        });
+        q.ocena = zLewej > zPrawej ? 1 : -1;
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const obejmij = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+    for (const q of Object.values(g)) {
+        obejmij(q.cx - q.hw, q.cy - q.hh); obejmij(q.cx + q.hw, q.cy + q.hh);
+        if (q.rodzaj === 'warunek') obejmij(q.cx + q.ocena * 56, q.cy - q.hh - 15);
+    }
+    kraw.forEach(p => p.forEach(([x, y]) => obejmij(x, y)));
+    // podpis strzałki (TAK / NIE): nad pierwszym poziomym odcinkiem, przy skosie — z boku, inaczej obok początku
+    const podpisy = kraw.map((p, i) => {
+        if (!st.strzalki[i].podpis) return null;
+        const [a, b] = p;
+        if (st.strzalki[i].prosto && Math.abs(b[0] - a[0]) > 1) {
+            const s = Math.sign(b[0] - a[0]);
+            return { x: a[0] + (b[0] - a[0]) * 0.4 + s * 12, y: a[1] + (b[1] - a[1]) * 0.4, kotw: s > 0 ? 'start' : 'end' };
+        }
+        for (let k = 0; k + 1 < p.length; k++) {
+            const [u, v] = [p[k], p[k + 1]];
+            if (Math.abs(u[1] - v[1]) < 0.5 && Math.abs(v[0] - u[0]) >= 30) return { x: (u[0] + v[0]) / 2, y: u[1] - 7, kotw: 'middle' };
+        }
+        // krótkie wyjście w bok: podpis nad kreską, tuż przy bloku, po stronie, w którą biegnie strzałka
+        if (Math.abs(a[1] - b[1]) < 0.5) { const s = Math.sign(b[0] - a[0]) || 1; return { x: a[0] + s * 4, y: a[1] - 7, kotw: s > 0 ? 'start' : 'end' }; }
+        return { x: a[0] + 7, y: a[1] + (b[1] >= a[1] ? 15 : -8), kotw: 'start' };
+    });
+    podpisy.forEach(q => { if (q) { obejmij(q.x + (q.kotw === 'end' ? -34 : q.kotw === 'middle' ? -17 : 0), q.y - 11); obejmij(q.x + (q.kotw === 'start' ? 34 : q.kotw === 'middle' ? 17 : 0), q.y + 3); } });
+    const pad = SCH.pad;
+    return { g, kraw, podpisy, box: [x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(r1) };
+}
+function schematHtml(st) {
+    const { g, kraw, podpisy, box } = ukladSchematu(st);
+    const strz = st.strzalki.map((s, i) => {
+        const p = kraw[i], d = 'M' + p.map(q => q.map(r1).join(',')).join(' L'), sl = st.slad.includes(i);
+        const [ax, ay] = p[p.length - 2], [bx, by] = p[p.length - 1], dl = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / dl, uy = (by - ay) / dl;
+        const grot = [[bx, by], [bx - ux * 8 - uy * 4.5, by - uy * 8 + ux * 4.5], [bx - ux * 8 + uy * 4.5, by - uy * 8 - ux * 4.5]].map(q => q.map(r1).join(',')).join(' ');
+        const q = podpisy[i], tn = /^tak$/i.test(s.podpis) ? ' lk-sch-pod-tak' : /^nie$/i.test(s.podpis) ? ' lk-sch-pod-nie' : '';
+        return `<g class="lk-sch-str${sl ? ' lk-sch-slad' : ''}" data-s="${i}"><path class="lk-sch-l" d="${d}"/>${sl ? `<path class="lk-sch-sl" d="${d}"/>` : ''}<polygon points="${grot}"/>${q ? `<text class="lk-sch-pod${tn}" x="${r1(q.x)}" y="${r1(q.y)}" text-anchor="${q.kotw}">${esc(s.podpis)}</text>` : ''}</g>`;
+    }).join('');
+    const bloki = st.bloki.map(b => {
+        const q = g[b.id], oc = st.oceny[b.id];
+        const kl = ['lk-sch-blok'];
+        if (b.rodzaj !== 'blok') kl.push('lk-sch-' + b.rodzaj);
+        if (st.pionek === b.id) kl.push('lk-sch-akt');
+        if (oc === true) kl.push('lk-sch-prawda'); else if (oc === false) kl.push('lk-sch-falsz');
+        if (st.zazn.includes(b.id)) kl.push('lk-zazn');
+        const rx = b.rodzaj === 'warunek' ? q.hh : 8;
+        return `<g class="${kl.join(' ')}" data-b="${esc(b.id)}"><rect x="${r1(q.cx - q.hw)}" y="${r1(q.cy - q.hh)}" width="${r1(2 * q.hw)}" height="${2 * q.hh}" rx="${rx}"/><text x="${r1(q.cx)}" y="${r1(q.cy)}" text-anchor="middle" dominant-baseline="central">${esc(b.tekst)}</text>${oc === undefined ? '' : `<text class="lk-sch-ocena" x="${r1(q.cx + q.ocena * 8)}" y="${r1(q.cy - q.hh - 5)}" text-anchor="${q.ocena > 0 ? 'start' : 'end'}">${oc ? '✓ true' : '✗ false'}</text>`}</g>`;
+    }).join('');
+    return `<div class="lk-schemat"><svg viewBox="${box.join(' ')}" role="img" aria-label="Schemat blokowy">${strz}${bloki}</svg></div>`;
+}
+
 // Typy elementów: pola definicji, operacje, stan początkowy, operacja, HTML, tytuł domyślny.
 const TYP_EL = {
     kod: {
@@ -1341,6 +1431,68 @@ const TYP_EL = {
         },
         tytul: st => `${st.z.typ} → ${st.na.typ}`,
     },
+    // Schemat blokowy: polecenia i pytania połączone strzałkami TAK/NIE. Pionek przechodzi drogą, którą wybrał
+    // program (ślad zostaje), a pytanie świeci na zielono (true) albo na czerwono (false).
+    schemat: {
+        pola: ['bloki', 'strzalki', 'siatka'], ops: ['idz', 'ocen', 'ustaw', 'zaznacz', 'wyczysc'],
+        init(d, R) {
+            const st = { bloki: [], strzalki: [], siatka: [SCH.kol, SCH.wiersz], pionek: null, slad: [], oceny: {}, zazn: [] };
+            if (d.siatka !== undefined) {
+                if (Array.isArray(d.siatka) && d.siatka.length === 2 && d.siatka.every(v => typeof v === 'number' && v >= 40 && v <= 400)) st.siatka = d.siatka.slice();
+                else R.blad('schemat: "siatka" to [szerokość kolumny, wysokość wiersza], np. [170, 62]');
+            }
+            if (!Array.isArray(d.bloki) || !d.bloki.length) R.blad('schemat: brak listy "bloki"');
+            for (const b of Array.isArray(d.bloki) ? d.bloki : []) {
+                if (!b || !/^[\w-]+$/.test(b.id || '')) { R.blad(`schemat: złe id bloku "${b && b.id}"`); continue; }
+                if (st.bloki.some(x => x.id === b.id)) { R.blad(`schemat: powtórzone id bloku "${b.id}"`); continue; }
+                for (const k of Object.keys(b)) if (!['id', 'tekst', 'rodzaj', 'x', 'y', '//'].includes(k)) R.blad(`schemat: blok "${b.id}" — nieznane pole "${k}"`);
+                if (!(typeof b.x === 'number' && typeof b.y === 'number')) R.blad(`schemat: blok "${b.id}" — podaj liczby "x" (kolumna) i "y" (wiersz)`);
+                if (b.rodzaj !== undefined && !RODZAJE_BLOKU.includes(b.rodzaj)) R.blad(`schemat: blok "${b.id}" — zły rodzaj "${b.rodzaj}" (${RODZAJE_BLOKU.join(', ')})`);
+                st.bloki.push({ id: b.id, tekst: String(b.tekst == null ? '' : b.tekst), rodzaj: RODZAJE_BLOKU.includes(b.rodzaj) ? b.rodzaj : 'blok', x: +b.x || 0, y: +b.y || 0 });
+            }
+            for (const s of Array.isArray(d.strzalki) ? d.strzalki : []) {
+                if (!s || !st.bloki.some(x => x.id === s.z) || !st.bloki.some(x => x.id === s.do)) { R.blad(`schemat: strzałka ${s && s.z} → ${s && s.do} — nie ma takiego bloku`); continue; }
+                for (const k of Object.keys(s)) if (!['z', 'do', 'podpis', 'przez', 'prosto', '//'].includes(k)) R.blad(`schemat: strzałka ${s.z} → ${s.do} — nieznane pole "${k}"`);
+                const przez = Array.isArray(s.przez) && s.przez.length && s.przez.every(p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number')) ? s.przez : null;
+                if (s.przez !== undefined && !przez) R.blad(`schemat: strzałka ${s.z} → ${s.do} — "przez" to lista punktów [x, y]`);
+                st.strzalki.push({ z: s.z, do: s.do, podpis: s.podpis == null ? '' : String(s.podpis), przez, prosto: !!s.prosto });
+            }
+            return st;
+        },
+        op(st, n, v, ops, c) {
+            const jest = id => st.bloki.some(b => b.id === id);
+            if (n === 'idz') {                               // pionek idzie do bloku: po strzałce z bieżącego bloku, a gdy jej nie ma — staje od razu
+                if (!jest(v)) { c.R.blad(`schemat: nie ma bloku "${v}"`); return; }
+                const k = st.pionek === null ? -1 : st.strzalki.findIndex(s => s.z === st.pionek && s.do === v);
+                if (k >= 0 && !st.slad.includes(k)) st.slad.push(k);
+                st.pionek = v;
+                c.ef.push({ typ: 'schemat', do: v, krawedz: k >= 0 ? k : null });
+            } else if (n === 'ocen') {                       // pytanie dostaje odpowiedź: true (zielone) albo false (czerwone)
+                const wpisz = (id, w) => {
+                    if (!jest(id)) { c.R.blad(`schemat: nie ma bloku "${id}"`); return; }
+                    if (w === null) delete st.oceny[id];
+                    else if (typeof w === 'boolean') { st.oceny[id] = w; c.ef.push({ typ: 'sch-blok', id }); }
+                    else c.R.blad(`schemat: ocen "${id}" — true, false albo null`);
+                };
+                if (typeof v === 'boolean' || v === null) { if (st.pionek === null) c.R.blad('schemat: ocen bez pionka — najpierw "idz" albo podaj {"blok": true}'); else wpisz(st.pionek, v); }
+                else if (v && typeof v === 'object') for (const [id, w] of Object.entries(v)) wpisz(id, w);
+                else c.R.blad('schemat: ocen true/false albo {"blok": true/false}');
+            } else if (n === 'ustaw') {
+                if (!v || typeof v !== 'object') { c.R.blad('schemat: ustaw {"blok": "nowy tekst"}'); return; }
+                for (const [id, t] of Object.entries(v)) {
+                    const b = st.bloki.find(x => x.id === id);
+                    if (!b) { c.R.blad(`schemat: nie ma bloku "${id}"`); continue; }
+                    b.tekst = String(t);
+                    c.ef.push({ typ: 'sch-blok', id });
+                }
+            } else if (n === 'zaznacz') {
+                st.zazn = v === null ? [] : [].concat(v);
+                for (const id of st.zazn) if (!jest(id)) c.R.blad(`schemat: nie ma bloku "${id}"`);
+            } else { st.pionek = null; st.slad = []; st.oceny = {}; st.zazn = []; }   // wyczysc: nowe uruchomienie
+        },
+        html: st => schematHtml(st),
+        tytul: () => 'Schemat',
+    },
 };
 
 class Scena {
@@ -1481,6 +1633,8 @@ const Panel = {
             else if (x.typ === 'prosta') this.prosta(w, e, x);
             else if (x.typ === 'przemiana') this.przemiana(w, e);
             else if (x.typ === 'dopisz') [...w.querySelectorAll('.lk-zn')].slice(x.od).forEach((z, j) => { z.style.animationDelay = (j * 70) + 'ms'; animuj(z, 'lk-pojaw'); });
+            else if (x.typ === 'schemat') this.schemat(w, x);
+            else if (x.typ === 'sch-blok') animuj(w.querySelector(`.lk-sch-blok[data-b="${CSS.escape(x.id)}"]`), 'lk-zapal');
         }
         for (const x of ef) {
             if (x.typ === 'mrugnij') animuj(w, 'lk-mig');
@@ -1585,6 +1739,41 @@ const Panel = {
             animuj(naWart, st.rodzaj === 'odwroc' ? 'lk-obrot' : 'lk-pojaw');
             naWart.querySelectorAll('.lk-prz-dopis, .lk-prz-cudz').forEach(x => animuj(x, 'lk-dopis'));
         }), st.rodzaj === 'obetnij' || st.rodzaj === 'cudzyslow' ? 450 : 50);
+    },
+    // schemat: pionek jedzie po strzałce do nowego bloku, a za nim rysuje się ślad; blok zapala się, gdy pionek dojedzie
+    schemat(w, x) {
+        const svg = w.querySelector('.lk-schemat svg'), cel = svg && svg.querySelector(`.lk-sch-blok[data-b="${CSS.escape(x.do)}"]`);
+        if (!cel || malyRuch()) return;
+        const grupa = x.krawedz === null ? null : svg.querySelector(`.lk-sch-str[data-s="${x.krawedz}"]`), sl = grupa && grupa.querySelector('.lk-sch-sl');
+        if (!sl || typeof sl.getTotalLength !== 'function') { animuj(cel, 'lk-zapal'); return; }
+        const L = sl.getTotalLength(), T = Math.min(900, 420 + L * 1.4), t0 = performance.now();
+        cel.classList.remove('lk-sch-akt');
+        grupa.classList.remove('lk-sch-slad');
+        sl.style.strokeDasharray = `${L} ${L}`;
+        sl.style.strokeDashoffset = L;
+        const pion = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        pion.setAttribute('class', 'lk-sch-pionek');
+        pion.setAttribute('r', '6.5');
+        const p0 = sl.getPointAtLength(0);
+        pion.setAttribute('cx', p0.x);
+        pion.setAttribute('cy', p0.y);
+        svg.appendChild(pion);
+        const klatka = () => {
+            if (!pion.isConnected) return;
+            const f = Math.min(1, (performance.now() - t0) / T), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(2 - 2 * f, 2) / 2, p = sl.getPointAtLength(e * L);
+            pion.setAttribute('cx', p.x);
+            pion.setAttribute('cy', p.y);
+            sl.style.strokeDashoffset = L * (1 - e);
+            if (f < 1) requestAnimationFrame(klatka);
+        };
+        requestAnimationFrame(klatka);
+        this.timer(() => {
+            pion.remove();
+            sl.style.strokeDasharray = sl.style.strokeDashoffset = '';
+            grupa.classList.add('lk-sch-slad');
+            cel.classList.add('lk-sch-akt');
+            animuj(cel, 'lk-zapal');
+        }, T + 20);
     },
     pisz(e, ile) {
         const czas = Math.min(1500, 45 * ile), co = 30, kroki = Math.max(1, Math.round(czas / co));

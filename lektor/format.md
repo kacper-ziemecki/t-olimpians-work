@@ -337,7 +337,7 @@ Otwiera (`zakryj` — zamyka) rozwijany element `<details>` w celu — w praktyc
 
 ### 6.1 Sceny
 
-Symulacja to **scena** — to, co nauczyciel pokazuje, gdy mówi. Na szerokim ekranie (od 1000 px) scena stoi na stałe przy prawej krawędzi, na całą wysokość nad paskiem odtwarzacza, a strona zwęża się obok niej, więc nic nie wisi nad tekstem. Na węższym ekranie scena wysuwa się nad paskiem (do ok. 42% wysokości) tylko na czas pokazu. Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi, kropek do grupowania, lampek `bool` i innych. Naraz widać jedną scenę.
+Symulacja to **scena** — to, co nauczyciel pokazuje, gdy mówi. Na szerokim ekranie (od 1000 px) scena stoi na stałe przy prawej krawędzi, na całą wysokość nad paskiem odtwarzacza, a strona zwęża się obok niej, więc nic nie wisi nad tekstem. Na węższym ekranie scena wysuwa się nad paskiem (do ok. 42% wysokości) tylko na czas pokazu. Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi, kropek do grupowania, lampek `bool`, schematu blokowego z pionkiem i innych. Naraz widać jedną scenę.
 
 Uczeń najlepiej uczy się, gdy **widzi** to, o czym słyszy, więc każdy rozdział lekcji powinien mieć scenę, a zmiany w niej (`sym`) powinny padać w trakcie zdań, przy słowach, których dotyczą (akcje w środku zdania, [4.5](#45-akcje-w-środku-zdania)) — także w „Sprawdź się” (animacja odpowiedzi po odsłonięciu) i w podsumowaniu (notatki `zapamietaj` pojawiające się zdanie po zdaniu).
 
@@ -630,6 +630,47 @@ Dobry obraz przepełnienia, zanim pojawią się prawdziwe zakresy typów (`zakre
 | `przemien` | `{"przemien": true}` | animacja: to, co ginie, odpada, reszta przelatuje do drugiego pudełka i pojawia się wynik |
 | `ustaw` | `{"ustaw": {"z": {…}, "na": {…}, "rzut": "(char)"}}` | nowy przykład (pudełko po prawej znowu puste) |
 | `cofnij` | `{"cofnij": true}` | z powrotem przed zamianą |
+
+#### `schemat` — schemat blokowy z pionkiem
+
+Pokazuje, którędy idzie program: polecenia i pytania (warunki) połączone strzałkami z podpisami TAK / NIE. Pionek przejeżdża po strzałce do następnego bloku i zostawia żółty ślad — po kilku ruchach widać całą drogę, którą wybrał program. Pytanie, na które padła odpowiedź, świeci na zielono (`true`) albo na czerwono (`false`).
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `bloki` | lista `{"id": "war", "tekst": "wiek < 18 ?", "rodzaj": "warunek", "x": 0, "y": 1}`; `x` — kolumna, `y` — wiersz (od 0; ułamek, np. `0.5`, stawia blok pomiędzy) |
+| `strzalki` | lista `{"z": "war", "do": "tak", "podpis": "TAK"}`; opcjonalnie `"prosto": true` (prosta, ukośna kreska — jak gałęzie drzewa decyzji) albo `"przez": [[x, y], …]` (punkty załamania w jednostkach siatki, gdy strzałka ma ominąć bloki) |
+| `siatka` | `[szerokość kolumny, wysokość wiersza]` w pikselach rysunku, domyślnie `[170, 62]` |
+
+Rodzaje bloków: `blok` (polecenie, domyślny), `warunek` (pytanie: zaokrąglone, niebieskie), `tak` (gałąź prawdy, zielona), `nie` (gałąź fałszu, pomarańczowa). Strzałka sama wybiera drogę: w tej samej kolumnie — prosto w dół albo w górę; w tym samym wierszu — w bok; z pytania do innej kolumny — w bok, a potem w dół (tak jak TAK na schematach strony); z polecenia do innej kolumny — w dół, w bok i znowu w dół (tak schodzą się dwie gałęzie). Podpis TAK jest zielony, NIE — pomarańczowy. Rysunek skaluje się do szerokości panelu, więc ze względu na telefon trzymaj się 2–3 kolumn (drzewo: do 4 krótkich liści), tekstów do ok. 20 znaków i najwyżej 5–6 wierszy.
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `idz` | `{"idz": "war"}` | pionek idzie do bloku: jeśli z bloku, na którym stoi, prowadzi tam strzałka — jedzie po niej i zostawia ślad; inaczej (pierwszy ruch) od razu staje na bloku |
+| `ocen` | `{"ocen": true}`, `{"ocen": {"war1": false, "war2": true}}` | odpowiedź na pytanie: blok pod pionkiem (albo podane bloki) świeci na zielono z dopiskiem `✓ true` albo na czerwono `✗ false`; `null` — bez oceny |
+| `ustaw` | `{"ustaw": {"wyn": "cout << b"}}` | nowy tekst bloku |
+| `zaznacz` | `{"zaznacz": "war"}`, `{"zaznacz": ["a", "b"]}`, `{"zaznacz": null}` | niebieska ramka wokół bloków (wskazanie bez ruszania pionka) |
+| `wyczysc` | `{"wyczysc": true}` | nowe uruchomienie: bez pionka, śladu, ocen i zaznaczeń |
+
+Przejazd pionka trwa ok. 0,5–0,9 s. Następną operację na tym samym elemencie (np. `ocen`) daj kilka słów później — nowy rysunek przerywa jazdę.
+
+```json
+{"id": "s", "typ": "schemat", "bloki": [
+  {"id": "start", "tekst": "wstajesz rano", "x": 0, "y": 0},
+  {"id": "war", "tekst": "pada deszcz?", "rodzaj": "warunek", "x": 0, "y": 1},
+  {"id": "tak", "tekst": "weź parasol", "rodzaj": "tak", "x": 1, "y": 2},
+  {"id": "dalej", "tekst": "wyjdź z domu", "x": 0, "y": 3}
+], "strzalki": [
+  {"z": "start", "do": "war"},
+  {"z": "war", "do": "tak", "podpis": "TAK"},
+  {"z": "war", "do": "dalej", "podpis": "NIE"},
+  {"z": "tak", "do": "dalej"}
+]}
+```
+
+```json
+["Najpierw ", {"sym": {"s": {"idz": "start"}}}, "wstajesz. Potem pytanie: ", {"sym": {"s": {"idz": "war"}}}, "czy pada deszcz? Pada, ",
+ {"sym": {"s": {"ocen": true}}}, "więc to prawda. Idziesz w prawo, ", {"sym": {"s": {"idz": "tak"}}}, "po parasol."]
+```
 
 ### 6.3 Przykład: `cin` krok po kroku
 
@@ -1090,7 +1131,8 @@ ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz (+z) wpisz wycz
            notatka: ustaw rodzaj                 kropki: grupuj ustaw zaznacz
            licznik: dodaj ustaw                  bity: ustaw dodaj zaznacz
            lampki: ustaw dodaj wyczysc           prosta: punkt usun zaznacz
-           przemiana: przemien ustaw cofnij      każdy: pokaz ukryj mrugnij
+           przemiana: przemien ustaw cofnij      schemat: idz ocen ustaw zaznacz wyczysc
+           każdy: pokaz ukryj mrugnij
 NAGRANIA   manifest: glos.nagrania · głos: lektor/nagrania/glos.json (Eleven v4, bloki do 1800 znaków)
            po zmianie tekstów: node lektor/nagraj.js (+--lekcja= --sucho --sprzataj --od-nowa --mimo)
            potem ?lektor=sprawdz — 0 błędów i „ruszają i stają w ciszy: N/N”

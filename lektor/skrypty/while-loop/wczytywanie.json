@@ -1,0 +1,364 @@
+{
+  "format": "lektor/1",
+  "id": "wczytywanie",
+  "sceny": {
+    "tasma": {
+      "tytul": "Taśma z danymi",
+      "elementy": [
+        {"id": "wej", "typ": "wejscie", "tekst": "4\n3 8 -2 10\n"},
+        {"id": "pam", "typ": "pamiec"}
+      ]
+    },
+    "srednia": {
+      "tytul": "Średnia ocen 5, 4, 4",
+      "elementy": [
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "suma", "typ": "int", "wartosc": 13}, {"nazwa": "n", "typ": "int", "wartosc": 3}]},
+        {"id": "wyr", "typ": "wyrazenie", "tekst": "suma / n"}
+      ]
+    },
+    "rekord": {
+      "tytul": "Rekord jak w skoku w dal",
+      "elementy": [
+        {"id": "wej", "typ": "wejscie", "tekst": "5\n3 9 -4 9 2\n"},
+        {"id": "os", "typ": "prosta", "tytul": "Skoki", "od": -16, "do": 10, "krok": 2},
+        {"id": "l", "typ": "lampki", "tytul": "warunek w if", "lampy": [{"podpis": "x > maks"}]}
+      ]
+    },
+    "do-zera": {
+      "tytul": "Dane aż do zera",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "do_zera_zle.cpp — środek", "kod": "int x = -1;\nwhile (x != 0) {\n    cin >> x;\n    ile++;\n}"},
+        {"id": "wej", "typ": "wejscie", "tekst": "5 -3 12 0\n"},
+        {"id": "pam", "typ": "pamiec"}
+      ]
+    },
+    "do-konca": {
+      "tytul": "Aż do końca danych",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "do_konca.cpp — pętla", "kod": "while (cin >> x) {\n    ile++;\n    suma += x;\n}"},
+        {"id": "wej", "typ": "wejscie", "tekst": "4 8 15\n16 23 42\n"},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "x", "typ": "int"}, {"nazwa": "ile", "typ": "int", "wartosc": 0}, {"nazwa": "suma", "typ": "long long", "wartosc": 0}]}
+      ]
+    },
+    "poprz": {
+      "tytul": "Bieżąca i poprzednia",
+      "elementy": [
+        {"id": "wej", "typ": "wejscie", "tekst": "7\n3 5 4 6 6 8 1\n"},
+        {"id": "pam", "typ": "pamiec"}
+      ]
+    },
+    "quiz": {
+      "tytul": "Pytanie 3 ze strony",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "dane do zera", "kod": "cin >> x;\nwhile (x != 0) {\n    s += x;\n    cin >> x;\n}\ncout << s;"},
+        {"id": "wej", "typ": "wejscie", "tekst": "7 2 9 0 5\n"}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Wczytuj w pętli: jedna zmienna `x`, w każdym obrocie nowa liczba. To, co ma przetrwać (suma, rekord), stoi **przed** pętlą."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "ukryty": true, "tekst": "Rekord startuje od **pierwszej wczytanej liczby**, a nie od zera."},
+        {"id": "n3", "typ": "notatka", "rodzaj": "zapamietaj", "ukryty": true, "tekst": "Trzy sposoby: `n` na początku • umówione zero (wczytaj przed pętlą i na końcu obrotu) • `while (cin >> x)`."}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "Taśma z danymi"},
+    {"przewin": {"naglowek": "Wiele danych, jedna zmienna"}, "gdzie": "gora"},
+    {"podswietl": {"akapit": "Do tej pory wiedziałeś z góry"}},
+    {"scena": "tasma"},
+    "Do tej pory program wczytywał jedną, dwie albo trzy liczby. Dla każdej była osobna zmienna.",
+    {"podswietl": {"tekst": "„w pierwszym wierszu jest liczba n, a w drugim n liczb”"}},
+    "Ale zadania olimpijskie wyglądają zwykle tak: w pierwszym wierszu jest liczba `n`, a w drugim `n` liczb. Gdy `n` wynosi milion, nie utworzysz miliona zmiennych.",
+    {"podswietl": {"tekst": "wczytuj liczby w pętli, po jednej w każdym obrocie"}, "kolor": "zielony"},
+    "Rozwiązanie: wczytuj liczby w pętli, po jednej w każdym obrocie, i od razu rób z nimi, co trzeba.",
+    {"podswietl": {"kod": "suma_n_liczb.cpp"}},
+    {"podswietl": {"wejscie": "suma_n_liczb.cpp"}, "dodaj": true},
+    "Ten program sumuje `n` liczb. Na wejściu są cztery liczby: trzy, osiem, minus dwa i dziesięć.",
+    "Zgadnij, zanim sprawdzisz.",
+    {"pytanie": "Co wypisze program dla tych danych?", "odpowiedzi": ["`19`", "`23`", "`4`"], "dobra": 1,
+     "dobrze": "Tak! Trzy plus osiem minus dwa plus dziesięć daje dziewiętnaście.",
+     "zle": "Nie tym razem. Trzy plus osiem minus dwa plus dziesięć daje dziewiętnaście. Zobacz, jak program czyta liczby."},
+    {"podswietl": {"kod": "suma_n_liczb.cpp", "linie": "1-2"}},
+    {"mow": [
+      {"sym": {"pam": {"nowa": {"nazwa": "n", "typ": "int"}}}},
+      "Wejście to taśma, którą `cin` czyta po kolei. ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.n"}}},
+      "Najpierw zabiera czwórkę: tyle będzie liczb."
+    ]},
+    {"mow": [
+      {"podswietl": {"tabela": "obrót", "wiersz": 1}},
+      {"sym": {"pam": {"nowa": [{"nazwa": "suma", "typ": "int", "wartosc": 0}, {"nazwa": "x", "typ": "int"}]}}},
+      "W pierwszym obrocie ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "`cin` zabiera trójkę do zmiennej `x`, ",
+      {"sym": {"pam": {"ustaw": {"suma": 3}}}},
+      "a suma rośnie do trzech."
+    ]},
+    {"mow": [
+      {"podswietl": {"tabela": "obrót", "wiersz": 2}},
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Potem ósemka, ",
+      {"sym": {"pam": {"ustaw": {"suma": 11}}}},
+      "suma jedenaście. ",
+      {"podswietl": {"tabela": "obrót", "wiersz": 3}},
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Minus dwa, ",
+      {"sym": {"pam": {"ustaw": {"suma": 9}}}},
+      "suma dziewięć. ",
+      {"podswietl": {"tabela": "obrót", "wiersz": 4}},
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "I dziesięć, ",
+      {"sym": {"pam": {"ustaw": {"suma": 19}}}},
+      "suma dziewiętnaście."
+    ]},
+    {"podswietl": {"wyjscie": "suma_n_liczb.cpp"}, "kolor": "zielony"},
+    {"sym": {"pam": {"zaznacz": "x"}}},
+    "Zmienna `x` w każdym obrocie dostaje nową wartość, a poprzednia przepada. Nie szkodzi: zdążyła już trafić do sumy.",
+    {"podswietl": {"akapit": "Zmienna x jest tu utworzona w klamrach pętli"}},
+    {"sym": {"pam": {"zaznacz": "suma"}}},
+    "Zmienna `x` może powstać w klamrach, bo potrzebna jest tylko w jednym obrocie. Suma musi przetrwać między obrotami, więc stoi przed pętlą.",
+    "Nie ma też znaczenia, czy liczby są w jednym wierszu, czy każda w osobnym. `cin` przeskakuje spacje i entery.",
+
+    {"rozdzial": "Średnia"},
+    {"przewin": {"naglowek": "Średnia"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "srednia.cpp", "linie": "16-17"}},
+    {"scena": "srednia"},
+    "Średnia to suma podzielona przez liczbę elementów. Dla ocen pięć, cztery i cztery suma wynosi trzynaście, a liczby są trzy.",
+    {"mow": [
+      "Uwaga na pułapkę z lekcji o typach. ",
+      {"sym": {"wyr": {"zamien": {"co": "suma / n", "na": "13 / 3"}}}},
+      "Trzynaście przez trzy na liczbach `int` ",
+      {"sym": {"wyr": {"zamien": {"co": "13 / 3", "na": "4", "opis": "dzielenie całkowite!"}}}},
+      "daje cztery. Część po przecinku znika."
+    ]},
+    {"mow": [
+      {"podswietl": {"kod": "srednia.cpp", "linie": "17", "fragment": "(double)"}, "kolor": "zielony"},
+      {"sym": {"wyr": {"ustaw": "(double)suma / n"}}},
+      "Dlatego jedną z liczb zamieniasz na `double`. ",
+      {"sym": {"wyr": {"zamien": {"co": "(double)suma / n", "na": "13.0 / 3"}}}},
+      "Wtedy trzynaście przez trzy ",
+      {"sym": {"wyr": {"zamien": {"co": "13.0 / 3", "na": "4.33", "opis": "setprecision(2)"}}}},
+      "daje cztery i trzydzieści trzy setne."
+    ]},
+    {"podswietl": {"css": ".output-box", "ktory": 4}, "kolor": "zielony"},
+
+    {"rozdzial": "Rekord"},
+    {"przewin": {"naglowek": "Największa liczba — rekord"}, "gdzie": "gora"},
+    {"podswietl": {"tekst": "sędzia na zawodach w skoku w dal"}},
+    {"scena": "rekord"},
+    "Jak znaleźć największą z `n` liczb, nie pamiętając ich wszystkich? Tak jak sędzia na zawodach w skoku w dal.",
+    "Sędzia trzyma w głowie dotychczasowy rekord. Po każdym skoku porównuje: jeśli nowy skok jest dłuższy, rekord się zmienia.",
+    {"podswietl": {"kod": "maksimum.cpp", "linie": "3-5"}},
+    {"mow": [
+      "Od czego zacząć rekord? ",
+      {"sym": {"wej": {"wczytaj": "liczba"}}},
+      "Najbezpieczniej od pierwszej wczytanej liczby, bo ona na pewno jest w danych. ",
+      {"podswietl": {"tabela": "x", "wiersz": 1}},
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "maks", "wartosc": 3}}}},
+      "Tu to trójka."
+    ]},
+    {"mow": [
+      {"podswietl": {"tabela": "x", "wiersz": 2}},
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": 9, "kolor": "pomaranczowy"}}}},
+      "Skok na dziewięć ",
+      {"sym": {"l": {"ustaw": true}}},
+      "jest dłuższy, ",
+      {"sym": {"os": {"punkt": {"nazwa": "maks", "wartosc": 9}}}},
+      "więc to nowy rekord. ",
+      {"podswietl": {"tabela": "x", "wiersz": 3}},
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": -4}}}},
+      "Minus cztery: ",
+      {"sym": {"l": {"ustaw": false}}},
+      "krótszy."
+    ]},
+    {"mow": [
+      {"podswietl": {"tabela": "x", "wiersz": 4}},
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": 9}}}},
+      "Znowu dziewięć: ",
+      {"sym": {"l": {"ustaw": false}}},
+      "dziewięć nie jest większe od dziewięciu, więc rekord zostaje. ",
+      {"podswietl": {"tabela": "x", "wiersz": 5}},
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": 2}}}},
+      "Dwa też nie. ",
+      {"podswietl": {"css": ".output-box", "ktory": 8}, "kolor": "zielony"},
+      {"sym": {"os": {"usun": "x"}}},
+      "Wynik to dziewięć."
+    ]},
+    {"podswietl": {"ramka": "Dlaczego nie maks = 0?"}, "kolor": "pomaranczowy"},
+    {"sym": {"wej": {"ustaw": "-7 -2 -15\n"}, "os": {"punkt": {"nazwa": "maks", "wartosc": 0}}, "l": {"wyczysc": true, "dodaj": {"podpis": "x > maks"}}}},
+    "A gdyby rekord startował od zera?",
+    {"pytanie": "Rekord startuje od zera, a dane to [[−7, −2 i −15|minus siedem, minus dwa i minus piętnaście]]. Co wypisze program?", "odpowiedzi": ["`-2`", "`0`", "`-15`"], "dobra": 2,
+     "dobrze": "Tak! Żadna liczba nie jest większa od zera, więc rekord się nie zmienia. Program wypisze zero, liczbę, której w ogóle nie ma w danych.",
+     "zle": "Nie tym razem. Żadna liczba nie jest większa od zera, więc rekord się nie zmienia i program wypisze zero. A tej liczby w ogóle nie ma w danych."},
+    {"mow": [
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": -7, "kolor": "pomaranczowy"}}, "l": {"ustaw": false}}},
+      "Minus siedem, ",
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": -2}}}},
+      "minus dwa, ",
+      {"sym": {"wej": {"wczytaj": "liczba"}, "os": {"punkt": {"nazwa": "x", "wartosc": -15}}}},
+      "minus piętnaście: wszystkie lądują za zerem. Start od pierwszej liczby działa zawsze."
+    ]},
+    {"podswietl": {"kod": "min_max.cpp", "linie": "10-16"}},
+    "Najmniejszą liczbę znajdziesz tak samo, tylko ze znakiem mniejsze zamiast większe. A gdy zadanie pyta, gdzie stoi rekord, zapamiętujesz przy nim jeszcze numer obrotu.",
+
+    {"rozdzial": "Dane aż do zera"},
+    {"przewin": {"naglowek": "Dane aż do zera"}, "gdzie": "gora"},
+    {"podswietl": {"tekst": "Zero nie jest wtedy daną, tylko sygnałem „koniec”"}},
+    {"scena": "do-zera"},
+    "Czasem nikt nie podaje `n`. Dane kończą się umówioną wartością, na przykład zerem. Zero nie jest wtedy daną, tylko sygnałem: koniec.",
+    {"podswietl": {"kod": "do_zera_zle.cpp"}},
+    {"sym": {"kod": {"zaznacz": "3-4"}}},
+    "Ta wersja wczytuje liczbę i od razu ją liczy. A warunek sprawdza dopiero na początku następnego obrotu.",
+    {"pytanie": "Ile liczb policzy ta wersja dla danych [[5 −3 12 0|pięć, minus trzy, dwanaście, zero]]?", "odpowiedzi": ["3", "4", "5"], "dobra": 2,
+     "dobrze": "Tak, cztery! Zero też zostanie policzone.",
+     "zle": "Nie tym razem. Wyjdzie cztery, bo zero też zostanie policzone."},
+    {"mow": [
+      {"sym": {"kod": {"zaznacz": null, "linia": 1}, "pam": {"nowa": [{"nazwa": "x", "typ": "int", "wartosc": -1}, {"nazwa": "ile", "typ": "int", "wartosc": 0}]}}},
+      "Na start `x` ma minus jeden, cokolwiek różnego od zera. ",
+      {"sym": {"kod": {"linia": 3}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Pętla wczytuje piątkę ",
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"ile": 1}}}},
+      "i liczy ją. ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 2}}}},
+      "Potem minus trzy ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 3}}}},
+      "i dwanaście."
+    ]},
+    {"mow": [
+      {"sym": {"kod": {"linia": 3}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Teraz wczytuje zero ",
+      {"podswietl": {"kod": "do_zera_zle.cpp", "linie": "5"}, "kolor": "pomaranczowy"},
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"ile": 4}, "zaznacz": "ile"}}},
+      "i od razu je liczy. ",
+      {"sym": {"kod": {"linia": 2}}},
+      "Warunek zatrzymuje pętlę, ale za późno."
+    ]},
+    {"podswietl": {"kod": "do_zera_dobrze.cpp"}},
+    {"mow": [
+      {"sym": {"kod": {"ustaw": "cin >> x;\nwhile (x != 0) {\n    ile++;\n    cin >> x;\n}"}, "wej": {"pozycja": 0}, "pam": {"usun": ["x", "ile"]}}},
+      "Dobra wersja wczytuje pierwszą liczbę przed pętlą, ",
+      {"sym": {"kod": {"zaznacz": "4"}}},
+      "a następną na końcu każdego obrotu. ",
+      {"sym": {"kod": {"zaznacz": {"fragment": "x != 0"}}}},
+      "Dzięki temu każda liczba najpierw przechodzi przez warunek, a dopiero potem jest liczona."
+    ]},
+    {"mow": [
+      {"sym": {"kod": {"zaznacz": null, "linia": 1}, "pam": {"nowa": [{"nazwa": "x", "typ": "int"}, {"nazwa": "ile", "typ": "int", "wartosc": 0}]}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Piątka, ",
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"ile": 1}}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "minus trzy, ",
+      {"sym": {"pam": {"ustaw": {"ile": 2}}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "dwanaście, ",
+      {"sym": {"pam": {"ustaw": {"ile": 3}}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "zero. ",
+      {"sym": {"kod": {"linia": 2}, "pam": {"zaznacz": "ile"}}},
+      "Przy zerze warunek jest fałszywy, więc zero nie zostaje policzone. Wynik to trzy."
+    ]},
+    {"podswietl": {"wyjscie": "do_zera_dobrze.cpp"}, "kolor": "zielony"},
+    "Zapamiętaj ten układ: wczytaj przed pętlą i na końcu każdego obrotu. Gdy pierwsza liczba to od razu zero, pętla nie wykona się ani razu.",
+
+    {"rozdzial": "Do końca danych"},
+    {"przewin": {"naglowek": "Dane aż do końca: while (cin >> x)"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "do_konca.cpp", "linie": "4"}},
+    {"scena": "do-konca"},
+    "Najwygodniejszy przypadek: nie ma `n` ani zera na końcu. Liczby po prostu się kończą.",
+    {"mow": [
+      "Wtedy w warunku stoi `cin >> x`. ",
+      {"sym": {"kod": {"linia": 1}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "To polecenie próbuje wczytać liczbę i od razu odpowiada, czy się udało."
+    ]},
+    {"mow": [
+      {"sym": {"kod": {"linia": 2}, "pam": {"ustaw": {"ile": 1, "suma": 4}}}},
+      "Udało się, więc ciało się wykonuje. I tak dalej: ",
+      {"sym": {"kod": {"linia": 1}, "wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 2, "suma": 12}}}},
+      "osiem, ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 3, "suma": 27}}}},
+      "piętnaście, ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 4, "suma": 43}}}},
+      "szesnaście, ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 5, "suma": 66}}}},
+      "dwadzieścia trzy ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}, "pam": {"ustaw": {"ile": 6, "suma": 108}}}},
+      "i czterdzieści dwa."
+    ]},
+    {"mow": [
+      {"sym": {"kod": {"linia": 1}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Gdy danych już nie ma, wczytanie się nie udaje. ",
+      {"sym": {"kod": {"linia": 4}, "pam": {"zaznacz": ["ile", "suma"]}}},
+      {"podswietl": {"wyjscie": "do_konca.cpp"}, "kolor": "zielony"},
+      "Warunek jest fałszywy i pętla się kończy."
+    ]},
+    {"podswietl": {"tekst": "Ctrl + Z"}},
+    "W sprawdzarce dane naprawdę się kończą. U siebie koniec danych zgłosisz klawiszami [[Ctrl + Z|kontrol zet]] i Enter na Windowsie albo [[Ctrl + D|kontrol de]] na Linuksie i Macu.",
+    {"podswietl": {"ramka": "Trzy sposoby wczytywania w pętli"}, "kolor": "zielony"},
+    "Zapamiętaj trzy sposoby. Jest `n` na początku? Licznik do `n`. Dane kończą się umówioną wartością? Wczytuj przed pętlą i na końcu obrotu. Dane po prostu się kończą? [[`while (cin >> x)`|łajl si in strzałki iks]].",
+    "Który przypadek masz, mówi zawsze opis wejścia w treści zadania.",
+
+    {"rozdzial": "Poprzednia liczba"},
+    {"przewin": {"naglowek": "Pamiętaj poprzednią liczbę"}, "gdzie": "gora"},
+    {"podswietl": {"kod": "wzrosty.cpp", "linie": "7-15"}},
+    {"scena": "poprz"},
+    "Niektóre pytania dotyczą sąsiednich liczb. Na przykład: ile razy liczba wzrosła w porównaniu z poprzednią? Wtedy oprócz bieżącej liczby trzymasz w osobnej zmiennej poprzednią.",
+    {"podswietl": {"css": ".output-box", "ktory": 19}, "dodaj": true},
+    "Zgadnij, zanim sprawdzisz.",
+    {"pytanie": "Ile wzrostów jest w danych 3, 5, 4, 6, 6, 8, 1?", "odpowiedzi": ["2", "3", "4"], "dobra": 2,
+     "dobrze": "Tak, trzy! Zobacz, jak program je znajduje.",
+     "zle": "Nie tym razem. Wzrosty są trzy. Zobacz, jak program je znajduje."},
+    {"sym": {"wej": {"wczytaj": "liczba"}, "pam": {"nowa": [{"nazwa": "poprz", "typ": "int"}, {"nazwa": "x", "typ": "int"}, {"nazwa": "wzrosty", "typ": "int", "wartosc": 0}]}}},
+    {"mow": [
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.poprz"}}},
+      "Pierwsza liczba, trójka, trafia do zmiennej z poprzednią. ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Potem piątka. ",
+      {"sym": {"pam": {"ustaw": {"wzrosty": 1}}}},
+      "Pięć jest większe od trzech, więc to wzrost. ",
+      {"podswietl": {"kod": "wzrosty.cpp", "linie": "13"}},
+      {"sym": {"pam": {"kopiuj": {"z": "x", "do": "poprz"}}}},
+      "Na końcu obrotu bieżąca liczba staje się poprzednią."
+    ]},
+    {"mow": [
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Dalej: cztery, nie. ",
+      {"sym": {"pam": {"ustaw": {"poprz": 4}}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Sześć, ",
+      {"sym": {"pam": {"ustaw": {"wzrosty": 2}}}},
+      "wzrost. ",
+      {"sym": {"pam": {"ustaw": {"poprz": 6}}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Sześć po sześciu: nie, bo równa to nie większa. ",
+      {"sym": {"wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "Osiem, ",
+      {"sym": {"pam": {"ustaw": {"wzrosty": 3}}}},
+      "wzrost. ",
+      {"sym": {"pam": {"ustaw": {"poprz": 8}}, "wej": {"wczytaj": "liczba", "do": "pam.x"}}},
+      "I jeden: nie."
+    ]},
+    {"podswietl": {"css": ".output-box", "ktory": 20}, "kolor": "zielony"},
+    {"sym": {"pam": {"zaznacz": "wzrosty"}}},
+    "Razem trzy wzrosty.",
+    {"podswietl": {"kod": "wzrosty.cpp", "linie": "13"}, "kolor": "pomaranczowy"},
+    "Najczęstszy błąd to zapomniane przepisanie bieżącej liczby do poprzedniej. Wtedy każda liczba jest porównywana z pierwszą.",
+
+    {"rozdzial": "Sprawdź się"},
+    {"podswietl": {"quiz": 3}},
+    {"scena": "quiz"},
+    {"mow": [
+      "Na stronie czeka sześć pytań. W trzecim dane kończą się zerem, ale po zerze stoi jeszcze piątka. ",
+      {"sym": {"kod": {"linia": 2}, "wej": {"pozycja": 7}}},
+      "Pamiętaj: na zerze pętla staje, a to, co po nim, nie zostaje nawet wczytane."
+    ]},
+    "Każde pytanie najpierw rozwiąż w głowie, a dopiero potem sprawdzaj odpowiedź.",
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
+    "Podsumujmy. Wczytujesz w pętli do jednej zmiennej, w każdym obrocie nową liczbę. To, co ma przetrwać, stoi przed pętlą.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
+    "Rekord startuje od pierwszej wczytanej liczby, a nie od zera.",
+    {"sym": {"n3": {"pokaz": true, "mrugnij": true}}},
+    "A sposób wczytywania wybierasz według opisu wejścia: `n` na początku, umówione zero albo dane do końca.",
+    {"podswietl": {"cwiczenia": "wh-suma-n-liczb"}, "kolor": "zielony"},
+    "Teraz ćwiczenia. Zacznij od sumy `n` liczb. Powodzenia!"
+  ]
+}

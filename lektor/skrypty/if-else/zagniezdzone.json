@@ -1,0 +1,223 @@
+{
+  "format": "lektor/1",
+  "id": "zagniezdzone",
+  "sceny": {
+    "logowanie": {
+      "tytul": "Najpierw login, potem hasło",
+      "elementy": [
+        {"id": "s", "typ": "schemat", "tytul": "logowanie.cpp", "siatka": [210, 62], "bloki": [
+          {"id": "l", "tekst": "login == \"bajtek\" ?", "rodzaj": "warunek", "x": 0, "y": 0},
+          {"id": "n", "tekst": "Nie ma takiego…", "rodzaj": "nie", "x": 1, "y": 0},
+          {"id": "h", "tekst": "haslo == \"tajne123\" ?", "rodzaj": "warunek", "x": 0, "y": 1},
+          {"id": "z", "tekst": "Zle haslo", "rodzaj": "nie", "x": 1, "y": 1},
+          {"id": "w", "tekst": "Witaj, bajtek!", "rodzaj": "tak", "x": 0, "y": 2}
+        ], "strzalki": [
+          {"z": "l", "do": "n", "podpis": "NIE"},
+          {"z": "l", "do": "h", "podpis": "TAK"},
+          {"z": "h", "do": "z", "podpis": "NIE"},
+          {"z": "h", "do": "w", "podpis": "TAK"}
+        ]},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "login", "typ": "string", "wartosc": "bajtek"}, {"nazwa": "haslo", "typ": "string", "wartosc": "abc"}]}
+      ]
+    },
+    "drzewo": {
+      "tytul": "Drzewo decyzji",
+      "elementy": [
+        {"id": "s", "typ": "schemat", "tytul": "wycieczka.cpp", "siatka": [105, 76], "bloki": [
+          {"id": "p", "tekst": "pogoda == \"slonce\" ?", "rodzaj": "warunek", "x": 1.5, "y": 0},
+          {"id": "t1", "tekst": "temp >= 25 ?", "rodzaj": "warunek", "x": 0.5, "y": 1},
+          {"id": "t2", "tekst": "temp >= 15 ?", "rodzaj": "warunek", "x": 2.5, "y": 1},
+          {"id": "plaza", "tekst": "plaza", "rodzaj": "tak", "x": 0, "y": 2},
+          {"id": "rower", "tekst": "rower", "rodzaj": "nie", "x": 1, "y": 2},
+          {"id": "kino", "tekst": "kino", "rodzaj": "tak", "x": 2, "y": 2},
+          {"id": "plansz", "tekst": "planszowki", "rodzaj": "nie", "x": 3, "y": 2}
+        ], "strzalki": [
+          {"z": "p", "do": "t1", "podpis": "TAK", "prosto": true},
+          {"z": "p", "do": "t2", "podpis": "NIE", "prosto": true},
+          {"z": "t1", "do": "plaza", "podpis": "TAK", "prosto": true},
+          {"z": "t1", "do": "rower", "podpis": "NIE", "prosto": true},
+          {"z": "t2", "do": "kino", "podpis": "TAK", "prosto": true},
+          {"z": "t2", "do": "plansz", "podpis": "NIE", "prosto": true}
+        ]}
+      ]
+    },
+    "splaszcz": {
+      "tytul": "To samo bez zagnieżdżania",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "z": "splaszczone.cpp"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 1}
+      ]
+    },
+    "wiszacy": {
+      "tytul": "Do którego if należy else?",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "z": "wiszacy_else.cpp"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 2}
+      ]
+    },
+    "quiz": {
+      "tytul": "Pytanie 3 ze strony",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "do którego if należy else?", "kod": "int x = 15;\nif (x > 10)\n    if (x > 20)\n        cout << \"A\";\n    else\n        cout << \"B\";"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 1}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Wewnętrzny `if` sprawdza się **tylko wtedy**, gdy program wszedł do klamer zewnętrznego."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Zagnieżdżaj, gdy drugie pytanie ma sens dopiero po pierwszym. Przy głębokim zagnieżdżeniu spłaszczaj przez `&&` i `else if`.", "ukryty": true},
+        {"id": "n3", "typ": "notatka", "rodzaj": "uwaga", "tekst": "`else` bez klamer należy do **najbliższego** `if`. Pisz klamry, a kompilator zrobi to, co widzisz.", "ukryty": true}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "if w środku if"},
+    {"przewin": {"naglowek": "if w środku if"}, "gdzie": "gora"},
+    {"scena": "logowanie"},
+    "Cześć! W klamrach `if` może stać dowolny kod, także kolejny `if`. Taki `if` w środku `if` nazywamy zagnieżdżonym.",
+    {"podswietl": {"tekst": "drugie pytanie ma sens dopiero po odpowiedzi na pierwsze"}},
+    "Przydaje się, gdy drugie pytanie ma sens dopiero po odpowiedzi na pierwsze. Na przykład przy logowaniu.",
+    {"podswietl": {"kod": "logowanie.cpp", "linie": "3-11"}},
+    {"mow": [
+      "Najpierw program sprawdza, czy taki użytkownik w ogóle istnieje, ",
+      {"sym": {"s": {"zaznacz": "h"}}},
+      "a dopiero potem, czy hasło jest dobre."
+    ]},
+    {"sym": {"s": {"zaznacz": null}}},
+    {"podswietl": {"tabela": "Linijka", "kolumna": 3}},
+    {"mow": [
+      "Wpisujemy login bajtek i hasło abc. ",
+      {"sym": {"s": {"idz": "l"}, "pam": {"zaznacz": "login"}}},
+      "Login się zgadza, ",
+      {"sym": {"s": {"ocen": true}}},
+      "więc to prawda ",
+      {"sym": {"s": {"idz": "h"}, "pam": {"zaznacz": "haslo"}}},
+      "i program wchodzi do środka. Hasło jest złe, ",
+      {"sym": {"s": {"ocen": false}}},
+      "więc tu wychodzi fałsz ",
+      {"sym": {"s": {"idz": "z"}, "pam": {"zaznacz": null}}},
+      "i pojawia się: złe hasło."
+    ]},
+    {"podswietl": {"tabela": "Linijka", "kolumna": 4}},
+    {"mow": [
+      {"sym": {"s": {"wyczysc": true}, "pam": {"ustaw": {"login": "ola", "haslo": "tajne123"}}}},
+      "A teraz login ola i dobre hasło. ",
+      {"sym": {"s": {"idz": "l"}}},
+      "Takiego użytkownika nie ma, ",
+      {"sym": {"s": {"ocen": false}}},
+      "więc fałsz ",
+      {"sym": {"s": {"idz": "n"}}},
+      "i program od razu idzie do zewnętrznego `else`."
+    ]},
+    {"podswietl": {"tekst": "przy loginie „ola” program w ogóle nie sprawdza hasła"}},
+    "Hasła program w ogóle nie sprawdza. Wewnętrzny `if` stoi w klamrach zewnętrznego, więc działa tylko wtedy, gdy zewnętrzny warunek jest prawdziwy.",
+    {"scena": null},
+
+    {"rozdzial": "Drzewo decyzji"},
+    {"podswietl": {"naglowek": "Wcięcia pokazują, co jest w czym"}},
+    "Każdy poziom zagnieżdżenia to kolejne cztery spacje w prawo. Dzięki temu widać, co jest w czym.",
+    {"podswietl": {"kod": "wycieczka.cpp"}},
+    {"scena": "drzewo"},
+    {"mow": [
+      "Program z zagnieżdżonymi [[`if`-ami|ifami]] można narysować jako drzewo decyzji. ",
+      {"sym": {"s": {"zaznacz": "p"}}},
+      "Najpierw pytanie o pogodę, ",
+      {"sym": {"s": {"zaznacz": ["t1", "t2"]}}},
+      "potem o temperaturę. ",
+      {"sym": {"s": {"zaznacz": ["plaza", "rower", "kino", "plansz"]}}},
+      "Dwa pytania tak lub nie dają cztery odpowiedzi."
+    ]},
+    {"sym": {"s": {"zaznacz": null}}},
+    {"podswietl": {"css": ".schemat"}},
+    "Pada deszcz, a termometr pokazuje dziesięć stopni.",
+    {"pytanie": "Co wybierze program dla deszczu i dziesięciu stopni?", "odpowiedzi": ["plaża", "kino", "planszówki"], "dobra": 3,
+     "dobrze": "Tak! Nie ma słońca, więc prawa gałąź. Dziesięć to mniej niż piętnaście, więc planszówki.",
+     "zle": "Nie tym razem. Nie ma słońca, więc prawa gałąź. Dziesięć to mniej niż piętnaście, więc planszówki."},
+    {"mow": [
+      {"sym": {"s": {"idz": "p"}}},
+      "Czy jest słońce? ",
+      {"sym": {"s": {"ocen": false}}},
+      "Nie, ",
+      {"sym": {"s": {"idz": "t2"}}},
+      "więc program idzie w prawo. Czy jest co najmniej piętnaście stopni? ",
+      {"sym": {"s": {"ocen": false}}},
+      "Też nie, ",
+      {"sym": {"s": {"idz": "plansz"}}},
+      "więc planszówki."
+    ]},
+    "Każda ścieżka od góry do dołu to jedna możliwa odpowiedź programu.",
+    {"scena": null},
+
+    {"rozdzial": "Zagnieżdżać czy spłaszczać?"},
+    {"podswietl": {"kod": "zagniezdzone.cpp"}},
+    {"scena": "splaszcz"},
+    "Wiele zagnieżdżonych [[`if`-ów|ifów]] da się spłaszczyć za pomocą oraz i `else if`.",
+    {"podswietl": {"kod": "splaszczone.cpp"}},
+    {"mow": [
+      "Ten program robi dokładnie to samo. Dla siedmiu ",
+      {"sym": {"kod": {"linia": 2}}},
+      "pierwszy warunek jest fałszywy, bo siedem nie jest parzyste. ",
+      {"sym": {"kod": {"linia": 4}}},
+      "Drugi już jest prawdziwy, ",
+      {"sym": {"kod": {"linia": 5}, "ekran": {"wypisz": "dodatnia nieparzysta\n", "z": "kod"}}},
+      "więc: dodatnia nieparzysta."
+    ]},
+    {"podswietl": {"tekst": "Zagnieżdżaj, gdy drugie pytanie ma sens dopiero po pierwszym"}},
+    "Którą wersję wybrać? Zagnieżdżaj, gdy drugie pytanie ma sens dopiero po pierwszym, jak hasło po loginie.",
+    "Spłaszczaj, gdy poziomów robi się dużo i kod ucieka w prawo.",
+    {"scena": null},
+
+    {"rozdzial": "Wiszący else"},
+    {"podswietl": {"kod": "wiszacy_else.cpp"}},
+    {"scena": "wiszacy"},
+    "Na koniec pułapka. Wcięcie sugeruje, że `else` należy do pierwszego `if`, więc dla pięciu program powinien wypisać: małe.",
+    "Ale kompilator nie patrzy na wcięcia. Co naprawdę pojawi się na ekranie?",
+    {"zatrzymaj": "Co wypisze program dla x = 5? Kliknij „Dalej”, gdy masz odpowiedź."},
+    {"mow": [
+      {"sym": {"kod": {"zaznacz": "3-6"}}},
+      "`else` bez klamer zawsze łączy się z najbliższym wolnym `if`, czyli tutaj z wewnętrznym. ",
+      "Cały ten kawałek należy do pierwszego `if`."
+    ]},
+    {"mow": [
+      {"sym": {"kod": {"linia": 2, "zaznacz": null}}},
+      "Pięć nie jest większe od dziesięciu, ",
+      {"sym": {"kod": {"linia": 7}, "ekran": {"wypisz": "koniec\n", "z": "kod"}}},
+      "więc program pomija wewnętrzny `if` razem z jego `else` i wypisuje tylko: koniec."
+    ]},
+    {"podswietl": {"kod": "z_klamrami.cpp"}, "kolor": "zielony"},
+    "Klamry jednoznacznie mówią, co do czego należy. To kolejny powód, żeby zawsze je pisać.",
+    {"scena": null},
+
+    {"rozdzial": "Sprawdź się"},
+    {"podswietl": {"quiz": 3}},
+    {"scena": "quiz"},
+    "Pytanie trzecie ze strony. Ten sam układ, ale x to piętnaście.",
+    {"pytanie": "Co wypisze ten fragment?", "odpowiedzi": ["`A`", "`B`", "nic"], "dobra": 2,
+     "dobrze": "Brawo! Piętnaście jest większe od dziesięciu, ale nie od dwudziestu, więc wykonuje się `else` wewnętrznego `if`.",
+     "zle": "Nie tym razem. Piętnaście jest większe od dziesięciu, ale nie od dwudziestu, więc wykonuje się `else` wewnętrznego `if`."},
+    {"odkryj": {"quiz": 3}},
+    {"podswietl": {"quiz": 3, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"kod": {"linia": 2}}},
+      "Pierwszy warunek jest prawdziwy, ",
+      {"sym": {"kod": {"linia": 3}}},
+      "drugi fałszywy, ",
+      {"sym": {"kod": {"linia": 6}, "ekran": {"wypisz": "B", "z": "kod"}}},
+      "więc wypisuje się [[B|be]]."
+    ]},
+    "Pozostałe pytania najpierw rozwiąż w głowie: śledź program od zewnętrznego `if` do środka.",
+    {"scena": null},
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
+    "Podsumujmy. Wewnętrzny `if` sprawdza się tylko wtedy, gdy program wszedł do klamer zewnętrznego.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
+    "Zagnieżdżaj, gdy drugie pytanie ma sens dopiero po pierwszym, a przy wielu poziomach spłaszczaj.",
+    {"sym": {"n3": {"pokaz": true, "mrugnij": true}}},
+    "`else` bez klamer należy do najbliższego `if`, więc pisz klamry.",
+    {"podswietl": {"cwiczenia": "ie-logowanie"}, "kolor": "zielony"},
+    "Zacznij od ćwiczenia Logowanie, a potem rób kolejne. Powodzenia!"
+  ]
+}

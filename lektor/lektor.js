@@ -1508,7 +1508,6 @@ class Scena {
             e.stan = TYP_EL[e.def.typ].init(e.def, this.R);
             e.stan.ukryty = !!e.def.ukryty;
         }
-        this.ostatni = null;   // element ostatnio zmieniony — po przeskoku panel pokazuje właśnie jego
     }
     element(id) { return this.elementy.find(e => e.def.id === id); }
     op(id, ops, live, R) {
@@ -1525,7 +1524,6 @@ class Scena {
             if (!t.ops.includes(n)) { R.blad(`element ${e.def.typ} nie ma operacji "${n}"`); continue; }
             t.op(e.stan, n, v, ops, { scena: this, ef, R, def: e.def });
         }
-        if (!e.stan.ukryty) this.ostatni = e;
         if (live) Panel.odswiez(this, e, ef);
     }
 }
@@ -1571,7 +1569,6 @@ const Panel = {
             this.tresc.appendChild(w);
             this.renderuj(e);
         }
-        if (sc.ostatni) this.doWidoku(sc.ostatni);
         if (nowa) animuj(dok() ? this.tresc : this.el, 'lk-wjazd');
     },
     // brak pokazu: na szerokim ekranie plan lekcji, na wąskim panel znika
@@ -1618,28 +1615,6 @@ const Panel = {
             else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom + 8;
         }
     },
-    // Wąski ekran: panel ma najwyżej 42vh (na telefonie ok. 300 px treści), a scena kod + pamięć + ekran bywa wyższa.
-    // Gdy zmieniona część elementu (kod: aktywna linia, ekran: ostatni wiersz, inne: cały element) jest poza panelem,
-    // przewiń go do niej — razem z drugim końcem przelotu albo z aktywną linią kodu, jeśli obie się mieszczą.
-    // Gdy wszystko widać (albo cała scena się mieści), panel stoi. Zwraca przesunięcie w px.
-    doWidoku(e, inne) {
-        const box = this.tresc, w = e && this.dom(e);
-        if (!box || !w || w.hidden || box.scrollHeight <= box.clientHeight + 1) return 0;
-        const g = box.getBoundingClientRect().top + 8, wys = box.clientHeight - 16;
-        const cel = (e.def.typ === 'kod' && (w.querySelector('.lk-kl.lk-akt') || w.querySelector('.lk-kl.lk-zazn'))) || w;
-        let { top, bottom } = cel.getBoundingClientRect();
-        if (bottom - top > wys) { if (w.querySelector('.lk-konsola')) top = bottom - wys; else bottom = top + wys; }
-        if (top >= g - 1 && bottom <= g + wys + 1) return 0;
-        const dr = inne || box.querySelector('.lk-kl.lk-akt');
-        if (dr && !w.contains(dr)) {
-            const r = dr.getBoundingClientRect(), t = Math.min(top, r.top), d = Math.max(bottom, r.bottom);
-            if (d - t <= wys) { top = t; bottom = d; }
-        }
-        const przed = box.scrollTop;
-        if (top < g) box.scrollTop -= g - top;
-        else if (bottom > g + wys) box.scrollTop += bottom - (g + wys);
-        return box.scrollTop - przed;
-    },
     odswiez(sc, e, ef) {
         if (this.scena !== sc || !this.el || this.el.hidden) return;
         const w = this.dom(e);
@@ -1649,10 +1624,6 @@ const Panel = {
         if (pisz && pisz.z && !malyRuch()) this.lotTekstu(w, e, pisz);
         else if (pisz && !malyRuch()) this.pisz(e, pisz.ile);
         else this.renderuj(e);
-        // przewiń panel przed przelotami (liczą się od zmierzonych prostokątów); FLIP mierzył położenia przed przewinięciem
-        const lot = ef.find(x => x.typ === 'lot');
-        const d = this.doWidoku(e, lot ? this.tresc.querySelector(`.lk-el[data-id="${CSS.escape(lot.el)}"] .lk-zm[data-nazwa="${CSS.escape(lot.nazwa)}"]`) : null);
-        if (przed && d) przed.forEach((r, k) => przed.set(k, { left: r.left, top: r.top - d }));
         if (przed) this.flip(w, przed);
         for (const x of ef) {
             if (x.typ === 'kopia') this.kopia(w, x);
@@ -1711,7 +1682,6 @@ const Panel = {
         const zrEl = zr && (nazwa !== undefined ? zr.querySelector(`.lk-zm[data-nazwa="${CSS.escape(nazwa)}"] .lk-zm-wart`)
             : zr.querySelector('.lk-m') || zr.querySelector('.lk-kl.lk-akt .lk-kt') || zr.querySelector('.lk-el-cialo'));
         if (!zrEl || !kursor) { this.pisz(e, x.ile); return; }
-        this.doWidoku(e, zrEl);
         const t = x.tekst.length > 28 ? x.tekst.slice(0, 27) + '…' : x.tekst;
         this.przelec(zrEl.getBoundingClientRect(), kursor.getBoundingClientRect(), esc(t).replace(/\n/g, '↵'), () => this.pisz(e, x.ile));
     },
@@ -1809,7 +1779,7 @@ const Panel = {
         const czas = Math.min(1500, 45 * ile), co = 30, kroki = Math.max(1, Math.round(czas / co));
         let k = 0;
         this.renderuj(e, ile);
-        const tik = () => { k++; this.renderuj(e, Math.round(ile * (1 - k / kroki))); this.doWidoku(e); if (k < kroki) this.timer(tik, co); };
+        const tik = () => { k++; this.renderuj(e, Math.round(ile * (1 - k / kroki))); if (k < kroki) this.timer(tik, co); };
         this.timer(tik, co);
     },
     zakres(w, e, x) {

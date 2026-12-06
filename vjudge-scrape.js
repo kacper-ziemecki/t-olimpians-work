@@ -52,11 +52,27 @@ const ZAPAS = args.includes('--zapas');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* GET z ponowieniami i rosnącą przerwą (strona albo JSON). */
+/* Najmniejszy odstęp między kolejnymi zapytaniami do jednego serwera (ms). Seria równoległych
+   zapytań z serwera GitHuba dostaje od vjudge (Cloudflare) HTTP 403, a pojedyncze przechodzą,
+   więc vjudge pytamy po kolei, mniej więcej raz na sekundę. */
+const ODSTEP = { 'vjudge.net': 900, 'www.codechef.com': 300 };
+const wolneOd = new Map();
+
+async function naSwojaKolej(host) {
+    const teraz = Date.now();
+    const start = Math.max(teraz, wolneOd.get(host) || 0);
+    wolneOd.set(host, start + (ODSTEP[host] || 0));
+    if (start > teraz) await sleep(start - teraz);
+}
+
+/* GET z ponowieniami (strona albo JSON). Po 403/429 („zwolnij”) czeka dłużej, po innych błędach krócej. */
 async function get(url, { json = false, tries = 4 } = {}) {
+    const host = new URL(url).host;
     let last;
     for (let proba = 0; proba < tries; proba++) {
+        let czekaj = 1500 * (proba + 1);
         try {
+            await naSwojaKolej(host);
             const r = await fetch(url, {
                 headers: {
                     'User-Agent': UA,
@@ -65,12 +81,22 @@ async function get(url, { json = false, tries = 4 } = {}) {
                 },
                 signal: AbortSignal.timeout(45000),
             });
+            if (r.status === 403 || r.status === 429) {
+                const ra = parseInt(r.headers.get('retry-after'), 10);
+                czekaj = Number.isFinite(ra) && ra > 0 ? Math.min(ra, 120) * 1000 : 15000 * (proba + 1);
+                const cf = r.headers.get('cf-mitigated');
+                await r.body?.cancel();
+                throw new Error('HTTP ' + r.status + (cf ? ' (cf-mitigated: ' + cf + ')' : ''));
+            }
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const body = await r.text();
             return json ? JSON.parse(body) : body;
         } catch (e) {
             last = e;
-            if (proba + 1 < tries) await sleep(1500 * (proba + 1));
+            if (proba + 1 < tries) {
+                console.log('  ' + host + ': ' + e.message + ' — ponawiam za ' + Math.round(czekaj / 1000) + ' s');
+                await sleep(czekaj);
+            }
         }
     }
     throw new Error('nie udało się pobrać ' + url + ': ' + (last && last.message));
@@ -193,7 +219,7 @@ async function katalogCodeChef() {
     const kubelki = [];
     for (let lo = 0; lo <= 5000; lo += 100) kubelki.push(lo);
 
-    const wiersze = await rownolegle(kubelki, 4, async lo => {
+    const wiersze = await rownolegle(kubelki, 2, async lo => {
         const hi = lo + 99, zebrane = [];
         let off = 0;
         for (;;) {
@@ -395,8 +421,8 @@ async function main() {
     if (!zestawy.length) throw new Error('w materialy.html nie ma żadnego zestawu (PSET_URLS)');
     console.log('Zestawy: ' + zestawy.length + ' (z materialy.html)');
 
-    console.log('Pobieram wyniki z vjudge…');
-    const dane = await rownolegle(zestawy, 5, pobierzZestaw);
+    console.log('Pobieram wyniki z vjudge (po kolei, ok. 2 minut)…');
+    const dane = await rownolegle(zestawy, 1, pobierzZestaw);
 
     console.log('Pobieram ratingi z CodeChef…');
     await przypiszRatingi(dane, poprzedni);

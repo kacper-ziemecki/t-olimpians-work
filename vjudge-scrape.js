@@ -7,10 +7,13 @@
  *   node vjudge-scrape.js --sucho      tylko pobiera i wypisuje ranking, niczego nie zapisuje
  *   node vjudge-scrape.js --zapas      jak bez opcji, ale nic nie robi, gdy ranking z dzisiaj już jest
  *
- * Codziennie o 12:00 czasu polskiego uruchamia go serwer GitHuba (.github/workflows/ranking.yml)
- * i wrzuca nowy vjudge-leaderboard.json na main, a Netlify publikuje go na stronie. Strona czyta ten plik
+ * Nowy vjudge-leaderboard.json trafia na stronę po wrzuceniu na main (Netlify). Strona czyta ten plik
  * przy każdym wejściu; ranking wbudowany w materialy.html pokazuje tylko wtedy, gdy pliku nie da się
  * wczytać (np. strona otwarta prosto z dysku).
+ *
+ * Uruchamiaj ze zwykłego komputera (domowy internet). Serwerom w chmurze (sprawdzone 6.12.2026 na
+ * GitHub Actions) vjudge przez Cloudflare odpowiada wyzwaniem przeciw botom (HTTP 403, cf-mitigated:
+ * challenge, „Just a moment…”) — na każdy adres, także API rankingu. Tego nie obchodzimy.
  *
  * Punkty = suma ratingów trudności z CodeChef (difficulty_rating) wszystkich zadań zaliczonych na Accepted.
  * Każde zadanie liczy się raz, niezależnie od liczby zgłoszeń.
@@ -52,9 +55,8 @@ const ZAPAS = args.includes('--zapas');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* Najmniejszy odstęp między kolejnymi zapytaniami do jednego serwera (ms). Seria równoległych
-   zapytań z serwera GitHuba dostaje od vjudge (Cloudflare) HTTP 403, a pojedyncze przechodzą,
-   więc vjudge pytamy po kolei, mniej więcej raz na sekundę. */
+/* Najmniejszy odstęp między kolejnymi zapytaniami do jednego serwera (ms): vjudge pytamy po kolei,
+   mniej więcej raz na sekundę, żeby go nie zasypywać (całość trwa ok. 2 minut). */
 const ODSTEP = { 'vjudge.net': 900, 'www.codechef.com': 300 };
 const wolneOd = new Map();
 

@@ -2267,6 +2267,533 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     background-clip: text;
 }
 
+/* ─── ZADANIE Z T-OLIMPIANS: treść w miejscu kodu, przykłady przy in.in, SUBMIT i sprawdzarka ─── */
+:root {
+    --ok: #34d399;
+    --warn: #f59e0b;
+    --danger: #f87171;
+    --gradient-submit: linear-gradient(135deg, #fbbf24 0%, #f97316 55%, #ea580c 100%);
+    --gradient-submit-hover: linear-gradient(135deg, #fcd34d 0%, #fb923c 55%, #f97316 100%);
+}
+.editor-card.hidden { display: none !important; }
+/* Nazwa zadania na guziku w rubryce — długie tytuły ucinamy wielokropkiem */
+.task-btn .task-btn-label { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+.task-btn.solved .task-btn-icon::after { content: '✓'; margin-left: 4px; color: #bbf7d0; font-weight: 800; }
+
+.tol-btn {
+    position: relative;
+    height: 44px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 18px 0 16px;
+    border-radius: 100px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+}
+.tol-btn.hidden { display: none !important; }
+.tol-btn svg { display: block; flex-shrink: 0; }
+.tol-btn:hover { transform: translateY(-4px) scale(1.06); }
+.tol-btn:active { transform: translateY(-1px) scale(0.94); }
+/* „Treść” ↔ „Kod”: przełącza tylko własny widok, więc spokojny, nie gradientowy */
+.tv-btn {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-accent);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+.tv-btn:hover { border-color: var(--accent-bright); box-shadow: 0 10px 26px rgba(59,130,246,0.3); }
+.tv-btn.active { background: var(--accent-dim); border-color: var(--accent-bright); }
+.submit-btn {
+    padding: 0 20px 0 18px;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #fff;
+    background: var(--gradient-submit);
+    border: 1px solid rgba(253, 186, 116, 0.5);
+    box-shadow: 0 4px 16px rgba(249, 115, 22, 0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.25);
+}
+.submit-btn:hover {
+    background: var(--gradient-submit-hover);
+    box-shadow: 0 12px 32px rgba(251, 146, 60, 0.55), inset 0 1px 0 rgba(255,255,255,0.35);
+    transform: translateY(-5px) scale(1.08);
+}
+.submit-btn:disabled { cursor: default; transform: none; filter: saturate(0.75); box-shadow: 0 4px 16px rgba(249, 115, 22, 0.25); }
+.submit-btn .submit-progress { font-family: var(--font-mono); letter-spacing: 0; text-transform: none; font-size: 12.5px; }
+/* Kropka z wynikiem ostatniego zgłoszenia (✓ / ✗) w rogu guzika */
+.submit-btn .submit-mark {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-base);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0;
+    text-shadow: none;
+}
+.submit-btn .submit-mark.ok { background: var(--ok); color: #052e1c; }
+.submit-btn .submit-mark.bad { background: var(--danger); color: #3b0a0a; }
+.submit-btn .submit-mark.warn { background: var(--warn); color: #3b2500; }
+.tol-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: tol-spin 0.7s linear infinite;
+    flex-shrink: 0;
+}
+@keyframes tol-spin { to { transform: rotate(360deg); } }
+
+/* Panel zadania — w miejscu edytora (tylko u osoby, która go otworzyła) */
+.task-view {
+    flex: 1 1 0;
+    min-width: 240px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    animation: fadeInUp 0.35s ease both;
+}
+.task-view.hidden { display: none !important; }
+.tv-head {
+    flex-shrink: 0;
+    padding: 16px 22px 0;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border);
+}
+.tv-title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tv-num { font-family: var(--font-mono); font-size: 13px; color: var(--accent-bright); }
+.tv-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.25; }
+.tv-solved {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ok);
+    background: rgba(52,211,153,0.12);
+    padding: 3px 10px;
+    border-radius: 100px;
+    align-self: center;
+}
+.tv-solved[hidden] { display: none; }
+.tv-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+.tv-meta b { color: var(--text-primary); font-weight: 600; }
+.tv-meta a { color: var(--accent-bright); text-decoration: none; }
+.tv-meta a:hover { text-decoration: underline; }
+.tv-tabs { display: flex; align-items: center; gap: 2px; margin-top: 10px; }
+.tv-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px 10px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+.tv-tab:hover { color: var(--text-primary); }
+.tv-tab.active { color: var(--text-primary); border-bottom-color: var(--accent-bright); }
+.tv-tab-badge {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 100px;
+}
+.tv-tab-badge:empty { display: none; }
+.tv-tab-badge.ok { color: var(--ok); background: rgba(52,211,153,0.12); }
+.tv-tab-badge.bad { color: var(--danger); background: rgba(248,113,113,0.12); }
+.tv-tab-badge.warn { color: var(--warn); background: rgba(245,158,11,0.12); }
+.tv-tab-badge.run { color: var(--accent-bright); background: var(--accent-dim); }
+.tv-room {
+    margin-left: auto;
+    padding-bottom: 4px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.tv-room b { color: var(--ok); font-weight: 700; }
+.tv-pane { flex: 1; min-height: 0; overflow: auto; padding: 20px 22px 110px; }
+.tv-pane[hidden] { display: none; }
+
+.task-view .task-section { margin-bottom: 22px; }
+.task-view .task-section:last-child { margin-bottom: 0; }
+.task-view .task-section h4 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 10px;
+}
+.task-view .task-section p {
+    color: var(--text-secondary);
+    font-size: 14.5px;
+    line-height: 1.75;
+    margin-bottom: 10px;
+}
+.task-view .task-section p:last-child { margin-bottom: 0; }
+.task-view .task-section ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.task-view .task-section ul li {
+    position: relative;
+    padding-left: 18px;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1.6;
+}
+.task-view .task-section ul li::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 8px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent-bright);
+}
+.task-view .example-block {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+}
+.task-view .example-block:last-child { margin-bottom: 0; }
+.task-view .example-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.task-view .example-col span {
+    display: block;
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.task-view .example-col pre, .task-view .judge-io pre {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.task-view .example-note {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+.tv-mini-btn {
+    margin-top: 12px;
+    padding: 5px 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+.tv-mini-btn:hover { border-color: var(--border-accent); color: var(--text-primary); }
+.task-view .hint-box { border: 1px dashed var(--border-accent); border-radius: var(--radius-sm); padding: 12px 16px; }
+.task-view .hint-box summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+}
+.task-view .hint-box summary::-webkit-details-marker { display: none; }
+.task-view .hint-box summary::before { content: '▸'; display: inline-block; margin-right: 8px; transition: transform 0.2s ease; }
+.task-view .hint-box[open] summary::before { transform: rotate(90deg); }
+.task-view .hint-box[open] summary { margin-bottom: 10px; }
+
+/* Sprawdzarka w panelu zadania */
+.judge-empty { font-size: 14px; line-height: 1.7; color: var(--text-secondary); max-width: 640px; }
+.judge-empty b { color: var(--text-primary); }
+.judge-verdict {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 14px 18px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+.judge-verdict .verdict-detail { font-weight: 400; font-size: 12px; color: var(--text-muted); }
+.judge-verdict.v-ok { border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.07); color: var(--ok); }
+.judge-verdict.v-bad { border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.07); color: var(--danger); }
+.judge-verdict.v-warn { border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.07); color: var(--warn); }
+.judge-verdict.v-run { border-color: var(--border-accent); background: var(--accent-dim); color: var(--accent-bright); }
+.judge-meta { margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
+.judge-meta b { color: var(--text-secondary); font-weight: 600; }
+.judge-rows { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.judge-row { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.judge-row-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 16px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+}
+.judge-row.has-detail .judge-row-head { cursor: pointer; user-select: none; }
+.judge-row-head .row-name { color: var(--text-secondary); min-width: 62px; }
+.judge-row-head .row-time { margin-left: auto; color: var(--text-muted); font-size: 11.5px; }
+.judge-row-head .row-chev { color: var(--text-muted); font-size: 11px; transition: transform 0.2s ease; }
+.judge-row.open .row-chev { transform: rotate(180deg); }
+.judge-row-body { display: none; padding: 4px 16px 14px; border-top: 1px solid var(--border); }
+.judge-row.open .judge-row-body { display: block; }
+.judge-row.r-ok { border-color: rgba(52,211,153,0.28); }
+.judge-row.r-bad { border-color: rgba(248,113,113,0.28); }
+.judge-row.r-warn { border-color: rgba(245,158,11,0.28); }
+.test-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+.test-badge.pass { color: var(--ok); background: rgba(52,211,153,0.12); }
+.test-badge.fail { color: var(--danger); background: rgba(248,113,113,0.12); }
+.test-badge.warn { color: var(--warn); background: rgba(245,158,11,0.12); }
+.test-badge.running { color: var(--accent-bright); background: var(--accent-dim); }
+.test-badge.pending { color: var(--text-muted); background: rgba(148,163,184,0.12); }
+.judge-io { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.judge-io span {
+    display: block;
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.task-view .judge-io pre {
+    font-size: 12.5px;
+    max-height: 180px;
+    overflow: auto;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+.task-view .judge-io pre.actual-fail { border-color: rgba(248,113,113,0.4); }
+.judge-stderr, .compile-log {
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--danger);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.compile-log {
+    margin-top: 14px;
+    max-height: 320px;
+    overflow: auto;
+    background: var(--bg-card);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 6px;
+    padding: 12px 14px;
+}
+.judge-room { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); }
+.judge-room h4 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent-bright);
+    margin-bottom: 10px;
+}
+.judge-room-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.judge-room-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 12px 4px 5px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+.judge-room-item.done { border-color: rgba(52,211,153,0.4); color: var(--text-primary); }
+.judge-room-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    color: #0a0a0f;
+}
+.judge-room-state { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+.judge-room-item.done .judge-room-state { color: var(--ok); }
+
+/* in.in: numery przykładów (jak przypadki testowe na LeetCode) */
+.ex-chips { display: none; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ex-chips::-webkit-scrollbar { display: none; }
+.io-col.has-task .ex-chips { display: flex; }
+.io-col.has-task #inputHint { display: none; }
+.ex-chips-label { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); margin-right: 2px; white-space: nowrap; }
+.ex-chip {
+    min-width: 26px;
+    padding: 2px 8px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.ex-chip:hover { border-color: var(--border-accent); color: var(--text-primary); }
+.ex-chip.active { background: var(--accent-dim); border-color: var(--accent-bright); color: var(--text-primary); }
+.ex-chip.ok { border-color: rgba(52,211,153,0.55); }
+.ex-chip.bad { border-color: rgba(248,113,113,0.55); }
+.ex-chip.ok::after { content: ' ✓'; color: var(--ok); }
+.ex-chip.bad::after { content: ' ✗'; color: var(--danger); }
+/* Oczekiwane wyjście aktualnego przykładu — pod out.out */
+.io-panel.expected-panel { flex: 0 1 auto; max-height: 36%; margin-top: 8px; }
+.io-panel.expected-panel.hidden { display: none; }
+@media (max-width: 900px) {
+    /* in.in, out.out i oczekiwane stoją wtedy w jednym rzędzie — ta sama wysokość */
+    .io-panel.expected-panel { flex: 1; height: 220px; max-height: none; margin-top: 0; }
+}
+.expected-panel .io-status { display: inline-flex; align-items: center; gap: 8px; }
+.expected-pre {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 9px 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-primary);
+    white-space: pre;
+}
+.expected-pre.muted { white-space: normal; font-family: var(--font-body); font-size: 12.5px; color: var(--text-muted); }
+.cmp-badge { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 100px; white-space: nowrap; }
+.cmp-badge.ok { color: var(--ok); background: rgba(52,211,153,0.12); }
+.cmp-badge.bad { color: var(--danger); background: rgba(248,113,113,0.12); }
+.io-panel.output-panel.cmp-ok { border-color: rgba(52,211,153,0.45); }
+.io-panel.output-panel.cmp-bad { border-color: rgba(248,113,113,0.45); }
+
+/* Znaczek ✓ na awatarze osoby, która ma zaliczone aktywne zadanie */
+.peer-avatar.solved { position: relative; }
+.peer-avatar .peer-solved {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    z-index: 2;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-base);
+    background: var(--ok);
+    color: #052e1c;
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Dymek z przebiegiem / wynikiem sprawdzarki (u wszystkich w pokoju) */
+.submit-toast {
+    position: fixed;
+    top: 82px;
+    left: 50%;
+    transform: translate(-50%, -14px);
+    z-index: 301;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(640px, 92vw);
+    padding: 12px 20px 12px 16px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-accent);
+    border-radius: var(--radius-md);
+    box-shadow: 0 16px 44px rgba(0,0,0,0.5), 0 0 32px rgba(59,130,246,0.18);
+    font-family: var(--font-body);
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.submit-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.submit-toast b { color: var(--text-primary); }
+.submit-toast .toast-hint { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.submit-toast.ok { border-color: rgba(52,211,153,0.5); box-shadow: 0 16px 44px rgba(0,0,0,0.5), 0 0 36px rgba(52,211,153,0.28); }
+.submit-toast.ok b { color: var(--ok); }
+.submit-toast.bad { border-color: rgba(248,113,113,0.45); }
+.submit-toast.bad b { color: var(--danger); }
+.submit-toast.warn b { color: var(--warn); }
+@media (max-width: 1100px) {
+    .judge-io { grid-template-columns: 1fr; }
+    .task-view .example-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tol-spinner { animation-duration: 2s; }
+}
+
 @media (max-width: 900px) {
     .editor-wrap { flex-direction: column; }
     .resizer-v { display: none; }
@@ -2954,7 +3481,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 
 <div class="run-island">
     <div class="task-slot" id="taskSlot">
-        <input id="taskInput" class="task-input" type="url" inputmode="url" placeholder="Wklej link do zadania (Codeforces, LeetCode, CodeChef…)" autocomplete="off" />
+        <input id="taskInput" class="task-input" type="url" inputmode="url" placeholder="Wklej link do zadania (T-Olimpians, Codeforces, LeetCode…)" autocomplete="off" />
         <button id="taskBtn" class="join-btn task-btn" type="button">
             <span class="task-btn-icon">📄</span><span class="task-btn-label">Zadanie</span>
             <span class="task-btn-clear" id="taskClear" title="Wklej inny link">✕</span>
@@ -2967,20 +3494,25 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             </span>
         </div>
     </div>
+    <!-- Guziki zadania z T-Olimpians — widoczne tylko, gdy w rubryce jest link do zadania z zadania-tematowe-app -->
+    <button class="tol-btn tv-btn hidden" id="taskViewBtn" type="button" title="Pokaż treść zadania w miejscu kodu (tylko u Ciebie)"></button>
     <button class="join-btn board-download-btn hidden" id="boardDownloadBtn" type="button" title="Pobierz treść wszystkich stron tablicy jako obraz"><span class="dl-icon"><svg class="btn-icon-svg" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v9.5"></path><polyline points="6 9 10 13 14 9"></polyline><path d="M3.5 15.5v1a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-1"></path></svg></span></button>
     <button class="join-btn board-btn" id="boardBtn" type="button" title="Przełącz cały pokój na wspólną tablicę"><svg class="btn-icon-svg" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5a2.12 2.12 0 0 1 3 3L7 16l-4 1 1-4z"></path><path d="M12 5l3 3"></path></svg></button>
     <button class="join-btn run-btn" id="runBtn" title="Skompiluj i uruchom kod C++ (na podstawie zawartości in.in) — Ctrl+B">▶</button>
+    <button class="tol-btn submit-btn hidden" id="submitBtn" type="button" title="Wyślij wspólny kod do sprawdzarki — wynik zobaczy cały pokój"></button>
 </div>
 
 <div class="editor-wrap">
     <div class="editor-card">
         <textarea id="editor"></textarea>
     </div>
+    <div class="task-view hidden" id="taskView"></div>
     <div class="resizer resizer-v" id="resizerV" title="Przeciągnij, aby zmienić szerokość"></div>
     <div class="io-col" id="ioCol">
         <div class="io-panel input-panel" id="inputPanel">
             <div class="io-panel-header">
                 <span class="tab-name">in.in</span>
+                <div class="ex-chips" id="exChips"></div>
                 <span class="io-status" id="inputHint">dane wejściowe (stdin)</span>
             </div>
             <div class="io-panel-body">
@@ -2995,6 +3527,15 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             </div>
             <div class="io-panel-body">
                 <textarea id="outputArea"></textarea>
+            </div>
+        </div>
+        <div class="io-panel expected-panel hidden" id="expectedPanel">
+            <div class="io-panel-header">
+                <span class="tab-name">oczekiwane</span>
+                <span class="io-status" id="expectedStatus"></span>
+            </div>
+            <div class="io-panel-body">
+                <pre class="expected-pre" id="expectedPre"></pre>
             </div>
         </div>
     </div>
@@ -3085,6 +3626,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 <div class="run-toast" id="runToast">
     <span class="run-toast-text">Uruchamianie kodu przez <span class="run-toast-name" id="runToastName"></span></span>
 </div>
+
+<div class="submit-toast" id="submitToast" role="status" aria-live="polite"></div>
 
 <div class="cf-stage" id="cfStage" aria-hidden="true">
     <div class="cf-stage-bg" aria-hidden="true">
@@ -3919,7 +4462,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         out += `🧩 Omówione zadania:\n`;
         if (lessonLog.tasks.length) {
             lessonLog.tasks.forEach((t, i) => {
-                out += `${i + 1}. ${t.link} (dodano ${formatCzas(t.time)})\n`;
+                out += `${i + 1}. ${t.title ? t.title + ' — ' : ''}${t.link} (dodano ${formatCzas(t.time)})\n`;
             });
         } else {
             out += `(brak wklejonych linków do zadań w tej sesji)\n`;
@@ -3935,9 +4478,22 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         } else {
             out += `(nikt jeszcze nie uruchomił kodu w tej sesji)\n`;
         }
+        if (lessonLog.submits && lessonLog.submits.length) {
+            out += `\n🧪 Zgłoszenia do sprawdzarki (${lessonLog.submits.length}):\n`;
+            lessonLog.submits.forEach((s, i) => {
+                const label = (TOL_VERDICTS[s.verdict] || TOL_VERDICTS.ERR).label;
+                const wynik = s.verdict === 'OK' ? `✅ Accepted (${s.total}/${s.total} testów)`
+                    : (s.verdict === 'CE' || s.verdict === 'ERR') ? `⚠️ ${label}`
+                    : `❌ ${label} na teście ${s.failIdx + 1} (${s.passed || 0}/${s.total})`;
+                out += `${i + 1}. [${formatCzas(s.time)}] ${s.by}: ${wynik} — ${s.title}\n`;
+            });
+        }
 
+        // Kod z ostatniego ▶ albo ostatniego Submit — tego, co było później.
         const lastRun = lessonLog.runs[lessonLog.runs.length - 1];
-        const finalCode = ((lastRun && lastRun.code) || cm.getValue() || '').trim();
+        const lastSubmit = (lessonLog.submits || []).filter(s => s.code).pop();
+        const last = lastSubmit && (!lastRun || lastSubmit.time >= lastRun.time) ? lastSubmit : lastRun;
+        const finalCode = ((last && last.code) || cm.getValue() || '').trim();
         if (finalCode) {
             out += `\n💻 Ostatnia wersja kodu:\n\`\`\`${currentLang === 'python' ? 'python' : 'cpp'}\n${finalCode}\n\`\`\`\n`;
         }
@@ -4045,16 +4601,21 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         hideTaskPopup();
         taskInput.style.display = 'block';
         taskInput.focus();
+        tolOnTaskLink('', 'local');
+    }
+    function acceptTaskLink(link) {
+        showTaskButton(link);
+        showTaskPopup(myName);
+        sendTaskLink(undefined, link, myName); // rozsyłamy link do reszty pokoju
+        tolOnTaskLink(link, 'local');
     }
     function checkTaskInput() {
         // "paste" i "input" potrafią odpalić się oba — link wysyłamy tylko raz
         if (taskBtn.classList.contains('show')) return;
         const val = taskInput.value.trim();
-        if (isLikelyUrl(val)) {
-            const link = normalizeUrl(val);
-            showTaskButton(link);
-            showTaskPopup(myName);
-            sendTaskLink(undefined, link, myName); // rozsyłamy link do reszty pokoju
+        // Link do zadania T-Olimpians przechodzi też z hostem bez kropki (localhost przy testach)
+        if (isLikelyUrl(val) || (val && tolTaskIdFromLink(normalizeUrl(val)))) {
+            acceptTaskLink(normalizeUrl(val));
         }
     }
 
@@ -4122,12 +4683,16 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     }
     taskPopup.addEventListener('click', () => {
         hideTaskPopup();
+        // Zadanie z T-Olimpians otwieramy od razu tutaj, w miejscu kodu — bez nowej karty
+        if (tolTask) { openTaskView('tresc'); return; }
         if (currentTaskLink) window.open(currentTaskLink, '_blank', 'noopener');
     });
 
     taskInput.addEventListener('input', checkTaskInput);
-    taskInput.addEventListener('paste', () => setTimeout(checkTaskInput, 0));
-    taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkTaskInput(); });
+    // Wklejony tekst zamiast linku (np. skopiowany tytuł albo cała karta zadania ze strony
+    // zadań) też działa — szukamy go w katalogu zadań T-Olimpians (patrz tolTryTaskText).
+    taskInput.addEventListener('paste', () => setTimeout(() => { checkTaskInput(); tolTryTaskText(); }, 0));
+    taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') { checkTaskInput(); tolTryTaskText(); } });
     taskBtn.addEventListener('click', e => {
         if (e.target === taskClear || taskClear.contains(e.target)) return;
         hideTaskPopup();
@@ -4138,6 +4703,878 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         resetTaskSlot();
         sendTaskLink(undefined, ''); // informujemy resztę pokoju, że link został usunięty
     });
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // ── ZADANIE Z T-OLIMPIANS: link z zadania-tematowe-app → treść, przykłady,
+    //    SUBMIT do sprawdzarki i wspólny wynik dla całego pokoju ──
+    // Link z guzika „Kopiuj link do zadania” na stronie zadań (…/zadania-tematowe-app/
+    // zadania#<id>) wklejony w rubrykę zadania sprawia, że:
+    //   • in.in dostaje wejście z przykładu 1, nad in.in są numery przykładów, a pod
+    //     out.out — oczekiwane wyjście i porównanie po ▶ (jak przypadki testowe na LeetCode),
+    //   • guzik „Treść” pokazuje treść zadania w miejscu kodu (tylko u siebie — reszta
+    //     pokoju dalej pisze w edytorze),
+    //   • guzik „Submit” sprawdza WSPÓLNY kod na wszystkich testach tym samym silnikiem
+    //     co strona zadań (Compiler Explorer, a gdy zawiedzie — Wandbox). Przebieg widzi
+    //     cały pokój, a „Accepted” zalicza zadanie każdemu obecnemu: w tym samym
+    //     localStorage („tolimpians:solved”), z którego czytają strona zadań, lekcje
+    //     i progress-app. Kto ma zadanie zaliczone, widać po ✓ przy awatarach.
+    // Sprawdza przeglądarka osoby, która kliknęła Submit; reszta dostaje wyniki testów
+    // wiadomościami submit-start / submit-test / submit-end. Gospodarz pilnuje, żeby
+    // naraz biegło tylko jedno zgłoszenie danego zadania (drugie dostaje submit-reject).
+    // ══════════════════════════════════════════════════════════════════════════
+    const TOL_BASE = '../zadania-tematowe-app/';
+    const TOL_SOLVED_KEY = 'tolimpians:solved';
+    let tolCatalogReq = null;         // Promise<Map id → zadanie> — zadania.json pobieramy raz
+    const tolTestsReq = new Map();    // id zadania → Promise<testy>
+    let tolTaskId = '';               // id zadania z linku (znane od razu, zanim dojdzie katalog)
+    let tolTask = null;               // pełne zadanie z zadania.json (gdy katalog już dotarł)
+    let tolViewOpen = false;          // czy w miejscu kodu widać panel zadania (tylko u nas)
+    let tolViewTab = 'tresc';         // 'tresc' | 'sprawdzarka'
+    let tolLastCmp = null;            // { taskId, ex, ok } — ostatnie ▶ porównane z przykładem
+    const tolSubmissions = new Map(); // id zadania → ostatnie zgłoszenie (wspólne dla pokoju)
+    const tolStatuses = new Map();    // peerId → { taskId, solved } — kto ma zaliczone zadanie
+    const tolOpenRows = new Set();    // rozwinięte wiersze testów („sid:nr”)
+    let tolMySid = null;              // sid zgłoszenia, które sprawdza TA karta
+    lessonLog.submits = [];
+
+    const taskViewEl = document.getElementById('taskView');
+    const editorCardEl = document.querySelector('.editor-card');
+    const taskViewBtn = document.getElementById('taskViewBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const ioColEl = document.getElementById('ioCol');
+    const exChipsEl = document.getElementById('exChips');
+    const expectedPanelEl = document.getElementById('expectedPanel');
+    const expectedPreEl = document.getElementById('expectedPre');
+    const expectedStatusEl = document.getElementById('expectedStatus');
+    const outputPanelEl = document.getElementById('outputPanel');
+    const submitToastEl = document.getElementById('submitToast');
+    const taskBtnLabelEl = taskBtn.querySelector('.task-btn-label');
+
+    const TOL_DOC_SVG = '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2.75h6l3.75 3.75v10a.75.75 0 0 1-.75.75h-9a.75.75 0 0 1-.75-.75V3.5a.75.75 0 0 1 .75-.75z"></path><path d="M11.5 2.75V6.5h3.75"></path><path d="M7.5 10.5h5M7.5 13.5h5"></path></svg>';
+    const TOL_CODE_SVG = '<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 5 2.5 10 7 15"></polyline><polyline points="13 5 17.5 10 13 15"></polyline></svg>';
+    const TOL_SEND_SVG = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4.5"></path><polyline points="5 9 10 4 15 9"></polyline></svg>';
+    const TOL_VERDICTS = {
+        OK:  { label: 'Accepted',                badge: 'OK',  cls: 'pass', tone: 'ok' },
+        WA:  { label: 'Wrong answer',            badge: 'WA',  cls: 'fail', tone: 'bad' },
+        TLE: { label: 'Time limit exceeded',     badge: 'TLE', cls: 'warn', tone: 'warn' },
+        RE:  { label: 'Runtime error',           badge: 'RE',  cls: 'fail', tone: 'bad' },
+        CE:  { label: 'Compilation error',       badge: 'CE',  cls: 'fail', tone: 'bad' },
+        ERR: { label: 'Sprawdzarka niedostępna', badge: '!',   cls: 'warn', tone: 'warn' },
+        INT: { label: 'Sprawdzanie przerwane',   badge: '!',   cls: 'warn', tone: 'warn' }
+    };
+
+    function tolEsc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    // To samo porównanie co na stronie zadań: bez \r, bez spacji na końcach wierszy
+    // i bez pustych wierszy na końcu.
+    function tolNorm(s) {
+        return String(s == null ? '' : s).replace(/\r\n?/g, '\n').split('\n')
+            .map(l => l.replace(/[ \t]+$/, '')).join('\n').replace(/\n+$/, '').trim();
+    }
+    function tolClip(s, n) {
+        s = String(s == null ? '' : s);
+        n = n || 3000;
+        return s.length > n ? s.slice(0, n) + '\n… (skrócone — całość ma ' + s.length + ' znaków)' : s;
+    }
+    function tolTitle(t) { return '#' + t.number + ' ' + t.title; }
+    // „…/zadania-tematowe-app/zadania#manhattan-najdalszy” → „manhattan-najdalszy”
+    // (dowolny host — produkcja, podgląd z Netlify albo localhost przy testach).
+    function tolTaskIdFromLink(link) {
+        try {
+            const u = new URL(link, location.href);
+            if (!/\/zadania-tematowe-app\//i.test(u.pathname)) return '';
+            const id = decodeURIComponent(u.hash.replace(/^#/, '')).trim();
+            return /^[a-z0-9][a-z0-9-]*$/i.test(id) ? id : '';
+        } catch (e) { return ''; }
+    }
+    function tolLinkFor(id) {
+        return new URL(TOL_BASE + 'zadania.html#' + encodeURIComponent(id), location.href).href;
+    }
+    function tolLoadCatalog() {
+        if (!tolCatalogReq) {
+            tolCatalogReq = fetch(TOL_BASE + 'zadania.json')
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => new Map(((data && data.tasks) || []).map(t => [t.id, t])));
+            tolCatalogReq.catch(() => { tolCatalogReq = null; });   // następna próba pobierze jeszcze raz
+        }
+        return tolCatalogReq;
+    }
+    function tolLoadTests(id) {
+        if (!tolTestsReq.has(id)) {
+            const req = fetch(TOL_BASE + 'testy/' + encodeURIComponent(id) + '.json', { cache: 'no-cache' })
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(tests => Array.isArray(tests) ? tests : []);
+            req.catch(() => tolTestsReq.delete(id));
+            tolTestsReq.set(id, req);
+        }
+        return tolTestsReq.get(id);
+    }
+
+    // ── Zaliczone zadania: ta sama lista co na stronie zadań (ta sama domena) ──
+    function tolReadSolved() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(TOL_SOLVED_KEY) || '[]');
+            return new Set(Array.isArray(arr) ? arr : []);
+        } catch (e) { return new Set(); }
+    }
+    function tolIsSolved(id) { return !!id && tolReadSolved().has(id); }
+    function tolMarkSolved(id) {
+        const set = tolReadSolved();
+        if (set.has(id)) return false;
+        set.add(id);
+        try { localStorage.setItem(TOL_SOLVED_KEY, JSON.stringify(Array.from(set))); } catch (e) {}
+        return true;
+    }
+    // Zadanie zaliczone w innej karcie (np. na stronie zadań) — odświeżamy ✓ i mówimy pokojowi.
+    window.addEventListener('storage', e => {
+        if (e.key !== TOL_SOLVED_KEY || !tolTaskId) return;
+        tolSendStatus();
+        tolRenderAll();
+    });
+
+    function tolBroadcast(msg) {
+        if (isHost) relay(msg, null);
+        else if (hostConn && hostConn.open) hostConn.send(msg);
+    }
+    function tolPeerSolved(id) {
+        if (!tolTaskId) return false;
+        if (id === myId) return tolIsSolved(tolTaskId);
+        const s = tolStatuses.get(id);
+        return !!(s && s.taskId === tolTaskId && s.solved);
+    }
+    function tolSendStatus() {
+        tolBroadcast({ type: 'task-status', id: myId, taskId: tolTaskId, solved: tolIsSolved(tolTaskId) });
+        renderPeerList();
+    }
+    function tolApplyStatus(id, msg) {
+        if (!id || id === myId || !msg) return;
+        tolStatuses.set(id, { taskId: String(msg.taskId || ''), solved: !!msg.solved });
+        renderPeerList();
+        tolRenderJudge();
+    }
+
+    // Wołane przy każdej zmianie linku w rubryce: 'local' (wkleiliśmy sami),
+    // 'remote' (świeżo dodał ktoś inny), 'sync' (stan przy wejściu do pokoju).
+    function tolOnTaskLink(link, origin) {
+        const id = link ? tolTaskIdFromLink(link) : '';
+        const changed = id !== tolTaskId;
+        tolTaskId = id;
+        if (changed) {
+            tolTask = null;
+            tolLastCmp = null;
+            // Nowe zadanie — wynik poprzedniego uruchomienia nie dotyczy już niczego.
+            // Czyści każdy u siebie, więc nie trzeba żadnej dodatkowej wiadomości.
+            if (origin !== 'sync') { outputCm.setValue(''); setRunStatus(undefined); }
+        }
+        if (!id) tolViewOpen = false;
+        tolRenderAll();
+        tolSendStatus();
+        if (!id) return;
+        tolLoadCatalog().then(map => {
+            if (tolTaskId !== id) return;              // w międzyczasie wklejono coś innego
+            const task = map.get(id);
+            if (!task) { tolTaskId = ''; tolRenderAll(); tolSendStatus(); return; } // nieznane id — zwykły link
+            const first = !tolTask;
+            tolTask = task;
+            for (const t of lessonLog.tasks) { if (t.link === link) t.title = tolTitle(task); }
+            // Wejście z przykładu 1 wstawia tylko osoba, która wkleiła link — reszta
+            // dostaje je zwykłą synchronizacją in.in.
+            if (origin === 'local' && changed && first) tolLoadExample(0);
+            tolRenderAll();
+        }, err => console.error('[zadania] nie udało się pobrać zadania.json', err));
+    }
+
+    // Wklejony TEKST zamiast linku: tytuł (albo cała skopiowana karta) zadania ze strony zadań.
+    function tolTryTaskText() {
+        if (taskBtn.classList.contains('show')) return;
+        const val = taskInput.value.trim();
+        if (val.length < 3 || isLikelyUrl(val)) return;
+        tolLoadCatalog().then(map => {
+            if (taskBtn.classList.contains('show') || taskInput.value.trim() !== val) return;
+            const task = tolMatchText(map, val);
+            if (task) acceptTaskLink(tolLinkFor(task.id));
+        }).catch(() => {});
+    }
+    function tolMatchText(map, text) {
+        const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        const hay = norm(text);
+        const num = hay.match(/#\s*0*(\d{1,5})(?!\d)/);   // „#12” z nagłówka karty — numery są unikalne
+        let best = null;
+        for (const t of map.values()) {
+            const title = norm(t.title);
+            if (title.length < 4 || !hay.includes(title)) continue;
+            let score = title.length;
+            if (num && Number(num[1]) === t.number) score += 1000;
+            const first = norm((t.statement || [])[0]).slice(0, 50);
+            if (first.length >= 20 && hay.includes(first)) score += 500;
+            if (!best || score > best.score) best = { t, score };
+        }
+        return best ? best.t : null;
+    }
+
+    // ── Przykłady przy in.in i oczekiwane wyjście pod out.out ──
+    function tolLoadExample(i) {
+        const ex = tolTask && (tolTask.examples || [])[i];
+        if (!ex) return;
+        if (inputCm.getValue() !== (ex.input || '')) {
+            inputCm.setValue(ex.input || '');
+            sendInput();   // setValue nie odpala wysyłki (patrz inputCm.on('change')) — wysyłamy sami
+        }
+        tolRenderIO();
+    }
+    function tolActiveExample() {
+        if (!tolTask) return -1;
+        const cur = tolNorm(inputCm.getValue());
+        return (tolTask.examples || []).findIndex(ex => tolNorm(ex.input) === cur);
+    }
+    // Wynik ▶ porównany z przykładem, którego wejście było wtedy w in.in (albo null)
+    function tolCompareRun(stdin, stdout, ok) {
+        if (!tolTask) return null;
+        const exs = tolTask.examples || [];
+        const n = tolNorm(stdin);
+        const ex = exs.findIndex(e => tolNorm(e.input) === n);
+        if (ex < 0) return null;
+        return { taskId: tolTask.id, ex, ok: !!ok && stdout != null && tolNorm(stdout) === tolNorm(exs[ex].output) };
+    }
+    function tolApplyRunCmp(cmp) {
+        tolLastCmp = cmp && typeof cmp.ex === 'number' ? { taskId: String(cmp.taskId || ''), ex: cmp.ex, ok: !!cmp.ok } : null;
+        tolRenderIO();
+    }
+    let tolIoTimer = null;
+    function tolScheduleIO() {
+        if (tolIoTimer) return;
+        tolIoTimer = setTimeout(() => { tolIoTimer = null; tolRenderIO(); }, 40);
+    }
+    function tolRenderIO() {
+        const task = tolTask;
+        ioColEl.classList.toggle('has-task', !!task);
+        expectedPanelEl.classList.toggle('hidden', !task);
+        if (!task) {
+            exChipsEl.innerHTML = '';
+            outputPanelEl.classList.remove('cmp-ok', 'cmp-bad');
+            return;
+        }
+        const exs = task.examples || [];
+        const act = tolActiveExample();
+        const cmp = tolLastCmp && tolLastCmp.taskId === task.id ? tolLastCmp : null;
+        exChipsEl.innerHTML = '<span class="ex-chips-label">przykład</span>' + exs.map((ex, i) =>
+            `<button type="button" class="ex-chip${i === act ? ' active' : ''}${cmp && cmp.ex === i ? (cmp.ok ? ' ok' : ' bad') : ''}" data-ex="${i}" title="Wstaw do in.in wejście z przykładu ${i + 1}">${i + 1}</button>`
+        ).join('');
+        const shown = cmp && cmp.ex === act ? cmp : null;
+        if (act >= 0) {
+            expectedPreEl.classList.remove('muted');
+            expectedPreEl.textContent = exs[act].output || '';
+            expectedStatusEl.innerHTML = 'przykład ' + (act + 1) + (shown
+                ? (shown.ok ? ' <span class="cmp-badge ok">✓ zgodne</span>' : ' <span class="cmp-badge bad">✗ niezgodne</span>')
+                : '');
+        } else {
+            expectedPreEl.classList.add('muted');
+            expectedPreEl.textContent = 'W in.in są teraz własne dane. Kliknij numer przykładu nad in.in, żeby wstawić jego wejście i porównać wynik po ▶.';
+            expectedStatusEl.textContent = '';
+        }
+        outputPanelEl.classList.toggle('cmp-ok', !!(shown && shown.ok));
+        outputPanelEl.classList.toggle('cmp-bad', !!(shown && !shown.ok));
+    }
+    exChipsEl.addEventListener('click', e => {
+        const b = e.target.closest('[data-ex]');
+        if (b) tolLoadExample(Number(b.dataset.ex));
+    });
+    inputCm.on('change', tolScheduleIO);   // także zmiany od innych (applyRemoteInput)
+
+    // ── Panel zadania w miejscu kodu (tylko u nas) ──
+    function openTaskView(tab) {
+        if (!tolTask) return;
+        if (!tolViewOpen) cm.getInputField().blur();   // żeby pisanie nie trafiało do ukrytego edytora
+        tolViewOpen = true;
+        if (tab) tolViewTab = tab;
+        tolRenderView();
+        tolRenderButtons();
+        const pane = taskViewEl.querySelector('[data-tv-pane="' + tolViewTab + '"]');
+        if (pane) pane.focus({ preventScroll: true });
+    }
+    function closeTaskView() {
+        if (!tolViewOpen) return;
+        tolViewOpen = false;
+        tolRenderView();
+        tolRenderButtons();
+        cm.focus();
+    }
+    function tolViewHtml(t) {
+        const P = arr => (arr || []).map(p => `<p>${tolEsc(p)}</p>`).join('');
+        const exs = (t.examples || []).map((ex, i) => `
+            <div class="example-block">
+                <div class="example-grid">
+                    <div class="example-col"><span>Wejście — przykład ${i + 1}</span><pre>${tolEsc(ex.input || '')}</pre></div>
+                    <div class="example-col"><span>Wyjście — przykład ${i + 1}</span><pre>${tolEsc(ex.output || '')}</pre></div>
+                </div>
+                ${ex.note ? `<div class="example-note">${tolEsc(ex.note)}</div>` : ''}
+                <button type="button" class="tv-mini-btn" data-ex-load="${i}">Wstaw do in.in</button>
+            </div>`).join('');
+        return `
+            <div class="tv-head">
+                <div class="tv-title-row">
+                    <span class="tv-num">#${tolEsc(t.number)}</span>
+                    <h2 class="tv-title">${tolEsc(t.title)}</h2>
+                    <span class="tv-solved" data-tv-solved hidden>✓ zaliczone</span>
+                </div>
+                <div class="tv-meta">
+                    ${t.category ? `<span>${tolEsc(t.category)}</span>` : ''}
+                    <span>czas: <b>${tolEsc(t.time_limit || '—')}</b></span>
+                    <span>pamięć: <b>${tolEsc(t.memory_limit || '—')}</b></span>
+                    <a href="${tolEsc(tolLinkFor(t.id))}" target="_blank" rel="noopener">otwórz na stronie zadań ↗</a>
+                </div>
+                <div class="tv-tabs" role="tablist">
+                    <button type="button" class="tv-tab" role="tab" data-tv-tab="tresc">Treść</button>
+                    <button type="button" class="tv-tab" role="tab" data-tv-tab="sprawdzarka">Sprawdzarka <span class="tv-tab-badge" data-tv-badge></span></button>
+                    <span class="tv-room" data-tv-room></span>
+                </div>
+            </div>
+            <div class="tv-pane" data-tv-pane="tresc" tabindex="-1">
+                <div class="task-section"><h4>Treść zadania</h4>${P(t.statement)}</div>
+                <div class="task-section"><h4>Wejście</h4>${P(t.input_format)}</div>
+                <div class="task-section"><h4>Wyjście</h4>${P(t.output_format)}</div>
+                ${t.constraints && t.constraints.length ? `<div class="task-section"><h4>Ograniczenia</h4><ul>${t.constraints.map(c => `<li>${tolEsc(c)}</li>`).join('')}</ul></div>` : ''}
+                ${exs ? `<div class="task-section"><h4>Przykłady</h4>${exs}</div>` : ''}
+                ${t.hint ? `<details class="task-section hint-box"><summary>Wskazówka</summary><p>${tolEsc(t.hint)}</p></details>` : ''}
+            </div>
+            <div class="tv-pane" data-tv-pane="sprawdzarka" tabindex="-1" hidden><div data-tv-judge></div></div>`;
+    }
+    function tolRenderView() {
+        const show = tolViewOpen && !!tolTask;
+        const wasShown = !taskViewEl.classList.contains('hidden');
+        taskViewEl.classList.toggle('hidden', !show);
+        editorCardEl.classList.toggle('hidden', show);
+        if (!show) {
+            // CodeMirror ukryty przez display:none musi się na nowo przemierzyć
+            if (wasShown) refreshEditors();
+            return;
+        }
+        if (taskViewEl.dataset.taskId !== tolTask.id) {
+            taskViewEl.innerHTML = tolViewHtml(tolTask);
+            taskViewEl.dataset.taskId = tolTask.id;
+        }
+        taskViewEl.querySelectorAll('[data-tv-tab]').forEach(b => {
+            const on = b.dataset.tvTab === tolViewTab;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        taskViewEl.querySelectorAll('[data-tv-pane]').forEach(p => { p.hidden = p.dataset.tvPane !== tolViewTab; });
+        tolRenderJudge();
+    }
+    taskViewEl.addEventListener('click', e => {
+        const tab = e.target.closest('[data-tv-tab]');
+        if (tab) { tolViewTab = tab.dataset.tvTab; tolRenderView(); return; }
+        const load = e.target.closest('[data-ex-load]');
+        if (load) { tolLoadExample(Number(load.dataset.exLoad)); return; }
+        const head = e.target.closest('.judge-row.has-detail > .judge-row-head');
+        if (head) {
+            const row = head.parentElement;
+            const key = row.dataset.rowKey;
+            if (row.classList.toggle('open')) tolOpenRows.add(key); else tolOpenRows.delete(key);
+        }
+    });
+    function tolRoomPeople() {
+        const people = users.size ? Array.from(users.entries()) : [[myId, { name: myName, color: myColor }]];
+        return people.sort((a, b) => (a[0] === myId ? -1 : b[0] === myId ? 1 : 0));
+    }
+    function tolVerdictHtml(st) {
+        if (st.status === 'running') {
+            const done = (st.rows || []).filter(Boolean).length;
+            const text = st.total ? `Test ${Math.min(done + 1, st.total)} z ${st.total}…` : 'Pobieranie testów…';
+            return `<div class="judge-verdict v-run"><span class="tol-spinner"></span><span>${text}</span>` +
+                `<span class="verdict-detail">${st.lang === 'python' ? 'Python 3.13' : 'g++ -O2 -std=gnu++17'}</span></div>`;
+        }
+        const m = TOL_VERDICTS[st.verdict] || TOL_VERDICTS.ERR;
+        let text = m.label, detail = '';
+        if (st.verdict === 'OK') detail = `${st.total} / ${st.total} testów • najwolniejszy ${Math.round(st.maxMs || 0)} ms`;
+        else if (st.verdict === 'CE') detail = 'Program się nie skompilował.';
+        else if (st.verdict === 'ERR' || st.verdict === 'INT') detail = st.note || '';
+        else {
+            text += ' — test ' + (st.failIdx + 1);
+            detail = `Zaliczone testy: ${st.passed || 0} / ${st.total}` +
+                (st.verdict === 'TLE' && st.failIdx < st.total - 1 ? ' • dalsze testy pominięte' : '');
+        }
+        return `<div class="judge-verdict v-${m.tone}"><span>${tolEsc(text)}</span>` +
+            (detail ? `<span class="verdict-detail">${tolEsc(detail)}</span>` : '') + '</div>';
+    }
+    function tolRowsHtml(st) {
+        const rows = st.rows || [];
+        let firstMissing = -1;
+        for (let i = 0; i < st.total; i++) { if (!rows[i]) { firstMissing = i; break; } }
+        let html = '';
+        for (let i = 0; i < st.total; i++) {
+            const r = rows[i];
+            let badge, tone = '', time = '', body = '';
+            if (r) {
+                const m = TOL_VERDICTS[r.v] || TOL_VERDICTS.ERR;
+                badge = `<span class="test-badge ${m.cls}">${m.badge}</span>`;
+                tone = ' r-' + m.tone;
+                time = r.ms ? r.ms + ' ms' : '';
+                if (r.d) {
+                    body = '<div class="judge-row-body"><div class="judge-io">' +
+                        `<div><span>Wejście</span><pre>${tolEsc(r.d.in)}</pre></div>` +
+                        `<div><span>Oczekiwane</span><pre>${tolEsc(r.d.exp)}</pre></div>` +
+                        `<div><span>Wyjście programu</span><pre class="actual-fail">${tolEsc(r.d.out || '(puste)')}</pre></div>` +
+                        '</div>' + (r.d.err ? `<div class="judge-stderr">${tolEsc(r.d.err)}</div>` : '') + '</div>';
+                }
+            } else if (st.status === 'running' && i === firstMissing) {
+                badge = '<span class="test-badge running">sprawdzanie…</span>';
+            } else {
+                badge = `<span class="test-badge pending">${st.status === 'running' ? 'w kolejce' : 'pominięty'}</span>`;
+            }
+            const key = st.sid + ':' + i;
+            html += `<div class="judge-row${tone}${body ? ' has-detail' : ''}${body && tolOpenRows.has(key) ? ' open' : ''}" data-row-key="${tolEsc(key)}">` +
+                `<div class="judge-row-head"><span class="row-name">Test ${i + 1}</span>${badge}<span class="row-time">${time}</span>` +
+                (body ? '<span class="row-chev">▾</span>' : '') + `</div>${body}</div>`;
+        }
+        return html;
+    }
+    function tolRenderJudge() {
+        if (!tolViewOpen || !tolTask) return;
+        const host = taskViewEl.querySelector('[data-tv-judge]');
+        if (!host) return;
+        const task = tolTask;
+        const st = tolSubmissions.get(task.id);
+        let html = '';
+        if (!st) {
+            html = `<div class="judge-empty">Kliknij <b>Submit</b> na dolnym pasku — wspólny kod z edytora zostanie sprawdzony ` +
+                `na wszystkich ${task.tests_count || ''} testach tego zadania. Przebieg i wynik zobaczy cały pokój, ` +
+                `a <b>Accepted</b> zaliczy zadanie każdemu, kto jest teraz w pokoju.</div>`;
+        } else {
+            const when = st.startedAt ? new Date(st.startedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : '';
+            html = tolVerdictHtml(st) +
+                `<div class="judge-meta">zgłoszenie od <b>${tolEsc(st.by || '?')}</b>${when ? ' · ' + when : ''} · ${st.lang === 'python' ? 'Python' : 'C++'}</div>` +
+                (st.compileLog ? `<div class="compile-log">${tolEsc(st.compileLog)}</div>` : `<div class="judge-rows">${tolRowsHtml(st)}</div>`);
+        }
+        html += '<div class="judge-room"><h4>Kto w pokoju ma to zadanie zaliczone</h4><div class="judge-room-list">' +
+            tolRoomPeople().map(([id, u]) => {
+                const ok = tolPeerSolved(id);
+                return `<span class="judge-room-item${ok ? ' done' : ''}"><span class="judge-room-dot" style="background:${tolEsc(u.color)}">${tolEsc(initials(u.name))}</span>` +
+                    `${tolEsc(u.name)}${id === myId ? ' (Ty)' : ''}<span class="judge-room-state">${ok ? '✓ zaliczone' : '— jeszcze nie'}</span></span>`;
+            }).join('') + '</div></div>';
+        host.innerHTML = html;
+
+        // nagłówek: ✓ przy tytule, plakietka na zakładce, licznik zaliczonych w pokoju
+        const solvedEl = taskViewEl.querySelector('[data-tv-solved]');
+        if (solvedEl) solvedEl.hidden = !tolIsSolved(task.id);
+        const badge = taskViewEl.querySelector('[data-tv-badge]');
+        if (badge) {
+            if (!st) { badge.className = 'tv-tab-badge'; badge.textContent = ''; }
+            else if (st.status === 'running') {
+                badge.className = 'tv-tab-badge run';
+                badge.textContent = (st.rows || []).filter(Boolean).length + '/' + (st.total || '?');
+            } else {
+                const m = TOL_VERDICTS[st.verdict] || TOL_VERDICTS.ERR;
+                badge.className = 'tv-tab-badge ' + m.tone;
+                badge.textContent = m.badge === '!' ? '!' : m.badge;
+            }
+        }
+        const room = taskViewEl.querySelector('[data-tv-room]');
+        if (room) {
+            const people = tolRoomPeople();
+            room.innerHTML = `zaliczone w pokoju: <b>${people.filter(([id]) => tolPeerSolved(id)).length}</b>/${people.length}`;
+        }
+    }
+
+    // ── Guziki na dolnym pasku + nazwa zadania na guziku w rubryce ──
+    function tolRenderButtons() {
+        taskBtnLabelEl.textContent = tolTask ? tolTitle(tolTask) : 'Zadanie';
+        taskBtn.classList.toggle('solved', !!tolTask && tolIsSolved(tolTask.id));
+        if (currentTaskLink) taskBtn.title = tolTask ? tolTitle(tolTask) + ' — otwórz na stronie zadań\n' + currentTaskLink : currentTaskLink;
+        const show = !!tolTask && !boardMode;
+        taskViewBtn.classList.toggle('hidden', !show);
+        submitBtn.classList.toggle('hidden', !show);
+        if (!show) return;
+        taskViewBtn.classList.toggle('active', tolViewOpen);
+        taskViewBtn.innerHTML = tolViewOpen ? TOL_CODE_SVG + '<span>Kod</span>' : TOL_DOC_SVG + '<span>Treść</span>';
+        taskViewBtn.title = tolViewOpen ? 'Wróć do edytora kodu' : 'Pokaż treść zadania w miejscu kodu (tylko u Ciebie)';
+        const st = tolSubmissions.get(tolTask.id);
+        if (st && st.status === 'running') {
+            const done = (st.rows || []).filter(Boolean).length;
+            submitBtn.innerHTML = `<span class="tol-spinner"></span><span class="submit-progress">${st.total ? done + '/' + st.total : '…'}</span>`;
+            submitBtn.title = `Trwa sprawdzanie kodu (${st.by}) — kliknij, żeby zobaczyć przebieg`;
+        } else {
+            let mark = '';
+            if (st) {
+                const m = TOL_VERDICTS[st.verdict] || TOL_VERDICTS.ERR;
+                mark = `<span class="submit-mark ${m.tone}">${st.verdict === 'OK' ? '✓' : m.badge === '!' ? '!' : '✗'}</span>`;
+            }
+            submitBtn.innerHTML = TOL_SEND_SVG + '<span>Submit</span>' + mark;
+            submitBtn.title = 'Wyślij wspólny kod do sprawdzarki — wynik zobaczy cały pokój';
+        }
+    }
+    function tolRenderAll() {
+        tolRenderButtons();
+        tolRenderIO();
+        tolRenderView();
+        renderPeerList();
+    }
+    taskViewBtn.addEventListener('click', () => { if (tolViewOpen) closeTaskView(); else openTaskView('tresc'); });
+    submitBtn.addEventListener('click', () => { tolSubmit(); });
+
+    // ── Dymek z przebiegiem / wynikiem sprawdzarki ──
+    let tolToastTimer = null;
+    function tolToast(html, tone, ms) {
+        submitToastEl.innerHTML = html;
+        submitToastEl.className = 'submit-toast show' + (tone ? ' ' + tone : '');
+        clearTimeout(tolToastTimer);
+        tolToastTimer = setTimeout(() => submitToastEl.classList.remove('show'), ms || 4000);
+    }
+    submitToastEl.addEventListener('click', () => {
+        submitToastEl.classList.remove('show');
+        if (tolTask) openTaskView('sprawdzarka');
+    });
+    function playAcceptedSound() {   // C6-E6-G6 w górę
+        playTones([[1046.5, 0, 0.18], [1318.5, 0.09, 0.22], [1568, 0.18, 0.6]], 0.13);
+    }
+
+    // ── Sprawdzarka: ten sam silnik co zadania-tematowe-app/zadania.html ──
+    const JUDGE_TIMEOUT_MS = 45000;   // Compiler Explorer przerywa zbyt wolny program dopiero po ~20 s
+    const JUDGE_CPP_ARGS = '-O2 -std=gnu++17';
+    const JUDGE_IDS = {
+        godbolt: { cpp: ['g132', 'g142', 'gsnapshot'], python: ['python313'] },
+        wandbox: { cpp: ['gcc-13.2.0', 'gcc-head'], python: [] }
+    };
+    const judgeWorking = { godbolt: {}, wandbox: {} };   // [serwis][język] → kompilator, który odpowiedział
+    let judgeLastProvider = null;
+    function judgePost(url, payload) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), JUDGE_TIMEOUT_MS) : null;
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: ctrl ? ctrl.signal : undefined
+        }).then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+        }).finally(() => { if (timer) clearTimeout(timer); });
+    }
+    async function judgeGodbolt(lang, source, stdin) {
+        const ids = judgeWorking.godbolt[lang] ? [judgeWorking.godbolt[lang]] : JUDGE_IDS.godbolt[lang];
+        let lastErr = null;
+        for (const id of ids) {
+            let data;
+            try {
+                data = await judgePost('https://godbolt.org/api/compiler/' + id + '/compile', {
+                    source,
+                    lang: lang === 'python' ? 'python' : 'c++',
+                    allowStoreCodeDebug: false,
+                    options: {
+                        userArguments: lang === 'python' ? '' : JUDGE_CPP_ARGS,
+                        executeParameters: { args: [], stdin: stdin || '' },
+                        compilerOptions: { executorRequest: true, skipAsm: true },
+                        filters: { execute: true }
+                    }
+                });
+            } catch (err) { lastErr = err; continue; }
+            judgeWorking.godbolt[lang] = id;
+            const build = data.buildResult || {};
+            if (build.code != null && build.code !== 0) {
+                return { compileError: ceJoinText(build.stderr) || ceJoinText(build.stdout) || 'Kompilacja nie powiodła się.' };
+            }
+            return {
+                stdout: ceJoinText(data.stdout),
+                stderr: ceJoinText(data.stderr),
+                exitCode: typeof data.code === 'number' ? data.code : 0,
+                timedOut: !!data.timedOut,
+                timeMs: Number(data.execTime) || 0
+            };
+        }
+        throw lastErr || new Error('Compiler Explorer nie odpowiada');
+    }
+    async function judgeWandbox(lang, source, stdin) {
+        const all = JUDGE_IDS.wandbox[lang] || [];
+        const ids = judgeWorking.wandbox[lang] ? [judgeWorking.wandbox[lang]] : all;
+        let lastErr = null;
+        for (const id of ids) {
+            let data;
+            try {
+                data = await judgePost('https://wandbox.org/api/compile.json', {
+                    code: source, compiler: id, stdin: stdin || '', options: 'warning,gnu++17', save: false
+                });
+                if (data && data.error) throw new Error(String(data.error));
+            } catch (err) { lastErr = err; continue; }
+            judgeWorking.wandbox[lang] = id;
+            const ran = data && (data.status !== undefined || data.program_output !== undefined || data.program_error !== undefined);
+            if (!ran) return { compileError: stripAnsi(data.compiler_error || data.compiler_message || 'Kompilacja nie powiodła się.') };
+            return {
+                stdout: String(data.program_output || ''),
+                stderr: String(data.program_error || ''),
+                exitCode: parseInt(data.status, 10) || 0,
+                timedOut: false,
+                timeMs: 0
+            };
+        }
+        throw lastErr || new Error('Wandbox nie odpowiada');
+    }
+    async function tolJudgeRun(lang, source, stdin) {
+        const providers = [{ name: 'Compiler Explorer', run: judgeGodbolt }, { name: 'Wandbox', run: judgeWandbox }];
+        if (judgeLastProvider) providers.sort((a, b) => (b.name === judgeLastProvider) - (a.name === judgeLastProvider));
+        let lastErr = null;
+        for (const p of providers) {
+            try {
+                const result = await p.run(lang, source, stdin);
+                judgeLastProvider = p.name;
+                return result;
+            } catch (err) { lastErr = err; }
+        }
+        throw lastErr || new Error('Brak dostępnej sprawdzarki');
+    }
+    function tolTimeLimitMs(str) {
+        const m = String(str || '').match(/([\d.,]+)\s*(ms|s)?/i);
+        if (!m) return 1000;
+        const v = parseFloat(m[1].replace(',', '.'));
+        if (isNaN(v)) return 1000;
+        return /^ms$/i.test(m[2] || 's') ? v : v * 1000;
+    }
+    function tolClassify(res, test, limitMs) {
+        if (res.timedOut || (res.timeMs && res.timeMs > limitMs)) return 'TLE';
+        if (res.exitCode !== 0) return 'RE';
+        return tolNorm(res.stdout) === tolNorm(test.output) ? 'OK' : 'WA';
+    }
+    // Język bierzemy z KODU, a nie tylko z ustawień tej przeglądarki: wybór C++/Python
+    // jest zapamiętywany osobno u każdego, a kod w pokoju jest wspólny.
+    function tolDetectLang(code) {
+        if (/^\s*#\s*include\b/m.test(code) || /\bint\s+main\s*\(/.test(code)) return 'cpp';
+        if (/^\s*(def |import |from \S+ import |print\s*\()/m.test(code)) return 'python';
+        return currentLang === 'python' ? 'python' : 'cpp';
+    }
+    function tolNewSid() {
+        return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+            : 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+    function tolPublic(st) {
+        const pub = Object.assign({}, st);
+        delete pub.lastMsgAt;
+        return pub;
+    }
+    function tolAlive(st) {
+        return tolMySid === st.sid && tolSubmissions.get(st.taskId) === st;
+    }
+
+    async function tolSubmit() {
+        const task = tolTask;
+        if (!task || boardMode) return;
+        const cur = tolSubmissions.get(task.id);
+        if (cur && cur.status === 'running') { openTaskView('sprawdzarka'); return; }
+        const source = cm.getValue();
+        openTaskView('sprawdzarka');
+        if (!source.trim()) { tolToast('Edytor jest pusty — najpierw napisz rozwiązanie.', 'warn'); return; }
+        const st = {
+            sid: tolNewSid(), taskId: task.id, title: tolTitle(task), by: myName, byId: myId,
+            lang: tolDetectLang(source), total: task.tests_count || 0, startedAt: Date.now(), status: 'running', rows: []
+        };
+        tolMySid = st.sid;
+        tolSubmissions.set(task.id, st);
+        tolRenderAll();
+        // Testy pobieramy PRZED ogłoszeniem startu — przy błędzie sieci nie ma czego rozsyłać.
+        let tests;
+        try {
+            tests = await tolLoadTests(task.id);
+        } catch (err) {
+            console.error('[sprawdzarka] testy', err);
+            tests = null;
+        }
+        if (!tolAlive(st)) return;
+        if (!tests || !tests.length) {
+            Object.assign(st, { status: 'done', verdict: 'ERR', note: tests ? 'To zadanie nie ma testów.' : 'Nie udało się pobrać testów — sprawdź internet i kliknij Submit jeszcze raz.' });
+            tolMySid = null;
+            tolRenderAll();
+            return;
+        }
+        st.total = tests.length;
+        tolBroadcast({ type: 'submit-start', state: tolPublic(st) });
+        tolRenderAll();
+
+        const limitMs = tolTimeLimitMs(task.time_limit);
+        let failure = null, maxMs = 0;
+        for (let i = 0; i < tests.length; i++) {
+            const test = tests[i];
+            let res;
+            try {
+                res = await tolJudgeRun(st.lang, source, test.input || '');
+            } catch (err) {
+                console.error('[sprawdzarka]', err);
+                if (!tolAlive(st)) return;
+                tolEnd(st, { verdict: 'ERR', note: 'Nie udało się połączyć z darmowym kompilatorem (Compiler Explorer / Wandbox). Spróbuj za chwilę.' });
+                return;
+            }
+            if (!tolAlive(st)) return;   // gospodarz przyjął cudze zgłoszenie tego zadania
+            if (res.compileError) {
+                tolEnd(st, { verdict: 'CE', compileLog: tolClip(stripAnsi(res.compileError), 8000) });
+                return;
+            }
+            const v = tolClassify(res, test, limitMs);
+            if (res.timeMs > maxMs) maxMs = res.timeMs;
+            const row = { v, ms: Math.round(res.timeMs || 0) };
+            if (v !== 'OK') {
+                // Szczegóły tylko dla nieudanych testów i przycięte — idą siecią do całego pokoju.
+                row.d = {
+                    in: tolClip(test.input),
+                    exp: tolClip(tolNorm(test.output)),
+                    out: tolClip(tolNorm(res.stdout)),
+                    err: tolClip(stripAnsi(res.stderr || '').trim(), 1500)
+                };
+                if (!failure) { failure = { v, idx: i }; tolOpenRows.add(st.sid + ':' + i); }
+            }
+            st.rows[i] = row;
+            tolBroadcast({ type: 'submit-test', sid: st.sid, taskId: st.taskId, idx: i, row });
+            tolRenderAll();
+            // Po TLE nie uruchamiamy dalszych testów (jak na stronie zadań): zwykle są jeszcze
+            // większe, a zbyt wolny program liczyłby każdy nawet ~20 s — werdykt się nie zmieni.
+            if (v === 'TLE') break;
+        }
+        const passed = st.rows.filter(r => r && r.v === 'OK').length;
+        tolEnd(st, failure
+            ? { verdict: failure.v, failIdx: failure.idx, passed, maxMs: Math.round(maxMs) }
+            : { verdict: 'OK', passed, maxMs: Math.round(maxMs) });
+    }
+    function tolEnd(st, result) {
+        Object.assign(st, result, { status: 'done' });
+        tolMySid = null;
+        tolBroadcast({ type: 'submit-end', sid: st.sid, taskId: st.taskId, result });
+        tolAfterEnd(st);
+    }
+    // Koniec zgłoszenia — u sprawdzającego i u każdego, kto dostał submit-end
+    function tolAfterEnd(st) {
+        // Przerwane (INT) nie ma werdyktu, a jeśli jednak dojdzie, wpisze się już z wynikiem.
+        // Kod bierzemy z edytora: jest wspólny, a samo zgłoszenie nie wozi go po sieci.
+        if (st.verdict !== 'INT') lessonLog.submits.push({
+            time: Date.now(), by: st.by, title: st.title || st.taskId, verdict: st.verdict,
+            passed: st.passed, total: st.total, failIdx: st.failIdx, code: cm.getValue()
+        });
+        if (st.verdict === 'OK') {
+            tolMarkSolved(st.taskId);
+            playAcceptedSound();
+            if (st.taskId === tolTaskId) tolSendStatus();
+        }
+        const watching = tolViewOpen && tolViewTab === 'sprawdzarka' && tolTask && tolTask.id === st.taskId;
+        if (!watching) {
+            const m = TOL_VERDICTS[st.verdict] || TOL_VERDICTS.ERR;
+            const kto = st.by && st.by !== myName ? ` · zgłoszenie od ${tolEsc(st.by)}` : '';
+            let text;
+            if (st.verdict === 'OK') text = `<b>✓ Accepted</b> — ${tolEsc(st.title)} zaliczone wszystkim w pokoju 🎉`;
+            else if (st.verdict === 'INT') text = `<b>${tolEsc(m.label)}</b> — ${tolEsc(st.note || '')}`;
+            else if (st.verdict === 'CE' || st.verdict === 'ERR') text = `<b>${tolEsc(m.label)}</b>${kto}`;
+            else text = `<b>${tolEsc(m.label)}</b> na teście ${st.failIdx + 1} · zaliczone ${st.passed || 0}/${st.total}${kto}`;
+            tolToast(text + '<span class="toast-hint">kliknij, aby zobaczyć</span>', m.tone === 'ok' ? 'ok' : m.tone === 'bad' ? 'bad' : 'warn', 7000);
+        }
+        tolRenderAll();
+    }
+
+    // ── Odbiór zgłoszeń z sieci ──
+    function tolApplyStart(pub) {
+        if (!pub || !pub.taskId || !pub.sid || pub.sid === tolMySid) return;
+        const mine = tolSubmissions.get(pub.taskId);
+        // Gospodarz przyjął cudze zgłoszenie tego zadania, a nasze właśnie biegnie — nasze
+        // i tak dostanie submit-reject, więc od razu je porzucamy i pokazujemy tamto.
+        if (mine && mine.sid === tolMySid) tolMySid = null;
+        const st = Object.assign({}, pub, { rows: (pub.rows || []).slice(), status: 'running', lastMsgAt: Date.now() });
+        tolSubmissions.set(st.taskId, st);
+        if (st.taskId === tolTaskId) {
+            tolToast(`<b>${tolEsc(st.by)}</b> wysyła kod do sprawdzarki…<span class="toast-hint">kliknij, aby śledzić</span>`, '', 3500);
+        }
+        tolRenderAll();
+    }
+    function tolApplyTest(msg) {
+        const st = tolSubmissions.get(msg.taskId);
+        if (!st || st.sid !== msg.sid || st.sid === tolMySid || typeof msg.idx !== 'number' || !msg.row) return;
+        if (st.status !== 'running') {
+            if (st.verdict !== 'INT') return;
+            st.status = 'running';   // uznaliśmy je za przerwane, a jednak żyje
+            delete st.verdict; delete st.note;
+        }
+        st.rows[msg.idx] = msg.row;
+        st.lastMsgAt = Date.now();
+        if (msg.row.v !== 'OK' && !st.rows.slice(0, msg.idx).some(r => r && r.v !== 'OK')) tolOpenRows.add(st.sid + ':' + msg.idx);
+        tolRenderAll();
+    }
+    function tolApplyEnd(msg) {
+        const st = tolSubmissions.get(msg.taskId);
+        if (!st || st.sid !== msg.sid || st.sid === tolMySid) return;
+        if (st.status === 'done' && st.verdict !== 'INT') return;   // duplikat
+        Object.assign(st, msg.result || {}, { status: 'done' });
+        tolAfterEnd(st);
+    }
+    // Pełny stan dla osoby, która właśnie weszła do pokoju (albo po odrzuceniu jej zgłoszenia)
+    function tolApplyFullState(pub) {
+        if (!pub || !pub.taskId || !pub.sid || pub.sid === tolMySid) return;
+        const cur = tolSubmissions.get(pub.taskId);
+        if (cur && cur.sid === tolMySid && cur.status === 'running') return;   // nasze trwa — zostaje nasze
+        tolSubmissions.set(pub.taskId, Object.assign({}, pub, { rows: (pub.rows || []).slice(), lastMsgAt: Date.now() }));
+        tolRenderAll();
+    }
+    function tolApplyReject(msg) {
+        if (msg.sid && msg.sid === tolMySid) {
+            tolMySid = null;
+            tolToast('Ktoś inny wysłał kod do sprawdzarki ułamek sekundy wcześniej — pokazuję tamto zgłoszenie.', 'warn', 4500);
+        }
+        if (msg.state) tolApplyFullState(msg.state);
+    }
+    // (gospodarz) zgłoszenia i statusy od gości: przyjmij i roześlij — albo odrzuć
+    function tolHostHandle(fromConn, msg) {
+        if (msg.type === 'submit-start') {
+            const pub = msg.state;
+            if (!pub || !pub.taskId) return;
+            const cur = tolSubmissions.get(pub.taskId);
+            if (cur && cur.status === 'running' && cur.sid !== pub.sid) {
+                if (fromConn.open) fromConn.send({ type: 'submit-reject', sid: pub.sid, state: tolPublic(cur) });
+                return;
+            }
+            tolApplyStart(pub);
+            relay(msg, fromConn.peer);
+        } else if (msg.type === 'submit-test' || msg.type === 'submit-end') {
+            const cur = tolSubmissions.get(msg.taskId);
+            if (!cur || cur.sid !== msg.sid) return;   // odrzucone albo nieznane zgłoszenie — nie puszczamy dalej
+            if (msg.type === 'submit-test') tolApplyTest(msg); else tolApplyEnd(msg);
+            relay(msg, fromConn.peer);
+        } else if (msg.type === 'task-status') {
+            const fixed = { type: 'task-status', id: fromConn.peer, taskId: String(msg.taskId || ''), solved: !!msg.solved };
+            tolApplyStatus(fromConn.peer, fixed);
+            relay(fixed, fromConn.peer);
+        }
+    }
+    function tolGuestHandle(msg) {
+        if (msg.type === 'submit-start') tolApplyStart(msg.state);
+        else if (msg.type === 'submit-test') tolApplyTest(msg);
+        else if (msg.type === 'submit-end') tolApplyEnd(msg);
+        else if (msg.type === 'submit-state') tolApplyFullState(msg.state);
+        else if (msg.type === 'submit-reject') tolApplyReject(msg);
+        else if (msg.type === 'task-status') tolApplyStatus(msg.id, msg);
+        else if (msg.type === 'task-statuses') (msg.list || []).forEach(s => tolApplyStatus(s && s.id, s));
+    }
+    // (gospodarz) nowa osoba w pokoju: ostatnie zgłoszenie aktywnego zadania + kto je ma zaliczone
+    function tolSendStateTo(c) {
+        if (!c.open) return;
+        const st = tolTaskId && tolSubmissions.get(tolTaskId);
+        if (st) c.send({ type: 'submit-state', state: tolPublic(st) });
+        const list = [{ id: myId, taskId: tolTaskId, solved: tolIsSolved(tolTaskId) }];
+        for (const [id, s] of tolStatuses) {
+            if (id !== c.peer && users.has(id)) list.push({ id, taskId: s.taskId, solved: s.solved });
+        }
+        c.send({ type: 'task-statuses', list });
+    }
+    // Sprawdzający zniknął w trakcie (zamknięta karta, zerwane łącze) — nie blokujemy
+    // Submit w nieskończoność. Najdłuższa przerwa między testami przy działającej
+    // sprawdzarce to ~45 s na serwis, stąd hojny limit ciszy.
+    setInterval(() => {
+        const now = Date.now();
+        for (const st of tolSubmissions.values()) {
+            if (st.status !== 'running' || st.sid === tolMySid) continue;
+            const silentMs = now - (st.lastMsgAt || 0);
+            const left = connected && st.byId && !users.has(st.byId);
+            if ((left && silentMs > 8000) || silentMs > 240000) {
+                Object.assign(st, {
+                    status: 'done', verdict: 'INT',
+                    note: left ? `${st.by} wyszedł(-ła) z pokoju w trakcie sprawdzania.` : `Brak wieści od ${st.by} od kilku minut.`
+                });
+                tolAfterEnd(st);   // toast „Sprawdzanie przerwane” + odświeżenie
+            }
+        }
+    }, 4000);
 
     function setRunStatus(ok, by, ms) {
         if (ok === undefined) { runStatusEl.textContent = ''; runStatusEl.className = 'io-status'; return; }
@@ -4184,6 +5621,11 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         showRunToast(myName);
         sendRunStart(myName);
         outputCm.setValue('');
+        tolApplyRunCmp(null);
+        // stdin zapamiętujemy przed wysyłką — po powrocie wyniku porównujemy go
+        // z przykładem zadania, którego wejście było wtedy w in.in
+        const stdinUsed = inputCm.getValue();
+        let rawStdout = null;
         const start = performance.now();
         try {
             const resp = await fetch(getCeUrl(), {
@@ -4195,7 +5637,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
                         userArguments: currentLang === 'python' ? '' : '-O2 -std=c++17',
                         compilerOptions: { executorRequest: true },
                         filters: { execute: true },
-                        executeParameters: { args: [], stdin: inputCm.getValue() }
+                        executeParameters: { args: [], stdin: stdinUsed }
                     },
                     lang: currentLang === 'python' ? 'python' : 'c++'
                 })
@@ -4214,6 +5656,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             } else {
                 const stdout = ceJoinText(data.stdout);
                 const stderr = ceJoinText(data.stderr);
+                rawStdout = stdout;
                 text = stdout || '(program nie wypisał nic na stdout)';
                 if (stderr) text += '\n\n--- stderr ---\n' + stderr;
                 const exitCode = data.code;
@@ -4224,7 +5667,9 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             }
             outputCm.setValue(text);
             setRunStatus(ok, myName, ms);
-            sendOutput({ value: text, ok, by: myName, ms, code: cm.getValue() });
+            const cmp = tolCompareRun(stdinUsed, rawStdout, ok);
+            tolApplyRunCmp(cmp);
+            sendOutput({ value: text, ok, by: myName, ms, code: cm.getValue(), cmp });
             logRun({ code: cm.getValue(), ok, by: myName, ms, output: text });
         } catch (e) {
             const msg = '❌ nie udało się uruchomić kodu: ' + (e.message || e) +
@@ -4428,8 +5873,9 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         // Lista uczestników jest teraz rozsyłana także cyklicznie (patrz startLivenessWatch),
         // a bezwarunkowe przebudowywanie DOM-u odpalałoby co kilka sekund animację
         // pojawiania się awatarów — czyli równo migające kółka na górze ekranu.
+        // ✓ = ta osoba ma zaliczone zadanie z rubryki (tolPeerSolved) — zmiana też przebudowuje awatary
         const signature = Array.from(users.entries())
-            .map(([id, u]) => id + '' + u.name + '' + u.color).sort().join('');
+            .map(([id, u]) => id + '' + u.name + '' + u.color + (tolPeerSolved(id) ? '✓' : '')).sort().join('');
         if (signature === lastPeerListSignature) { updateStatus(); return; }
         lastPeerListSignature = signature;
         peerAvatarsEl.innerHTML = '';
@@ -4442,10 +5888,17 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         list.sort((a, b) => order(a[0]) - order(b[0]));
         for (const [id, u] of list) {
             const el = document.createElement('div');
-            el.className = 'peer-avatar' + (id === myId ? ' me' : '') + (isRoomHost(id) ? ' host' : '');
+            const solvedTask = tolPeerSolved(id);
+            el.className = 'peer-avatar' + (id === myId ? ' me' : '') + (isRoomHost(id) ? ' host' : '') + (solvedTask ? ' solved' : '');
             el.style.background = u.color;
             el.textContent = initials(u.name);
-            const tags = [id === myId && 'Ty', isRoomHost(id) && 'gospodarz'].filter(Boolean);
+            if (solvedTask) {
+                const mark = document.createElement('span');
+                mark.className = 'peer-solved';
+                mark.textContent = '✓';
+                el.appendChild(mark);
+            }
+            const tags = [id === myId && 'Ty', isRoomHost(id) && 'gospodarz', solvedTask && 'zadanie zaliczone ✓'].filter(Boolean);
             el.title = tags.length ? `${u.name} (${tags.join(', ')})` : u.name;
             peerAvatarsEl.appendChild(el);
         }
@@ -4964,6 +6417,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     function applyRemoteOutput(msg) {
         outputCm.setValue(msg.value || '');
         setRunStatus(msg.ok, msg.by, msg.ms);
+        tolApplyRunCmp(msg.cmp || null);   // porównanie z przykładem zadania (policzone u uruchamiającego)
         if (msg.by !== myName) {
             logRun({ code: msg.code || cm.getValue(), ok: msg.ok, by: msg.by, ms: msg.ms, output: msg.value });
         }
@@ -4972,6 +6426,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         if (!link) { resetTaskSlot(); return; }
         showTaskButton(link);
         if (by) showTaskPopup(by);
+        tolOnTaskLink(link, by ? 'remote' : 'sync');
     }
 
     // ── Obsługa danych po stronie GOSPODARZA (przekazuje dalej do reszty pokoju) ──
@@ -4982,6 +6437,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         peerLastSeen.delete(id);
         markHealthy(`gość ${id}`);   // osoby, której już nie ma, nie zgłaszamy jako "ma problemy z łącznością"
         for (const [sid, pid] of sessionToPeer) { if (pid === id) sessionToPeer.delete(sid); }
+        tolStatuses.delete(id);
         clearRemoteCursor(id);
         clearRemoteSelection(id);
         removeBoardRemotePointer(id);
@@ -5082,6 +6538,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         } else if (msg.type === 'task-link') {
             applyRemoteTaskLink(msg.link, msg.by);
             relay(msg, fromConn.peer);
+        } else if (msg.type === 'submit-start' || msg.type === 'submit-test' || msg.type === 'submit-end' || msg.type === 'task-status') {
+            tolHostHandle(fromConn, msg);   // sam decyduje, czy przekazać dalej
         } else if (msg.type === 'cursor') {
             const cursorMsg = canonicalizeRemoteCursor(msg, fromConn.peer);
             renderRemoteCursor(cursorMsg.id, cursorMsg);
@@ -5230,6 +6688,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             showRunToast(msg.by);
         } else if (msg.type === 'task-link') {
             applyRemoteTaskLink(msg.link, msg.by);
+        } else if (msg.type && (msg.type.startsWith('submit-') || msg.type === 'task-status' || msg.type === 'task-statuses')) {
+            tolGuestHandle(msg);
         } else if (msg.type === 'cursor') {
             if (!users.has(msg.id)) users.set(msg.id, { name: msg.name, color: msg.color });
             const cursorMsg = localizeRemoteCursor(msg);
@@ -5407,6 +6867,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             sendCode(c);   // wysyłamy aktualny stan kodu nowej osobie
             sendInput(c);  // oraz aktualną zawartość in.in
             if (currentTaskLink) sendTaskLink(c); // i link do zadania, jeśli jest ustawiony
+            tolSendStateTo(c); // ostatnie zgłoszenie do sprawdzarki + kto ma zadanie zaliczone
             sendBoardState(c); // oraz aktualną zawartość tablicy…
             sendBoardMode(c);  // …i informację, czy pokój jest teraz w trybie tablicy
             sendHello(c);  // i przedstawiamy się jej bezpośrednio
@@ -6543,6 +8004,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         boardBtn.title = on ? 'Wróć do edytora kodu (dla całego pokoju)' : 'Przełącz cały pokój na wspólną tablicę';
         runBtn.style.display = on ? 'none' : '';
         boardDownloadBtn.classList.toggle('hidden', !on);
+        tolRenderButtons();   // „Treść” i „Submit” znikają na czas tablicy, tak jak ▶
         if (!on) { boardAbortLocal(); clearAllBoardRemotePointers(); }
         if (on) requestAnimationFrame(() => { resizeBoardCanvas(); refreshEditors(); });
         else requestAnimationFrame(refreshEditors);

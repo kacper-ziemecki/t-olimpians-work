@@ -2707,29 +2707,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .ex-chip.bad { border-color: rgba(248,113,113,0.55); }
 .ex-chip.ok::after { content: ' ✓'; color: var(--ok); }
 .ex-chip.bad::after { content: ' ✗'; color: var(--danger); }
-/* Oczekiwane wyjście aktualnego przykładu — pod out.out */
-.io-panel.expected-panel { flex: 0 1 auto; max-height: 36%; margin-top: 8px; }
-.io-panel.expected-panel.hidden { display: none; }
-@media (max-width: 900px) {
-    /* in.in, out.out i oczekiwane stoją wtedy w jednym rzędzie — ta sama wysokość */
-    .io-panel.expected-panel { flex: 1; height: 220px; max-height: none; margin-top: 0; }
-}
-.expected-panel .io-status { display: inline-flex; align-items: center; gap: 8px; }
-.expected-pre {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 9px 14px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    line-height: 1.55;
-    color: var(--text-primary);
-    white-space: pre;
-}
-.expected-pre.muted { white-space: normal; font-family: var(--font-body); font-size: 12.5px; color: var(--text-muted); }
-.cmp-badge { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 100px; white-space: nowrap; }
-.cmp-badge.ok { color: var(--ok); background: rgba(52,211,153,0.12); }
-.cmp-badge.bad { color: var(--danger); background: rgba(248,113,113,0.12); }
+/* Wynik ▶ porównany z wyjściem przykładu — ramka out.out (i znaczek przy numerze przykładu) */
 .io-panel.output-panel.cmp-ok { border-color: rgba(52,211,153,0.45); }
 .io-panel.output-panel.cmp-bad { border-color: rgba(248,113,113,0.45); }
 
@@ -3527,15 +3505,6 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             </div>
             <div class="io-panel-body">
                 <textarea id="outputArea"></textarea>
-            </div>
-        </div>
-        <div class="io-panel expected-panel hidden" id="expectedPanel">
-            <div class="io-panel-header">
-                <span class="tab-name">oczekiwane</span>
-                <span class="io-status" id="expectedStatus"></span>
-            </div>
-            <div class="io-panel-body">
-                <pre class="expected-pre" id="expectedPre"></pre>
             </div>
         </div>
     </div>
@@ -4709,8 +4678,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     //    SUBMIT do sprawdzarki i wspólny wynik dla całego pokoju ──
     // Link z guzika „Kopiuj link do zadania” na stronie zadań (…/zadania-tematowe-app/
     // zadania#<id>) wklejony w rubrykę zadania sprawia, że:
-    //   • in.in dostaje wejście z przykładu 1, nad in.in są numery przykładów, a pod
-    //     out.out — oczekiwane wyjście i porównanie po ▶ (jak przypadki testowe na LeetCode),
+    //   • in.in dostaje wejście z przykładu 1, a nad in.in są numery przykładów (jak przypadki
+    //     testowe na LeetCode); po ▶ numer przykładu i ramka out.out mówią, czy wyjście się zgadza,
     //   • guzik „Treść” pokazuje treść zadania w miejscu kodu (tylko u siebie — reszta
     //     pokoju dalej pisze w edytorze),
     //   • guzik „Submit” sprawdza WSPÓLNY kod na wszystkich testach tym samym silnikiem
@@ -4743,9 +4712,6 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     const submitBtn = document.getElementById('submitBtn');
     const ioColEl = document.getElementById('ioCol');
     const exChipsEl = document.getElementById('exChips');
-    const expectedPanelEl = document.getElementById('expectedPanel');
-    const expectedPreEl = document.getElementById('expectedPre');
-    const expectedStatusEl = document.getElementById('expectedStatus');
     const outputPanelEl = document.getElementById('outputPanel');
     const submitToastEl = document.getElementById('submitToast');
     const taskBtnLabelEl = taskBtn.querySelector('.task-btn-label');
@@ -4914,7 +4880,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         return best ? best.t : null;
     }
 
-    // ── Przykłady przy in.in i oczekiwane wyjście pod out.out ──
+    // ── Przykłady przy in.in i porównanie wyniku ▶ z wyjściem przykładu ──
     function tolLoadExample(i) {
         const ex = tolTask && (tolTask.examples || [])[i];
         if (!ex) return;
@@ -4950,7 +4916,6 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     function tolRenderIO() {
         const task = tolTask;
         ioColEl.classList.toggle('has-task', !!task);
-        expectedPanelEl.classList.toggle('hidden', !task);
         if (!task) {
             exChipsEl.innerHTML = '';
             outputPanelEl.classList.remove('cmp-ok', 'cmp-bad');
@@ -4959,21 +4924,14 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         const exs = task.examples || [];
         const act = tolActiveExample();
         const cmp = tolLastCmp && tolLastCmp.taskId === task.id ? tolLastCmp : null;
-        exChipsEl.innerHTML = '<span class="ex-chips-label">przykład</span>' + exs.map((ex, i) =>
-            `<button type="button" class="ex-chip${i === act ? ' active' : ''}${cmp && cmp.ex === i ? (cmp.ok ? ' ok' : ' bad') : ''}" data-ex="${i}" title="Wstaw do in.in wejście z przykładu ${i + 1}">${i + 1}</button>`
-        ).join('');
+        exChipsEl.innerHTML = '<span class="ex-chips-label">przykład</span>' + exs.map((ex, i) => {
+            const mark = cmp && cmp.ex === i ? (cmp.ok ? ' ok' : ' bad') : '';
+            const why = mark ? (cmp.ok ? ' — ostatni ▶ dał takie wyjście jak w przykładzie'
+                : ' — ostatni ▶ dał inne wyjście niż w przykładzie (porównaj w „Treść”)') : '';
+            return `<button type="button" class="ex-chip${i === act ? ' active' : ''}${mark}" data-ex="${i}" title="Wstaw do in.in wejście z przykładu ${i + 1}${why}">${i + 1}</button>`;
+        }).join('');
+        // Ramka out.out: wynik ▶ dla przykładu, którego wejście jest teraz w in.in
         const shown = cmp && cmp.ex === act ? cmp : null;
-        if (act >= 0) {
-            expectedPreEl.classList.remove('muted');
-            expectedPreEl.textContent = exs[act].output || '';
-            expectedStatusEl.innerHTML = 'przykład ' + (act + 1) + (shown
-                ? (shown.ok ? ' <span class="cmp-badge ok">✓ zgodne</span>' : ' <span class="cmp-badge bad">✗ niezgodne</span>')
-                : '');
-        } else {
-            expectedPreEl.classList.add('muted');
-            expectedPreEl.textContent = 'W in.in są teraz własne dane. Kliknij numer przykładu nad in.in, żeby wstawić jego wejście i porównać wynik po ▶.';
-            expectedStatusEl.textContent = '';
-        }
         outputPanelEl.classList.toggle('cmp-ok', !!(shown && shown.ok));
         outputPanelEl.classList.toggle('cmp-bad', !!(shown && !shown.ok));
     }
@@ -5575,6 +5533,52 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             }
         }
     }, 4000);
+
+    // ── Dolny pasek (wyspa z ▶ / Submit) nie może zasłaniać prawej kolumny ──
+    // Wyspa jest wyśrodkowana na oknie, a z guzikami zadania ma ~650 px — na laptopach
+    // wjeżdża na in.in / out.out. Wtedy przesuwamy ją w lewo, nad edytor,
+    // a gdy i tam się nie mieści (wąskie okno), kolumna dostaje od dołu miejsce na wyspę.
+    const runIslandEl = document.querySelector('.run-island');
+    const ISLAND_GAP = 12;      // odstęp wyspy od kolumny
+    const ISLAND_MIN_LEFT = 24; // dalej w lewo już nie przesuwamy
+    let tolIslandTimer = 0;
+    function tolFitIsland() {
+        tolIslandTimer = 0;
+        const s = runIslandEl.style;
+        s.left = s.right = s.marginInline = '';   // najpierw naturalne położenie (środek okna)
+        let pad = 0;
+        const col = ioColEl.getBoundingClientRect();
+        const w = runIslandEl.offsetWidth;
+        if (w && col.width && col.height) {
+            // offset* zamiast getBoundingClientRect — bez przesunięcia z animacji wejścia
+            const left = runIslandEl.offsetLeft;
+            const top = runIslandEl.offsetTop;
+            const maxRight = col.left - ISLAND_GAP;
+            if (left + w > maxRight && top < col.bottom) {
+                if (maxRight - w >= ISLAND_MIN_LEFT) {
+                    s.left = Math.round(maxRight - w) + 'px';
+                    s.right = 'auto';
+                    s.marginInline = '0';
+                } else {
+                    pad = Math.ceil(col.bottom - top) + ISLAND_GAP;
+                }
+            }
+        }
+        const val = pad ? pad + 'px' : '';
+        if (ioColEl.style.paddingBottom !== val) ioColEl.style.paddingBottom = val;
+    }
+    // setTimeout zamiast liczenia od razu: zmiana paddingu w środku ResizeObservera
+    // dawałaby w konsoli „ResizeObserver loop completed with undelivered notifications”.
+    function tolScheduleIsland() {
+        if (!tolIslandTimer) tolIslandTimer = setTimeout(tolFitIsland, 0);
+    }
+    window.addEventListener('resize', tolScheduleIsland);
+    if (window.ResizeObserver) {
+        const islandRo = new ResizeObserver(tolScheduleIsland);
+        islandRo.observe(runIslandEl);   // guziki zadania pojawiają się / znikają, zmienia się tytuł
+        islandRo.observe(ioColEl);       // przeciąganie granicy kolumny, tryb tablicy
+    }
+    tolScheduleIsland();
 
     function setRunStatus(ok, by, ms) {
         if (ok === undefined) { runStatusEl.textContent = ''; runStatusEl.className = 'io-status'; return; }

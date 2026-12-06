@@ -2224,8 +2224,6 @@
             color: var(--text-secondary);
         }
 
-        .lb-sync-sep { color: var(--text-muted); margin: 0 2px; }
-
         .lb-sync-dot {
             position: relative;
             width: 6px;
@@ -2250,9 +2248,6 @@
             animation: lbPing 2.4s ease-out infinite;
         }
         .lb-sync-dot::after { background: inherit; }
-
-        .lb-sync-stale { color: #fbbf24; }
-        .lb-sync-stale .lb-sync-dot { background: #fbbf24; }
 
         @keyframes lbPing {                                /* jak box-shadow 0 → 7px wokół kropki 6 px */
             0%   { transform: scale(1); opacity: 0.9; }
@@ -4968,17 +4963,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         return d.getDate() + ' ' + MIESIACE[d.getMonth()] + ' ' + d.getFullYear() + ', ' + g + ':' + m;
     }
 
-    /* Ranking odświeża skrypt vjudge-scrape.js, codziennie o 12:00. */
-    const SYNC_HOUR = 12;
-
-    function nextSync() {
-        const now = new Date();
-        const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), SYNC_HOUR, 0, 0, 0);
-        if (t <= now) t.setDate(t.getDate() + 1);
-        return t;
-    }
-
-    /* "dziś o 12:00" / "wczoraj o 11:58" / "13 września, 12:00" */
+    /* "dziś o 12:00" / "wczoraj o 11:58" / "13 września, 12:00" (z rokiem, gdy nie bieżący) */
     function wzgledny(d) {
         const godz = String(d.getHours()).padStart(2, '0') + ':'
                    + String(d.getMinutes()).padStart(2, '0');
@@ -4987,24 +4972,19 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                               - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
         if (dni === 0) return 'dziś o ' + godz;
         if (dni === 1) return 'wczoraj o ' + godz;
-        return d.getDate() + ' ' + MIESIACE[d.getMonth()] + ', ' + godz;
+        const rok = d.getFullYear() !== dzis.getFullYear() ? ' ' + d.getFullYear() : '';
+        return d.getDate() + ' ' + MIESIACE[d.getMonth()] + rok + ', ' + godz;
     }
 
+    /* Ranking synchronizuje się ręcznie (`node vjudge-scrape.js`, potem commit pliku JSON),
+       więc pokazujemy tylko, kiedy była ostatnia synchronizacja — bez zapowiedzi następnej. */
     function syncStatus(generated) {
         const el = document.getElementById('lbUpdated');
         if (!el) return;
         const d = generated ? new Date(generated) : null;
         const ok = d && !isNaN(d.getTime());
-        /* dane starsze niż ~1,5 doby = któraś synchronizacja nie doszła do skutku */
-        const stale = ok && (Date.now() - d.getTime()) > 36 * 3600 * 1000;
-        const nast = nextSync();
-        const jutro = nast.toDateString() !== new Date().toDateString();
-
-        el.className = 'lb-sync' + (stale ? ' lb-sync-stale' : '');
         el.innerHTML = '<span class="lb-sync-dot" aria-hidden="true"></span>'
-            + (ok ? 'Zsynchronizowano ' + esc(wzgledny(d)) : 'Ranking z ostatniej synchronizacji')
-            + '<span class="lb-sync-sep">·</span>następna '
-            + (jutro ? 'jutro' : 'dziś') + ' o 12:00';
+            + (ok ? 'Zsynchronizowano ' + esc(wzgledny(d)) : 'Ranking z ostatniej synchronizacji');
         el.title = ok ? 'Dane pobrane ' + d.toLocaleString('pl-PL') : '';
     }
 
@@ -5238,7 +5218,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     }
 
     function boot() {
-        /* Najpierw świeży plik JSON (odświeżany codziennie o 12:00), a wbudowany snapshot
+        /* Najpierw plik JSON (najświeższa synchronizacja), a wbudowany snapshot
            dopiero wtedy, gdy pliku nie da się wczytać — bez mignięcia starym rankingiem. */
         fetch('vjudge-leaderboard.json', { cache: 'no-store' })
             .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))

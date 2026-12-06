@@ -9,6 +9,7 @@
  * Skrypt prezentacji:  const L = require('./prezentacja_lib');  const D = L.deck();
  *                      D.sec('01'); D.slide('Tytuł', L.P('…'), …);  D.build({ … });
  * Z flagą --pdf powstaje też PDF (Chrome/Edge w trybie headless).
+ * D.build({ …, css }) dokleja dodatkowy CSS tylko do tej prezentacji (np. rysunki drzew Trie z pdf-src/trie/).
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,9 +23,10 @@ function esc(s) {
 // ---------------------------------------------------------------- kolorowanie C++
 
 const KW = new Set(['int', 'for', 'return', 'using', 'namespace', 'if', 'else', 'while', 'char', 'bool', 'void',
-    'long', 'double', 'const', 'true', 'false', 'break', 'continue']);
+    'long', 'double', 'const', 'true', 'false', 'break', 'continue',
+    'struct', 'class', 'public', 'private', 'new', 'delete', 'nullptr', 'static']);
 const BI = new Set(['cout', 'cin', 'endl', 'main', 'std', 'pair', 'make_pair', 'string', 'vector', 'auto',
-    'max', 'min', 'swap', 'abs', 'sort']);
+    'max', 'min', 'swap', 'abs', 'sort', 'set', 'unordered_set', 'stringstream', 'reverse', 'lower_bound', 'binary_search']);
 const TOK = /(?<c>\/\/.*)|(?<inc>#include)|(?<hdr><\w+>)|(?<s>"[^"]*"|'[^']*')|(?<n>(?<![\w)\]])-?\d+)|(?<id>[A-Za-z_]\w*)|(?<sp>\s+)|(?<p>.)/g;
 
 function tok(s) {
@@ -517,7 +519,7 @@ function deck() {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <!-- plik wygenerowany przez ${d.generator} — edytuj generator, nie ten plik -->
-<style>${baseCss()}${CSS_EXTRA}</style>
+<style>${baseCss()}${CSS_EXTRA}${d.css || ''}</style>
 </head>
 <body>
 ${out.join('\n')}

@@ -4725,6 +4725,352 @@
         "note": "aby miec dostep do materialow oraz zadan z codeforces ITMO to trzeba sie zarejestrowac na kurs ITMO na Codeforces tutaj: https://codeforces.com/edu/courses"
       },
       {
+        "name": "Trie",
+        "tag": "trzeba",
+        "note": "Drzewo Trie (drzewo prefiksów) od zera w 6 krokach: najpierw Trie na napisach — wstawianie, wyszukiwanie, liczniki, usuwanie, pamięć, zadania na prefiksy i sufiksy — a potem Trie binarne na bitach liczb: maksymalny XOR i pary z XOR mniejszym od K. W każdym kroku najpierw przejrzyj prezentacje T-Olimpians (rysunki drzew krok po kroku i kod C++), potem obejrzyj filmy Strivera z playlisty „Trie Series”, a na końcu zrób zadania — są ułożone od najłatwiejszego i każde ma wskazówkę. Kroki budują jeden na drugim, więc przerabiaj je po kolei. Algorytm Aho-Corasick (Trie z linkami sufiksowymi) jest w temacie „Drzewo Trie, algorytm Aho-Corasick” w dziale Algorytmy Tekstowe.",
+        "sections": [
+          {
+            "name": "Krok 1 · Po co Trie i jak je zbudować",
+            "note": "Dwa pytania o zbiór słów: czy X jest w słowniku i ile słów zaczyna się od X. Najpierw bez Trie — siłowo, set, sortowanie + lower_bound — i ile to kosztuje. Potem budujemy Trie: każdy węzeł to prefiks, w węźle 26 dzieci i flaga końca słowa, litera to numer dziecka. Wstawianie słowo po słowie, kod węzła i szkielet całej struktury.",
+            "videos": [
+              {
+                "title": "L1. Implement TRIE | INSERT | SEARCH | STARTSWITH",
+                "url": "https://www.youtube.com/watch?v=dBGUmUQhjaM",
+                "author": "take U forward (Striver)",
+                "duration": "31:25"
+              }
+            ],
+            "links": [
+              {
+                "label": "slajdy (część 1): Po co nam Trie?",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-01-po-co.html"
+              },
+              {
+                "label": "slajdy w PDF (część 1)",
+                "url": "https://t-olimpians.com/prezentacja-trie-01-po-co-t-olimpians.pdf"
+              },
+              {
+                "label": "slajdy (część 2): Budujemy drzewo Trie",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-02-budowa.html"
+              },
+              {
+                "label": "slajdy w PDF (część 2)",
+                "url": "https://t-olimpians.com/prezentacja-trie-02-budowa-t-olimpians.pdf"
+              },
+              {
+                "label": "playlista Strivera: Trie Series (7 filmów)",
+                "url": "https://www.youtube.com/playlist?list=PLgUwDviBIf0pcIDCZnxhv0LkHf5KzG9zp"
+              }
+            ],
+            "tasks": [
+              {
+                "name": "208. Implement Trie (Prefix Tree)",
+                "url": "https://leetcode.com/problems/implement-trie-prefix-tree/description/",
+                "platform": "LeetCode",
+                "level": "latwe",
+                "hint": "To dokładnie Trie z części 2: węzeł z 26 dziećmi i flagą końca słowa. search sprawdza flagę w węźle na końcu ścieżki, a startsWith tylko to, czy cała ścieżka istnieje.",
+                "solution": "https://www.youtube.com/watch?v=dBGUmUQhjaM"
+              }
+            ]
+          },
+          {
+            "name": "Krok 2 · Operacje, liczniki i pamięć",
+            "note": "Dodaj, szukaj, ile słów z prefiksem i usuń — każda operacja w O(|X|). Liczniki ilePrzechodzi i ileKonczy zamiast przeszukiwania poddrzewa, usuwanie z oddawaniem pamięci przez delete. Potem: ile węzłów i bajtów zajmuje Trie i wersja na tablicach, w której węzły to numery zamiast wskaźników.",
+            "videos": [
+              {
+                "title": "L2. Implement Trie-2 | INSERT | countWordsEqualTo() | countWordsStartingWith() | C++ | Java",
+                "url": "https://www.youtube.com/watch?v=K5pcpkEMCN0",
+                "author": "take U forward (Striver)",
+                "duration": "23:32"
+              }
+            ],
+            "links": [
+              {
+                "label": "slajdy (część 3): Operacje na Trie",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-03-operacje.html"
+              },
+              {
+                "label": "slajdy w PDF (część 3)",
+                "url": "https://t-olimpians.com/prezentacja-trie-03-operacje-t-olimpians.pdf"
+              },
+              {
+                "label": "slajdy (część 4): Ile pamięci zajmuje Trie?",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-04-pamiec.html"
+              },
+              {
+                "label": "slajdy w PDF (część 4)",
+                "url": "https://t-olimpians.com/prezentacja-trie-04-pamiec-t-olimpians.pdf"
+              }
+            ],
+            "tasks": [
+              {
+                "name": "677. Map Sum Pairs",
+                "url": "https://leetcode.com/problems/map-sum-pairs/description/",
+                "platform": "LeetCode",
+                "level": "srednie",
+                "hint": "Jak licznik ilePrzechodzi, tylko w węźle trzymasz sumę wartości kluczy z tym prefiksem. Gdy klucz już był, dodaj na ścieżce różnicę: nowa wartość − stara (stare wartości trzymaj w map)."
+              },
+              {
+                "name": "2416. Sum of Prefix Scores of Strings",
+                "url": "https://leetcode.com/problems/sum-of-prefix-scores-of-strings/description/",
+                "platform": "LeetCode",
+                "level": "srednie",
+                "hint": "Wstaw wszystkie słowa z licznikiem ilePrzechodzi. Każdy węzeł na ścieżce słowa to jeden jego niepusty prefiks, więc wynik słowa to suma liczników na tej ścieżce."
+              }
+            ]
+          },
+          {
+            "name": "Krok 3 · Trie w zadaniach na prefiksy",
+            "note": "Dwa zadania omówione na slajdach: Phone List (licznik ilePrzechodzi mówi, czy numer jest prefiksem innego) i Replace Words (spacer po literach słowa do pierwszego końca = najkrótszy rdzeń). Te dwa pomysły — licznik w węźle i spacer po Trie z flagą końca — rozwiązują też pozostałe zadania tego kroku.",
+            "videos": [
+              {
+                "title": "L3. Longest Word With All Prefixes | Complete String | Trie",
+                "url": "https://www.youtube.com/watch?v=AWnBa91lThI",
+                "author": "take U forward (Striver)",
+                "duration": "25:31"
+              }
+            ],
+            "links": [
+              {
+                "label": "slajdy (część 5): Zadanie: Phone List",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-05-phone-list.html"
+              },
+              {
+                "label": "slajdy w PDF (część 5)",
+                "url": "https://t-olimpians.com/prezentacja-trie-05-phone-list-t-olimpians.pdf"
+              },
+              {
+                "label": "slajdy (część 6): Zadanie: Replace Words",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-06-replace-words.html"
+              },
+              {
+                "label": "slajdy w PDF (część 6)",
+                "url": "https://t-olimpians.com/prezentacja-trie-06-replace-words-t-olimpians.pdf"
+              }
+            ],
+            "tasks": [
+              {
+                "name": "Phone List (PHONELST)",
+                "url": "https://www.spoj.com/problems/PHONELST/",
+                "platform": "SPOJ",
+                "level": "latwe",
+                "hint": "Najpierw wstaw wszystkie numery z licznikiem ilePrzechodzi, potem dla każdego numeru sprawdź licznik w węźle jego końca: więcej niż 1 znaczy, że to prefiks innego numeru (NO). Na każdy test nowe drzewo.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-05-phone-list.html"
+              },
+              {
+                "name": "648. Replace Words",
+                "url": "https://leetcode.com/problems/replace-words/description/",
+                "platform": "LeetCode",
+                "level": "latwe",
+                "hint": "Trie z rdzeni. Dla każdego słowa zdania idź po jego literach — pierwszy węzeł z flagą końca to najkrótszy rdzeń; gdy ścieżka się urwie, słowo zostaje bez zmian.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-06-replace-words.html"
+              },
+              {
+                "name": "Shortest Unique Prefix for Every Word",
+                "url": "https://www.geeksforgeeks.org/problems/shortest-unique-prefix-for-every-word/1",
+                "platform": "GeeksforGeeks",
+                "level": "srednie",
+                "hint": "Licznik ilePrzechodzi: najkrótszy unikalny prefiks słowa kończy się w pierwszym węźle jego ścieżki, przez który przechodzi tylko to jedno słowo (licznik = 1)."
+              },
+              {
+                "name": "720. Longest Word in Dictionary",
+                "url": "https://leetcode.com/problems/longest-word-in-dictionary/description/",
+                "platform": "LeetCode",
+                "level": "srednie",
+                "hint": "Słowo się nadaje, gdy każdy jego prefiks też jest słowem — czyli każdy węzeł na jego ścieżce ma flagę końca. Z takich słów wybierz najdłuższe, a przy remisie najmniejsze leksykograficznie (film L3 to to samo zadanie).",
+                "solution": "https://www.youtube.com/watch?v=AWnBa91lThI"
+              },
+              {
+                "name": "Phone Directory with Prefix Matching",
+                "url": "https://www.geeksforgeeks.org/problems/phone-directory4628/1",
+                "platform": "GeeksforGeeks",
+                "level": "srednie",
+                "hint": "Trie z kontaktów (bez powtórzeń). Idź po kolejnych literach s i w każdym węźle zbierz wszystkie słowa z poddrzewa DFS-em po literach od a do z — wyjdą posortowane. Gdy ścieżka się urwie, dla reszty prefiksów odpowiedź to [\"0\"]."
+              },
+              {
+                "name": "Blocked websites (WSITES01)",
+                "url": "https://www.codechef.com/problems/WSITES01",
+                "platform": "CodeChef",
+                "level": "trudne",
+                "hint": "Trie ze wszystkich stron; w węźle zapamiętaj, czy pod nim jest strona zablokowana i czy dozwolona. Filtr to pierwszy węzeł na ścieżce zablokowanej strony, pod którym nie ma dozwolonych. Gdy zablokowana strona jest prefiksem dozwolonej, odpowiedź to -1."
+              }
+            ]
+          },
+          {
+            "name": "Krok 4 · Prefiksy i sufiksy naraz",
+            "note": "Sufiks czytany od tyłu to prefiks odwróconego słowa, więc drugie Trie budujemy ze słów od tyłu. Sklejanie dwóch słów (tablice pref i suf z dwóch spacerów), zapytania o prefiks i sufiks naraz (listy indeksów w węzłach + dwa wskaźniki) i liczenie różnych podsłów przez Trie wszystkich sufiksów (film L4).",
+            "videos": [
+              {
+                "title": "L4. Number of Distinct Substrings in a String | Trie | C++ | Java",
+                "url": "https://www.youtube.com/watch?v=RV0QeTyHZxo",
+                "author": "take U forward (Striver)",
+                "duration": "18:10"
+              }
+            ],
+            "links": [
+              {
+                "label": "slajdy (część 7): Sklejanie dwóch słów",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-07-sklejanie-slow.html"
+              },
+              {
+                "label": "slajdy w PDF (część 7)",
+                "url": "https://t-olimpians.com/prezentacja-trie-07-sklejanie-slow-t-olimpians.pdf"
+              },
+              {
+                "label": "slajdy (część 8): Prefiks i sufiks naraz",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-08-prefiks-i-sufiks.html"
+              },
+              {
+                "label": "slajdy w PDF (część 8)",
+                "url": "https://t-olimpians.com/prezentacja-trie-08-prefiks-i-sufiks-t-olimpians.pdf"
+              }
+            ],
+            "tasks": [
+              {
+                "name": "Distinct Substrings (DISUBSTR)",
+                "url": "https://www.spoj.com/problems/DISUBSTR/",
+                "platform": "SPOJ",
+                "level": "srednie",
+                "hint": "Każde podsłowo to prefiks jakiegoś sufiksu. Wstaw do Trie wszystkie sufiksy napisu — liczba węzłów bez korzenia to liczba różnych niepustych podsłów.",
+                "solution": "https://www.youtube.com/watch?v=RV0QeTyHZxo"
+              },
+              {
+                "name": "745. Prefix and Suffix Search",
+                "url": "https://leetcode.com/problems/prefix-and-suffix-search/description/",
+                "platform": "LeetCode",
+                "level": "trudne",
+                "hint": "Dwa drzewa: słowa normalnie i od tyłu, a w każdym węźle rosnąca lista numerów słów, które przez niego przechodzą. Zapytanie daje dwie listy; odpowiedź to ich największy wspólny element — dwa wskaźniki od końca list.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-08-prefiks-i-sufiks.html"
+              },
+              {
+                "name": "Query On Strings (NPLFLF)",
+                "url": "https://www.codechef.com/problems/NPLFLF",
+                "platform": "CodeChef",
+                "level": "trudne",
+                "hint": "Wspólny sufiks to wspólny prefiks słów od tyłu: Trie ze słów odwróconych z licznikiem ilePrzechodzi (usuwanie zmniejsza liczniki). Pytanie (k, l): czy na głębokości l jest węzeł z licznikiem ≥ k — dla każdej głębokości trzymaj multiset liczników jej węzłów."
+              }
+            ]
+          },
+          {
+            "name": "Krok 5 · Trie binarne i maksymalny XOR",
+            "note": "Liczby jako napisy z bitów, od najstarszego: węzeł ma dwoje dzieci, a liście wychodzą posortowane. Maksymalny XOR dwóch liczb zachłannie — na każdym bicie idziemy do przeciwnego bitu, jeśli się da — i warianty: największy XOR podtablicy (XOR-y prefiksowe) oraz zapytania z ograniczeniem (offline, po posortowaniu).",
+            "videos": [
+              {
+                "title": "L5. Bit PreRequisites for TRIE Problems",
+                "url": "https://www.youtube.com/watch?v=5iyuU4hQFrw",
+                "author": "take U forward (Striver)",
+                "duration": "9:29"
+              },
+              {
+                "title": "L6. Maximum XOR of Two Numbers in an Array | C++ | Java",
+                "url": "https://www.youtube.com/watch?v=EIhAwfHubE8",
+                "author": "take U forward (Striver)",
+                "duration": "36:17"
+              },
+              {
+                "title": "L7. Maximum XOR With an Element From Array | Queries | C++ | Java",
+                "url": "https://www.youtube.com/watch?v=Q8LhG9Pi5KM",
+                "author": "take U forward (Striver)",
+                "duration": "24:15"
+              }
+            ],
+            "links": [
+              {
+                "label": "slajdy (część 9): Trie binarne",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-09-trie-binarne.html"
+              },
+              {
+                "label": "slajdy w PDF (część 9)",
+                "url": "https://t-olimpians.com/prezentacja-trie-09-trie-binarne-t-olimpians.pdf"
+              },
+              {
+                "label": "slajdy (część 10): Maksymalny XOR dwóch liczb",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-10-max-xor.html"
+              },
+              {
+                "label": "slajdy w PDF (część 10)",
+                "url": "https://t-olimpians.com/prezentacja-trie-10-max-xor-t-olimpians.pdf"
+              }
+            ],
+            "tasks": [
+              {
+                "name": "421. Maximum XOR of Two Numbers in an Array",
+                "url": "https://leetcode.com/problems/maximum-xor-of-two-numbers-in-an-array/description/",
+                "platform": "LeetCode",
+                "level": "srednie",
+                "hint": "Wstaw wszystkie liczby do Trie binarnego (31 bitów, od najstarszego). Dla każdej liczby x schodź zachłannie: na każdym bicie wybierz dziecko z przeciwnym bitem, jeśli istnieje.",
+                "solution": "https://www.youtube.com/watch?v=EIhAwfHubE8"
+              },
+              {
+                "name": "Maximum XOR Subarray",
+                "url": "https://www.geeksforgeeks.org/problems/maximum-xor-subarray--141631/1",
+                "platform": "GeeksforGeeks",
+                "level": "srednie",
+                "hint": "XOR podtablicy [l, r] to P[r + 1] ^ P[l], gdzie P to XOR-y prefiksowe i P[0] = 0. Szukasz więc największego XOR dwóch liczb z P: dokładaj kolejne P do Trie i pytaj o najlepszego partnera.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-10-max-xor.html"
+              },
+              {
+                "name": "Maximum XOR With an Element From Array",
+                "url": "https://www.geeksforgeeks.org/problems/maximum-xor-with-an-element-from-array/1",
+                "platform": "GeeksforGeeks",
+                "level": "trudne",
+                "hint": "Offline: posortuj tablicę i zapytania po m. Idąc od najmniejszego m, dokładaj do Trie liczby ≤ m i pytaj o najlepszy XOR z x; pusty Trie daje -1. To samo zadanie co LeetCode 1707 z filmu L7.",
+                "solution": "https://www.youtube.com/watch?v=Q8LhG9Pi5KM"
+              }
+            ]
+          },
+          {
+            "name": "Krok 6 · AND i pary z XOR mniejszym od K",
+            "note": "Zadanie, które wygląda na Trie, ale nim nie jest: maksymalny AND pary liczymy zachłannie po bitach. Potem Trie binarne z licznikami w poddrzewach: ile par ma XOR mniejszy od K (porównanie z K od najstarszego bitu) i ten sam pomysł w innych zadaniach — przedziały [L, R], silne pary, liczniki zamiast usuwania.",
+            "videos": [],
+            "links": [
+              {
+                "label": "slajdy (część 11): Maksymalny AND pary",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-11-max-and.html"
+              },
+              {
+                "label": "slajdy w PDF (część 11)",
+                "url": "https://t-olimpians.com/prezentacja-trie-11-max-and-t-olimpians.pdf"
+              },
+              {
+                "label": "slajdy (część 12): Pary z XOR mniejszym od K",
+                "url": "https://t-olimpians.com/pdf-src/prezentacja-trie-12-xor-mniejszy-od-k.html"
+              },
+              {
+                "label": "slajdy w PDF (część 12)",
+                "url": "https://t-olimpians.com/prezentacja-trie-12-xor-mniejszy-od-k-t-olimpians.pdf"
+              }
+            ],
+            "tasks": [
+              {
+                "name": "Maximum AND Value",
+                "url": "https://www.geeksforgeeks.org/problems/maximum-and-value-1587115620/1",
+                "platform": "GeeksforGeeks",
+                "level": "srednie",
+                "hint": "Uwaga, to nie Trie! Buduj wynik od najstarszego bitu: zapal bit, jeśli co najmniej dwie liczby mają wszystkie bity dotychczasowego wyniku i ten nowy bit.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-11-max-and.html"
+              },
+              {
+                "name": "XOR Pairs less than K",
+                "url": "https://www.geeksforgeeks.org/problems/count-pairs-having-bitwise-xor-less-than-k/1",
+                "platform": "GeeksforGeeks",
+                "level": "srednie",
+                "hint": "Trie binarne z licznikiem ilePrzechodzi. Dla liczby x schodź po bitach K: gdy bit K to 1, cała gałąź dająca bit XOR 0 jest mniejsza — dodaj jej licznik i idź w drugą. Licz pary z liczbami wstawionymi wcześniej, a dopiero potem wstaw x.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-12-xor-mniejszy-od-k.html"
+              },
+              {
+                "name": "2935. Maximum Strong Pair XOR II",
+                "url": "https://leetcode.com/problems/maximum-strong-pair-xor-ii/description/",
+                "platform": "LeetCode",
+                "level": "trudne",
+                "hint": "Posortuj. Dla x ≤ y para jest silna, gdy y ≤ 2x. Idź po y i trzymaj w Trie okno liczb x z 2x ≥ y — dodawanie i usuwanie licznikami ilePrzechodzi. Największy XOR szukaj tylko po węzłach z licznikiem > 0.",
+                "solution": "https://t-olimpians.com/pdf-src/prezentacja-trie-12-xor-mniejszy-od-k.html"
+              }
+            ]
+          }
+        ]
+      },
+      {
         "name": "Pierwiastki",
         "tag": "trzeba",
         "sections": [

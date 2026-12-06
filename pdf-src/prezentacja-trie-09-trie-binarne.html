@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Trie — część 9: Trie binarne — T-Olimpians</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- plik wygenerowany przez pdf-src/build-prezentacja-trie.js — edytuj generator, nie ten plik -->
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0a0f; --panel: #11111a; --panel2: #16161f; --chip: #1d1d2a; --line: #2a2a38;
+  --tx: #e8e8f0; --mu: #8888a0; --tl: #00e5c7; --pu: #7c5cff; --or: #ffb454; --yl: #ffcf87; --gr: #a8a8c0;
+}
+html, body {
+  background: var(--bg); color: var(--tx); font-family: 'DM Sans', sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+html, body, code, pre, span, div, td, th, li {
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0, "dlig" 0;
+}
+.mono, code, pre { font-family: 'JetBrains Mono', monospace; }
+
+/* ---------- slajd ---------- */
+.slide {
+  width: 1280px; height: 720px; position: relative; overflow: hidden;
+  page-break-after: always; break-after: page; padding: 30px 64px 0;
+  background:
+    radial-gradient(640px 400px at 0% 0%, rgba(124,92,255,.10), transparent 70%),
+    radial-gradient(640px 440px at 100% 100%, rgba(0,229,199,.06), transparent 70%),
+    var(--bg);
+}
+.slide:last-child { page-break-after: auto; break-after: auto; }
+.bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; display: flex; gap: 3px; }
+.bar i { flex: 1; background: #1a1a26; }
+.bar i.done { background: rgba(124,92,255,.55); }
+.bar i.on { background: var(--tl); }
+.top {
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--mu);
+}
+.top b { color: var(--tl); font-weight: 700; }
+.top .brand b { color: var(--pu); }
+.head {
+  display: flex; align-items: baseline; gap: 14px;
+  border-left: 5px solid var(--pu); padding-left: 18px; margin: 14px 0 20px;
+}
+.head .num { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: var(--tl); }
+.head h2 { font-size: 34px; font-weight: 700; color: #fff; letter-spacing: -.01em; line-height: 1.15; }
+.head h2 .tm { font-family: 'JetBrains Mono', monospace; font-size: .88em; color: var(--tl); letter-spacing: 0; }
+.kv-v > b { font-family: 'JetBrains Mono', monospace; }
+.foot {
+  position: absolute; left: 64px; right: 64px; bottom: 16px; display: flex; justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5c5c74; letter-spacing: .04em;
+}
+.slide:not(.cover) { display: flex; flex-direction: column; }
+.content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; padding-bottom: 50px; }
+.content > * + * { margin-top: 16px; }
+
+/* ---------- tekst ---------- */
+p { font-size: 21px; line-height: 1.5; color: var(--tx); }
+p b, li b, td b, .card-d b, .kv-v b { color: #fff; font-weight: 700; }
+p.muted { color: var(--mu); font-size: 18px; }
+p.cen { text-align: center; }
+.big { font-size: 34px; font-weight: 700; line-height: 1.3; color: #fff; letter-spacing: -.01em; }
+.big em { font-style: normal; color: var(--tl); }
+.big strong { color: var(--or); }
+code.ic {
+  font-family: 'JetBrains Mono', monospace; font-size: .86em; background: var(--chip); color: var(--tl);
+  padding: 1px 6px; border-radius: 4px; white-space: nowrap;
+}
+b.yes { color: var(--tl) !important; }
+b.no { color: var(--or) !important; }
+sub { font-size: .7em; }
+
+/* ---------- układ ---------- */
+.stack > * + * { margin-top: var(--sg, 16px); }
+.cols { display: grid; }
+.col { min-width: 0; }
+.col > .stack, .col > * { min-width: 0; }
+.center { display: flex; justify-content: center; }
+
+/* ---------- boxy ---------- */
+.note, .warn, .good {
+  font-size: 18.5px; line-height: 1.5; padding: 13px 18px; border-radius: 6px; color: #b4b4c8;
+}
+.note { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--tl); }
+.note b, .good b { color: #fff; }
+.note-label, .good-label { font-family: 'JetBrains Mono', monospace; color: var(--tl); font-weight: 700; font-size: .92em; }
+.warn { background: rgba(255,180,84,.07); border: 1px solid rgba(255,180,84,.25); border-left: 4px solid var(--or); }
+.warn b { color: var(--yl); }
+.warn-label { font-family: 'JetBrains Mono', monospace; color: var(--or); font-weight: 700; font-size: .92em; }
+.good { background: rgba(0,229,199,.06); border: 1px solid rgba(0,229,199,.22); border-left: 4px solid var(--tl); }
+
+/* ---------- kod ---------- */
+.code-cap {
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--mu);
+  letter-spacing: .14em; text-transform: uppercase; margin-bottom: 7px;
+}
+.code-cap.bad { color: var(--or); }
+.code-cap.okc { color: var(--tl); }
+pre.code {
+  font-family: 'JetBrains Mono', monospace; font-size: 19px; line-height: 1.6;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 0; white-space: pre; overflow: hidden; color: var(--tx);
+}
+pre.code.lg { font-size: 25px; padding: 16px 0; }
+pre.code.sm { font-size: 17px; }
+pre.code.xs { font-size: 15px; }
+pre.code.bad { border-color: rgba(255,180,84,.45); }
+pre.code.okc { border-color: rgba(0,229,199,.4); }
+pre.code .ln { display: block; padding: 0 22px; }
+pre.code .ln.hl { background: rgba(0,229,199,.09); box-shadow: inset 4px 0 0 var(--tl); }
+pre.code .ln.dim { opacity: .38; }
+pre.code.bare { background: none; border: none; padding: 2px 0; font-size: 17px; }
+pre.code.bare .ln { padding: 0 14px; }
+.k { color: #7c5cff; } .f { color: #00e5c7; } .n { color: #ffb454; } .s { color: #ffcf87; } .m { color: #c6b8ff; }
+.c { color: #8888a0; } .p { color: #a8a8c0; } .v { color: #e8e8f0; }
+.mk { outline: 2px dashed var(--or); outline-offset: 2px; border-radius: 3px; background: rgba(255,180,84,.13); }
+
+.syntax {
+  font-family: 'JetBrains Mono', monospace; font-size: 54px; font-weight: 700; color: #fff;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 40px;
+}
+.syntax span { color: var(--or); }
+
+/* ---------- terminal ---------- */
+.term { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #07070b; }
+.term-cap {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+  padding: 7px 14px; background: var(--panel2); border-bottom: 1px solid var(--line); color: var(--tl);
+}
+.term.in .term-cap { color: var(--or); }
+.term pre { font-size: 21px; line-height: 1.5; padding: 10px 16px; color: #fff; white-space: pre; overflow: hidden; }
+.term .cur { background: var(--tl); opacity: .75; }
+.term .used { color: #4a4a60; }
+.term .now { background: rgba(0,229,199,.2); color: var(--tl); outline: 2px solid var(--tl); border-radius: 3px; }
+
+/* ---------- tablica ---------- */
+.arr { display: inline-flex; flex-direction: column; gap: 6px; }
+.arow { display: flex; align-items: center; gap: var(--gap); }
+.al {
+  font-family: 'JetBrains Mono', monospace; font-size: 17px; color: var(--tx); text-align: right;
+  padding-right: 4px; flex: none; white-space: nowrap;
+}
+.al.sm { color: var(--mu); font-size: 17px; }
+.cell {
+  width: var(--cw); height: var(--cw); flex: none; border: 2px solid var(--line); background: var(--panel);
+  border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace; font-size: var(--cf); font-weight: 700; color: var(--tx);
+  white-space: nowrap;
+}
+.cell.hi { border-color: var(--tl); background: rgba(0,229,199,.13); color: var(--tl); }
+.cell.sel { outline: 2.5px dashed var(--or); outline-offset: 4px; }
+.cell.g { color: var(--or); background: rgba(255,180,84,.07); border-color: rgba(255,180,84,.38); border-style: dashed; }
+.cell.q { color: var(--mu); border-style: dashed; }
+.cell.x { color: #4a4a5c; background: repeating-linear-gradient(135deg, #0e0e15 0 6px, #15151f 6px 12px); }
+.cell.dots { border-color: transparent; background: none; color: var(--mu); }
+.cell.ghost { border: 2px dashed var(--or); background: transparent; color: var(--or); }
+.cell.empty { color: transparent; }
+.idx {
+  width: var(--cw); flex: none; text-align: center; font-family: 'JetBrains Mono', monospace;
+  font-size: calc(var(--cf) * .66); color: var(--mu);
+}
+.idx.hi { color: var(--tl); font-weight: 700; }
+.idx.gh { color: var(--or); }
+.pt {
+  width: var(--cw); flex: none; display: flex; flex-direction: column; align-items: center;
+  font-family: 'JetBrains Mono', monospace; font-size: calc(var(--cf) * .66); color: var(--tl);
+  font-weight: 700; white-space: nowrap; line-height: 1.15;
+}
+.pt b { font-weight: 700; }
+.pt span { font-size: 1.1em; }
+.span { flex: none; display: flex; flex-direction: column; align-items: center; color: var(--tl); }
+.span .br { width: 100%; height: 10px; border: 2px solid currentColor; border-top: none; border-radius: 0 0 6px 6px; }
+.span .sl { font-family: 'JetBrains Mono', monospace; font-size: 14px; margin-top: 4px; white-space: nowrap; }
+.span.or { color: var(--or); } .span.gr { color: var(--mu); }
+.arr-cap { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); letter-spacing: .1em; }
+
+/* ---------- para ---------- */
+.pbox { display: flex; gap: var(--gap); padding: 5px; border: 2px solid rgba(124,92,255,.6); border-radius: 10px;
+        background: rgba(124,92,255,.07); flex: none; }
+.pbox.on { border-color: var(--tl); background: rgba(0,229,199,.07); }
+.pbox.in { border-color: rgba(255,207,135,.6); background: rgba(255,207,135,.05); }
+.pbox.nest { align-items: flex-start; }
+.pbox.nest > .ncol:last-child { padding-top: 7px; }
+.ncol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ncol .prow { padding: 0 7px; }
+.prow { display: flex; gap: var(--gap); padding: 0 7px; }
+.ptype, .pm {
+  width: var(--cw); flex: none; text-align: center; font-family: 'JetBrains Mono', monospace;
+  font-size: max(13px, calc(var(--cf) * .6)); white-space: nowrap;
+}
+.ptype { color: var(--mu); }
+.pm { color: #c6b8ff; }
+.pm.hi { color: var(--tl); font-weight: 700; }
+.pm.wide { width: calc(var(--cw) * 2 + var(--gap) + 14px); }
+.parr { display: inline-grid; column-gap: 12px; row-gap: 6px; align-items: center; justify-items: center; }
+.parr .al { justify-self: end; }
+.parr .idx { width: auto; }
+.pdots { font-family: 'JetBrains Mono', monospace; font-size: var(--cf); color: var(--mu); }
+
+/* ---------- vector 2D i pamięć ---------- */
+.grid2 { display: inline-flex; flex-direction: column; gap: 6px; }
+.g-row { display: flex; align-items: center; gap: 10px; }
+.g-lab { width: 6ch; white-space: nowrap; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; color: var(--mu); }
+.g-lab.hi { color: var(--tl); font-weight: 700; }
+.grid2 .idx { width: var(--cw); }
+.mem { border: 2px solid rgba(124,92,255,.45); border-radius: 10px; padding: 12px 16px 14px; background: rgba(124,92,255,.04); }
+.mem-cap { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+           color: #c6b8ff; margin-bottom: 10px; }
+.mem .arr + .arr { margin-top: 12px; }
+.venn { width: 100%; height: auto; display: block; }
+.venn text { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+
+/* ---------- wykresy i schematy ---------- */
+.chartbox { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px 4px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: #1d1d2a; stroke-width: 1; }
+.chart .axis { stroke: #3a3a4c; stroke-width: 1; }
+.chart text { font-family: 'JetBrains Mono', monospace; }
+.chart .tick { fill: var(--mu); font-size: 12px; }
+.chart .alab { fill: var(--mu); font-size: 12.5px; }
+.chart .slab { fill: var(--tx); font-size: 15px; font-weight: 700; }
+.chart .pt { fill: var(--tx); }
+.chart .ptl { fill: var(--tx); font-size: 13px; }
+.flow { display: flex; align-items: stretch; justify-content: center; gap: 14px; }
+.fbox { border: 2px solid var(--line); border-radius: 10px; background: var(--panel); padding: 12px 18px; min-width: 200px; }
+.fbox.in { border-color: rgba(255,180,84,.6); }
+.fbox.pr { border-color: rgba(124,92,255,.7); }
+.fbox.out { border-color: rgba(0,229,199,.6); }
+.ftitle { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+          color: var(--mu); margin-bottom: 8px; }
+.fbody { font-family: 'JetBrains Mono', monospace; font-size: 19px; color: var(--tx); white-space: pre; line-height: 1.5; }
+.farrow { align-self: center; font-size: 34px; color: var(--mu); }
+.st-ok { color: var(--tl) !important; font-weight: 700; }
+.st-bad { color: var(--or) !important; font-weight: 700; }
+.toc.xlong span { font-size: 15.5px; padding: 2.5px 0; }
+
+/* ---------- budowa linijki ---------- */
+.anat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 26px 30px 22px; }
+.aline { font-family: 'JetBrains Mono', monospace; font-size: 31px; white-space: pre; text-align: center; padding-bottom: 30px; }
+.ap { position: relative; border-bottom: 4px solid var(--ac); padding-bottom: 4px; }
+.ab, .lb {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--ac); color: #0a0a0f; font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700;
+}
+.ab { position: absolute; left: 50%; bottom: -36px; transform: translateX(-50%); }
+.legend { display: grid; grid-template-columns: 1fr; gap: 9px; border-top: 1px solid var(--line); padding-top: 16px; }
+.lgd { display: grid; grid-template-columns: 34px 260px 1fr; align-items: center; font-size: 19px; color: #c8c8d8; }
+.lgd .lc code.ic { color: var(--ac); font-size: 17px; }
+
+/* ---------- listy, karty, tabele ---------- */
+ol.steps { list-style: none; counter-reset: s; }
+ol.steps li {
+  counter-increment: s; position: relative; font-size: 19.5px; line-height: 1.45; color: var(--tx);
+  padding: 10px 16px 10px 54px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+}
+ol.steps li + li { margin-top: 8px; }
+ol.steps li::before {
+  content: counter(s); position: absolute; left: 14px; top: 9px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(124,92,255,.18); border: 1.5px solid var(--pu); color: var(--tl);
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+ol.steps.tight li { padding-top: 7px; padding-bottom: 7px; font-size: 18px; }
+ol.steps.tight li::before { top: 6px; }
+ol.steps.big li { font-size: 21px; padding: 14px 18px 14px 58px; }
+ol.steps.big li + li { margin-top: 12px; }
+ol.steps.big li::before { top: 14px; }
+
+ol.traps { list-style: none; counter-reset: t; }
+ol.traps li {
+  counter-increment: t; position: relative; background: var(--panel); border: 1px solid var(--line);
+  border-left: 4px solid var(--or); border-radius: 6px; padding: 16px 20px 16px 62px;
+  font-size: 20.5px; line-height: 1.5; color: #b4b4c8;
+}
+ol.traps li + li { margin-top: 12px; }
+ol.traps li::before {
+  content: counter(t, decimal-leading-zero); position: absolute; left: 18px; top: 17px;
+  font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--or);
+}
+ol.traps li b { color: #fff; }
+
+.cards { display: grid; gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; }
+.card.tlc { border-top: 3px solid var(--tl); }
+.card.orc { border-top: 3px solid var(--or); }
+.card.puc { border-top: 3px solid var(--pu); }
+.card-t { font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+.card-d { font-size: 18px; line-height: 1.45; color: #b4b4c8; }
+.card .arr { margin-top: 4px; }
+.cap-t, .cap-o { font-family: 'JetBrains Mono', monospace; font-size: 14px; margin-top: 8px; color: var(--tl); }
+.cap-o { color: var(--or); }
+
+table.tbl { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--line); font-size: 18px; }
+table.tbl th {
+  background: var(--chip); color: var(--tl); text-align: left; font-family: 'JetBrains Mono', monospace;
+  font-size: 14px; font-weight: 700; padding: 10px 14px; border-bottom: 1px solid var(--line); letter-spacing: .04em;
+}
+table.tbl td { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--tx); line-height: 1.4; vertical-align: middle; }
+table.tbl tbody tr:nth-child(odd) td { background: var(--panel); }
+table.tbl tbody tr:nth-child(even) td { background: var(--panel2); }
+table.tbl.big { font-size: 20px; }
+table.tbl.big td { padding: 14px 16px; }
+table.tbl.mid td { padding: 8px 14px; }
+table.tbl.ctr td, table.tbl.ctr th { text-align: center; }
+table.tbl td code.ic { white-space: nowrap; }
+
+.kv {
+  display: grid; grid-template-columns: 120px 1fr; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden;
+}
+.kv-k, .kv-v { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 19px; line-height: 1.4; }
+.kv-k { font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--mu);
+        letter-spacing: .04em; background: var(--panel2); display: flex; align-items: center; }
+.kv > :nth-last-child(-n+2) { border-bottom: none; }
+
+.zones { font-size: 17px; }
+.zone { border-radius: 10px; padding: 12px 10px 10px; position: relative; }
+.zone.glob { border: 2px solid rgba(0,229,199,.55); background: rgba(0,229,199,.04); }
+.zone.loc { border: 2px dashed var(--or); background: rgba(255,180,84,.06); margin: 6px 0 6px 38px; }
+.zl { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--tl); margin: 0 0 6px 14px; }
+.zone.loc .zl { color: var(--or); }
+
+.rows { display: flex; flex-direction: column; gap: 14px; }
+.rw { display: grid; grid-template-columns: 330px 1fr; align-items: center; gap: 20px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
+.rw code.ic { font-size: 20px; }
+.rwn { display: block; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--or); margin-top: 8px; }
+
+/* ---------- okładka i koniec ---------- */
+.cover {
+  background:
+    radial-gradient(900px 640px at 4% -14%, rgba(124,92,255,.32), transparent 62%),
+    radial-gradient(820px 620px at 104% 92%, rgba(0,229,199,.22), transparent 60%),
+    var(--bg);
+  padding: 0;
+}
+.cover-l { position: absolute; left: 64px; top: 96px; width: 640px; }
+.kicker { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; color: var(--tl);
+          letter-spacing: .22em; margin-bottom: 22px; }
+.cover h1 { font-size: 70px; font-weight: 700; line-height: 1.05; color: var(--tl); letter-spacing: -.02em; }
+.cover .sub { margin-top: 22px; font-size: 19px; line-height: 1.6; color: var(--mu); }
+.cover .meta { margin-top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); letter-spacing: .08em; }
+.cover .deco { margin-top: 34px; }
+.cover-r {
+  position: absolute; right: 64px; top: 96px; width: 420px; background: rgba(17,17,26,.72);
+  border: 1px solid var(--line); border-radius: 12px; padding: 22px 26px;
+}
+.toc-t { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .18em; color: var(--mu);
+         text-transform: uppercase; margin-bottom: 12px; }
+.toc span { display: block; font-size: 17.5px; color: #c8c8d8; padding: 5.5px 0; border-bottom: 1px solid #1d1d2a; }
+.toc span:last-child { border-bottom: none; }
+.toc.long span { font-size: 16.5px; padding: 4px 0; }
+.toc b { font-family: 'JetBrains Mono', monospace; color: var(--tl); margin-right: 12px; }
+.cover-foot { position: absolute; left: 64px; bottom: 34px; font-family: 'JetBrains Mono', monospace;
+              font-size: 13px; color: var(--mu); }
+.cover-foot b { color: var(--pu); }
+.end-c { position: absolute; left: 64px; right: 64px; top: 170px; }
+.end-c h1 { font-size: 64px; }
+.end-c .sub { max-width: 760px; }
+
+/* ---------- stos wywołań ---------- */
+.stk { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stk-cap { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+           color: #c6b8ff; margin-bottom: 2px; }
+.frm { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; border: 2px solid var(--line);
+       border-radius: 8px; background: var(--panel); padding: 7px 14px; font-family: 'JetBrains Mono', monospace; }
+.frm .fn { font-size: 19px; font-weight: 700; color: #e8e8f0; white-space: nowrap; }
+.frm .fd { font-family: 'DM Sans', sans-serif; font-size: 16px; color: var(--mu); line-height: 1.3; }
+.frm .ftop { font-size: 12.5px; color: var(--tl); letter-spacing: .06em; white-space: nowrap; }
+.frm.on { border-color: var(--tl); background: rgba(0,229,199,.09); }
+.frm.on .fn { color: var(--tl); }
+.frm.on .fd { color: #c8c8d8; }
+.frm.wait { border-color: rgba(124,92,255,.5); background: rgba(124,92,255,.06); }
+.frm.ret { border-color: var(--or); background: rgba(255,180,84,.08); }
+.frm.ret .fn { color: var(--or); }
+.frm.ret .fd { color: var(--yl); }
+.frm.gone { border-style: dashed; opacity: .38; }
+.frm.new { border-style: dashed; border-color: var(--tl); }
+.frm.main { border-color: #3a3a4c; }
+.stk-bot { border-top: 3px solid #3a3a4c; margin-top: 2px; padding-top: 4px; font-family: 'JetBrains Mono', monospace;
+           font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #5c5c74; text-align: center; }
+.stk.sm .frm { padding: 4px 10px; gap: 8px; }
+.stk.sm .frm .fn { font-size: 15px; }
+.stk.sm .frm .fd { font-size: 13px; }
+.stk.sm .stk-cap { font-size: 11px; }
+.stk.sm .ftop { display: none; }
+.stks { display: flex; align-items: flex-end; gap: 14px; justify-content: center; }
+.stks > .stk { flex: 1 1 0; }
+.stks .stk-cap { color: var(--mu); }
+
+/* ---------- drzewo wywołań ---------- */
+.treebox { display: flex; justify-content: center; }
+.tree { display: block; height: auto; overflow: visible; }
+.tree text { font-family: 'JetBrains Mono', monospace; }
+.tree .te { stroke: #3a3a4c; stroke-width: 2; }
+.tree .te.on, .tree .te.done { stroke: rgba(124,92,255,.7); }
+.tree .te.cut, .tree .te.ghost { stroke-dasharray: 5 5; opacity: .45; }
+.tree .te.memo { stroke: var(--or); stroke-dasharray: 5 4; }
+.tree .tel { fill: var(--mu); font-size: 13px; }
+.tree .tel.on { fill: var(--tl); }
+.tree .tn rect { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+.tree .tn text { fill: #e8e8f0; font-weight: 700; }
+.tree .tn .tv { fill: var(--or); font-size: 14px; }
+.tree .tn.on rect { stroke: var(--tl); fill: #0d2421; }
+.tree .tn.on text { fill: var(--tl); }
+.tree .tn.done rect { stroke: rgba(124,92,255,.75); fill: #15122a; }
+.tree .tn.done text { fill: #c6b8ff; }
+.tree .tn.memo rect { stroke: var(--or); stroke-dasharray: 5 4; fill: #1e170d; }
+.tree .tn.memo text { fill: var(--or); }
+.tree .tn.ok rect { stroke: var(--tl); fill: #0d2421; }
+.tree .tn.ok text { fill: var(--tl); }
+.tree .tn.cut { opacity: .38; }
+.tree .tn.cut rect { stroke-dasharray: 5 5; }
+.tree .tn.ghost { opacity: .3; }
+.tree .tn.ghost rect { stroke-dasharray: 5 5; }
+.tree .tn.ghost .tv, .tree .tn.cut .tv { display: none; }
+
+/* ---------- śledzenie wywołań ---------- */
+.trc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 0; }
+.trc-cap { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+           color: var(--mu); padding: 0 16px 8px; }
+.tr { display: flex; gap: 10px; align-items: baseline; padding-top: 3px; padding-bottom: 3px; padding-right: 14px;
+      font-size: 19.5px; line-height: 1.35; color: #c8c8d8; }
+.tr .ti { font-family: 'JetBrains Mono', monospace; font-weight: 700; width: 16px; flex: none; text-align: center; }
+.tr .tt code.ic { font-size: 16.5px; }
+.tr.call .ti { color: var(--tl); }
+.tr.ret .ti { color: var(--or); }
+.tr.out .ti { color: #fff; }
+.tr.out .tt { color: #fff; }
+.tr.stop .ti { color: var(--or); }
+.tr.note .ti { color: var(--mu); }
+.tr.note .tt { color: var(--mu); }
+.tr.hl { background: rgba(0,229,199,.09); box-shadow: inset 4px 0 0 var(--tl); }
+.trc.sm .tr { font-size: 17.5px; padding-top: 1px; padding-bottom: 1px; }
+.trc.sm .tr .tt code.ic { font-size: 15px; }
+
+/* ---------- plansza ---------- */
+.brd { display: inline-grid; gap: 3px; }
+.bc { width: var(--cw); height: var(--cw); border: 2px solid var(--line); background: var(--panel); border-radius: 5px;
+      display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace;
+      font-size: calc(var(--cw) * .48); font-weight: 700; color: var(--tx); }
+.bc.q { border-color: var(--tl); background: rgba(0,229,199,.16); color: var(--tl); }
+.bc.hit { background: rgba(255,180,84,.10); color: var(--or); border-color: rgba(255,180,84,.3); }
+.bc.x { background: repeating-linear-gradient(135deg, #0e0e15 0 6px, #1b1b27 6px 12px); color: #4a4a5c; }
+.bc.path { border-color: rgba(124,92,255,.75); background: rgba(124,92,255,.16); color: #c6b8ff; }
+.bc.cur { outline: 2.5px dashed var(--or); outline-offset: 2px; }
+.bc.ok { border-color: var(--tl); color: var(--tl); }
+.bc.bad { border-color: var(--or); color: var(--or); background: rgba(255,180,84,.10); }
+.bc.dim { color: #5c5c74; }
+.bc.new { color: var(--tl); }
+.brd.sdk { gap: 0; border: 3px solid #5c5c74; border-radius: 6px; overflow: hidden; }
+.brd.sdk .bc { border-radius: 0; border: 1px solid #2a2a38; }
+.brd.sdk .bc.alt { background: #1c1c2a; }
+
+/* ---------- poziomy (dziel i zwyciężaj) ---------- */
+.lvls { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.lvl { display: flex; align-items: center; gap: 14px; }
+.lvl-l { width: 150px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); letter-spacing: .06em; }
+.lvl-g { display: flex; gap: 18px; justify-content: center; }
+.grp { display: flex; gap: var(--gap); padding: 4px; border: 2px solid var(--line); border-radius: 9px; background: var(--panel2); }
+.grp .cell { width: var(--cw); height: var(--cw); }
+.grp.on { border-color: var(--tl); background: rgba(0,229,199,.07); }
+.grp.on .cell { color: var(--tl); border-color: rgba(0,229,199,.45); }
+.grp.done { border-color: rgba(124,92,255,.6); background: rgba(124,92,255,.07); }
+.grp.dim { opacity: .35; }
+.grp.or { border-color: var(--or); background: rgba(255,180,84,.07); }
+
+/* ---------- drobne ---------- */
+.arrow-down { text-align: center; font-size: 30px; color: var(--mu); line-height: 1; }
+.pill { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 15px; padding: 2px 10px; border-radius: 99px;
+        background: var(--chip); color: var(--tl); border: 1px solid rgba(0,229,199,.3); }
+.pill.or { color: var(--or); border-color: rgba(255,180,84,.35); }
+.qa { font-family: 'JetBrains Mono', monospace; font-size: 64px; font-weight: 700; color: var(--tl); text-align: center; }
+
+/* ---------- rysunki Trie ---------- */
+.triebox { display: flex; justify-content: center; }
+.trie { display: block; height: auto; overflow: visible; }
+.trie text { font-family: 'JetBrains Mono', monospace; }
+.trie .ed { stroke: #3a3a4c; stroke-width: 2.2; }
+.trie .ed.on { stroke: var(--or); stroke-width: 3.4; }
+.trie .ed.new { stroke: #a58bff; stroke-dasharray: 6 4; }
+.trie .ed.cut { stroke-dasharray: 5 5; opacity: .4; }
+.trie .ed.miss { stroke: var(--or); stroke-dasharray: 5 5; }
+.trie .ed.dim { opacity: .25; }
+.trie .nd circle, .trie .nd rect.b { fill: var(--panel); stroke: #4a4a60; stroke-width: 2.2; }
+.trie .nd text.l { fill: #e8e8f0; font-weight: 700; }
+.trie .nd.root rect.b { fill: var(--panel2); stroke: #5c5c74; }
+.trie .nd.root text.l { fill: var(--mu); font-weight: 500; letter-spacing: .04em; }
+.trie .nd.end circle { fill: #0d2421; stroke: var(--tl); }
+.trie .nd.end text.l { fill: var(--tl); }
+.trie .nd.new circle { fill: rgba(124,92,255,.2); stroke: #a58bff; stroke-dasharray: 5 3; }
+.trie .nd.new text.l { fill: #d6ccff; }
+.trie .nd.new.end circle { fill: #0d2421; stroke: var(--tl); stroke-dasharray: 5 3; }
+.trie .nd.new.end text.l { fill: var(--tl); }
+.trie .nd.on circle, .trie .nd.on rect.b { stroke: var(--or); stroke-width: 3.6; }
+.trie .nd.on.root text.l { fill: var(--or); }
+.trie .nd.hit circle { fill: rgba(255,180,84,.18); stroke: var(--or); stroke-width: 3.6; }
+.trie .nd.hit text.l { fill: var(--or); }
+.trie .nd.cut { opacity: .3; }
+.trie .nd.cut circle { stroke-dasharray: 5 4; }
+.trie .nd.miss circle { fill: rgba(255,180,84,.05); stroke: var(--or); stroke-dasharray: 5 4; }
+.trie .nd.miss text.l { fill: var(--or); opacity: .45; }
+.trie .nd .xx { stroke: var(--or); stroke-width: 3; stroke-linecap: round; }
+.trie .nd.dim { opacity: .28; }
+.trie .bdg rect { stroke-width: 1.5; }
+.trie .bdg text { font-weight: 700; }
+.trie .bdg.p rect { fill: #1e170d; stroke: rgba(255,180,84,.6); }
+.trie .bdg.p text { fill: var(--or); }
+.trie .bdg.e rect { fill: #0d2421; stroke: rgba(0,229,199,.6); }
+.trie .bdg.e text { fill: var(--tl); }
+.trie .bdg.i rect { fill: #17132b; stroke: rgba(124,92,255,.7); }
+.trie .bdg.i text { fill: #c6b8ff; }
+.trie .nd.dim .bdg, .trie .nd.cut .bdg { opacity: .6; }
+.trie .pod { fill: var(--mu); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.trie .pod.or { fill: var(--or); font-weight: 700; }
+.trie .pod.tl { fill: var(--tl); }
+.trie .pod.ix { fill: #c6b8ff; font-weight: 700; }
+.trie .pod.pu { fill: #c6b8ff; }
+
+/* legenda */
+.tleg { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; font-size: 15.5px; color: var(--mu); }
+.tleg span { display: inline-flex; align-items: center; gap: 8px; }
+.tleg .tl-n i { width: 18px; height: 18px; border-radius: 50%; border: 2.2px solid #4a4a60; background: var(--panel); display: inline-block; }
+.tleg .tl-n.end i { border-color: var(--tl); background: #0d2421; }
+.tleg .tl-n.on i { border-color: var(--or); border-width: 3px; }
+.tleg .tl-n.new i { border: 2.2px dashed #a58bff; background: rgba(124,92,255,.2); }
+.tleg .tl-n.hit i { border: 3px solid var(--or); background: rgba(255,180,84,.18); }
+.tleg .tl-n.cut i { border-style: dashed; opacity: .45; }
+.tleg .tl-n.miss i { border: 2.2px dashed var(--or); }
+.tleg .tl-b i { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; padding: 1px 7px;
+                border-radius: 99px; border: 1.5px solid; }
+.tleg .tl-b.p i { color: var(--or); border-color: rgba(255,180,84,.6); background: #1e170d; }
+.tleg .tl-b.e i { color: var(--tl); border-color: rgba(0,229,199,.6); background: #0d2421; }
+.tleg .tl-b.i i { color: #c6b8ff; border-color: rgba(124,92,255,.7); background: #17132b; }
+
+/* węzeł z tablicą dzieci */
+.wz { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 14px; }
+.wz-cap { font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .12em; color: #c6b8ff; margin-bottom: 10px; }
+.wz-row { display: grid; gap: 4px; }
+.wz-c { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wz-l { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); }
+.wz-v { width: 100%; height: 30px; border: 1.8px solid var(--line); border-radius: 5px; background: var(--panel2);
+        display: flex; align-items: center; justify-content: center; color: var(--tl); font-size: 22px; line-height: 1; }
+.wz-c.on .wz-l { color: var(--tl); font-weight: 700; }
+.wz-c.on .wz-v { border-color: var(--tl); background: rgba(0,229,199,.12); }
+.wz.duze .wz-l { font-size: 18px; }
+.wz.duze .wz-v { height: 48px; font-size: 28px; }
+.wz-pola { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+.wz-p { border: 2px solid var(--line); border-radius: 8px; padding: 9px 12px; text-align: center; background: var(--panel2); }
+.wz-p b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 22px; color: #fff; }
+.wz-p span { display: block; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); margin-top: 3px; }
+.wz-p.tl { border-color: rgba(0,229,199,.55); }
+.wz-p.tl b { color: var(--tl); }
+.wz-p.or { border-color: rgba(255,180,84,.55); }
+.wz-p.or b { color: var(--or); }
+.wz-p.pu { border-color: rgba(124,92,255,.65); }
+.wz-p.pu b { color: #c6b8ff; }
+.wz-leg { display: flex; gap: 22px; margin-top: 12px; font-size: 14px; color: var(--mu); }
+.wz-leg span { display: inline-flex; align-items: center; gap: 7px; }
+.wz-leg i { width: 14px; height: 14px; border-radius: 3px; border: 1.8px solid var(--line); background: var(--panel2); display: inline-block; }
+.wz-leg i.on { border-color: var(--tl); background: rgba(0,229,199,.12); }
+
+/* słupki: ile węzłów na poziomie */
+.lvb { display: grid; grid-template-columns: 112px 1fr 150px; gap: 7px 14px; align-items: center;
+       font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--mu); }
+.lvb .lv { text-align: right; }
+.lvb .tr { height: 20px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.lvb .br { height: 100%; min-width: 3px; background: var(--tl); }
+.lvb .br.cap { background: var(--or); }
+.lvb .vl { color: #fff; font-weight: 700; }
+.lvb .vl.cap { color: var(--or); }
+.lvb .dots { grid-column: 1 / -1; text-align: center; color: var(--mu); line-height: 1; }
+
+/* drobne */
+.mini { font-size: 16px; color: var(--mu); line-height: 1.45; }
+.mini b { color: #fff; }
+.qbox { font-family: 'JetBrains Mono', monospace; font-size: 22px; color: #fff; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 8px; padding: 10px 16px; }
+.qbox .tl { color: var(--tl); } .qbox .or { color: var(--or); } .qbox .mu { color: var(--mu); } .qbox .pu { color: #c6b8ff; }
+.wynik { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+.ramka { display: inline-block; min-width: 1.6em; outline: 2.5px solid var(--or); outline-offset: 3px; border-radius: 4px; }
+.trie-cap { font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: .1em; color: #c6b8ff; text-align: center; }
+.wynik.tak { color: var(--tl); } .wynik.nie { color: var(--or); }
+table.tbl td.tak { color: var(--tl); font-weight: 700; } table.tbl td.nie { color: var(--or); font-weight: 700; }
+table.tbl td.mu { color: var(--mu); }
+table.tbl.mono td { font-family: 'JetBrains Mono', monospace; font-size: 17px; }
+table.tbl tr.hl td { background: rgba(0,229,199,.09) !important; }
+table.tbl tr.ho td { background: rgba(255,180,84,.08) !important; }
+.cover .deco .triebox { justify-content: flex-start; }
+</style>
+</head>
+<body>
+<section class="slide cover">
+  <div class="cover-l">
+    <div class="kicker">// T-OLIMPIANS — PREZENTACJA DO LEKCJI</div>
+    <h1>Trie<br>binarne</h1>
+    <div class="sub">Zamiast liter — bity. Liczby zapisujemy na stałej liczbie bitów od najstarszego, a każdy węzeł ma tylko dwoje dzieci: 0 i 1.</div>
+    <div class="meta">C++ · STRUKTURY DANYCH · TRIE · CZĘŚĆ 9 Z 12</div>
+    <div class="deco"><div class="triebox"><svg class="trie" viewBox="0 0 300 140" style="width:min(100%, 300px)" xmlns="http://www.w3.org/2000/svg"><line class="ed " x1="150.0" y1="26.0" x2="75.0" y2="36.0"/><line class="ed " x1="150.0" y1="26.0" x2="225.0" y2="36.0"/><line class="ed " x1="75.0" y1="58.0" x2="112.5" y2="68.0"/><line class="ed " x1="112.5" y1="90.0" x2="93.8" y2="100.0"/><line class="ed " x1="225.0" y1="58.0" x2="187.5" y2="68.0"/><line class="ed " x1="225.0" y1="58.0" x2="262.5" y2="68.0"/><line class="ed " x1="187.5" y1="90.0" x2="206.3" y2="100.0"/><line class="ed " x1="262.5" y1="90.0" x2="281.3" y2="100.0"/><text class="pod or" x="93.8" y="137.0" text-anchor="middle" style="font-size:12px">2</text><text class="pod or" x="206.3" y="137.0" text-anchor="middle" style="font-size:12px">5</text><text class="pod or" x="281.3" y="137.0" text-anchor="middle" style="font-size:12px">7</text><g class="nd root"><rect class="b" x="115.0" y="4.0" width="70" height="22" rx="11"/><text class="l" x="150.0" y="19.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd "><circle cx="75.0" cy="47.0" r="11"/><text class="l" x="75.0" y="51.3" text-anchor="middle" style="font-size:12px">0</text></g><g class="nd "><circle cx="112.5" cy="79.0" r="11"/><text class="l" x="112.5" y="83.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd end"><circle cx="93.8" cy="111.0" r="11"/><text class="l" x="93.8" y="115.3" text-anchor="middle" style="font-size:12px">0</text></g><g class="nd "><circle cx="225.0" cy="47.0" r="11"/><text class="l" x="225.0" y="51.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd "><circle cx="187.5" cy="79.0" r="11"/><text class="l" x="187.5" y="83.3" text-anchor="middle" style="font-size:12px">0</text></g><g class="nd end"><circle cx="206.3" cy="111.0" r="11"/><text class="l" x="206.3" y="115.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd "><circle cx="262.5" cy="79.0" r="11"/><text class="l" x="262.5" y="83.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd end"><circle cx="281.3" cy="111.0" r="11"/><text class="l" x="281.3" y="115.3" text-anchor="middle" style="font-size:12px">1</text></g></svg></div></div>
+  </div>
+  <div class="cover-r"><div class="toc-t">Plan prezentacji</div><div class="toc"><span><b>01</b>Liczby jako napisy z bitów</span><span><b>02</b>Węzeł binarny</span><span><b>03</b>Budujemy krok po kroku</span><span><b>04</b>Ile bitów i w jakiej kolejności?</span><span><b>05</b>Kod</span><span><b>06</b>Podsumowanie</span></div></div>
+  <div class="cover-foot"><b>T-Olimpians</b> Team Poland · t-olimpians.com</div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>01</b> · Liczby jako napisy z bitów</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">01</span><h2>Trie binarne</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.15fr 1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:14px"><p class="">Trie binarne przechowuje <b>liczby</b> zapisane w systemie dwójkowym. Zamiast liter mamy <b>bity</b>, więc każdy węzeł ma tylko dwoje dzieci.</p><ol class="steps tight"><li><b>węzeł</b> — jeden bit liczby (a dokładniej: prefiks z bitów)</li><li><b>dzieci</b> — 2 wskaźniki: następny bit to 0 albo 1</li><li><b>koniec</b> — czy w tym węźle kończy się jakaś liczba?</li><li><b>ileKonczy</b> — ile liczb kończy się właśnie tutaj?</li><li><b>korzeń</b> — węzeł startowy, od niego zaczyna się każda liczba</li></ol></div></div><div class="col"><div class="stack " style="--sg:8px"><div class="triebox"><svg class="trie" viewBox="0 0 470 320" style="width:min(100%, 470px)" xmlns="http://www.w3.org/2000/svg"><line class="ed " x1="235.0" y1="44.0" x2="117.5" y2="76.0"/><line class="ed " x1="235.0" y1="44.0" x2="352.5" y2="76.0"/><line class="ed " x1="117.5" y1="106.0" x2="58.8" y2="138.0"/><line class="ed " x1="117.5" y1="106.0" x2="176.3" y2="138.0"/><line class="ed " x1="58.8" y1="168.0" x2="88.1" y2="200.0"/><line class="ed " x1="88.1" y1="230.0" x2="73.4" y2="262.0"/><line class="ed " x1="176.3" y1="168.0" x2="146.9" y2="200.0"/><line class="ed " x1="176.3" y1="168.0" x2="205.6" y2="200.0"/><line class="ed " x1="146.9" y1="230.0" x2="161.6" y2="262.0"/><line class="ed " x1="205.6" y1="230.0" x2="220.3" y2="262.0"/><line class="ed " x1="352.5" y1="106.0" x2="293.8" y2="138.0"/><line class="ed " x1="293.8" y1="168.0" x2="323.1" y2="200.0"/><line class="ed " x1="323.1" y1="230.0" x2="308.4" y2="262.0"/><text class="pod or" x="73.4" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="161.6" y="308.0" text-anchor="middle" style="font-size:13px">5</text><text class="pod or" x="220.3" y="308.0" text-anchor="middle" style="font-size:13px">7</text><text class="pod or" x="308.4" y="308.0" text-anchor="middle" style="font-size:13px">10</text><g class="nd root"><rect class="b" x="195.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="235.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd "><circle cx="117.5" cy="91.0" r="15"/><text class="l" x="117.5" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="58.8" cy="153.0" r="15"/><text class="l" x="58.8" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="88.1" cy="215.0" r="15"/><text class="l" x="88.1" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="73.4" cy="277.0" r="15"/><text class="l" x="73.4" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="176.3" cy="153.0" r="15"/><text class="l" x="176.3" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="146.9" cy="215.0" r="15"/><text class="l" x="146.9" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="161.6" cy="277.0" r="15"/><text class="l" x="161.6" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="205.6" cy="215.0" r="15"/><text class="l" x="205.6" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="220.3" cy="277.0" r="15"/><text class="l" x="220.3" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="352.5" cy="91.0" r="15"/><text class="l" x="352.5" y="96.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="293.8" cy="153.0" r="15"/><text class="l" x="293.8" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="323.1" cy="215.0" r="15"/><text class="l" x="323.1" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="308.4" cy="277.0" r="15"/><text class="l" x="308.4" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g></svg></div><div class="mini" style="text-align:center">liczby 5, 2, 7, 10 na 4 bitach — lewe dziecko to bit 0, prawe to bit 1</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>2 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>01</b> · Liczby jako napisy z bitów</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">01</span><h2>Liczba = napis z bitów</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:0.9fr 1.1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:14px"><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:7ch">5 =</div><div class="cell ">0</div><div class="cell ">1</div><div class="cell ">0</div><div class="cell ">1</div></div><div class="arow"><div class="al sm" style="width:7ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:7ch">2 =</div><div class="cell ">0</div><div class="cell ">0</div><div class="cell ">1</div><div class="cell ">0</div></div><div class="arow"><div class="al sm" style="width:7ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:7ch">7 =</div><div class="cell ">0</div><div class="cell ">1</div><div class="cell ">1</div><div class="cell ">1</div></div><div class="arow"><div class="al sm" style="width:7ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:7ch">10 =</div><div class="cell ">1</div><div class="cell ">0</div><div class="cell ">1</div><div class="cell ">0</div></div><div class="arow"><div class="al sm" style="width:7ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div></div></div><div class="col"><div class="stack " style="--sg:16px"><p class="">Każdą liczbę zapisujemy na <b>tej samej liczbie bitów</b> — z zerami z przodu: 2 to <code class="ic">0010</code>, a nie <code class="ic">10</code>.</p><p class="">Dzięki temu wszystkie ścieżki mają tę samą długość, a na poziomie i drzewa zawsze decydujemy o <b>tym samym</b> bicie.</p><p class="">Bity czytamy od <b>najstarszego</b> (z lewej). Bit numer <code class="ic">i</code> liczby <code class="ic">x</code> to <code class="ic">(x &gt;&gt; i) &amp; 1</code>.</p></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>3 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>02</b> · Węzeł binarny</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">02</span><h2>Węzeł binarny</h2></div>
+  <div class="content"><div class="stack " style="--sg:16px"><p class="">Węzeł z naszego drzewa, który odpowiada prefiksowi <code class="ic">01</code>. Ma oboje dzieci: <code class="ic">010…</code> (np. 5) i <code class="ic">011…</code> (np. 7).</p><div class="center"><div style="width:520px"><div class="wz duze"><div class="wz-cap">dzieci[2]</div><div class="wz-row" style="grid-template-columns:repeat(2, 1fr)"><div class="wz-c on"><span class="wz-l">0</span><span class="wz-v">•</span></div><div class="wz-c on"><span class="wz-l">1</span><span class="wz-v">•</span></div></div><div class="wz-pola"><div class="wz-p "><b>false</b><span>koniec · bool</span></div><div class="wz-p "><b>0</b><span>ileKonczy · int</span></div></div><div class="wz-leg"><span><i class="on"></i>jest dziecko (wskaźnik na węzeł)</span><span><i></i>nullptr — brak dziecka</span></div></div></div></div><div class="note"><code class="ic">dzieci[0]</code> prowadzi do liczb, które mają dalej bit 0, a <code class="ic">dzieci[1]</code> — do tych z bitem 1. Numer dziecka to po prostu wartość bitu: <code class="ic">(x &gt;&gt; i) &amp; 1</code>.</div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>4 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>03</b> · Budujemy krok po kroku</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">03</span><h2>Wstawiamy 5 i 2</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1fr;gap:30px;align-items:start"><div class="col"><div class="stack " style="--sg:8px"><div class="qbox">dodaj(5 = <span class="tl">0101</span>)</div><div class="triebox"><svg class="trie" viewBox="0 0 520 320" style="width:min(100%, 520px)" xmlns="http://www.w3.org/2000/svg"><line class="ed on new" x1="260.0" y1="44.0" x2="130.0" y2="76.0"/><line class="ed on new" x1="130.0" y1="106.0" x2="195.0" y2="138.0"/><line class="ed on new" x1="195.0" y1="168.0" x2="162.5" y2="200.0"/><line class="ed on new" x1="162.5" y1="230.0" x2="178.8" y2="262.0"/><text class="pod or" x="178.8" y="308.0" text-anchor="middle" style="font-size:13px">5</text><g class="nd root on"><rect class="b" x="220.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="260.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd new on"><circle cx="130.0" cy="91.0" r="15"/><text class="l" x="130.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd new on"><circle cx="195.0" cy="153.0" r="15"/><text class="l" x="195.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd new on"><circle cx="162.5" cy="215.0" r="15"/><text class="l" x="162.5" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end new on"><circle cx="178.8" cy="277.0" r="15"/><text class="l" x="178.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g></svg></div></div></div><div class="col"><div class="stack " style="--sg:8px"><div class="qbox">dodaj(2 = <span class="tl">0010</span>)</div><div class="triebox"><svg class="trie" viewBox="0 0 520 320" style="width:min(100%, 520px)" xmlns="http://www.w3.org/2000/svg"><line class="ed on" x1="260.0" y1="44.0" x2="130.0" y2="76.0"/><line class="ed on new" x1="130.0" y1="106.0" x2="65.0" y2="138.0"/><line class="ed " x1="130.0" y1="106.0" x2="195.0" y2="138.0"/><line class="ed on new" x1="65.0" y1="168.0" x2="97.5" y2="200.0"/><line class="ed on new" x1="97.5" y1="230.0" x2="81.3" y2="262.0"/><line class="ed " x1="195.0" y1="168.0" x2="162.5" y2="200.0"/><line class="ed " x1="162.5" y1="230.0" x2="178.8" y2="262.0"/><text class="pod or" x="81.3" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="178.8" y="308.0" text-anchor="middle" style="font-size:13px">5</text><g class="nd root on"><rect class="b" x="220.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="260.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd on"><circle cx="130.0" cy="91.0" r="15"/><text class="l" x="130.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd new on"><circle cx="65.0" cy="153.0" r="15"/><text class="l" x="65.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd new on"><circle cx="97.5" cy="215.0" r="15"/><text class="l" x="97.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end new on"><circle cx="81.3" cy="277.0" r="15"/><text class="l" x="81.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="195.0" cy="153.0" r="15"/><text class="l" x="195.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="162.5" cy="215.0" r="15"/><text class="l" x="162.5" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="178.8" cy="277.0" r="15"/><text class="l" x="178.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g></svg></div></div></div></div><div class="tleg"><span class="tl-n new"><i></i>nowy węzeł</span><span class="tl-n on"><i></i>ścieżka liczby</span><span class="tl-n end"><i></i>koniec liczby</span></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>5 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>03</b> · Budujemy krok po kroku</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">03</span><h2>Wstawiamy 7 i 10</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1fr;gap:30px;align-items:start"><div class="col"><div class="stack " style="--sg:8px"><div class="qbox">dodaj(7 = <span class="tl">0111</span>)</div><div class="triebox"><svg class="trie" viewBox="0 0 520 320" style="width:min(100%, 520px)" xmlns="http://www.w3.org/2000/svg"><line class="ed on" x1="260.0" y1="44.0" x2="130.0" y2="76.0"/><line class="ed " x1="130.0" y1="106.0" x2="65.0" y2="138.0"/><line class="ed on" x1="130.0" y1="106.0" x2="195.0" y2="138.0"/><line class="ed " x1="65.0" y1="168.0" x2="97.5" y2="200.0"/><line class="ed " x1="97.5" y1="230.0" x2="81.3" y2="262.0"/><line class="ed " x1="195.0" y1="168.0" x2="162.5" y2="200.0"/><line class="ed on new" x1="195.0" y1="168.0" x2="227.5" y2="200.0"/><line class="ed " x1="162.5" y1="230.0" x2="178.8" y2="262.0"/><line class="ed on new" x1="227.5" y1="230.0" x2="243.8" y2="262.0"/><text class="pod or" x="81.3" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="178.8" y="308.0" text-anchor="middle" style="font-size:13px">5</text><text class="pod or" x="243.8" y="308.0" text-anchor="middle" style="font-size:13px">7</text><g class="nd root on"><rect class="b" x="220.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="260.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd on"><circle cx="130.0" cy="91.0" r="15"/><text class="l" x="130.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="65.0" cy="153.0" r="15"/><text class="l" x="65.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="97.5" cy="215.0" r="15"/><text class="l" x="97.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="81.3" cy="277.0" r="15"/><text class="l" x="81.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd on"><circle cx="195.0" cy="153.0" r="15"/><text class="l" x="195.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="162.5" cy="215.0" r="15"/><text class="l" x="162.5" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="178.8" cy="277.0" r="15"/><text class="l" x="178.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd new on"><circle cx="227.5" cy="215.0" r="15"/><text class="l" x="227.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end new on"><circle cx="243.8" cy="277.0" r="15"/><text class="l" x="243.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g></svg></div></div></div><div class="col"><div class="stack " style="--sg:8px"><div class="qbox">dodaj(10 = <span class="tl">1010</span>)</div><div class="triebox"><svg class="trie" viewBox="0 0 520 320" style="width:min(100%, 520px)" xmlns="http://www.w3.org/2000/svg"><line class="ed " x1="260.0" y1="44.0" x2="130.0" y2="76.0"/><line class="ed on new" x1="260.0" y1="44.0" x2="390.0" y2="76.0"/><line class="ed " x1="130.0" y1="106.0" x2="65.0" y2="138.0"/><line class="ed " x1="130.0" y1="106.0" x2="195.0" y2="138.0"/><line class="ed " x1="65.0" y1="168.0" x2="97.5" y2="200.0"/><line class="ed " x1="97.5" y1="230.0" x2="81.3" y2="262.0"/><line class="ed " x1="195.0" y1="168.0" x2="162.5" y2="200.0"/><line class="ed " x1="195.0" y1="168.0" x2="227.5" y2="200.0"/><line class="ed " x1="162.5" y1="230.0" x2="178.8" y2="262.0"/><line class="ed " x1="227.5" y1="230.0" x2="243.8" y2="262.0"/><line class="ed on new" x1="390.0" y1="106.0" x2="325.0" y2="138.0"/><line class="ed on new" x1="325.0" y1="168.0" x2="357.5" y2="200.0"/><line class="ed on new" x1="357.5" y1="230.0" x2="341.3" y2="262.0"/><text class="pod or" x="81.3" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="178.8" y="308.0" text-anchor="middle" style="font-size:13px">5</text><text class="pod or" x="243.8" y="308.0" text-anchor="middle" style="font-size:13px">7</text><text class="pod or" x="341.3" y="308.0" text-anchor="middle" style="font-size:13px">10</text><g class="nd root on"><rect class="b" x="220.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="260.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd "><circle cx="130.0" cy="91.0" r="15"/><text class="l" x="130.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="65.0" cy="153.0" r="15"/><text class="l" x="65.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="97.5" cy="215.0" r="15"/><text class="l" x="97.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="81.3" cy="277.0" r="15"/><text class="l" x="81.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="195.0" cy="153.0" r="15"/><text class="l" x="195.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="162.5" cy="215.0" r="15"/><text class="l" x="162.5" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="178.8" cy="277.0" r="15"/><text class="l" x="178.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="227.5" cy="215.0" r="15"/><text class="l" x="227.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="243.8" cy="277.0" r="15"/><text class="l" x="243.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd new on"><circle cx="390.0" cy="91.0" r="15"/><text class="l" x="390.0" y="96.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd new on"><circle cx="325.0" cy="153.0" r="15"/><text class="l" x="325.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd new on"><circle cx="357.5" cy="215.0" r="15"/><text class="l" x="357.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end new on"><circle cx="341.3" cy="277.0" r="15"/><text class="l" x="341.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g></svg></div></div></div></div><div class="tleg"><span class="tl-n new"><i></i>nowy węzeł</span><span class="tl-n on"><i></i>ścieżka liczby</span><span class="tl-n end"><i></i>koniec liczby</span></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>6 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>03</b> · Budujemy krok po kroku</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">03</span><h2>Szukamy liczby</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1fr;gap:30px;align-items:start"><div class="col"><div class="stack " style="--sg:8px"><div class="qbox">szukaj(7 = <span class="tl">0111</span>) <span class="mu">→</span> <span class="tl">true</span></div><div class="triebox"><svg class="trie" viewBox="0 0 520 320" style="width:min(100%, 520px)" xmlns="http://www.w3.org/2000/svg"><line class="ed on" x1="260.0" y1="44.0" x2="130.0" y2="76.0"/><line class="ed dim" x1="260.0" y1="44.0" x2="390.0" y2="76.0"/><line class="ed dim" x1="130.0" y1="106.0" x2="65.0" y2="138.0"/><line class="ed on" x1="130.0" y1="106.0" x2="195.0" y2="138.0"/><line class="ed dim" x1="65.0" y1="168.0" x2="97.5" y2="200.0"/><line class="ed dim" x1="97.5" y1="230.0" x2="81.3" y2="262.0"/><line class="ed dim" x1="195.0" y1="168.0" x2="162.5" y2="200.0"/><line class="ed on" x1="195.0" y1="168.0" x2="227.5" y2="200.0"/><line class="ed dim" x1="162.5" y1="230.0" x2="178.8" y2="262.0"/><line class="ed on" x1="227.5" y1="230.0" x2="243.8" y2="262.0"/><line class="ed dim" x1="390.0" y1="106.0" x2="325.0" y2="138.0"/><line class="ed dim" x1="325.0" y1="168.0" x2="357.5" y2="200.0"/><line class="ed dim" x1="357.5" y1="230.0" x2="341.3" y2="262.0"/><text class="pod or" x="81.3" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="178.8" y="308.0" text-anchor="middle" style="font-size:13px">5</text><text class="pod or" x="243.8" y="308.0" text-anchor="middle" style="font-size:13px">7</text><text class="pod or" x="341.3" y="308.0" text-anchor="middle" style="font-size:13px">10</text><g class="nd root on"><rect class="b" x="220.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="260.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd on"><circle cx="130.0" cy="91.0" r="15"/><text class="l" x="130.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd dim"><circle cx="65.0" cy="153.0" r="15"/><text class="l" x="65.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd dim"><circle cx="97.5" cy="215.0" r="15"/><text class="l" x="97.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end dim"><circle cx="81.3" cy="277.0" r="15"/><text class="l" x="81.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd on"><circle cx="195.0" cy="153.0" r="15"/><text class="l" x="195.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd dim"><circle cx="162.5" cy="215.0" r="15"/><text class="l" x="162.5" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end dim"><circle cx="178.8" cy="277.0" r="15"/><text class="l" x="178.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd on"><circle cx="227.5" cy="215.0" r="15"/><text class="l" x="227.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end on hit"><circle cx="243.8" cy="277.0" r="15"/><text class="l" x="243.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd dim"><circle cx="390.0" cy="91.0" r="15"/><text class="l" x="390.0" y="96.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd dim"><circle cx="325.0" cy="153.0" r="15"/><text class="l" x="325.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd dim"><circle cx="357.5" cy="215.0" r="15"/><text class="l" x="357.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end dim"><circle cx="341.3" cy="277.0" r="15"/><text class="l" x="341.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g></svg></div></div></div><div class="col"><div class="stack " style="--sg:8px"><div class="qbox">szukaj(6 = <span class="or">0110</span>) <span class="mu">→</span> <span class="or">false</span></div><div class="triebox"><svg class="trie" viewBox="0 0 520 320" style="width:min(100%, 520px)" xmlns="http://www.w3.org/2000/svg"><line class="ed on" x1="260.0" y1="44.0" x2="130.0" y2="76.0"/><line class="ed dim" x1="260.0" y1="44.0" x2="390.0" y2="76.0"/><line class="ed dim" x1="130.0" y1="106.0" x2="65.0" y2="138.0"/><line class="ed on" x1="130.0" y1="106.0" x2="195.0" y2="138.0"/><line class="ed dim" x1="65.0" y1="168.0" x2="97.5" y2="200.0"/><line class="ed dim" x1="97.5" y1="230.0" x2="81.3" y2="262.0"/><line class="ed dim" x1="195.0" y1="168.0" x2="162.5" y2="200.0"/><line class="ed on" x1="195.0" y1="168.0" x2="227.5" y2="200.0"/><line class="ed dim" x1="162.5" y1="230.0" x2="178.8" y2="262.0"/><line class="ed miss" x1="227.5" y1="230.0" x2="211.3" y2="262.0"/><line class="ed dim" x1="227.5" y1="230.0" x2="243.8" y2="262.0"/><line class="ed dim" x1="390.0" y1="106.0" x2="325.0" y2="138.0"/><line class="ed dim" x1="325.0" y1="168.0" x2="357.5" y2="200.0"/><line class="ed dim" x1="357.5" y1="230.0" x2="341.3" y2="262.0"/><text class="pod or" x="81.3" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="178.8" y="308.0" text-anchor="middle" style="font-size:13px">5</text><text class="pod or" x="243.8" y="308.0" text-anchor="middle" style="font-size:13px">7</text><text class="pod or" x="341.3" y="308.0" text-anchor="middle" style="font-size:13px">10</text><g class="nd root on"><rect class="b" x="220.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="260.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd on"><circle cx="130.0" cy="91.0" r="15"/><text class="l" x="130.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd dim"><circle cx="65.0" cy="153.0" r="15"/><text class="l" x="65.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd dim"><circle cx="97.5" cy="215.0" r="15"/><text class="l" x="97.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end dim"><circle cx="81.3" cy="277.0" r="15"/><text class="l" x="81.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd on"><circle cx="195.0" cy="153.0" r="15"/><text class="l" x="195.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd dim"><circle cx="162.5" cy="215.0" r="15"/><text class="l" x="162.5" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end dim"><circle cx="178.8" cy="277.0" r="15"/><text class="l" x="178.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd on"><circle cx="227.5" cy="215.0" r="15"/><text class="l" x="227.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd miss dim"><circle cx="211.3" cy="277.0" r="15"/><text class="l" x="211.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text><line class="xx" x1="201.9" y1="267.7" x2="220.6" y2="286.3"/></g><g class="nd end dim"><circle cx="243.8" cy="277.0" r="15"/><text class="l" x="243.8" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd dim"><circle cx="390.0" cy="91.0" r="15"/><text class="l" x="390.0" y="96.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd dim"><circle cx="325.0" cy="153.0" r="15"/><text class="l" x="325.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd dim"><circle cx="357.5" cy="215.0" r="15"/><text class="l" x="357.5" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end dim"><circle cx="341.3" cy="277.0" r="15"/><text class="l" x="341.3" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g></svg></div></div></div></div><div class="note">Szukanie wygląda jak w Trie na napisach: schodzimy bit po bicie. Brak krawędzi → liczby nie ma.</div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>7 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>03</b> · Budujemy krok po kroku</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">03</span><h2>Liście są posortowane!</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.1fr 1fr;gap:34px;align-items:center"><div class="col"><div class="triebox"><svg class="trie" viewBox="0 0 560 320" style="width:min(100%, 560px)" xmlns="http://www.w3.org/2000/svg"><line class="ed " x1="280.0" y1="44.0" x2="140.0" y2="76.0"/><line class="ed " x1="280.0" y1="44.0" x2="420.0" y2="76.0"/><line class="ed " x1="140.0" y1="106.0" x2="70.0" y2="138.0"/><line class="ed " x1="140.0" y1="106.0" x2="210.0" y2="138.0"/><line class="ed " x1="70.0" y1="168.0" x2="105.0" y2="200.0"/><line class="ed " x1="105.0" y1="230.0" x2="87.5" y2="262.0"/><line class="ed " x1="210.0" y1="168.0" x2="175.0" y2="200.0"/><line class="ed " x1="210.0" y1="168.0" x2="245.0" y2="200.0"/><line class="ed " x1="175.0" y1="230.0" x2="192.5" y2="262.0"/><line class="ed " x1="245.0" y1="230.0" x2="262.5" y2="262.0"/><line class="ed " x1="420.0" y1="106.0" x2="350.0" y2="138.0"/><line class="ed " x1="350.0" y1="168.0" x2="385.0" y2="200.0"/><line class="ed " x1="385.0" y1="230.0" x2="367.5" y2="262.0"/><text class="pod or" x="87.5" y="308.0" text-anchor="middle" style="font-size:13px">2</text><text class="pod or" x="192.5" y="308.0" text-anchor="middle" style="font-size:13px">5</text><text class="pod or" x="262.5" y="308.0" text-anchor="middle" style="font-size:13px">7</text><text class="pod or" x="367.5" y="308.0" text-anchor="middle" style="font-size:13px">10</text><g class="nd root"><rect class="b" x="240.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="280.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd "><circle cx="140.0" cy="91.0" r="15"/><text class="l" x="140.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="70.0" cy="153.0" r="15"/><text class="l" x="70.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="105.0" cy="215.0" r="15"/><text class="l" x="105.0" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="87.5" cy="277.0" r="15"/><text class="l" x="87.5" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="210.0" cy="153.0" r="15"/><text class="l" x="210.0" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="175.0" cy="215.0" r="15"/><text class="l" x="175.0" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="192.5" cy="277.0" r="15"/><text class="l" x="192.5" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="245.0" cy="215.0" r="15"/><text class="l" x="245.0" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="262.5" cy="277.0" r="15"/><text class="l" x="262.5" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="420.0" cy="91.0" r="15"/><text class="l" x="420.0" y="96.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="350.0" cy="153.0" r="15"/><text class="l" x="350.0" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="385.0" cy="215.0" r="15"/><text class="l" x="385.0" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="367.5" cy="277.0" r="15"/><text class="l" x="367.5" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g></svg></div></div><div class="col"><div class="stack " style="--sg:16px"><p class="">Odczytaj liście od lewej: <b>2</b>, <b>5</b>, <b>7</b>, <b>10</b>. To liczby <b>rosnąco</b>!</p><p class="">Lewe dziecko oznacza bit 0, czyli mniejszą liczbę na tym bicie. A starszy bit decyduje o porównaniu przed wszystkimi młodszymi.</p><div class="good">To ważna obserwacja: Trie binarne „wie”, które liczby są większe — przyda się przy szukaniu maksimum.</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>8 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>04</b> · Ile bitów i w jakiej kolejności?</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">04</span><h2>Ile bitów brać?</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1.1fr;gap:34px;align-items:center"><div class="col"><table class="tbl mid"><colgroup><col style="width:70%"><col style="width:30%"></colgroup><thead><tr><th>liczby w zadaniu</th><th>BITY</th></tr></thead><tbody><tr><td>do 10⁹ (mniej niż 2³⁰)</td><td>30</td></tr><tr><td><code class="ic">int</code> nieujemny (do 2³¹ − 1)</td><td>31</td></tr><tr><td>do 10¹⁸ (<code class="ic">long long</code>)</td><td>60</td></tr></tbody></table></div><div class="col"><div class="stack " style="--sg:16px"><p class="">Bierzemy tyle bitów, żeby zmieściła się <b>największa</b> możliwa liczba. W kodzie to stała <code class="ic">BITY</code>.</p><div class="kv"><div class="kv-k">operacja</div><div class="kv-v">O(BITY) — np. 30 kroków</div><div class="kv-k">węzły</div><div class="kv-v">najwyżej 1 + N · BITY</div></div><div class="note">Przy N = 10⁵ liczb i 30 bitach to do 3 · 10⁶ węzłów — warto policzyć pamięć (część 4).</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>9 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>04</b> · Ile bitów i w jakiej kolejności?</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">04</span><h2>Dlaczego od najstarszego bitu?</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.1fr 1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:16px"><p class="">Najstarszy bit jest wart <b>więcej niż wszystkie młodsze razem</b>:</p><div class="big">2ⁱ > 2ⁱ⁻¹ + … + 2 + 1 = 2ⁱ − 1</div><p class="">Kto ma 1 na starszym bicie, ten jest większy — bez względu na resztę. Dlatego w zadaniach na maksimum decydujemy najpierw o najstarszym bicie.</p></div></div><div class="col"><div class="stack " style="--sg:10px"><div class="qbox">8 = <span class="tl">1</span>000</div><div class="qbox">7 = <span class="or">0</span>111</div><div class="mini">8 > 7, choć 7 ma więcej jedynek: o wyniku zdecydował bit numer 3.</div><div class="note">Do samego wstawiania i szukania kolejność bitów nie ma znaczenia — ale w następnych częściach będziemy szukać największego XOR-a, a tam liczy się start od najstarszego bitu.</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>10 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i></div>
+  <div class="top"><span><b>05</b> · Kod</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">05</span><h2>Kod: węzeł binarny</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.35fr 1fr;gap:34px;align-items:center"><div class="col"><div class="code-wrap"><pre class="code sm"><span class="ln hl"><span class="k">const</span> <span class="k">int</span> <span class="v">BITY</span> <span class="p">=</span> <span class="n">30</span><span class="p">;</span>   <span class="c">// liczby &lt; 2^30 ≈ 10^9</span></span><span class="ln"> </span><span class="ln"><span class="k">struct</span> <span class="v">Wezel</span> <span class="p">{</span></span><span class="ln hl">    <span class="v">Wezel</span><span class="p">*</span> <span class="v">dzieci</span><span class="p">[</span><span class="n">2</span><span class="p">]</span><span class="p">;</span>  <span class="c">// [0] — bit 0, [1] — bit 1</span></span><span class="ln">    <span class="k">bool</span> <span class="v">koniec</span><span class="p">;</span>       <span class="c">// czy tu kończy się liczba</span></span><span class="ln">    <span class="k">int</span> <span class="v">ileKonczy</span><span class="p">;</span>     <span class="c">// ile liczb tu się kończy</span></span><span class="ln">    <span class="v">Wezel</span><span class="p">(</span><span class="p">)</span> <span class="p">{</span></span><span class="ln">        <span class="v">dzieci</span><span class="p">[</span><span class="n">0</span><span class="p">]</span> <span class="p">=</span> <span class="v">dzieci</span><span class="p">[</span><span class="n">1</span><span class="p">]</span> <span class="p">=</span> <span class="k">nullptr</span><span class="p">;</span></span><span class="ln">        <span class="v">koniec</span> <span class="p">=</span> <span class="k">false</span><span class="p">;</span></span><span class="ln">        <span class="v">ileKonczy</span> <span class="p">=</span> <span class="n">0</span><span class="p">;</span></span><span class="ln">    <span class="p">}</span></span><span class="ln"><span class="p">}</span><span class="p">;</span></span><span class="ln"><span class="v">Wezel</span><span class="p">*</span> <span class="v">korzen</span> <span class="p">=</span> <span class="k">new</span> <span class="v">Wezel</span><span class="p">(</span><span class="p">)</span><span class="p">;</span></span></pre></div></div><div class="col"><div class="stack " style="--sg:16px"><p class="">To węzeł z części 2 — tylko <code class="ic">dzieci[2]</code> zamiast <code class="ic">dzieci[26]</code>.</p><p class=""><code class="ic">BITY</code> mówi, na ilu bitach zapisujemy każdą liczbę.</p></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>11 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i></div>
+  <div class="top"><span><b>05</b> · Kod</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">05</span><h2>Kod: dodaj i szukaj</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1fr;gap:24px;align-items:center"><div class="col"><div class="code-wrap"><pre class="code xs"><span class="ln"><span class="k">void</span> <span class="v">dodaj</span><span class="p">(</span><span class="k">int</span> <span class="v">x</span><span class="p">)</span> <span class="p">{</span></span><span class="ln">    <span class="v">Wezel</span><span class="p">*</span> <span class="v">v</span> <span class="p">=</span> <span class="v">korzen</span><span class="p">;</span></span><span class="ln hl">    <span class="k">for</span> <span class="p">(</span><span class="k">int</span> <span class="v">i</span> <span class="p">=</span> <span class="v">BITY</span> <span class="p">-</span> <span class="n">1</span><span class="p">;</span> <span class="v">i</span> <span class="p">&gt;</span><span class="p">=</span> <span class="n">0</span><span class="p">;</span> <span class="v">i</span><span class="p">-</span><span class="p">-</span><span class="p">)</span> <span class="p">{</span></span><span class="ln hl">        <span class="k">int</span> <span class="v">b</span> <span class="p">=</span> <span class="p">(</span><span class="v">x</span> <span class="p">&gt;</span><span class="p">&gt;</span> <span class="v">i</span><span class="p">)</span> <span class="p">&amp;</span> <span class="n">1</span><span class="p">;</span>     <span class="c">// i-ty bit x</span></span><span class="ln">        <span class="k">if</span> <span class="p">(</span><span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">dzieci</span><span class="p">[</span><span class="v">b</span><span class="p">]</span> <span class="p">=</span><span class="p">=</span> <span class="k">nullptr</span><span class="p">)</span></span><span class="ln">            <span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">dzieci</span><span class="p">[</span><span class="v">b</span><span class="p">]</span> <span class="p">=</span> <span class="k">new</span> <span class="v">Wezel</span><span class="p">(</span><span class="p">)</span><span class="p">;</span></span><span class="ln">        <span class="v">v</span> <span class="p">=</span> <span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">dzieci</span><span class="p">[</span><span class="v">b</span><span class="p">]</span><span class="p">;</span></span><span class="ln">    <span class="p">}</span></span><span class="ln">    <span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">koniec</span> <span class="p">=</span> <span class="k">true</span><span class="p">;</span></span><span class="ln">    <span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">ileKonczy</span><span class="p">+</span><span class="p">+</span><span class="p">;</span></span><span class="ln"><span class="p">}</span></span></pre></div></div><div class="col"><div class="code-wrap"><pre class="code xs"><span class="ln"><span class="k">bool</span> <span class="v">szukaj</span><span class="p">(</span><span class="k">int</span> <span class="v">x</span><span class="p">)</span> <span class="p">{</span></span><span class="ln">    <span class="v">Wezel</span><span class="p">*</span> <span class="v">v</span> <span class="p">=</span> <span class="v">korzen</span><span class="p">;</span></span><span class="ln hl">    <span class="k">for</span> <span class="p">(</span><span class="k">int</span> <span class="v">i</span> <span class="p">=</span> <span class="v">BITY</span> <span class="p">-</span> <span class="n">1</span><span class="p">;</span> <span class="v">i</span> <span class="p">&gt;</span><span class="p">=</span> <span class="n">0</span><span class="p">;</span> <span class="v">i</span><span class="p">-</span><span class="p">-</span><span class="p">)</span> <span class="p">{</span></span><span class="ln hl">        <span class="k">int</span> <span class="v">b</span> <span class="p">=</span> <span class="p">(</span><span class="v">x</span> <span class="p">&gt;</span><span class="p">&gt;</span> <span class="v">i</span><span class="p">)</span> <span class="p">&amp;</span> <span class="n">1</span><span class="p">;</span></span><span class="ln">        <span class="k">if</span> <span class="p">(</span><span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">dzieci</span><span class="p">[</span><span class="v">b</span><span class="p">]</span> <span class="p">=</span><span class="p">=</span> <span class="k">nullptr</span><span class="p">)</span> <span class="k">return</span> <span class="k">false</span><span class="p">;</span></span><span class="ln">        <span class="v">v</span> <span class="p">=</span> <span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">dzieci</span><span class="p">[</span><span class="v">b</span><span class="p">]</span><span class="p">;</span></span><span class="ln">    <span class="p">}</span></span><span class="ln">    <span class="k">return</span> <span class="v">v</span><span class="p">-</span><span class="p">&gt;</span><span class="v">koniec</span><span class="p">;</span></span><span class="ln"><span class="p">}</span></span></pre></div></div></div><div class="note">Pętla idzie od bitu <code class="ic">BITY − 1</code> (najstarszego) do 0. <code class="ic">(x &gt;&gt; i) &amp; 1</code> to i-ty bit liczby — i od razu numer dziecka.</div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>12 / 14</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+  <div class="top"><span><b>06</b> · Podsumowanie</span><span class="brand"><b>T-Olimpians</b> · trie · część 9 z 12</span></div>
+  <div class="head"><span class="num">06</span><h2>Ściąga: Trie binarne</h2></div>
+  <div class="content"><table class="tbl mid"><colgroup><col style="width:30%"><col style="width:70%"></colgroup><thead><tr><th>Pojęcie</th><th>Co to znaczy</th></tr></thead><tbody><tr><td>Trie binarne</td><td>Trie z liczb zapisanych bitami; każdy węzeł ma 2 dzieci</td></tr><tr><td><code class="ic">dzieci[0] / dzieci[1]</code></td><td>następny bit liczby to 0 / 1</td></tr><tr><td><code class="ic">BITY</code></td><td>na ilu bitach zapisujemy liczby (np. 30 dla liczb do 10⁹)</td></tr><tr><td><code class="ic">(x &gt;&gt; i) &amp; 1</code></td><td>i-ty bit liczby x — numer dziecka</td></tr><tr><td>kolejność</td><td>od najstarszego bitu (BITY − 1) do 0</td></tr><tr><td>liście od lewej</td><td>liczby rosnąco</td></tr><tr><td>koszt</td><td>każda operacja O(BITY), węzłów ≤ 1 + N · BITY</td></tr></tbody></table></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 9 — Trie binarne</span><span>13 / 14</span></div>
+</section>
+<section class="slide cover">
+  <div class="end-c">
+    <div class="kicker">// KONIEC CZĘŚCI 9</div>
+    <h1>Bit po bicie,<br>od najstarszego</h1>
+    <div class="sub">Trie binarne to zwykłe Trie z dwójką dzieci. Najstarszy bit decyduje o tym, która liczba jest większa — w części 10 wykorzystamy to, żeby znaleźć największy XOR dwóch liczb.</div>
+    <div class="deco" style="margin-top:34px"><div class="triebox"><svg class="trie" viewBox="0 0 300 140" style="width:min(100%, 300px)" xmlns="http://www.w3.org/2000/svg"><line class="ed " x1="150.0" y1="26.0" x2="75.0" y2="36.0"/><line class="ed on" x1="150.0" y1="26.0" x2="225.0" y2="36.0"/><line class="ed " x1="75.0" y1="58.0" x2="112.5" y2="68.0"/><line class="ed " x1="112.5" y1="90.0" x2="93.8" y2="100.0"/><line class="ed on" x1="225.0" y1="58.0" x2="187.5" y2="68.0"/><line class="ed " x1="225.0" y1="58.0" x2="262.5" y2="68.0"/><line class="ed on" x1="187.5" y1="90.0" x2="206.3" y2="100.0"/><line class="ed " x1="262.5" y1="90.0" x2="281.3" y2="100.0"/><text class="pod or" x="93.8" y="137.0" text-anchor="middle" style="font-size:12px">2</text><text class="pod or" x="206.3" y="137.0" text-anchor="middle" style="font-size:12px">5</text><text class="pod or" x="281.3" y="137.0" text-anchor="middle" style="font-size:12px">7</text><g class="nd root on"><rect class="b" x="115.0" y="4.0" width="70" height="22" rx="11"/><text class="l" x="150.0" y="19.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd "><circle cx="75.0" cy="47.0" r="11"/><text class="l" x="75.0" y="51.3" text-anchor="middle" style="font-size:12px">0</text></g><g class="nd "><circle cx="112.5" cy="79.0" r="11"/><text class="l" x="112.5" y="83.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd end"><circle cx="93.8" cy="111.0" r="11"/><text class="l" x="93.8" y="115.3" text-anchor="middle" style="font-size:12px">0</text></g><g class="nd on"><circle cx="225.0" cy="47.0" r="11"/><text class="l" x="225.0" y="51.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd on"><circle cx="187.5" cy="79.0" r="11"/><text class="l" x="187.5" y="83.3" text-anchor="middle" style="font-size:12px">0</text></g><g class="nd end on"><circle cx="206.3" cy="111.0" r="11"/><text class="l" x="206.3" y="115.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd "><circle cx="262.5" cy="79.0" r="11"/><text class="l" x="262.5" y="83.3" text-anchor="middle" style="font-size:12px">1</text></g><g class="nd end"><circle cx="281.3" cy="111.0" r="11"/><text class="l" x="281.3" y="115.3" text-anchor="middle" style="font-size:12px">1</text></g></svg></div></div>
+  </div>
+  <div class="cover-foot"><b>T-Olimpians</b> Team Poland · t-olimpians.com</div>
+</section>
+</body>
+</html>

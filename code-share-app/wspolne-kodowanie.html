@@ -5576,6 +5576,52 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         }
     }, 4000);
 
+    // ── Dolny pasek (wyspa z ▶ / Submit) nie może zasłaniać prawej kolumny ──
+    // Wyspa jest wyśrodkowana na oknie, a z guzikami zadania ma ~650 px — na laptopach
+    // wjeżdża na in.in / out.out / oczekiwane. Wtedy przesuwamy ją w lewo, nad edytor,
+    // a gdy i tam się nie mieści (wąskie okno), kolumna dostaje od dołu miejsce na wyspę.
+    const runIslandEl = document.querySelector('.run-island');
+    const ISLAND_GAP = 12;      // odstęp wyspy od kolumny
+    const ISLAND_MIN_LEFT = 24; // dalej w lewo już nie przesuwamy
+    let tolIslandTimer = 0;
+    function tolFitIsland() {
+        tolIslandTimer = 0;
+        const s = runIslandEl.style;
+        s.left = s.right = s.marginInline = '';   // najpierw naturalne położenie (środek okna)
+        let pad = 0;
+        const col = ioColEl.getBoundingClientRect();
+        const w = runIslandEl.offsetWidth;
+        if (w && col.width && col.height) {
+            // offset* zamiast getBoundingClientRect — bez przesunięcia z animacji wejścia
+            const left = runIslandEl.offsetLeft;
+            const top = runIslandEl.offsetTop;
+            const maxRight = col.left - ISLAND_GAP;
+            if (left + w > maxRight && top < col.bottom) {
+                if (maxRight - w >= ISLAND_MIN_LEFT) {
+                    s.left = Math.round(maxRight - w) + 'px';
+                    s.right = 'auto';
+                    s.marginInline = '0';
+                } else {
+                    pad = Math.ceil(col.bottom - top) + ISLAND_GAP;
+                }
+            }
+        }
+        const val = pad ? pad + 'px' : '';
+        if (ioColEl.style.paddingBottom !== val) ioColEl.style.paddingBottom = val;
+    }
+    // setTimeout zamiast liczenia od razu: zmiana paddingu w środku ResizeObservera
+    // dawałaby w konsoli „ResizeObserver loop completed with undelivered notifications”.
+    function tolScheduleIsland() {
+        if (!tolIslandTimer) tolIslandTimer = setTimeout(tolFitIsland, 0);
+    }
+    window.addEventListener('resize', tolScheduleIsland);
+    if (window.ResizeObserver) {
+        const islandRo = new ResizeObserver(tolScheduleIsland);
+        islandRo.observe(runIslandEl);   // guziki zadania pojawiają się / znikają, zmienia się tytuł
+        islandRo.observe(ioColEl);       // przeciąganie granicy kolumny, tryb tablicy
+    }
+    tolScheduleIsland();
+
     function setRunStatus(ok, by, ms) {
         if (ok === undefined) { runStatusEl.textContent = ''; runStatusEl.className = 'io-status'; return; }
         const kto = by && by !== myName ? ` przez ${by}` : '';

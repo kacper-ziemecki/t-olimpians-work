@@ -2760,20 +2760,22 @@
         .lmap-region.is-routing .lmap-p-flow { opacity: 0.8; }
         @keyframes lmapFlow { to { stroke-dashoffset: -18.1; } }
 
-        .lmap-comet {
-            position: absolute; left: 0; top: 0; z-index: 1; width: 58px; height: 2px; border-radius: 2px;
-            background: linear-gradient(90deg, transparent, rgb(var(--b) / 0.55) 60%, #fff);
-            offset-rotate: auto; offset-distance: 0%; opacity: 0; visibility: hidden; pointer-events: none;
+        /* kometa = głowa (b) + ogon pocięty na krótkie kawałki (i). Każdy kawałek jedzie po ścieżce
+           osobno, --lag px za głową, więc na zakrętach ogon wygina się po łuku zamiast sterczeć prostą
+           kreską. Szerokość kawałków, --lag i wycinek gradientu ustawia skrypt (OGON, KAWALKI). */
+        .lmap-comet { position: absolute; left: 0; top: 0; z-index: 1; visibility: hidden; pointer-events: none; }
+        .lmap-comet > * {
+            position: absolute; left: 0; top: 0;
+            offset-rotate: auto; offset-distance: 0%; opacity: 0;
         }
-        .lmap-comet::after {
-            content: ''; position: absolute; right: -3px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
-            border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px rgb(var(--b) / 0.9);
-        }
-        .lmap-region.is-drawn .lmap-comet { visibility: visible; animation: lmapComet 12s linear infinite; }
+        .lmap-comet i { height: 2px; background: linear-gradient(90deg, transparent, rgb(var(--b) / 0.55) 60%, #fff) no-repeat; }
+        .lmap-comet b { width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px rgb(var(--b) / 0.9); }
+        .lmap-region.is-drawn .lmap-comet { visibility: visible; }
+        .lmap-region.is-drawn .lmap-comet > * { animation: lmapComet 12s linear infinite; }
         @keyframes lmapComet {
-            0% { offset-distance: 0%; opacity: 0; }
+            0% { offset-distance: calc(0% - var(--lag, 0px)); opacity: 0; }
             5%, 90% { opacity: 1; }
-            100% { offset-distance: 100%; opacity: 0; }
+            100% { offset-distance: calc(100% - var(--lag, 0px)); opacity: 0; }
         }
 
         /* ─── węzły (lekcje) — bez JS: lista kafelków z kulką i opisem ─── */
@@ -5185,6 +5187,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     const KURSY_URL = 'c++_logika/kursy.json';
     const RAIL_MAX = 600;          // węższa plansza -> szyna z opisami
     const RAIL_X = 38;             // = --rail w CSS
+    const OGON = 58, KAWALKI = 8;  // długość ogona komety (px) i z ilu kawałków jest (krótkie = gną się na łukach)
     const ROMAN = ['', 'I', 'II', 'III', 'IV'];
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     const offsetOk = !!(window.CSS && CSS.supports && CSS.supports('offset-path', 'path("M0 0L1 1")'));
@@ -5306,9 +5309,21 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
 
         const comets = [];
         if (offsetOk) {
+            const w = OGON / KAWALKI;
             for (let k = 0; k < 2; k++) {
                 const c = el('div', 'lmap-comet');
                 c.setAttribute('aria-hidden', 'true');
+                // kawałek j: od j·w do (j+1)·w px za głową, pokazuje swój wycinek gradientu ogona;
+                // od końca ogona, żeby głowa (b) leżała na wierzchu
+                for (let j = KAWALKI - 1; j >= 0; j--) {
+                    const s = el('i');
+                    s.style.width = w + 'px';
+                    s.style.backgroundSize = OGON + 'px 100%';
+                    s.style.backgroundPosition = -(OGON - (j + 1) * w) + 'px 0';
+                    s.style.setProperty('--lag', (j + 0.5) * w + 'px');
+                    c.appendChild(s);
+                }
+                c.appendChild(el('b'));
                 board.insertBefore(c, svg.nextSibling);
                 comets.push(c);
             }
@@ -5438,11 +5453,14 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         E.items.forEach((li, i) => li.style.setProperty('--d', Math.round(250 + (E.cum[i] / L) * T) + 'ms'));
         E.boss.style.setProperty('--d', (250 + T) + 'ms');
 
-        const dur = Math.max(8, L / 140);
+        const dur = Math.max(8, L / 140), op = 'path("' + d + '")';
         E.comets.forEach((c, k) => {
-            c.style.offsetPath = 'path("' + d + '")';
-            c.style.animationDuration = dur.toFixed(2) + 's';
-            c.style.animationDelay = (-k * dur / E.comets.length - 0.3).toFixed(2) + 's';
+            const delay = (-k * dur / E.comets.length - 0.3).toFixed(2) + 's';
+            for (const x of c.children) {                // głowa i kawałki ogona: ta sama ścieżka i ten sam zegar
+                x.style.offsetPath = op;
+                x.style.animationDuration = dur.toFixed(2) + 's';
+                x.style.animationDelay = delay;
+            }
         });
     }
 

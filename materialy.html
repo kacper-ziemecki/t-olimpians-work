@@ -2074,7 +2074,7 @@
         .lb-place-2 .lb-pedestal-num { color: rgba(226,232,240,0.3); }
         .lb-place-3 .lb-pedestal-num { color: rgba(224,138,74,0.35); }
 
-        /* ─── POZOSTALI (4+) ─── */
+        /* ─── MIEJSCA 4–5 (pod podium) ─── */
         .lb-rest-label {
             font-family: var(--font-mono);
             font-size: 10px;
@@ -3762,7 +3762,7 @@
 
     <div class="lb-hint reveal">
         <span style="font-size:15px;line-height:1.3;flex-shrink:0;">🎯</span>
-        <div>Chcesz trafić na podium? Zaloguj się na <a href="https://vjudge.net/" target="_blank" rel="noopener noreferrer">vjudge.net</a>, wejdź w dowolny zestaw z <strong>Olympic ProblemSet Track</strong> i wysyłaj rozwiązania — Twój nick pojawi się w rankingu przy najbliższej aktualizacji.</div>
+        <div>Chcesz trafić do pierwszej piątki? Zaloguj się na <a href="https://vjudge.net/" target="_blank" rel="noopener noreferrer">vjudge.net</a>, wejdź w dowolny zestaw z <strong>Olympic ProblemSet Track</strong> i wysyłaj rozwiązania — ranking aktualizuje się codziennie o 12:00.</div>
     </div>
 
     <div class="lb-foot">
@@ -4915,12 +4915,12 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
 <!-- ─── LEADERBOARD ZESTAWÓW: dane + render ─── -->
 <script>
 (function () {
-    /* Snapshot rankingu wbudowany w stronę — działa też bez serwera (file://).
-       Świeższe dane czytamy z vjudge-leaderboard.json. Oba odświeża
-       `python vjudge-scrape.py` (codziennie o 12:00, patrz sync-leaderboard.bat)
-       — nie edytuj tego bloku ręcznie, jest nadpisywany. */
+    /* Ranking czytamy z vjudge-leaderboard.json — codziennie o 12:00 odświeża go serwer GitHuba
+       (.github/workflows/ranking.yml uruchamia `node vjudge-scrape.js`). Snapshot poniżej to zapas
+       na wypadek, gdyby pliku nie dało się wczytać (np. strona otwarta z dysku); odświeża go
+       `node vjudge-scrape.js --snapshot` — nie edytuj tego bloku ręcznie, jest nadpisywany. */
     /* LB_SNAPSHOT_START */
-    const LB_FALLBACK = {"generated":"2026-09-29T12:02:03+0200","setCount":51,"totalProblems":710,"totalPoints":420455,"users":[{"name":"Ignaskkko","login":"Ignaskkko","avatar":"https://cdn.vjudge.net.cn/user/avatar/1255446?v=1789301040","points":39901,"solved":45,"best":908,"attempts":54,"setsTouched":4},{"name":"TAdzik","login":"Skorek","avatar":"https://cn.cravatar.com/avatar/c455847d6961aaa9341679769bdc9c57?d=identicon","points":36735,"solved":121,"best":860,"attempts":143,"setsTouched":15},{"name":"ignass","login":"ignass","avatar":"https://cn.cravatar.com/avatar/02a9de0772edc24a62ea2a7e291b15b7?d=identicon","points":6667,"solved":43,"best":190,"attempts":83,"setsTouched":4},{"name":"TAdzik","login":"Tadzik","avatar":"https://cn.cravatar.com/avatar/c455847d6961aaa9341679769bdc9c57?d=identicon","points":5638,"solved":8,"best":869,"attempts":9,"setsTouched":3},{"name":"Krzesik","login":"Krzesik","avatar":"https://cn.cravatar.com/avatar/7f41ac55064e85fd1587158e18a1eb15?d=robohash","points":5630,"solved":36,"best":217,"attempts":50,"setsTouched":4},{"name":"Hana","login":"HanaRaoof01","avatar":"https://cn.cravatar.com/avatar/25c9a3733ba591c0e72b8fd7b0d68a6c?d=wavatar","points":1832,"solved":6,"best":308,"attempts":6,"setsTouched":1},{"name":"Abdo_Gaber.3","login":"AbdoGaber","avatar":"https://cn.cravatar.com/avatar/104c0a8f775837cc9e0f0d0fee0f0863?d=monsterid","points":1738,"solved":2,"best":869,"attempts":5,"setsTouched":1},{"name":"nuha","login":"252_115_074","avatar":"https://cn.cravatar.com/avatar/94ca08e57a3f3393ac3a2a6aad4143ef?d=identicon","points":343,"solved":1,"best":343,"attempts":1,"setsTouched":1},{"name":"252_115_074","login":"Mahe_Jannat","avatar":"https://cn.cravatar.com/avatar/904573d87729138dd89d688303a0c398?d=identicon","points":281,"solved":1,"best":281,"attempts":1,"setsTouched":1},{"name":"zaqbaz","login":"zaqbaz","avatar":"https://cdn.vjudge.net.cn/user/avatar/1036830?v=1731492009","points":19,"solved":1,"best":19,"attempts":1,"setsTouched":1}]};
+    const LB_FALLBACK = {"generated":"2026-12-06T12:25:49+01:00","setCount":51,"totalProblems":710,"totalPoints":422066,"users":[{"name":"TAdzik","login":"Skorek","avatar":"https://cdn.vjudge.net.cn/user/avatar/1300566?v=1792567283","points":49563,"solved":152,"best":908,"attempts":196,"setsTouched":19},{"name":"Ignaskkko","login":"Ignaskkko","avatar":"https://cdn.vjudge.net.cn/user/avatar/1255446?v=1789301040","points":39935,"solved":45,"best":1300,"attempts":54,"setsTouched":4},{"name":"ignass","login":"ignass","avatar":"https://cn.cravatar.com/avatar/02a9de0772edc24a62ea2a7e291b15b7?d=identicon","points":6667,"solved":43,"best":190,"attempts":83,"setsTouched":4},{"name":"TAdzik","login":"Tadzik","avatar":"https://cn.cravatar.com/avatar/c455847d6961aaa9341679769bdc9c57?d=identicon","points":5919,"solved":8,"best":1150,"attempts":9,"setsTouched":3},{"name":"Krzesik","login":"Krzesik","avatar":"https://cn.cravatar.com/avatar/7f41ac55064e85fd1587158e18a1eb15?d=robohash","points":5877,"solved":36,"best":460,"attempts":50,"setsTouched":4},{"name":"PanKubix","login":"PanKubix79997","avatar":"https://cn.cravatar.com/avatar/5e8d004b60353bfd3ec556e37f408d9c?d=identicon","points":3176,"solved":13,"best":357,"attempts":14,"setsTouched":2},{"name":"Hana","login":"HanaRaoof01","avatar":"https://cn.cravatar.com/avatar/25c9a3733ba591c0e72b8fd7b0d68a6c?d=wavatar","points":1832,"solved":6,"best":308,"attempts":6,"setsTouched":1},{"name":"Abdo_Gaber.3","login":"AbdoGaber","avatar":"https://cn.cravatar.com/avatar/104c0a8f775837cc9e0f0d0fee0f0863?d=monsterid","points":1738,"solved":2,"best":869,"attempts":5,"setsTouched":1},{"name":"nuha","login":"252_115_074","avatar":"https://cn.cravatar.com/avatar/94ca08e57a3f3393ac3a2a6aad4143ef?d=identicon","points":343,"solved":1,"best":343,"attempts":1,"setsTouched":1},{"name":"252_115_074","login":"Mahe_Jannat","avatar":"https://cn.cravatar.com/avatar/904573d87729138dd89d688303a0c398?d=identicon","points":281,"solved":1,"best":281,"attempts":1,"setsTouched":1},{"name":"zaqbaz","login":"zaqbaz","avatar":"https://cdn.vjudge.net.cn/user/avatar/1036830?v=1731492009","points":19,"solved":1,"best":19,"attempts":1,"setsTouched":1}]};
     /* LB_SNAPSHOT_END */
 
     const MIESIACE = ['stycznia','lutego','marca','kwietnia','maja','czerwca',
@@ -4968,7 +4968,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         return d.getDate() + ' ' + MIESIACE[d.getMonth()] + ' ' + d.getFullYear() + ', ' + g + ':' + m;
     }
 
-    /* Ranking odświeża skrypt vjudge-scrape.py, codziennie o 12:00. */
+    /* Ranking odświeża vjudge-scrape.js na serwerze GitHuba, codziennie o 12:00 czasu polskiego. */
     const SYNC_HOUR = 12;
 
     function nextSync() {
@@ -5124,6 +5124,8 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         + '</div>';
     }
 
+    const LB_TOP = 5;   /* ile osób pokazuje tablica */
+
     const LB_STATE = { setCount: 51, resizeTimer: 0, onResize: null,
                        refitTimer: 0, root: null };
 
@@ -5160,8 +5162,10 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             return;
         }
 
+        /* Na tablicy tylko pierwsza piątka: podium + miejsca 4–5
+           (licznik „Osób w rankingu” wyżej dalej liczy wszystkich). */
         const top = users.slice(0, 3);
-        const rest = users.slice(3);
+        const rest = users.slice(3, LB_TOP);
 
         /* Kolejność w DOM: 2 · 1 · 3 (na mobile CSS ustawia 1 · 2 · 3) */
         const order = [1, 0, 2].filter(i => i < top.length);
@@ -5170,7 +5174,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                  + '</div>';
 
         if (rest.length) {
-            html += '<div class="lb-rest-label">Pozostali zawodnicy</div>'
+            html += '<div class="lb-rest-label">Tuż za podium</div>'
                   + '<div class="lb-rest">'
                   + rest.map((u, i) => rowHTML(u, i + 4, pool, top[0].points)).join('')
                   + '</div>';
@@ -5234,24 +5238,20 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     }
 
     function boot() {
-        /* Najpierw snapshot (zawsze działa), potem próba świeższego pliku JSON. */
-        if (LB_FALLBACK) render(LB_FALLBACK);
-
+        /* Najpierw świeży plik JSON (odświeżany codziennie o 12:00), a wbudowany snapshot
+           dopiero wtedy, gdy pliku nie da się wczytać — bez mignięcia starym rankingiem. */
         fetch('vjudge-leaderboard.json', { cache: 'no-store' })
             .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
             .then(fresh => {
-                if (!fresh || !Array.isArray(fresh.users)) return;
-                const a = LB_FALLBACK && LB_FALLBACK.generated;
-                if (a && fresh.generated === a) return;   // te same dane — nie przerysowuj
+                if (!fresh || !Array.isArray(fresh.users)) throw new Error('zły format pliku');
                 render(fresh);
             })
             .catch(err => {
-                if (!LB_FALLBACK) {
-                    const body = document.getElementById('lbBody');
-                    if (body) body.innerHTML = '<div class="lb-state">Nie udało się wczytać rankingu '
-                        + '(vjudge-leaderboard.json).</div>';
-                }
                 console.warn('Leaderboard: świeże dane niedostępne, używam snapshotu.', err);
+                if (LB_FALLBACK) { render(LB_FALLBACK); return; }
+                const body = document.getElementById('lbBody');
+                if (body) body.innerHTML = '<div class="lb-state">Nie udało się wczytać rankingu '
+                    + '(vjudge-leaderboard.json).</div>';
             });
     }
 

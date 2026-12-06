@@ -1,0 +1,207 @@
+{
+  "format": "lektor/1",
+  "id": "ujemne",
+  "sceny": {
+    "dzielenie": {
+      "tytul": "Dzielenie liczb ujemnych",
+      "elementy": [
+        {"id": "os", "typ": "prosta", "od": -5, "do": 5, "krok": 1},
+        {"id": "t", "typ": "tabela", "naglowki": ["a", "b", "q = a / b", "r = a % b"], "wiersze": []}
+      ]
+    },
+    "cofanie": {
+      "tytul": "Zegar cofany do tyłu",
+      "elementy": [
+        {"id": "k", "typ": "kolko", "n": 24, "wskaznik": 2, "srodek": "2:00 - 5 h"},
+        {"id": "w", "typ": "wyrazenie", "tekst": "(2 - 5) % 24", "ukryty": true}
+      ]
+    },
+    "parzystosc": {
+      "tytul": "Nieparzyste ujemne",
+      "elementy": [
+        {"id": "l", "typ": "lampki", "lampy": []}
+      ]
+    },
+    "w-dol": {
+      "tytul": "dzielenie_w_dol.cpp",
+      "elementy": [
+        {"id": "kod", "typ": "kod", "tytul": "dzielenie_w_dol.cpp — poprawka", "kod": "long long q = a / b, r = a % b;\nif (r < 0) {\n    r += b;\n    q--;\n}"},
+        {"id": "pam", "typ": "pamiec", "zmienne": [{"nazwa": "a", "typ": "long long", "wartosc": -7}, {"nazwa": "b", "typ": "long long", "wartosc": 2}, {"nazwa": "q", "typ": "long long", "wartosc": -3}, {"nazwa": "r", "typ": "long long", "wartosc": -1}]}
+      ]
+    },
+    "pulapki": {
+      "tytul": "Trzy inne pułapki",
+      "elementy": [
+        {"id": "b", "typ": "notatka", "rodzaj": "blad", "tekst": "error: invalid operands of types 'double' and 'int' to binary 'operator%'", "ukryty": true},
+        {"id": "z", "typ": "notatka", "rodzaj": "uwaga", "tekst": "`a % 0` wysypuje program. Najpierw sprawdź, czy `b == 0`.", "ukryty": true},
+        {"id": "p", "typ": "notatka", "rodzaj": "uwaga", "tekst": "`a * b % m` — iloczyn może się przepełnić, zanim zadziała `%`.", "ukryty": true}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Reszta ma znak liczby dzielonej: `-7 % 2` to `-1`."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Reszta zawsze od 0 do n − 1: `((a % n) + n) % n`.", "ukryty": true},
+        {"id": "n3", "typ": "notatka", "rodzaj": "uwaga", "tekst": "Nieparzyste: `x % 2 != 0`, a nie `x % 2 == 1`.", "ukryty": true}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "Jak C++ dzieli ujemne"},
+    {"przewin": {"naglowek": "Liczby ujemne i inne pułapki"}, "gdzie": "gora"},
+    {"scena": "dzielenie"},
+    {"podswietl": {"akapit": "Do tej pory wszystkie liczby były nieujemne"}},
+    "Do tej pory wszystkie liczby były nieujemne. Gdy pojawia się minus, C++ zachowuje się inaczej, niż podpowiada szkoła. Tu powstaje najwięcej błędów z modulo.",
+    {"podswietl": {"akapit": "Dzielenie / w C++ obcina"}},
+    {"mow": [
+      "Dzielenie obcina część ułamkową w stronę zera. ",
+      {"sym": {"os": {"punkt": {"nazwa": "-7 / 2", "wartosc": -3.5}}}},
+      "Minus siedem przez dwa to minus trzy i pół. ",
+      {"sym": {"os": {"punkt": {"nazwa": "-7 / 2", "wartosc": -3}}}},
+      "Po obcięciu wychodzi minus trzy, a nie minus cztery."
+    ]},
+    {"podswietl": {"kod": "ujemne.cpp", "linie": "2"}},
+    {"mow": [
+      {"sym": {"t": {"dodaj": ["-7", "2", "-3", "?"]}}},
+      "Reszta jest dobrana tak, żeby wzór z części pierwszej dalej działał. ",
+      {"sym": {"t": {"ustaw": {"komorka": [1, 4], "wartosc": "-1"}}}},
+      "Dwa razy minus trzy to minus sześć, więc reszta musi wynosić minus jeden."
+    ]},
+    {"podswietl": {"tabela": 1}},
+    {"mow": [
+      {"sym": {"t": {"dodaj": ["7", "-2", "-3", "1"]}}},
+      "Reguła jest prosta: reszta ma taki znak jak liczba dzielona, czyli ta po lewej stronie. ",
+      {"sym": {"t": {"zaznacz": {"kolumna": 1}}}},
+      "Siedem daje resztę dodatnią, nawet przy dzieleniu przez minus dwa."
+    ]},
+    {"podswietl": {"quiz": 1}},
+    {"sym": {"t": {"zaznacz": null}}},
+    "Sprawdź się. Ile to jest minus siedemnaście modulo pięć?",
+    {"pytanie": "Ile wynosi [[`-17 % 5`|minus siedemnaście modulo pięć]] w C++?", "odpowiedzi": ["`3`", "`-2`", "`2`"], "dobra": 2,
+     "dobrze": "Brawo! Reszta ma znak liczby dzielonej.",
+     "zle": "Nie tym razem. Reszta ma znak liczby dzielonej, więc wychodzi minus dwa."},
+    {"odkryj": {"quiz": 1}},
+    {"podswietl": {"quiz": 1, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"t": {"dodaj": ["-17", "5", "-3", "-2"]}}},
+      "Minus siedemnaście przez pięć to minus trzy. Pięć razy minus trzy daje minus piętnaście, więc zostaje minus dwa."
+    ]},
+
+    {"rozdzial": "Zegar cofany do tyłu"},
+    {"przewin": {"naglowek": "Problem: zegar cofany do tyłu"}, "gdzie": "gora"},
+    {"scena": "cofanie"},
+    {"podswietl": {"akapit": "Jest 2:00 w nocy"}},
+    "Jest druga w nocy. Która godzina była pięć godzin temu?",
+    {"zatrzymaj": "Która godzina była 5 godzin przed 2:00? Kliknij „Dalej”, gdy masz odpowiedź."},
+    {"mow": [
+      {"sym": {"k": {"idz": -5}}},
+      "Na zegarze cofasz się o pięć godzin i wychodzi dwudziesta pierwsza. ",
+      {"sym": {"w": {"pokaz": true}}},
+      "A co policzy C++? ",
+      {"sym": {"w": {"zamien": {"co": "(2 - 5)", "na": "-3"}}}},
+      "Dwa minus pięć to minus trzy, ",
+      {"sym": {"w": {"zamien": {"co": "-3 % 24", "na": "-3"}}}},
+      "a minus trzy modulo dwadzieścia cztery to dalej minus trzy. Takiej godziny nie ma!"
+    ]},
+    {"podswietl": {"akapit": "Najprostsza poprawka"}},
+    {"mow": [
+      {"sym": {"w": {"ustaw": "(2 - 5 + 24) % 24"}}},
+      "Najprostsza poprawka: przed resztą dodaj pełną dobę. ",
+      {"sym": {"w": {"zamien": {"co": "(2 - 5 + 24)", "na": "21"}}}},
+      "Wychodzi dwadzieścia jeden ",
+      {"sym": {"w": {"zamien": {"co": "21 % 24", "na": "21"}}}},
+      "i wszystko się zgadza."
+    ]},
+    {"podswietl": {"tabela": 2}},
+    {"mow": [
+      "Ale gdy cofasz o sto godzin, jedna doba nie wystarczy. Wtedy pomaga wzór, który działa zawsze. ",
+      {"sym": {"w": {"ustaw": "(-90 % 24 + 24) % 24"}}},
+      "Najpierw modulo. ",
+      {"sym": {"w": {"zamien": {"co": "-90 % 24", "na": "-18"}}}},
+      "Wychodzi liczba od minus dwudziestu trzech do dwudziestu trzech. ",
+      {"sym": {"w": {"zamien": {"co": "-18 + 24", "na": "6"}}}},
+      "Plus dwadzieścia cztery daje liczbę dodatnią. ",
+      {"sym": {"w": {"zamien": {"co": "(6) % 24", "na": "6"}}}},
+      "Drugie modulo pilnuje liczb, które już były dodatnie. Bez niego dwanaście zamieniłoby się w trzydzieści sześć."
+    ]},
+    {"podswietl": {"ramka": "Reszta zawsze od 0 do n"}},
+    "Zapamiętaj ten wzór. Używaj go zawsze, gdy liczba może być ujemna: przy cofaniu czasu albo ruchu w lewo po kółku.",
+
+    {"rozdzial": "Nieparzyste ujemne"},
+    {"przewin": {"naglowek": "Parzystość liczb ujemnych"}, "gdzie": "gora"},
+    {"scena": "parzystosc"},
+    {"podswietl": {"akapit": "Ta sama reguła znaku psuje"}},
+    {"mow": [
+      "Ta sama reguła psuje sprawdzanie nieparzystości. ",
+      {"sym": {"l": {"dodaj": {"podpis": "`-3 % 2 == 1`", "wartosc": false}}}},
+      "Minus trzy modulo dwa to minus jeden, a nie jeden. ",
+      {"sym": {"l": {"dodaj": {"podpis": "`-3 % 2 != 0`", "wartosc": true}}}},
+      "Bezpieczny zapis to warunek, że reszta jest różna od zera."
+    ]},
+    {"podswietl": {"wyjscie": "nieparzyste.cpp"}},
+    "Wśród liczb trzy, minus trzy, cztery, minus osiem i minus jeden nieparzyste są trzy. Zły warunek znalazł tylko jedną.",
+    {"podswietl": {"quiz": 5}},
+    "Piąte pytanie ze strony. Iks to minus dziewięć, a warunek pyta, czy reszta jest równa jeden. Co wypisze program?",
+    {"pytanie": "Co wypisze program z piątego pytania?", "odpowiedzi": ["`N`", "`P`"], "dobra": 2,
+     "dobrze": "Tak! Reszta to minus jeden, więc warunek jest fałszywy.",
+     "zle": "Nie tym razem. Reszta to minus jeden, a nie jeden. Warunek jest fałszywy, więc program wypisuje [[P|pe]]."},
+    {"odkryj": {"quiz": 5}},
+    {"podswietl": {"quiz": 5, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"l": {"dodaj": {"podpis": "`-9 % 2 == 1`", "wartosc": false}}}},
+      "Program twierdzi, że minus dziewięć jest parzyste. Dlatego nieparzystość sprawdzaj przez resztę różną od zera. A parzystość przez resztę równą zero działa zawsze, bo zero nie ma znaku."
+    ]},
+
+    {"rozdzial": "Iloraz zaokrąglony w dół"},
+    {"przewin": {"naglowek": "Iloraz zaokrąglony w dół"}, "gdzie": "gora"},
+    {"scena": "w-dol"},
+    {"podswietl": {"akapit": "Czasem potrzebujesz jednak ilorazu"}},
+    "Czasem potrzebujesz ilorazu i reszty jak w matematyce, z resztą od zera w górę. Wystarczy jedna poprawka po zwykłym dzieleniu.",
+    {"podswietl": {"kod": "dzielenie_w_dol.cpp", "linie": "3-7"}},
+    {"mow": [
+      {"sym": {"kod": {"linia": 2}, "pam": {"zaznacz": "r"}}},
+      "Dla minus siedmiu i dwójki C++ daje iloraz minus trzy i resztę minus jeden. Reszta jest ujemna, więc poprawiamy. ",
+      {"sym": {"kod": {"linia": 3}, "pam": {"ustaw": {"r": 1}}}},
+      "Do reszty dodajesz dwa, ",
+      {"sym": {"kod": {"linia": 4}, "pam": {"ustaw": {"q": -4}, "zaznacz": "q"}}},
+      "a iloraz zmniejszasz o jeden. Wychodzi minus cztery i jeden."
+    ]},
+    {"podswietl": {"wyjscie": "dzielenie_w_dol.cpp"}, "kolor": "zielony"},
+    {"sym": {"kod": {"linia": null}, "pam": {"zaznacz": null}}},
+    "Sprawdzenie: dwa razy minus cztery to minus osiem, a plus jeden daje minus siedem. Dla liczb nieujemnych ta poprawka nigdy się nie włącza.",
+
+    {"rozdzial": "Trzy inne pułapki"},
+    {"przewin": {"naglowek": "Modulo tylko dla liczb całkowitych"}, "gdzie": "gora"},
+    {"scena": "pulapki"},
+    {"podswietl": {"kod": "double_blad.cpp", "linie": "2"}, "kolor": "czerwony"},
+    {"mow": [
+      "Pierwsza pułapka: modulo nie działa na liczbach z przecinkiem. ",
+      {"podswietl": {"css": ".zle-box"}, "kolor": "czerwony"},
+      {"sym": {"b": {"pokaz": true}}},
+      "Program z typem `double` w ogóle się nie skompiluje."
+    ]},
+    {"podswietl": {"kod": "fmod.cpp"}},
+    "Gdy naprawdę potrzebujesz takiej reszty, jest funkcja `fmod`. Ale w zadaniach olimpijskich lepiej przejść na liczby całkowite, na przykład na grosze zamiast złotych.",
+    {"podswietl": {"kod": "bezpieczne.cpp", "linie": "3-7"}},
+    {"mow": [
+      {"sym": {"z": {"pokaz": true}}},
+      "Druga pułapka to dzielenie przez zero. Taka reszta nie ma sensu i wysypuje program. Gdy dzielnik przychodzi z wejścia, sprawdź go wcześniej."
+    ]},
+    {"podswietl": {"ramka": "Przepełnienie dzieje się przed modulo"}, "kolor": "pomaranczowy"},
+    {"mow": [
+      {"sym": {"p": {"pokaz": true}}},
+      "Trzecia pułapka: modulo nie naprawi liczby, która już się przepełniła. Najpierw liczy się iloczyn, a dopiero potem reszta. Jak sobie z tym radzić, zobaczysz w następnej części."
+    ]},
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
+    "Podsumujmy. Reszta ma taki znak jak liczba dzielona.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
+    "Gdy liczba może być ujemna, a reszta ma być od zera w górę, użyj wzoru z dwoma modulo.",
+    {"sym": {"n3": {"pokaz": true, "mrugnij": true}}},
+    "A nieparzyste sprawdzaj przez resztę różną od zera.",
+    {"podswietl": {"cwiczenia": "mod-reszta-nieujemna"}, "kolor": "zielony"},
+    "Teraz twoja kolej. Zacznij od ćwiczenia Reszta jak w matematyce, a potem rób kolejne. Powodzenia!"
+  ]
+}

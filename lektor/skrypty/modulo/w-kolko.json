@@ -1,0 +1,265 @@
+{
+  "format": "lektor/1",
+  "id": "w-kolko",
+  "sceny": {
+    "zegar": {
+      "tytul": "Zegar 24-godzinny",
+      "elementy": [
+        {"id": "k", "typ": "kolko", "n": 24, "wskaznik": 20, "wzor": true, "srodek": "(20 + 50) % 24"}
+      ]
+    },
+    "dni": {
+      "tytul": "Dni tygodnia",
+      "elementy": [
+        {"id": "k", "typ": "kolko", "n": 7, "etykiety": ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"], "wskaznik": 4, "wzor": true, "srodek": "piątek + 10"}
+      ]
+    },
+    "miesiace": {
+      "tytul": "Miesiące",
+      "elementy": [
+        {"id": "w", "typ": "wyrazenie", "tekst": "(11 + 1) % 12", "ukryty": true},
+        {"id": "k", "typ": "kolko", "n": 12, "etykiety": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"], "wzor": true, "srodek": "(m - 1 + k)\n% 12 + 1", "ukryty": true}
+      ]
+    },
+    "kino": {
+      "tytul": "Bilet numer 40",
+      "elementy": [
+        {"id": "w", "typ": "wyrazenie", "tekst": "(40 - 1) % 10 + 1"}
+      ]
+    },
+    "pilka": {
+      "tytul": "Piłka w kółku 5 dzieci",
+      "elementy": [
+        {"id": "k", "typ": "kolko", "n": 5, "wskaznik": 0, "srodek": "+2"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 1}
+      ]
+    },
+    "abc": {
+      "tytul": "abc.cpp",
+      "elementy": [
+        {"id": "k", "typ": "kolko", "n": 3, "etykiety": ["A", "B", "C"], "srodek": "i % 3"},
+        {"id": "ekran", "typ": "konsola", "wiersze": 1}
+      ]
+    },
+    "swiatla": {
+      "tytul": "Sygnalizator",
+      "elementy": [
+        {"id": "w", "typ": "wyrazenie", "tekst": "1000000 % 60"},
+        {"id": "os", "typ": "prosta", "tytul": "sekunda cyklu", "od": 0, "do": 60, "krok": 10}
+      ]
+    },
+    "podsumowanie": {
+      "tytul": "Zapamiętaj",
+      "elementy": [
+        {"id": "n1", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Przesunięcie o `k` w kółku z `n` miejscami, numeracja od zera: `(x + k) % n`."},
+        {"id": "n2", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Numeracja od jedynki: `(x - 1 + k) % n + 1`.", "ukryty": true},
+        {"id": "n3", "typ": "notatka", "rodzaj": "zapamietaj", "tekst": "Coś powtarza się co `n` kroków? Liczy się tylko `t % n`.", "ukryty": true}
+      ]
+    }
+  },
+  "kroki": [
+    {"rozdzial": "Zegar"},
+    {"przewin": {"naglowek": "Zegar, kalendarz i kółeczko"}, "gdzie": "gora"},
+    {"scena": "zegar"},
+    {"podswietl": {"akapit": "reszty chodzą w kółko"}},
+    "W części pierwszej reszty chodziły w kółko. Tak samo zachowuje się wszystko, co się powtarza: godziny na zegarze, dni tygodnia, miesiące w roku.",
+    {"mow": [
+      "Ponumeruj takie rzeczy od zera. ",
+      {"sym": {"k": {"zaznacz": [23, 0]}}},
+      "Na zegarze po dwudziestej trzeciej przychodzi zero. Przesunięcie o `k` miejsc do przodu to [[`(x + k) % n`|iks plus ka, modulo en]]. Modulo samo zawija wynik na początek."
+    ]},
+    {"podswietl": {"kod": "zegar.cpp", "linie": "3"}},
+    {"mow": [
+      {"sym": {"k": {"zaznacz": null}}},
+      "Jest dwudziesta. Która godzina będzie za pięćdziesiąt godzin?"
+    ]},
+    {"zatrzymaj": "Która godzina będzie 50 godzin po 20:00? Kliknij „Dalej”, gdy masz odpowiedź."},
+    {"mow": [
+      {"sym": {"k": {"idz": 50}}},
+      "Pionek obiega zegar dwa razy i idzie jeszcze dwie godziny. ",
+      {"podswietl": {"akapit": "20 + 50 = 70 godzin"}},
+      "Dwadzieścia plus pięćdziesiąt to siedemdziesiąt. Pełne doby nas nie interesują, bo po każdej zegar pokazuje to samo. Liczy się tylko reszta: dwadzieścia dwa."
+    ]},
+    {"podswietl": {"wyjscie": "zegar.cpp"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"k": {"ustaw": 23, "srodek": "(23 + 1) % 24"}}},
+      "A po dwudziestej trzeciej ",
+      {"podswietl": {"css": ".output-box:not(.wejscie-box)", "ktory": 2}, "kolor": "zielony"},
+      {"sym": {"k": {"idz": 1}}},
+      "jedna godzina przewija zegar na zero."
+    ]},
+
+    {"rozdzial": "Dni tygodnia"},
+    {"przewin": {"naglowek": "Dni tygodnia"}, "gdzie": "gora"},
+    {"scena": "dni"},
+    {"podswietl": {"akapit": "Ponumerujmy dni tygodnia od zera"}},
+    {"mow": [
+      "Ponumerujmy dni tygodnia od zera. ",
+      {"sym": {"k": {"zaznacz": 0}}},
+      "Poniedziałek to zero, ",
+      {"sym": {"k": {"zaznacz": 6}}},
+      "a niedziela sześć. ",
+      {"sym": {"k": {"zaznacz": null}}},
+      "Dziś jest piątek, czyli cztery. Jaki dzień będzie za dziesięć dni?"
+    ]},
+    {"czekaj": 1.5},
+    {"podswietl": {"css": ".schemat svg"}},
+    {"mow": [
+      {"sym": {"k": {"idz": 7}}},
+      "Siedem dni to pełny tydzień. Po nim znowu jest piątek. ",
+      {"sym": {"k": {"idz": 3}}},
+      "Zostają jeszcze trzy dni: sobota, niedziela, poniedziałek."
+    ]},
+    {"podswietl": {"kod": "dzien_tygodnia.cpp", "linie": "3"}},
+    "W programie to jedna linia: dziś plus `k`, modulo siedem. Potem `switch` zamienia numer na nazwę dnia.",
+    {"podswietl": {"akapit": "Instrukcję switch znasz"}},
+    {"mow": [
+      {"sym": {"k": {"ustaw": 2, "srodek": "środa + 700"}}},
+      "A siedemset dni? To równo sto tygodni. ",
+      {"sym": {"k": {"idz": 700}}},
+      "Środa zostaje środą."
+    ]},
+
+    {"rozdzial": "Numeracja od jedynki"},
+    {"przewin": {"naglowek": "Numeracja od 1 — najczęstsza pułapka"}, "gdzie": "gora"},
+    {"scena": "miesiace"},
+    {"podswietl": {"akapit": "Godziny i dni ponumerowaliśmy od 0"}},
+    "Godziny i dni mają numery od zera i to nie przypadek. Modulo daje wyniki od zera do `n` minus jeden. A miesiące? Mają numery od jednego do dwunastu.",
+    {"podswietl": {"kod": "miesiac_zle.cpp", "linie": "3"}, "kolor": "pomaranczowy"},
+    {"mow": [
+      {"sym": {"w": {"pokaz": true}}},
+      "Ten program liczy na skróty: miesiąc plus `k`, modulo dwanaście. Jest listopad, czyli jedenaście. Co wypisze program za jeden miesiąc?"
+    ]},
+    {"pytanie": "Co wypisze ten program za miesiąc od listopada?", "odpowiedzi": ["`12`", "`0`", "`1`"], "dobra": 2,
+     "dobrze": "Tak! Wypisze zero, a miesiąca zero nie ma.",
+     "zle": "Nie tym razem. Dwanaście modulo dwanaście to zero, a miesiąca zero nie ma."},
+    {"podswietl": {"css": ".zle-box"}, "kolor": "czerwony"},
+    {"mow": [
+      {"sym": {"w": {"zamien": {"co": "(11 + 1)", "na": "12"}}}},
+      "Jedenaście plus jeden to dwanaście, ",
+      {"sym": {"w": {"zamien": {"co": "12 % 12", "na": "0"}}}},
+      "a dwanaście modulo dwanaście to zero. Miesiąca zero nie ma!"
+    ]},
+    {"podswietl": {"kod": "miesiac_dobrze.cpp", "linie": "3"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"w": {"ukryj": true}, "k": {"pokaz": true}}},
+      "Poprawny przepis ma trzy kroki. Najpierw odejmij jeden. ",
+      {"sym": {"k": {"ustaw": 10}}},
+      "Listopad stoi wtedy na miejscu dziesiątym. ",
+      {"sym": {"k": {"idz": 1}}},
+      "Teraz przesuń o jeden i policz modulo. ",
+      {"sym": {"k": {"zaznacz": 11}}},
+      "Na koniec dodaj jeden. Wychodzi dwanaście, czyli grudzień."
+    ]},
+    {"podswietl": {"ramka": "Przesunięcie o k w kółku z n pozycjami"}},
+    {"sym": {"k": {"zaznacz": null}}},
+    "Zapamiętaj oba wzory. Drugi zobaczysz w wielu zadaniach z miesiącami, miejscami w kinie i dziećmi w kółku.",
+
+    {"rozdzial": "Rzędy i miejsca"},
+    {"przewin": {"naglowek": "Rzędy i miejsca"}, "gdzie": "gora"},
+    {"scena": "kino"},
+    {"podswietl": {"kod": "kino.cpp", "linie": "3"}},
+    "Ten sam trik działa w kinie. W rzędzie jest dziesięć miejsc, a bilety mają numery od jednego.",
+    {"podswietl": {"css": ".output-box:not(.wejscie-box)", "ktory": 10}},
+    {"mow": [
+      "Weź bilet numer czterdzieści. ",
+      {"sym": {"w": {"zamien": {"co": "(40 - 1)", "na": "39"}}}},
+      "Najpierw odejmij jeden. ",
+      {"sym": {"w": {"zamien": {"co": "39 % 10", "na": "9"}}}},
+      "Reszta z dzielenia przez dziesięć to dziewięć. ",
+      {"sym": {"w": {"zamien": {"co": "9 + 1", "na": "10"}}}},
+      "Plus jeden daje miejsce dziesiąte. Bez tego triku wyszłoby miejsce zero, a takiego nie ma."
+    ]},
+
+    {"rozdzial": "Piłka w kółku"},
+    {"przewin": {"naglowek": "Chodzenie po kółku"}, "gdzie": "gora"},
+    {"scena": "pilka"},
+    {"podswietl": {"akapit": "Dzieci stoją w kółku"}},
+    "Dzieci stoją w kółku, ponumerowane od zera. Piłkę ma dziecko zero, a przy każdym podaniu piłka przesuwa się o dwa miejsca.",
+    {"podswietl": {"kod": "pilka.cpp", "linie": "4-7"}},
+    {"mow": [
+      {"sym": {"ekran": {"wypisz": "0 "}}},
+      "Zero, ",
+      {"sym": {"k": {"idz": 2}, "ekran": {"wypisz": "2 "}}},
+      "dwa, ",
+      {"sym": {"k": {"idz": 2}, "ekran": {"wypisz": "4 "}}},
+      "cztery. ",
+      {"sym": {"k": {"idz": 2}, "ekran": {"wypisz": "1 "}}},
+      "Po czwórce piłka przeskakuje na początek: jeden. ",
+      {"sym": {"k": {"idz": 2}, "ekran": {"wypisz": "3 "}}},
+      "Potem trzy ",
+      {"sym": {"k": {"idz": 2}, "ekran": {"wypisz": "0 "}}},
+      "i znowu zero."
+    ]},
+    {"podswietl": {"akapit": "Bez modulo numer rósłby bez końca"}},
+    "Bez modulo numer rósłby bez końca: zero, dwa, cztery, sześć, osiem. A dzieci o takich numerach nie ma.",
+    {"podswietl": {"quiz": 6}},
+    {"sym": {"k": {"ustaw": 0, "srodek": "+3"}, "ekran": {"wyczysc": true}}},
+    "Szóste pytanie ze strony: pięcioro dzieci, a piłka przesuwa się o trzy miejsca. Kto ma piłkę po czterech podaniach?",
+    {"pytanie": "Kto ma piłkę po czterech podaniach o trzy miejsca?", "odpowiedzi": ["`2`", "`4`", "`12`"], "dobra": 1,
+     "dobrze": "Brawo! Piłka trafia kolejno do dzieci trzy, jeden, cztery i dwa.",
+     "zle": "Nie tym razem. Piłka trafia kolejno do dzieci trzy, jeden, cztery i dwa. Dziecka numer dwanaście nie ma."},
+    {"odkryj": {"quiz": 6}},
+    {"podswietl": {"quiz": 6, "czesc": "odpowiedz"}, "kolor": "zielony"},
+    {"mow": [
+      {"sym": {"k": {"idz": 3}}},
+      "Trzy, ",
+      {"sym": {"k": {"idz": 3}}},
+      "jeden, ",
+      {"sym": {"k": {"idz": 3}}},
+      "cztery ",
+      {"sym": {"k": {"idz": 3}}},
+      "i dwa."
+    ]},
+
+    {"rozdzial": "Powtarzające się wzory"},
+    {"przewin": {"naglowek": "Wzory, które się powtarzają"}, "gdzie": "gora"},
+    {"scena": "abc"},
+    {"podswietl": {"kod": "abc.cpp", "linie": "2"}},
+    {"mow": [
+      "Wszystko, co powtarza się co trzy kroki, zapiszesz przez [[`i % 3`|i modulo trzy]]. ",
+      {"sym": {"k": {"ustaw": 0}, "ekran": {"wypisz": "A"}}},
+      "A, ",
+      {"sym": {"k": {"idz": 1}, "ekran": {"wypisz": "B"}}},
+      "B, ",
+      {"sym": {"k": {"idz": 1}, "ekran": {"wypisz": "C"}}},
+      "C ",
+      {"sym": {"k": {"idz": 1}, "ekran": {"wypisz": "A"}}},
+      "i znowu A."
+    ]},
+    {"podswietl": {"wyjscie": "abc.cpp"}, "kolor": "zielony"},
+    {"sym": {"ekran": {"ustaw": "ABCABCABCA"}}},
+    {"podswietl": {"kod": "szachownica.cpp", "linie": "3"}},
+    "Tak samo powstaje szachownica. Kolor pola zależy od tego, czy suma numeru wiersza i numeru kolumny jest parzysta.",
+
+    {"rozdzial": "Cykle w czasie"},
+    {"przewin": {"naglowek": "Cykle w czasie"}, "gdzie": "gora"},
+    {"scena": "swiatla"},
+    {"podswietl": {"akapit": "Sygnalizator świetlny"}},
+    "Sygnalizator świeci trzydzieści sekund na zielono, trzy na żółto i dwadzieścia siedem na czerwono. Potem wszystko od nowa. Cały cykl trwa minutę.",
+    {"podswietl": {"kod": "swiatla.cpp", "linie": "3"}},
+    {"mow": [
+      "Co świeci po milionie sekund? Liczy się tylko reszta z dzielenia przez sześćdziesiąt. ",
+      {"sym": {"w": {"zamien": {"co": "1000000 % 60", "na": "40"}}}},
+      "To czterdzieści. ",
+      {"sym": {"os": {"punkt": {"nazwa": "x", "wartosc": 40}}}},
+      "Czterdzieści nie jest mniejsze od trzydziestu trzech, ",
+      {"podswietl": {"kod": "swiatla.cpp", "linie": "8-9"}},
+      {"sym": {"os": {"zaznacz": {"od": 33, "do": 60}}}},
+      "więc świeci czerwone."
+    ]},
+    {"podswietl": {"wyjscie": "swiatla.cpp"}, "kolor": "zielony"},
+    "Ile było pełnych cykli, w ogóle nas nie interesuje. Liczy się tylko reszta.",
+
+    {"rozdzial": "Ćwiczenia"},
+    {"podswietl": {"cwiczenia": true}},
+    {"scena": "podsumowanie"},
+    "Podsumujmy. Gdy coś chodzi w kółko i ma numery od zera, przesunięcie liczysz przez dodawanie i modulo.",
+    {"sym": {"n2": {"pokaz": true, "mrugnij": true}}},
+    "Przy numerach od jedynki najpierw odejmij jeden, a na końcu dodaj jeden.",
+    {"sym": {"n3": {"pokaz": true, "mrugnij": true}}},
+    "A gdy coś powtarza się co `n` kroków, liczy się tylko reszta.",
+    {"podswietl": {"cwiczenia": "mod-za-k-godzin"}, "kolor": "zielony"},
+    "Teraz twoja kolej. Zacznij od ćwiczenia Za ka godzin, a potem rób kolejne. Powodzenia!"
+  ]
+}

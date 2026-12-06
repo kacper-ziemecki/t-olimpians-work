@@ -953,6 +953,60 @@ function schematHtml(st) {
     return `<div class="lk-schemat"><svg viewBox="${box.join(' ')}" role="img" aria-label="Schemat blokowy">${strz}${bloki}</svg></div>`;
 }
 
+// Kółko: n miejsc w kole (godziny na tarczy, dni tygodnia, dzieci w kółku). Pionek idzie o k kroków i za ostatnim
+// miejscem wraca na pierwsze — tak działa (x + k) % n. Pod kołem może stać rachunek „suma = q · n + r”.
+const KOL = { c: 130, R: 92 };
+const modN = (a, n) => ((a % n) + n) % n;
+function kolkoUklad(n) {
+    const rw = n <= 8 ? 20 : n <= 12 ? 16 : 11.5;
+    return { rw, ri: KOL.R - rw - 9, kat: i => -Math.PI / 2 + 2 * Math.PI * i / n, pt: (a, r) => [r1(KOL.c + r * Math.cos(a)), r1(KOL.c + r * Math.sin(a))] };
+}
+// łuk okręgu o promieniu r od kąta a0 do a1 (kierunek według znaku a1 − a0); od 2π w górę — całe koło
+function lukKolka(r, a0, a1) {
+    const d = a1 - a0, sw = d >= 0 ? 1 : 0, P = a => `${r1(KOL.c + r * Math.cos(a))},${r1(KOL.c + r * Math.sin(a))}`;
+    if (Math.abs(d) < 1e-3) return '';
+    if (Math.abs(d) >= 2 * Math.PI - 1e-3) { const s = Math.sign(d); return `M${P(a0)} A${r},${r} 0 0 ${sw} ${P(a0 + s * Math.PI)} A${r},${r} 0 0 ${sw} ${P(a0 + s * 2 * Math.PI)}`; }
+    return `M${P(a0)} A${r},${r} 0 ${Math.abs(d) > Math.PI ? 1 : 0} ${sw} ${P(a1)}`;
+}
+function ustawSrodekKolka(st, v, R) {
+    if (v === null) { st.srodek = ''; return; }
+    if (typeof v !== 'string' && typeof v !== 'number') { R.blad('kolko: "srodek" to napis albo null'); return; }
+    const t = String(v), l = t.split('\n'), max = st.n <= 8 ? 12 : st.n <= 12 ? 13 : 15;
+    if (l.length > 3) R.blad('kolko: "srodek" — najwyżej 3 wiersze');
+    if (l.some(x => [...x].length > max)) R.uwaga(`kolko: wiersz środka dłuższy niż ${max} znaków wejdzie na pionek`);
+    st.srodek = t;
+}
+function kolkoHtml(st) {
+    const n = st.n, { rw, ri, kat, pt } = kolkoUklad(n), c = KOL.c;
+    let h = `<circle class="lk-kol-tor" cx="${c}" cy="${c}" r="${KOL.R}"/>`, nr = '';
+    // ślad: blade całe koło za pełne okrążenia, a mocny łuk od miejsca startu przez ostatnie |k| % n kroków
+    if (st.slad) {
+        const a0 = kat(st.slad.z), a = Math.abs(st.slad.k);
+        h += `<circle class="lk-kol-okr" cx="${c}" cy="${c}" r="${ri}"${a >= n ? '' : ' style="display:none"'}/><path class="lk-kol-slad" d="${lukKolka(ri, a0, a0 + Math.sign(st.slad.k) * 2 * Math.PI * (a % n) / n)}"/>`;
+    }
+    for (let i = 0; i < n; i++) {
+        const [x, y] = pt(kat(i), KOL.R), et = st.et[i], fs = r1(Math.min(rw >= 20 ? 14 : rw >= 16 ? 12.5 : 10.5, (2 * rw - 5) / (0.62 * Math.max(1, [...et].length))));
+        const kl = ['lk-kol-m'];
+        if (i === st.wsk) kl.push('lk-kol-akt');
+        if (st.zazn.includes(i)) kl.push('lk-zazn');
+        h += `<g class="${kl.join(' ')}" data-i="${i}"><circle cx="${x}" cy="${y}" r="${rw}"/><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" style="font-size:${fs}px">${esc(et)}</text></g>`;
+        if (st.numery) { const [nx, ny] = pt(kat(i), KOL.R + rw + 9); nr += `<text x="${nx}" y="${ny}" text-anchor="middle" dominant-baseline="central">${i}</text>`; }
+    }
+    if (nr) h += `<g class="lk-kol-nry">${nr}</g>`;
+    if (st.wsk !== null) { const [x, y] = pt(kat(st.wsk), ri); h += `<circle class="lk-kol-pionek" cx="${x}" cy="${y}" r="6.5"/>`; }
+    if (st.srodek) {
+        const l = st.srodek.split('\n'), y0 = c - (l.length - 1) * 9;
+        h += `<text class="lk-kol-srodek" text-anchor="middle" dominant-baseline="central">${l.map((t, i) => `<tspan x="${c}" y="${y0 + i * 18}">${esc(t)}</tspan>`).join('')}</text>`;
+    }
+    let wz = '';
+    if (st.wzor && st.suma !== null) {
+        const q = Math.floor(st.suma / n), r = modN(st.suma, n);
+        wz = `<div class="lk-kol-wzor"><code>${st.suma} = ${q} · ${n} + <b>${r}</b></code>${st.et[r] !== String(r) ? ` → <b>${esc(st.et[r])}</b>` : ''}</div>`;
+    }
+    const m = st.numery ? 0 : KOL.c - KOL.R - rw - 6;
+    return `<div class="lk-kolko"><svg viewBox="${m} ${m} ${260 - 2 * m} ${260 - 2 * m}" role="img" aria-label="Kółko z ${n} miejscami">${h}</svg>${wz}</div>`;
+}
+
 // Typy elementów: pola definicji, operacje, stan początkowy, operacja, HTML, tytuł domyślny.
 const TYP_EL = {
     kod: {
@@ -1493,6 +1547,55 @@ const TYP_EL = {
         html: st => schematHtml(st),
         tytul: () => 'Schemat',
     },
+    // Kółko: n miejsc w kole; pionek idzie o k kroków (ujemne — w tył) i za ostatnim miejscem wraca na pierwsze.
+    kolko: {
+        pola: ['n', 'etykiety', 'numery', 'wskaznik', 'srodek', 'wzor'], ops: ['idz', 'ustaw', 'zaznacz', 'srodek'],
+        init(d, R) {
+            const okN = Number.isInteger(d.n) && d.n >= 2 && d.n <= 24;
+            if (!okN) R.blad(`kolko: "n" (liczba miejsc) ${d.n} poza 2–24`);
+            const st = { n: okN ? d.n : 12, wsk: null, suma: null, slad: null, zazn: [], srodek: '', wzor: d.wzor === true };
+            st.et = Array.from({ length: st.n }, (_, i) => String(i));
+            if (d.etykiety !== undefined) {
+                if (Array.isArray(d.etykiety) && d.etykiety.length === st.n && d.etykiety.every(x => typeof x === 'string' || typeof x === 'number')) st.et = d.etykiety.map(String);
+                else R.blad(`kolko: "etykiety" to lista ${st.n} krótkich napisów`);
+                if (st.et.some(x => [...x].length > 4)) R.uwaga('kolko: etykiety dłuższe niż 4 znaki będą bardzo małe');
+            }
+            if (d.numery !== undefined && typeof d.numery !== 'boolean') R.blad('kolko: "numery" to true albo false');
+            if (d.wzor !== undefined && typeof d.wzor !== 'boolean') R.blad('kolko: "wzor" to true albo false');
+            st.numery = typeof d.numery === 'boolean' ? d.numery : d.etykiety !== undefined;
+            if (d.wskaznik !== undefined && d.wskaznik !== null) {
+                if (Number.isInteger(d.wskaznik)) { st.wsk = modN(d.wskaznik, st.n); st.suma = d.wskaznik; }
+                else R.blad('kolko: "wskaznik" to numer miejsca (liczba całkowita)');
+            }
+            if (d.srodek !== undefined) ustawSrodekKolka(st, d.srodek, R);
+            return st;
+        },
+        op(st, n, v, ops, c) {
+            if (n === 'idz') {                               // pionek idzie o v kroków; suma kroków liczy się od zera
+                if (!(Number.isInteger(v) && v !== 0)) { c.R.blad('kolko: idz o liczbę kroków (całkowitą, różną od 0; ujemna — w tył)'); return; }
+                if (st.wsk === null) { c.R.blad('kolko: idz bez pionka — najpierw "ustaw" albo pole "wskaznik"'); return; }
+                const z = st.wsk;
+                st.wsk = modN(z + v, st.n);
+                st.suma += v;
+                st.slad = { z, k: v };
+                c.ef.push({ typ: 'kolko', z, k: v });
+            } else if (n === 'ustaw') {                      // pionek staje na miejscu v % n (bez jazdy); suma = v
+                if (v === null) { st.wsk = st.suma = st.slad = null; return; }
+                if (!Number.isInteger(v)) { c.R.blad('kolko: ustaw numer miejsca (liczba całkowita) albo null'); return; }
+                st.wsk = modN(v, st.n);
+                st.suma = v;
+                st.slad = null;
+                c.ef.push({ typ: 'kol-m', ktore: [st.wsk] });
+            } else if (n === 'zaznacz') {
+                const idx = v === null ? [] : [].concat(v);
+                for (const i of idx) if (!(Number.isInteger(i) && i >= 0 && i < st.n)) { c.R.blad(`kolko: zaznacz ${i} poza 0–${st.n - 1}`); return; }
+                st.zazn = idx;
+                if (idx.length) c.ef.push({ typ: 'kol-m', ktore: idx });
+            } else { ustawSrodekKolka(st, v, c.R); c.ef.push({ typ: 'kol-srodek' }); }
+        },
+        html: st => kolkoHtml(st),
+        tytul: () => '',
+    },
 };
 
 class Scena {
@@ -1664,6 +1767,9 @@ const Panel = {
             else if (x.typ === 'dopisz') [...w.querySelectorAll('.lk-zn')].slice(x.od).forEach((z, j) => { z.style.animationDelay = (j * 70) + 'ms'; animuj(z, 'lk-pojaw'); });
             else if (x.typ === 'schemat') this.schemat(w, x);
             else if (x.typ === 'sch-blok') animuj(w.querySelector(`.lk-sch-blok[data-b="${CSS.escape(x.id)}"]`), 'lk-zapal');
+            else if (x.typ === 'kolko') this.kolko(w, e, x);
+            else if (x.typ === 'kol-m') x.ktore.forEach(i => animuj(w.querySelector(`.lk-kol-m[data-i="${i}"]`), 'lk-zapal'));
+            else if (x.typ === 'kol-srodek') animuj(w.querySelector('.lk-kol-srodek'), 'lk-pojaw');
         }
         for (const x of ef) {
             if (x.typ === 'mrugnij') animuj(w, 'lk-mig');
@@ -1803,6 +1909,47 @@ const Panel = {
             grupa.classList.add('lk-sch-slad');
             cel.classList.add('lk-sch-akt');
             animuj(cel, 'lk-zapal');
+        }, T + 20);
+    },
+    // kółko: pionek jedzie po wewnętrznym torze o k kroków (przy wielkim k — dwa okrążenia i reszta), mijane miejsca
+    // błyskają, za pionkiem rośnie ślad; na końcu miejsce docelowe się zapala i pojawia się rachunek pod kołem
+    kolko(w, e, x) {
+        const svg = w.querySelector('.lk-kolko svg'), pion = svg && svg.querySelector('.lk-kol-pionek');
+        if (!pion || malyRuch()) return;
+        const st = e.stan, n = st.n, { ri, kat, pt } = kolkoUklad(n), kier = Math.sign(x.k), a = Math.abs(x.k);
+        const kroki = a <= 2 * n ? a : 2 * n + a % n, T = Math.min(1600, 350 + 90 * kroki), t0 = performance.now(), a0 = kat(x.z);
+        const cel = svg.querySelector(`.lk-kol-m[data-i="${st.wsk}"]`), slad = svg.querySelector('.lk-kol-slad'), okr = svg.querySelector('.lk-kol-okr'), wzor = w.querySelector('.lk-kol-wzor');
+        if (cel) cel.classList.remove('lk-kol-akt');
+        if (slad) slad.setAttribute('d', '');
+        if (okr) okr.style.display = 'none';
+        if (wzor) wzor.style.visibility = 'hidden';
+        const [sx, sy] = pt(a0, ri);
+        pion.setAttribute('cx', sx);
+        pion.setAttribute('cy', sy);
+        let mija = -1;
+        const klatka = () => {
+            if (!pion.isConnected) return;
+            const f = Math.min(1, (performance.now() - t0) / T), g = f < 0.5 ? 2 * f * f : 1 - Math.pow(2 - 2 * f, 2) / 2, u = g * kroki;
+            const [px, py] = pt(a0 + kier * 2 * Math.PI * u / n, ri);
+            pion.setAttribute('cx', px);
+            pion.setAttribute('cy', py);
+            if (slad) slad.setAttribute('d', lukKolka(ri, a0, a0 + kier * 2 * Math.PI * (u % n) / n));   // bieżące okrążenie
+            if (okr) okr.style.display = u >= n ? '' : 'none';                                          // pełne okrążenia — blade koło
+            const krok = Math.round(u);
+            if (krok !== mija) {
+                mija = krok;
+                svg.querySelectorAll('.lk-kol-mija').forEach(m => m.classList.remove('lk-kol-mija'));
+                const m = krok > 0 && f < 1 && svg.querySelector(`.lk-kol-m[data-i="${modN(x.z + kier * krok, n)}"]`);
+                if (m) m.classList.add('lk-kol-mija');
+            }
+            if (f < 1) requestAnimationFrame(klatka);
+        };
+        requestAnimationFrame(klatka);
+        this.timer(() => {
+            if (!pion.isConnected) return;               // w międzyczasie nowa operacja narysowała kółko od nowa
+            this.renderuj(e);
+            animuj(w.querySelector(`.lk-kol-m[data-i="${st.wsk}"]`), 'lk-zapal');
+            animuj(w.querySelector('.lk-kol-wzor'), 'lk-pojaw');
         }, T + 20);
     },
     pisz(e, ile) {

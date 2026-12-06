@@ -83,11 +83,15 @@
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
             border-bottom: 1px solid var(--border);
-            transition: background 0.3s;
+            transition: background 0.3s, backdrop-filter 0.3s, -webkit-backdrop-filter 0.3s;
         }
 
+        /* po przewinięciu tło jest prawie kryjące, więc rozmycie i tak nie było widać, a karta graficzna
+           musiała je liczyć od nowa w każdej klatce przewijania */
         .navbar.scrolled {
-            background: rgba(10, 10, 15, 0.95);
+            background: rgba(10, 10, 15, 0.97);
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
             box-shadow: 0 4px 32px rgba(0,0,0,0.4);
         }
 
@@ -255,13 +259,15 @@
             animation: fadeInUp 0.6s 0.1s ease both;
         }
 
+        /* Gradienty w napisach stoją w miejscu: przesuwanie background-position przy background-clip: text
+           da się liczyć tylko na wątku głównym, więc w każdej klatce przemalowywało tekst i przeliczało styl
+           wszystkich animacji strony (przy ekranie 165 Hz strona się przez to cięła). */
         .page-header h1 span {
             background: linear-gradient(100deg, #60a5fa 0%, #a78bfa 30%, #60a5fa 55%, #a78bfa 100%);
             background-size: 200% auto;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            animation: lbShine 7s linear infinite;
         }
 
         .page-header p {
@@ -283,6 +289,11 @@
             opacity: 1;
             transform: translateY(0);
         }
+        /* dopóki element się nie pokaże, jest przezroczysty i niewidoczny dla karty graficznej — animacje w nim
+           (mrugająca kropka etykiety, błysk na przycisku) szłyby na wątku głównym w każdej klatce ekranu */
+        .reveal:not(.visible) *,
+        .reveal:not(.visible) *::before,
+        .reveal:not(.visible) *::after { animation-play-state: paused !important; }
 
         main {
             padding: 0 80px 80px;
@@ -1643,11 +1654,6 @@
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
-            animation: lbShine 5s linear infinite;
-        }
-
-        @keyframes lbShine {
-            to { background-position: 200% center; }
         }
 
         .lb-sub {
@@ -1781,24 +1787,24 @@
         .lb-place-2 .lb-card:hover { border-color: rgba(203,213,225,0.5); }
         .lb-place-3 .lb-card:hover { border-color: rgba(224,138,74,0.5); }
 
-        /* przesuwający się refleks po karcie zwycięzcy */
+        /* przesuwający się refleks po karcie zwycięzcy (transform zamiast left — bez przeliczania układu) */
         .lb-place-1 .lb-card::after {
             content: '';
             position: absolute;
             top: 0;
-            left: -60%;
+            left: 0;
             width: 45%;
             height: 100%;
             background: linear-gradient(100deg, transparent, rgba(255,255,255,0.07), transparent);
-            transform: skewX(-18deg);
+            transform: translateX(-133.3%) skewX(-18deg);  /* = left: -60% karty */
             animation: lbSweep 4.5s ease-in-out infinite;
             pointer-events: none;
         }
 
-        @keyframes lbSweep {
-            0%   { left: -60%; }
-            55%  { left: 135%; }
-            100% { left: 135%; }
+        @keyframes lbSweep {                               /* left -60% → 135% karty */
+            0%   { transform: translateX(-133.3%) skewX(-18deg); }
+            55%  { transform: translateX(300%) skewX(-18deg); }
+            100% { transform: translateX(300%) skewX(-18deg); }
         }
 
         /* medal */
@@ -1853,7 +1859,7 @@
             animation-duration: 11s;
         }
 
-        @keyframes lbSpin { to { transform: rotate(360deg); } }
+        @keyframes lbSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
         .lb-avatar-inner {
             position: absolute;
@@ -1926,7 +1932,6 @@
             -webkit-background-clip: text;
             background-clip: text;
             -webkit-text-fill-color: transparent;
-            animation: lbShine 4s linear infinite;
         }
 
         .lb-login {
@@ -2003,7 +2008,6 @@
             transition: width 1.4s cubic-bezier(0.16,1,0.3,1) 0.5s;
             background: linear-gradient(90deg, #f59e0b, #fbbf24, #fde68a);
             background-size: 200% auto;
-            animation: lbShine 3s linear infinite;
         }
 
         .lb-place-2 .lb-bar-fill { background: linear-gradient(90deg, #94a3b8, #cbd5e1, #f1f5f9); background-size: 200% auto; }
@@ -2223,25 +2227,37 @@
         .lb-sync-sep { color: var(--text-muted); margin: 0 2px; }
 
         .lb-sync-dot {
+            position: relative;
             width: 6px;
             height: 6px;
             border-radius: 50%;
             flex-shrink: 0;
             background: #34d399;
-            box-shadow: 0 0 0 0 rgba(52,211,153,0.6);
+        }
+
+        /* puls: krążek w kolorze tekstu rośnie spod kropki i gaśnie (transform + opacity robi karta graficzna;
+           dawny box-shadow przemalowywał się w każdej klatce); ::after to sama kropka na wierzchu */
+        .lb-sync-dot::before,
+        .lb-sync-dot::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+        }
+        .lb-sync-dot::before {
+            background: currentColor;
+            opacity: 0;
             animation: lbPing 2.4s ease-out infinite;
         }
+        .lb-sync-dot::after { background: inherit; }
 
         .lb-sync-stale { color: #fbbf24; }
-        .lb-sync-stale .lb-sync-dot {
-            background: #fbbf24;
-            box-shadow: 0 0 0 0 rgba(251,191,36,0.6);
-        }
+        .lb-sync-stale .lb-sync-dot { background: #fbbf24; }
 
-        @keyframes lbPing {
-            0%   { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
-            70%  { box-shadow: 0 0 0 7px rgba(0,0,0,0); opacity: 0.85; }
-            100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); opacity: 1; }
+        @keyframes lbPing {                                /* jak box-shadow 0 → 7px wokół kropki 6 px */
+            0%   { transform: scale(1); opacity: 0.9; }
+            70%  { transform: scale(3.33); opacity: 0; }
+            100% { transform: scale(3.33); opacity: 0; }
         }
 
         .lb-hint {
@@ -2356,16 +2372,18 @@
            ANIMACJE STRONY
            ═══════════════════════════════════════════════ */
 
-        /* ─── Refleks przejeżdżający po karcie przy najechaniu ─── */
+        /* ─── Refleks przejeżdżający po karcie przy najechaniu ───
+           Refleksy jeżdżą przez transform (procenty własnej szerokości), nie przez left: zmiana left
+           przelicza układ strony w każdej klatce, a transform robi sama karta graficzna. */
         .next-card::after {
             content: '';
             position: absolute;
             top: 0;
-            left: -75%;
+            left: 0;
             width: 50%;
             height: 100%;
             background: linear-gradient(100deg, transparent, rgba(255,255,255,0.07), transparent);
-            transform: skewX(-18deg);
+            transform: translateX(-150%) skewX(-18deg);    /* = left: -75% karty */
             pointer-events: none;
             z-index: 2;
         }
@@ -2374,9 +2392,9 @@
             animation: cardSweep 0.9s cubic-bezier(0.3,0,0.2,1);
         }
 
-        @keyframes cardSweep {
-            from { left: -75%; }
-            to   { left: 145%; }
+        @keyframes cardSweep {                             /* left -75% → 145% karty */
+            from { transform: translateX(-150%) skewX(-18deg); }
+            to   { transform: translateX(290%) skewX(-18deg); }
         }
 
         /* ─── Ikona w kafelku „A co dalej?" ─── */
@@ -2408,13 +2426,18 @@
             content: '';
             position: absolute;
             top: 0;
-            left: -80%;
+            left: 0;
             width: 45%;
             height: 100%;
             background: linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
-            transform: skewX(-20deg);
-            animation: cardSweep 3.6s ease-in-out infinite;
+            transform: translateX(-177.8%) skewX(-20deg);  /* = left: -80% przycisku */
+            animation: ctaSweep 3.6s ease-in-out infinite;
             pointer-events: none;
+        }
+
+        @keyframes ctaSweep {                              /* left -75% → 145% przycisku */
+            from { transform: translateX(-166.7%) skewX(-20deg); }
+            to   { transform: translateX(322.2%) skewX(-20deg); }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -2627,7 +2650,7 @@
         .lmap-h span {
             background: linear-gradient(100deg, #22d3ee, #60a5fa 25%, #a78bfa 50%, #f472b6 75%, #22d3ee);
             background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
-            -webkit-text-fill-color: transparent; animation: lbShine 10s linear infinite;
+            -webkit-text-fill-color: transparent;
         }
         .lmap-lead { color: var(--text-secondary); font-size: 15.5px; line-height: 1.75; }
         .lmap-sum {
@@ -2684,7 +2707,7 @@
             line-height: 1.1; letter-spacing: -0.025em;
             background: linear-gradient(100deg, rgb(var(--a)), rgb(var(--b)) 50%, rgb(var(--a)));
             background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
-            -webkit-text-fill-color: transparent; animation: lbShine 8s linear infinite;
+            -webkit-text-fill-color: transparent;
         }
         .lmap-gate-meta { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.04em; color: var(--text-muted); }
         .lmap-gate-meta b { font-weight: 500; color: var(--text-secondary); }
@@ -2750,33 +2773,30 @@
         .lmap-p-glow { stroke-width: 20; opacity: 0; transition: opacity 1.6s ease; }
         .lmap-p-base { stroke-width: 2; opacity: 0.16; }
         .lmap-p-line { stroke-width: 2.5; opacity: 0.95; }
+        /* Kropki płyną po linii tylko przy podświetlonej trasie (najechanie na lekcję). Przesuwanie
+           stroke-dashoffset przemalowuje cały SVG etapu na wątku głównym w każdej klatce, więc w spoczynku
+           stoją; ruch po liniach dają wtedy komety. */
         .lmap-p-flow {
             stroke: #fff; stroke-width: 3; stroke-dasharray: 0.1 18; opacity: 0;
-            transition: opacity 1.4s ease; animation: lmapFlow 1.1s linear infinite;
+            transition: opacity 1.4s ease; animation: lmapFlow 1.1s linear infinite paused;
         }
         .lmap-p-route { stroke-width: 4.5; transition: stroke-dashoffset 0.9s cubic-bezier(.2,.8,.2,1); }
         .lmap-region.is-drawn .lmap-p-glow { opacity: 0.09; }
         .lmap-region.is-drawn .lmap-p-flow { opacity: 0.5; }
-        .lmap-region.is-routing .lmap-p-flow { opacity: 0.8; }
+        .lmap-region.is-routing .lmap-p-flow { opacity: 0.8; animation-play-state: running; }
         @keyframes lmapFlow { to { stroke-dashoffset: -18.1; } }
 
-        /* kometa = głowa (b) + ogon pocięty na krótkie kawałki (i). Każdy kawałek jedzie po ścieżce
-           osobno, --lag px za głową, więc na zakrętach ogon wygina się po łuku zamiast sterczeć prostą
-           kreską. Szerokość kawałków, --lag i wycinek gradientu ustawia skrypt (OGON, KAWALKI). */
-        .lmap-comet { position: absolute; left: 0; top: 0; z-index: 1; visibility: hidden; pointer-events: none; }
-        .lmap-comet > * {
-            position: absolute; left: 0; top: 0;
-            offset-rotate: auto; offset-distance: 0%; opacity: 0;
-        }
-        .lmap-comet i { height: 2px; background: linear-gradient(90deg, transparent, rgb(var(--b) / 0.55) 60%, #fff) no-repeat; }
-        .lmap-comet b { width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px rgb(var(--b) / 0.9); }
+        /* kometa = głowa (b) + ogon pocięty na krótkie kawałki (i). Każdy kawałek jedzie po ścieżce osobno,
+           kilka px za poprzednim, więc na zakrętach ogon wygina się po łuku. Ruch to animacje transform
+           (translate + rotate) z klatkami kluczowymi policzonymi z kształtu ścieżki (skrypt: kometyPunkty, kometyKlatki),
+           a gaśnięcie na końcach — opacity całej komety; jedno i drugie odtwarza karta graficzna, bez wątku
+           głównego. Środek każdego kawałka leży w (0, 0) dzięki ujemnym marginesom. Szerokość kawałków
+           i wycinek gradientu ogona ustawia skrypt (OGON, KAWALKI). */
+        .lmap-comet { position: absolute; left: 0; top: 0; z-index: 1; opacity: 0; visibility: hidden; pointer-events: none; }
+        .lmap-comet > * { position: absolute; left: 0; top: 0; }
+        .lmap-comet i { height: 2px; margin-top: -1px; background: linear-gradient(90deg, transparent, rgb(var(--b) / 0.55) 60%, #fff) no-repeat; }
+        .lmap-comet b { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px rgb(var(--b) / 0.9); }
         .lmap-region.is-drawn .lmap-comet { visibility: visible; }
-        .lmap-region.is-drawn .lmap-comet > * { animation: lmapComet 12s linear infinite; }
-        @keyframes lmapComet {
-            0% { offset-distance: calc(0% - var(--lag, 0px)); opacity: 0; }
-            5%, 90% { opacity: 1; }
-            100% { offset-distance: calc(100% - var(--lag, 0px)); opacity: 0; }
-        }
 
         /* ─── węzły (lekcje) — bez JS: lista kafelków z kulką i opisem ─── */
         .lmap-list {
@@ -2825,7 +2845,9 @@
         }
         @keyframes lmapFloat { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
         @keyframes lmapHalo { 0%, 100% { transform: scale(0.84); } 50% { transform: scale(1.14); } }
-        @keyframes lmapSpin { to { rotate: 360deg; } }
+        /* jawne from i transform (nie sama właściwość rotate z samym to): wstrzymany pierścień ::after w unoszącej się
+           kulce w wersji „to { rotate }” zmuszał Chrome do przeliczania stylu strony w każdej klatce ekranu */
+        @keyframes lmapSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
         .lmap-node:hover .lmap-core, .lmap-node:focus-visible .lmap-core {
             transform: scale(1.14); border-color: rgb(var(--nc));
@@ -2993,7 +3015,7 @@
             display: block; margin-top: 4px; font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: -0.02em;
             background: linear-gradient(100deg, rgb(var(--a)), rgb(var(--b)) 50%, rgb(var(--a)));
             background-size: 200% auto; -webkit-background-clip: text; background-clip: text;
-            -webkit-text-fill-color: transparent; animation: lbShine 7s linear infinite;
+            -webkit-text-fill-color: transparent;
         }
         .lmap-finish-sub { display: block; margin-top: 4px; font-size: 13px; color: var(--text-muted); transition: color 0.3s ease; }
         .lmap-finish:hover .lmap-finish-sub { color: var(--text-secondary); }
@@ -3077,6 +3099,17 @@
         .lmap-region:not(.is-live) *,
         .lmap-region:not(.is-live) *::before,
         .lmap-region:not(.is-live) *::after { animation-play-state: paused !important; }
+        /* przed wejściem etapu (.is-in) węzły są przezroczyste: przeglądarka ich nie rysuje, więc ich animacji nie odda
+           karcie graficznej i liczyłaby je na wątku głównym w każdej klatce — niech stoją, aż etap się pokaże */
+        .lmap.is-ready .lmap-region:not(.is-in) *,
+        .lmap.is-ready .lmap-region:not(.is-in) *::before,
+        .lmap.is-ready .lmap-region:not(.is-in) *::after { animation-play-state: paused !important; }
+        /* to samo dla całej mapy i rankingu (klasę daje skrypt): każda grająca animacja, nawet ta liczona przez
+           kartę graficzną, dokłada pracy przy każdej klatce strony, np. przy ruchu myszą i przewijaniu.
+           Wiersze rankingu (.lb-row) wjeżdżają raz i mają się zdążyć pokazać, zanim ktoś do nich dojdzie. */
+        .anim-uspiona *:not(.lb-row),
+        .anim-uspiona *::before,
+        .anim-uspiona *::after { animation-play-state: paused !important; }
 
         @media (prefers-reduced-motion: reduce) {
             .lmap *, .lmap *::before, .lmap *::after, .lmap-region::before {
@@ -3961,46 +3994,107 @@
         popup.addEventListener('click', function (e) { if (e.target === popup) popup.classList.remove('active'); });
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') popup.classList.remove('active'); });
 
-        const canvas = document.getElementById('particles');
-        const ctx = canvas.getContext('2d');
-        let W, H, dots = [];
-
-        function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
-        resize();
-        window.addEventListener('resize', () => { resize(); spawnDots(); });
-
-        function spawnDots() {
-            dots = [];
-            const count = Math.floor((W * H) / 18000);
-            for (let i = 0; i < count; i++) {
-                dots.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.3, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3, alpha: Math.random() * 0.5 + 0.2 });
+        /* Tło z kropkami. Rysuje je osobny wątek (Worker z OffscreenCanvas): wcześniej pętla
+           requestAnimationFrame na wątku głównym budziła stronę w każdej klatce ekranu (przy 165 Hz co 6 ms)
+           i za każdym razem przeglądarka przeliczała styl wszystkich animacji, więc strona się cięła.
+           Ruch zależy od czasu, nie od liczby klatek: kropki płyną tak jak przy 60 klatkach na sekundę.
+           Funkcja nie korzysta z niczego spoza siebie, bo jej tekst trafia do Workera. */
+        function kropkiTlo(canvas, planuj) {
+            const ctx = canvas.getContext('2d');
+            const LINK = 120, KROK = 1000 / 60, ODCIENIE = 16;
+            let W = 0, H = 0, dots = [], ostatni = 0, dziala = false, czeka = false;
+            function klatka(now) {
+                czeka = false;
+                if (!dziala) return;
+                czeka = true;
+                planuj(klatka);
+                if (ostatni && now - ostatni < KROK - 3) return;     // ekran szybszy niż 60 Hz: rysuj co którąś klatkę
+                const k = ostatni ? Math.min(4, (now - ostatni) / KROK) : 1;
+                ostatni = now;
+                rysuj(k);
             }
-        }
-        spawnDots();
-
-        const LINK_DIST = 120;
-        function drawParticles() {
-            ctx.clearRect(0, 0, W, H);
-            for (let i = 0; i < dots.length; i++) {
-                const d = dots[i];
-                d.x += d.vx; d.y += d.vy;
-                if (d.x < 0) d.x = W; if (d.x > W) d.x = 0;
-                if (d.y < 0) d.y = H; if (d.y > H) d.y = 0;
-                ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(96,165,250,${d.alpha})`; ctx.fill();
-                for (let j = i + 1; j < dots.length; j++) {
-                    const d2 = dots[j];
-                    const dx = d.x - d2.x, dy = d.y - d2.y;
-                    const dist = Math.sqrt(dx * dx + dy * dy);
-                    if (dist < LINK_DIST) {
-                        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d2.x, d2.y);
-                        ctx.strokeStyle = `rgba(59,130,246,${0.12 * (1 - dist / LINK_DIST)})`; ctx.lineWidth = 0.6; ctx.stroke();
+            function rysuj(k) {
+                for (let i = 0; i < dots.length; i++) {
+                    const d = dots[i];
+                    d.x += d.vx * k; d.y += d.vy * k;
+                    if (d.x < 0) d.x = W; if (d.x > W) d.x = 0;
+                    if (d.y < 0) d.y = H; if (d.y > H) d.y = 0;
+                }
+                ctx.clearRect(0, 0, W, H);
+                // kreski między bliskimi kropkami: jedna ścieżka na odcień zamiast osobnego stroke() na kreskę
+                const kreski = [];
+                for (let i = 0; i < dots.length; i++) {
+                    const d = dots[i];
+                    for (let j = i + 1; j < dots.length; j++) {
+                        const d2 = dots[j];
+                        const dx = d.x - d2.x, dy = d.y - d2.y, q = dx * dx + dy * dy;
+                        if (q >= LINK * LINK) continue;
+                        const o = Math.min(ODCIENIE - 1, Math.floor((1 - Math.sqrt(q) / LINK) * ODCIENIE));
+                        (kreski[o] = kreski[o] || []).push(d.x, d.y, d2.x, d2.y);
                     }
                 }
+                ctx.lineWidth = 0.6;
+                kreski.forEach((l, o) => {
+                    ctx.beginPath();
+                    for (let i = 0; i < l.length; i += 4) { ctx.moveTo(l[i], l[i + 1]); ctx.lineTo(l[i + 2], l[i + 3]); }
+                    ctx.strokeStyle = 'rgba(59,130,246,' + (0.12 * (o + 0.5) / ODCIENIE).toFixed(4) + ')';
+                    ctx.stroke();
+                });
+                for (const d of dots) {
+                    ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(96,165,250,' + d.alpha + ')'; ctx.fill();
+                }
             }
-            requestAnimationFrame(drawParticles);
+            return {
+                rozmiar(w, h) {
+                    W = canvas.width = w; H = canvas.height = h;
+                    dots = [];
+                    const count = Math.floor((W * H) / 18000);
+                    for (let i = 0; i < count; i++) {
+                        dots.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + 0.3, vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3, alpha: Math.random() * 0.5 + 0.2 });
+                    }
+                    ostatni = 0;
+                    rysuj(0);                                          // od razu, w nowym rozmiarze
+                },
+                graj(tak) {
+                    dziala = tak;
+                    ostatni = 0;
+                    if (tak && !czeka) { czeka = true; planuj(klatka); }
+                },
+            };
         }
-        drawParticles();
+        const canvas = document.getElementById('particles');
+        let kropki;
+        try {
+            if (!canvas.transferControlToOffscreen || typeof Worker !== 'function') throw new Error('bez OffscreenCanvas');
+            const kod = 'const kropkiTlo = ' + kropkiTlo.toString() + ';\n'
+                + 'const planuj = self.requestAnimationFrame ? (f) => requestAnimationFrame(f) : (f) => setTimeout(() => f(performance.now()), 16);\n'
+                + 'let t = null;\n'
+                + 'onmessage = (e) => { const m = e.data; if (m.canvas) t = kropkiTlo(m.canvas, planuj); if (m.w) t.rozmiar(m.w, m.h); if (\'graj\' in m) t.graj(m.graj); };';
+            const worker = new Worker(URL.createObjectURL(new Blob([kod], { type: 'text/javascript' })));
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const off = canvas.transferControlToOffscreen();
+            worker.postMessage({ canvas: off, w: window.innerWidth, h: window.innerHeight, graj: !document.hidden }, [off]);
+            kropki = { rozmiar: (w, h) => worker.postMessage({ w, h }), graj: (tak) => worker.postMessage({ graj: tak }) };
+        } catch (e) {
+            // bez Workera: rysowanie na wątku głównym, ale najwyżej ok. 30 razy na sekundę zamiast w każdej klatce
+            try {
+                kropki = kropkiTlo(canvas, (f) => setTimeout(() => requestAnimationFrame(f), 24));
+                kropki.rozmiar(window.innerWidth, window.innerHeight);
+                kropki.graj(!document.hidden);
+            } catch (e2) {
+                kropki = { rozmiar() {}, graj() {} };     // płótno już oddane Workerowi: tło bez kropek, reszta strony działa
+            }
+        }
+        window.addEventListener('resize', () => kropki.rozmiar(window.innerWidth, window.innerHeight));
+        document.addEventListener('visibilitychange', () => kropki.graj(!document.hidden));
+
+        if ('IntersectionObserver' in window) {
+            const sen = new IntersectionObserver((wpisy) => {
+                wpisy.forEach((w) => w.target.classList.toggle('anim-uspiona', !w.isIntersecting));
+            }, { rootMargin: '100px 0px' });
+            document.querySelectorAll('#mapa, #leaderboard').forEach((el) => sen.observe(el));
+        }
 
         const revealEls = document.querySelectorAll('.reveal');
         const revealObs = new IntersectionObserver((entries) => {
@@ -5190,7 +5284,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     const OGON = 58, KAWALKI = 8;  // długość ogona komety (px) i z ilu kawałków jest (krótkie = gną się na łukach)
     const ROMAN = ['', 'I', 'II', 'III', 'IV'];
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const offsetOk = !!(window.CSS && CSS.supports && CSS.supports('offset-path', 'path("M0 0L1 1")'));
+    const animOk = typeof Element.prototype.animate === 'function';
 
     let mode = '';                 // 'snake' | 'rail'
     let W = 0;
@@ -5263,6 +5357,60 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         return d;
     }
 
+    /* ── komety: ruch po ścieżce jako klatki kluczowe transform ──
+       Animację transform i opacity przeglądarka odtwarza sama na karcie graficznej; offset-path liczyła
+       na wątku głównym w każdej klatce (przy 54 kawałkach komet i ekranie 165 Hz strona się cięła).
+       Punkty ścieżki: na prostych odcinkach wystarczą ich końce, na łukach punkt co ~6 px (cięciwa odstaje
+       od łuku o ułamek piksela). a = kierunek jazdy w stopniach, bez skoków o 360° (obrót krótszą drogą). */
+    function kometyPunkty(segs) {
+        const pkt = [];
+        let D = 0, kat = null;
+        const dodaj = (s, t, d) => {
+            const p = punkt(s, t), u = 1 - t;
+            const vx = 3 * u * u * (s[1].x - s[0].x) + 6 * u * t * (s[2].x - s[1].x) + 3 * t * t * (s[3].x - s[2].x);
+            const vy = 3 * u * u * (s[1].y - s[0].y) + 6 * u * t * (s[2].y - s[1].y) + 3 * t * t * (s[3].y - s[2].y);
+            let a = Math.atan2(vy, vx) * 180 / Math.PI;
+            if (kat !== null) a += 360 * Math.round((kat - a) / 360);
+            kat = a;
+            pkt.push({ d, x: p.x, y: p.y, a });
+        };
+        const prosty = (s) => [1, 2].every((k) =>
+            Math.abs((s[3].x - s[0].x) * (s[k].y - s[0].y) - (s[3].y - s[0].y) * (s[k].x - s[0].x)) < 0.01);
+        segs.forEach((s) => {
+            const n = prosty(s) ? 1 : Math.max(2, Math.ceil(dlugosc(s) / 6));
+            let d = D, p = s[0];
+            for (let k = 0; k < n; k++) {
+                for (let m = 1; k && m <= 4; m++) { const q = punkt(s, (k - 1 + m / 4) / n); d += Math.hypot(q.x - p.x, q.y - p.y); p = q; }
+                dodaj(s, k / n, d);
+            }
+            D += dlugosc(s);
+        });
+        if (segs.length) dodaj(segs[segs.length - 1], 1, D);
+        return { pkt, L: D };
+    }
+    // klatki dla kawałka „lag” px za głową (jak offset-distance: calc(X% - lag)): stoi na starcie, dopóki
+    // głowa nie odjedzie o lag, potem jedzie jej śladem i kończy lag px przed metą
+    function kometyKlatki(pkt, L, lag) {
+        const tr = (q) => 'translate(' + q.x.toFixed(2) + 'px,' + q.y.toFixed(2) + 'px) rotate(' + q.a.toFixed(2) + 'deg)';
+        const out = [{ offset: 0, transform: tr(pkt[0]) }];
+        const meta = L - lag;
+        for (let i = 0; i < pkt.length; i++) {
+            const q = pkt[i];
+            if (q.d >= meta) {
+                const p = pkt[i - 1] || q, f = q.d > p.d ? (meta - p.d) / (q.d - p.d) : 1;
+                out.push({ offset: 1, transform: tr({ x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, a: p.a + (q.a - p.a) * f }) });
+                break;
+            }
+            out.push({ offset: Math.min(1, (q.d + lag) / L), transform: tr(q) });
+        }
+        return out;
+    }
+    // komety grają tylko na narysowanym etapie, który jest na ekranie (jak animacje CSS z .is-live)
+    function kometyStan(E) {
+        const graj = !reduce.matches && E.root.classList.contains('is-drawn') && E.root.classList.contains('is-live');
+        E.kometyAnim.forEach((a) => (graj ? a.play() : a.pause()));
+    }
+
     /* ── etapy: SVG, gwiazdy, komety ── */
     const etapy = [...mapa.querySelectorAll('.lmap-region')].map((root) => {
         const board = root.querySelector('.lmap-board');
@@ -5308,27 +5456,30 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         board.insertBefore(stars, board.firstChild);
 
         const comets = [];
-        if (offsetOk) {
+        if (animOk) {
             const w = OGON / KAWALKI;
             for (let k = 0; k < 2; k++) {
                 const c = el('div', 'lmap-comet');
                 c.setAttribute('aria-hidden', 'true');
-                // kawałek j: od j·w do (j+1)·w px za głową, pokazuje swój wycinek gradientu ogona;
-                // od końca ogona, żeby głowa (b) leżała na wierzchu
+                // kawałek j: od j·w do (j+1)·w px za głową (środek kawałka = data-lag), pokazuje swój wycinek
+                // gradientu ogona; od końca ogona, żeby głowa (b) leżała na wierzchu
                 for (let j = KAWALKI - 1; j >= 0; j--) {
                     const s = el('i');
                     s.style.width = w + 'px';
+                    s.style.marginLeft = -w / 2 + 'px';
                     s.style.backgroundSize = OGON + 'px 100%';
                     s.style.backgroundPosition = -(OGON - (j + 1) * w) + 'px 0';
-                    s.style.setProperty('--lag', (j + 0.5) * w + 'px');
+                    s.dataset.lag = (j + 0.5) * w;
                     c.appendChild(s);
                 }
-                c.appendChild(el('b'));
+                const b = el('b');
+                b.dataset.lag = 0;
+                c.appendChild(b);
                 board.insertBefore(c, svg.nextSibling);
                 comets.push(c);
             }
         }
-        return { root, board, items, boss, nr, svg, grad, p, stars, mark, comets, pos: [], cum: [], L: 0, shown: false, drawing: false };
+        return { root, board, items, boss, nr, svg, grad, p, stars, mark, comets, kometyAnim: [], pos: [], cum: [], L: 0, shown: false, drawing: false };
     });
     if (!etapy.length) return;
 
@@ -5453,15 +5604,20 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         E.items.forEach((li, i) => li.style.setProperty('--d', Math.round(250 + (E.cum[i] / L) * T) + 'ms'));
         E.boss.style.setProperty('--d', (250 + T) + 'ms');
 
-        const dur = Math.max(8, L / 140), op = 'path("' + d + '")';
-        E.comets.forEach((c, k) => {
-            const delay = (-k * dur / E.comets.length - 0.3).toFixed(2) + 's';
-            for (const x of c.children) {                // głowa i kawałki ogona: ta sama ścieżka i ten sam zegar
-                x.style.offsetPath = op;
-                x.style.animationDuration = dur.toFixed(2) + 's';
-                x.style.animationDelay = delay;
-            }
-        });
+        // komety: nowe klatki po każdej zmianie kształtu ścieżki; druga kometa pół okrążenia za pierwszą
+        E.kometyAnim.forEach((a) => a.cancel());
+        E.kometyAnim = [];
+        if (E.comets.length && segs.length) {
+            const dur = Math.max(8, L / 140) * 1000;
+            const { pkt, L: dl } = kometyPunkty(segs);
+            const blysk = [{ opacity: 0 }, { opacity: 1, offset: 0.05 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }];
+            E.comets.forEach((c, k) => {
+                const czas = { duration: dur, delay: -(k * dur / E.comets.length + 300), iterations: Infinity, fill: 'backwards' };
+                for (const x of c.children) E.kometyAnim.push(x.animate(kometyKlatki(pkt, dl, +x.dataset.lag), czas));   // głowa i kawałki ogona: ten sam zegar
+                E.kometyAnim.push(c.animate(blysk, czas));
+            });
+            kometyStan(E);
+        }
     }
 
     function uloz() {
@@ -5486,6 +5642,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         const line = E.p.line;
         if (odRazu || reduce.matches) {
             E.root.classList.add('is-drawn');
+            kometyStan(E);
             line.style.strokeDasharray = 'none';
             return;
         }
@@ -5502,6 +5659,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             line.style.transition = 'none';
             line.style.strokeDasharray = 'none';
             E.root.classList.add('is-drawn');
+            kometyStan(E);
         }, T + 1100);
     }
 
@@ -5597,7 +5755,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         if (e.pointerType !== 'mouse' || mode !== 'snake' || reduce.matches) return;
         mx = e.clientX / window.innerWidth - 0.5;
         my = e.clientY / window.innerHeight - 0.5;
-        if (ruch) return;
+        if (ruch || !etapy.some((E) => E.root.classList.contains('is-live'))) return;
         ruch = true;
         requestAnimationFrame(() => {
             ruch = false;
@@ -5701,8 +5859,14 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         });
     }, { rootMargin: '0px 0px -16% 0px' });
     const zycie = new IntersectionObserver((wpisy) => {
-        wpisy.forEach((w) => w.target.classList.toggle('is-live', w.isIntersecting));
-    }, { rootMargin: '160px 0px' });
+        wpisy.forEach((w) => {
+            w.target.classList.toggle('is-live', w.isIntersecting);
+            const E = etapy.find((x) => x.root === w.target);
+            if (E) kometyStan(E);
+        });
+    }, { rootMargin: '40px 0px' });
+    const naZmianeRuchu = () => etapy.forEach(kometyStan);
+    if (reduce.addEventListener) reduce.addEventListener('change', naZmianeRuchu); else if (reduce.addListener) reduce.addListener(naZmianeRuchu);
     // wejście z linku do sprawdzianu lub zadania (#sprawdzian-2, #zadanie-…): cel ma być widać od razu, bez rysowania
     const doCelu = () => /^#(sprawdzian|zadanie)-/.test(location.hash);
     etapy.forEach((E) => {

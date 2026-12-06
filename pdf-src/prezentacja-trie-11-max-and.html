@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Trie — część 11: maksymalny AND pary — T-Olimpians</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- plik wygenerowany przez pdf-src/build-prezentacja-trie.js — edytuj generator, nie ten plik -->
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0a0f; --panel: #11111a; --panel2: #16161f; --chip: #1d1d2a; --line: #2a2a38;
+  --tx: #e8e8f0; --mu: #8888a0; --tl: #00e5c7; --pu: #7c5cff; --or: #ffb454; --yl: #ffcf87; --gr: #a8a8c0;
+}
+html, body {
+  background: var(--bg); color: var(--tx); font-family: 'DM Sans', sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+html, body, code, pre, span, div, td, th, li {
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0, "dlig" 0;
+}
+.mono, code, pre { font-family: 'JetBrains Mono', monospace; }
+
+/* ---------- slajd ---------- */
+.slide {
+  width: 1280px; height: 720px; position: relative; overflow: hidden;
+  page-break-after: always; break-after: page; padding: 30px 64px 0;
+  background:
+    radial-gradient(640px 400px at 0% 0%, rgba(124,92,255,.10), transparent 70%),
+    radial-gradient(640px 440px at 100% 100%, rgba(0,229,199,.06), transparent 70%),
+    var(--bg);
+}
+.slide:last-child { page-break-after: auto; break-after: auto; }
+.bar { position: absolute; top: 0; left: 0; right: 0; height: 4px; display: flex; gap: 3px; }
+.bar i { flex: 1; background: #1a1a26; }
+.bar i.done { background: rgba(124,92,255,.55); }
+.bar i.on { background: var(--tl); }
+.top {
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--mu);
+}
+.top b { color: var(--tl); font-weight: 700; }
+.top .brand b { color: var(--pu); }
+.head {
+  display: flex; align-items: baseline; gap: 14px;
+  border-left: 5px solid var(--pu); padding-left: 18px; margin: 14px 0 20px;
+}
+.head .num { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700; color: var(--tl); }
+.head h2 { font-size: 34px; font-weight: 700; color: #fff; letter-spacing: -.01em; line-height: 1.15; }
+.head h2 .tm { font-family: 'JetBrains Mono', monospace; font-size: .88em; color: var(--tl); letter-spacing: 0; }
+.kv-v > b { font-family: 'JetBrains Mono', monospace; }
+.foot {
+  position: absolute; left: 64px; right: 64px; bottom: 16px; display: flex; justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5c5c74; letter-spacing: .04em;
+}
+.slide:not(.cover) { display: flex; flex-direction: column; }
+.content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; padding-bottom: 50px; }
+.content > * + * { margin-top: 16px; }
+
+/* ---------- tekst ---------- */
+p { font-size: 21px; line-height: 1.5; color: var(--tx); }
+p b, li b, td b, .card-d b, .kv-v b { color: #fff; font-weight: 700; }
+p.muted { color: var(--mu); font-size: 18px; }
+p.cen { text-align: center; }
+.big { font-size: 34px; font-weight: 700; line-height: 1.3; color: #fff; letter-spacing: -.01em; }
+.big em { font-style: normal; color: var(--tl); }
+.big strong { color: var(--or); }
+code.ic {
+  font-family: 'JetBrains Mono', monospace; font-size: .86em; background: var(--chip); color: var(--tl);
+  padding: 1px 6px; border-radius: 4px; white-space: nowrap;
+}
+b.yes { color: var(--tl) !important; }
+b.no { color: var(--or) !important; }
+sub { font-size: .7em; }
+
+/* ---------- układ ---------- */
+.stack > * + * { margin-top: var(--sg, 16px); }
+.cols { display: grid; }
+.col { min-width: 0; }
+.col > .stack, .col > * { min-width: 0; }
+.center { display: flex; justify-content: center; }
+
+/* ---------- boxy ---------- */
+.note, .warn, .good {
+  font-size: 18.5px; line-height: 1.5; padding: 13px 18px; border-radius: 6px; color: #b4b4c8;
+}
+.note { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--tl); }
+.note b, .good b { color: #fff; }
+.note-label, .good-label { font-family: 'JetBrains Mono', monospace; color: var(--tl); font-weight: 700; font-size: .92em; }
+.warn { background: rgba(255,180,84,.07); border: 1px solid rgba(255,180,84,.25); border-left: 4px solid var(--or); }
+.warn b { color: var(--yl); }
+.warn-label { font-family: 'JetBrains Mono', monospace; color: var(--or); font-weight: 700; font-size: .92em; }
+.good { background: rgba(0,229,199,.06); border: 1px solid rgba(0,229,199,.22); border-left: 4px solid var(--tl); }
+
+/* ---------- kod ---------- */
+.code-cap {
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: var(--mu);
+  letter-spacing: .14em; text-transform: uppercase; margin-bottom: 7px;
+}
+.code-cap.bad { color: var(--or); }
+.code-cap.okc { color: var(--tl); }
+pre.code {
+  font-family: 'JetBrains Mono', monospace; font-size: 19px; line-height: 1.6;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 0; white-space: pre; overflow: hidden; color: var(--tx);
+}
+pre.code.lg { font-size: 25px; padding: 16px 0; }
+pre.code.sm { font-size: 17px; }
+pre.code.xs { font-size: 15px; }
+pre.code.bad { border-color: rgba(255,180,84,.45); }
+pre.code.okc { border-color: rgba(0,229,199,.4); }
+pre.code .ln { display: block; padding: 0 22px; }
+pre.code .ln.hl { background: rgba(0,229,199,.09); box-shadow: inset 4px 0 0 var(--tl); }
+pre.code .ln.dim { opacity: .38; }
+pre.code.bare { background: none; border: none; padding: 2px 0; font-size: 17px; }
+pre.code.bare .ln { padding: 0 14px; }
+.k { color: #7c5cff; } .f { color: #00e5c7; } .n { color: #ffb454; } .s { color: #ffcf87; } .m { color: #c6b8ff; }
+.c { color: #8888a0; } .p { color: #a8a8c0; } .v { color: #e8e8f0; }
+.mk { outline: 2px dashed var(--or); outline-offset: 2px; border-radius: 3px; background: rgba(255,180,84,.13); }
+
+.syntax {
+  font-family: 'JetBrains Mono', monospace; font-size: 54px; font-weight: 700; color: #fff;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 40px;
+}
+.syntax span { color: var(--or); }
+
+/* ---------- terminal ---------- */
+.term { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #07070b; }
+.term-cap {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+  padding: 7px 14px; background: var(--panel2); border-bottom: 1px solid var(--line); color: var(--tl);
+}
+.term.in .term-cap { color: var(--or); }
+.term pre { font-size: 21px; line-height: 1.5; padding: 10px 16px; color: #fff; white-space: pre; overflow: hidden; }
+.term .cur { background: var(--tl); opacity: .75; }
+.term .used { color: #4a4a60; }
+.term .now { background: rgba(0,229,199,.2); color: var(--tl); outline: 2px solid var(--tl); border-radius: 3px; }
+
+/* ---------- tablica ---------- */
+.arr { display: inline-flex; flex-direction: column; gap: 6px; }
+.arow { display: flex; align-items: center; gap: var(--gap); }
+.al {
+  font-family: 'JetBrains Mono', monospace; font-size: 17px; color: var(--tx); text-align: right;
+  padding-right: 4px; flex: none; white-space: nowrap;
+}
+.al.sm { color: var(--mu); font-size: 17px; }
+.cell {
+  width: var(--cw); height: var(--cw); flex: none; border: 2px solid var(--line); background: var(--panel);
+  border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace; font-size: var(--cf); font-weight: 700; color: var(--tx);
+  white-space: nowrap;
+}
+.cell.hi { border-color: var(--tl); background: rgba(0,229,199,.13); color: var(--tl); }
+.cell.sel { outline: 2.5px dashed var(--or); outline-offset: 4px; }
+.cell.g { color: var(--or); background: rgba(255,180,84,.07); border-color: rgba(255,180,84,.38); border-style: dashed; }
+.cell.q { color: var(--mu); border-style: dashed; }
+.cell.x { color: #4a4a5c; background: repeating-linear-gradient(135deg, #0e0e15 0 6px, #15151f 6px 12px); }
+.cell.dots { border-color: transparent; background: none; color: var(--mu); }
+.cell.ghost { border: 2px dashed var(--or); background: transparent; color: var(--or); }
+.cell.empty { color: transparent; }
+.idx {
+  width: var(--cw); flex: none; text-align: center; font-family: 'JetBrains Mono', monospace;
+  font-size: calc(var(--cf) * .66); color: var(--mu);
+}
+.idx.hi { color: var(--tl); font-weight: 700; }
+.idx.gh { color: var(--or); }
+.pt {
+  width: var(--cw); flex: none; display: flex; flex-direction: column; align-items: center;
+  font-family: 'JetBrains Mono', monospace; font-size: calc(var(--cf) * .66); color: var(--tl);
+  font-weight: 700; white-space: nowrap; line-height: 1.15;
+}
+.pt b { font-weight: 700; }
+.pt span { font-size: 1.1em; }
+.span { flex: none; display: flex; flex-direction: column; align-items: center; color: var(--tl); }
+.span .br { width: 100%; height: 10px; border: 2px solid currentColor; border-top: none; border-radius: 0 0 6px 6px; }
+.span .sl { font-family: 'JetBrains Mono', monospace; font-size: 14px; margin-top: 4px; white-space: nowrap; }
+.span.or { color: var(--or); } .span.gr { color: var(--mu); }
+.arr-cap { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); letter-spacing: .1em; }
+
+/* ---------- para ---------- */
+.pbox { display: flex; gap: var(--gap); padding: 5px; border: 2px solid rgba(124,92,255,.6); border-radius: 10px;
+        background: rgba(124,92,255,.07); flex: none; }
+.pbox.on { border-color: var(--tl); background: rgba(0,229,199,.07); }
+.pbox.in { border-color: rgba(255,207,135,.6); background: rgba(255,207,135,.05); }
+.pbox.nest { align-items: flex-start; }
+.pbox.nest > .ncol:last-child { padding-top: 7px; }
+.ncol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ncol .prow { padding: 0 7px; }
+.prow { display: flex; gap: var(--gap); padding: 0 7px; }
+.ptype, .pm {
+  width: var(--cw); flex: none; text-align: center; font-family: 'JetBrains Mono', monospace;
+  font-size: max(13px, calc(var(--cf) * .6)); white-space: nowrap;
+}
+.ptype { color: var(--mu); }
+.pm { color: #c6b8ff; }
+.pm.hi { color: var(--tl); font-weight: 700; }
+.pm.wide { width: calc(var(--cw) * 2 + var(--gap) + 14px); }
+.parr { display: inline-grid; column-gap: 12px; row-gap: 6px; align-items: center; justify-items: center; }
+.parr .al { justify-self: end; }
+.parr .idx { width: auto; }
+.pdots { font-family: 'JetBrains Mono', monospace; font-size: var(--cf); color: var(--mu); }
+
+/* ---------- vector 2D i pamięć ---------- */
+.grid2 { display: inline-flex; flex-direction: column; gap: 6px; }
+.g-row { display: flex; align-items: center; gap: 10px; }
+.g-lab { width: 6ch; white-space: nowrap; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; color: var(--mu); }
+.g-lab.hi { color: var(--tl); font-weight: 700; }
+.grid2 .idx { width: var(--cw); }
+.mem { border: 2px solid rgba(124,92,255,.45); border-radius: 10px; padding: 12px 16px 14px; background: rgba(124,92,255,.04); }
+.mem-cap { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+           color: #c6b8ff; margin-bottom: 10px; }
+.mem .arr + .arr { margin-top: 12px; }
+.venn { width: 100%; height: auto; display: block; }
+.venn text { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+
+/* ---------- wykresy i schematy ---------- */
+.chartbox { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 8px 4px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: #1d1d2a; stroke-width: 1; }
+.chart .axis { stroke: #3a3a4c; stroke-width: 1; }
+.chart text { font-family: 'JetBrains Mono', monospace; }
+.chart .tick { fill: var(--mu); font-size: 12px; }
+.chart .alab { fill: var(--mu); font-size: 12.5px; }
+.chart .slab { fill: var(--tx); font-size: 15px; font-weight: 700; }
+.chart .pt { fill: var(--tx); }
+.chart .ptl { fill: var(--tx); font-size: 13px; }
+.flow { display: flex; align-items: stretch; justify-content: center; gap: 14px; }
+.fbox { border: 2px solid var(--line); border-radius: 10px; background: var(--panel); padding: 12px 18px; min-width: 200px; }
+.fbox.in { border-color: rgba(255,180,84,.6); }
+.fbox.pr { border-color: rgba(124,92,255,.7); }
+.fbox.out { border-color: rgba(0,229,199,.6); }
+.ftitle { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+          color: var(--mu); margin-bottom: 8px; }
+.fbody { font-family: 'JetBrains Mono', monospace; font-size: 19px; color: var(--tx); white-space: pre; line-height: 1.5; }
+.farrow { align-self: center; font-size: 34px; color: var(--mu); }
+.st-ok { color: var(--tl) !important; font-weight: 700; }
+.st-bad { color: var(--or) !important; font-weight: 700; }
+.toc.xlong span { font-size: 15.5px; padding: 2.5px 0; }
+
+/* ---------- budowa linijki ---------- */
+.anat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 26px 30px 22px; }
+.aline { font-family: 'JetBrains Mono', monospace; font-size: 31px; white-space: pre; text-align: center; padding-bottom: 30px; }
+.ap { position: relative; border-bottom: 4px solid var(--ac); padding-bottom: 4px; }
+.ab, .lb {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--ac); color: #0a0a0f; font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700;
+}
+.ab { position: absolute; left: 50%; bottom: -36px; transform: translateX(-50%); }
+.legend { display: grid; grid-template-columns: 1fr; gap: 9px; border-top: 1px solid var(--line); padding-top: 16px; }
+.lgd { display: grid; grid-template-columns: 34px 260px 1fr; align-items: center; font-size: 19px; color: #c8c8d8; }
+.lgd .lc code.ic { color: var(--ac); font-size: 17px; }
+
+/* ---------- listy, karty, tabele ---------- */
+ol.steps { list-style: none; counter-reset: s; }
+ol.steps li {
+  counter-increment: s; position: relative; font-size: 19.5px; line-height: 1.45; color: var(--tx);
+  padding: 10px 16px 10px 54px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+}
+ol.steps li + li { margin-top: 8px; }
+ol.steps li::before {
+  content: counter(s); position: absolute; left: 14px; top: 9px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(124,92,255,.18); border: 1.5px solid var(--pu); color: var(--tl);
+  font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+ol.steps.tight li { padding-top: 7px; padding-bottom: 7px; font-size: 18px; }
+ol.steps.tight li::before { top: 6px; }
+ol.steps.big li { font-size: 21px; padding: 14px 18px 14px 58px; }
+ol.steps.big li + li { margin-top: 12px; }
+ol.steps.big li::before { top: 14px; }
+
+ol.traps { list-style: none; counter-reset: t; }
+ol.traps li {
+  counter-increment: t; position: relative; background: var(--panel); border: 1px solid var(--line);
+  border-left: 4px solid var(--or); border-radius: 6px; padding: 16px 20px 16px 62px;
+  font-size: 20.5px; line-height: 1.5; color: #b4b4c8;
+}
+ol.traps li + li { margin-top: 12px; }
+ol.traps li::before {
+  content: counter(t, decimal-leading-zero); position: absolute; left: 18px; top: 17px;
+  font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: var(--or);
+}
+ol.traps li b { color: #fff; }
+
+.cards { display: grid; gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; }
+.card.tlc { border-top: 3px solid var(--tl); }
+.card.orc { border-top: 3px solid var(--or); }
+.card.puc { border-top: 3px solid var(--pu); }
+.card-t { font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+.card-d { font-size: 18px; line-height: 1.45; color: #b4b4c8; }
+.card .arr { margin-top: 4px; }
+.cap-t, .cap-o { font-family: 'JetBrains Mono', monospace; font-size: 14px; margin-top: 8px; color: var(--tl); }
+.cap-o { color: var(--or); }
+
+table.tbl { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--line); font-size: 18px; }
+table.tbl th {
+  background: var(--chip); color: var(--tl); text-align: left; font-family: 'JetBrains Mono', monospace;
+  font-size: 14px; font-weight: 700; padding: 10px 14px; border-bottom: 1px solid var(--line); letter-spacing: .04em;
+}
+table.tbl td { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--tx); line-height: 1.4; vertical-align: middle; }
+table.tbl tbody tr:nth-child(odd) td { background: var(--panel); }
+table.tbl tbody tr:nth-child(even) td { background: var(--panel2); }
+table.tbl.big { font-size: 20px; }
+table.tbl.big td { padding: 14px 16px; }
+table.tbl.mid td { padding: 8px 14px; }
+table.tbl.ctr td, table.tbl.ctr th { text-align: center; }
+table.tbl td code.ic { white-space: nowrap; }
+
+.kv {
+  display: grid; grid-template-columns: 120px 1fr; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden;
+}
+.kv-k, .kv-v { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 19px; line-height: 1.4; }
+.kv-k { font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--mu);
+        letter-spacing: .04em; background: var(--panel2); display: flex; align-items: center; }
+.kv > :nth-last-child(-n+2) { border-bottom: none; }
+
+.zones { font-size: 17px; }
+.zone { border-radius: 10px; padding: 12px 10px 10px; position: relative; }
+.zone.glob { border: 2px solid rgba(0,229,199,.55); background: rgba(0,229,199,.04); }
+.zone.loc { border: 2px dashed var(--or); background: rgba(255,180,84,.06); margin: 6px 0 6px 38px; }
+.zl { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--tl); margin: 0 0 6px 14px; }
+.zone.loc .zl { color: var(--or); }
+
+.rows { display: flex; flex-direction: column; gap: 14px; }
+.rw { display: grid; grid-template-columns: 330px 1fr; align-items: center; gap: 20px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 18px; }
+.rw code.ic { font-size: 20px; }
+.rwn { display: block; font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--or); margin-top: 8px; }
+
+/* ---------- okładka i koniec ---------- */
+.cover {
+  background:
+    radial-gradient(900px 640px at 4% -14%, rgba(124,92,255,.32), transparent 62%),
+    radial-gradient(820px 620px at 104% 92%, rgba(0,229,199,.22), transparent 60%),
+    var(--bg);
+  padding: 0;
+}
+.cover-l { position: absolute; left: 64px; top: 96px; width: 640px; }
+.kicker { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 500; color: var(--tl);
+          letter-spacing: .22em; margin-bottom: 22px; }
+.cover h1 { font-size: 70px; font-weight: 700; line-height: 1.05; color: var(--tl); letter-spacing: -.02em; }
+.cover .sub { margin-top: 22px; font-size: 19px; line-height: 1.6; color: var(--mu); }
+.cover .meta { margin-top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); letter-spacing: .08em; }
+.cover .deco { margin-top: 34px; }
+.cover-r {
+  position: absolute; right: 64px; top: 96px; width: 420px; background: rgba(17,17,26,.72);
+  border: 1px solid var(--line); border-radius: 12px; padding: 22px 26px;
+}
+.toc-t { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .18em; color: var(--mu);
+         text-transform: uppercase; margin-bottom: 12px; }
+.toc span { display: block; font-size: 17.5px; color: #c8c8d8; padding: 5.5px 0; border-bottom: 1px solid #1d1d2a; }
+.toc span:last-child { border-bottom: none; }
+.toc.long span { font-size: 16.5px; padding: 4px 0; }
+.toc b { font-family: 'JetBrains Mono', monospace; color: var(--tl); margin-right: 12px; }
+.cover-foot { position: absolute; left: 64px; bottom: 34px; font-family: 'JetBrains Mono', monospace;
+              font-size: 13px; color: var(--mu); }
+.cover-foot b { color: var(--pu); }
+.end-c { position: absolute; left: 64px; right: 64px; top: 170px; }
+.end-c h1 { font-size: 64px; }
+.end-c .sub { max-width: 760px; }
+
+/* ---------- stos wywołań ---------- */
+.stk { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.stk-cap { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+           color: #c6b8ff; margin-bottom: 2px; }
+.frm { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; border: 2px solid var(--line);
+       border-radius: 8px; background: var(--panel); padding: 7px 14px; font-family: 'JetBrains Mono', monospace; }
+.frm .fn { font-size: 19px; font-weight: 700; color: #e8e8f0; white-space: nowrap; }
+.frm .fd { font-family: 'DM Sans', sans-serif; font-size: 16px; color: var(--mu); line-height: 1.3; }
+.frm .ftop { font-size: 12.5px; color: var(--tl); letter-spacing: .06em; white-space: nowrap; }
+.frm.on { border-color: var(--tl); background: rgba(0,229,199,.09); }
+.frm.on .fn { color: var(--tl); }
+.frm.on .fd { color: #c8c8d8; }
+.frm.wait { border-color: rgba(124,92,255,.5); background: rgba(124,92,255,.06); }
+.frm.ret { border-color: var(--or); background: rgba(255,180,84,.08); }
+.frm.ret .fn { color: var(--or); }
+.frm.ret .fd { color: var(--yl); }
+.frm.gone { border-style: dashed; opacity: .38; }
+.frm.new { border-style: dashed; border-color: var(--tl); }
+.frm.main { border-color: #3a3a4c; }
+.stk-bot { border-top: 3px solid #3a3a4c; margin-top: 2px; padding-top: 4px; font-family: 'JetBrains Mono', monospace;
+           font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #5c5c74; text-align: center; }
+.stk.sm .frm { padding: 4px 10px; gap: 8px; }
+.stk.sm .frm .fn { font-size: 15px; }
+.stk.sm .frm .fd { font-size: 13px; }
+.stk.sm .stk-cap { font-size: 11px; }
+.stk.sm .ftop { display: none; }
+.stks { display: flex; align-items: flex-end; gap: 14px; justify-content: center; }
+.stks > .stk { flex: 1 1 0; }
+.stks .stk-cap { color: var(--mu); }
+
+/* ---------- drzewo wywołań ---------- */
+.treebox { display: flex; justify-content: center; }
+.tree { display: block; height: auto; overflow: visible; }
+.tree text { font-family: 'JetBrains Mono', monospace; }
+.tree .te { stroke: #3a3a4c; stroke-width: 2; }
+.tree .te.on, .tree .te.done { stroke: rgba(124,92,255,.7); }
+.tree .te.cut, .tree .te.ghost { stroke-dasharray: 5 5; opacity: .45; }
+.tree .te.memo { stroke: var(--or); stroke-dasharray: 5 4; }
+.tree .tel { fill: var(--mu); font-size: 13px; }
+.tree .tel.on { fill: var(--tl); }
+.tree .tn rect { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+.tree .tn text { fill: #e8e8f0; font-weight: 700; }
+.tree .tn .tv { fill: var(--or); font-size: 14px; }
+.tree .tn.on rect { stroke: var(--tl); fill: #0d2421; }
+.tree .tn.on text { fill: var(--tl); }
+.tree .tn.done rect { stroke: rgba(124,92,255,.75); fill: #15122a; }
+.tree .tn.done text { fill: #c6b8ff; }
+.tree .tn.memo rect { stroke: var(--or); stroke-dasharray: 5 4; fill: #1e170d; }
+.tree .tn.memo text { fill: var(--or); }
+.tree .tn.ok rect { stroke: var(--tl); fill: #0d2421; }
+.tree .tn.ok text { fill: var(--tl); }
+.tree .tn.cut { opacity: .38; }
+.tree .tn.cut rect { stroke-dasharray: 5 5; }
+.tree .tn.ghost { opacity: .3; }
+.tree .tn.ghost rect { stroke-dasharray: 5 5; }
+.tree .tn.ghost .tv, .tree .tn.cut .tv { display: none; }
+
+/* ---------- śledzenie wywołań ---------- */
+.trc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 0; }
+.trc-cap { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase;
+           color: var(--mu); padding: 0 16px 8px; }
+.tr { display: flex; gap: 10px; align-items: baseline; padding-top: 3px; padding-bottom: 3px; padding-right: 14px;
+      font-size: 19.5px; line-height: 1.35; color: #c8c8d8; }
+.tr .ti { font-family: 'JetBrains Mono', monospace; font-weight: 700; width: 16px; flex: none; text-align: center; }
+.tr .tt code.ic { font-size: 16.5px; }
+.tr.call .ti { color: var(--tl); }
+.tr.ret .ti { color: var(--or); }
+.tr.out .ti { color: #fff; }
+.tr.out .tt { color: #fff; }
+.tr.stop .ti { color: var(--or); }
+.tr.note .ti { color: var(--mu); }
+.tr.note .tt { color: var(--mu); }
+.tr.hl { background: rgba(0,229,199,.09); box-shadow: inset 4px 0 0 var(--tl); }
+.trc.sm .tr { font-size: 17.5px; padding-top: 1px; padding-bottom: 1px; }
+.trc.sm .tr .tt code.ic { font-size: 15px; }
+
+/* ---------- plansza ---------- */
+.brd { display: inline-grid; gap: 3px; }
+.bc { width: var(--cw); height: var(--cw); border: 2px solid var(--line); background: var(--panel); border-radius: 5px;
+      display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace;
+      font-size: calc(var(--cw) * .48); font-weight: 700; color: var(--tx); }
+.bc.q { border-color: var(--tl); background: rgba(0,229,199,.16); color: var(--tl); }
+.bc.hit { background: rgba(255,180,84,.10); color: var(--or); border-color: rgba(255,180,84,.3); }
+.bc.x { background: repeating-linear-gradient(135deg, #0e0e15 0 6px, #1b1b27 6px 12px); color: #4a4a5c; }
+.bc.path { border-color: rgba(124,92,255,.75); background: rgba(124,92,255,.16); color: #c6b8ff; }
+.bc.cur { outline: 2.5px dashed var(--or); outline-offset: 2px; }
+.bc.ok { border-color: var(--tl); color: var(--tl); }
+.bc.bad { border-color: var(--or); color: var(--or); background: rgba(255,180,84,.10); }
+.bc.dim { color: #5c5c74; }
+.bc.new { color: var(--tl); }
+.brd.sdk { gap: 0; border: 3px solid #5c5c74; border-radius: 6px; overflow: hidden; }
+.brd.sdk .bc { border-radius: 0; border: 1px solid #2a2a38; }
+.brd.sdk .bc.alt { background: #1c1c2a; }
+
+/* ---------- poziomy (dziel i zwyciężaj) ---------- */
+.lvls { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.lvl { display: flex; align-items: center; gap: 14px; }
+.lvl-l { width: 150px; text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); letter-spacing: .06em; }
+.lvl-g { display: flex; gap: 18px; justify-content: center; }
+.grp { display: flex; gap: var(--gap); padding: 4px; border: 2px solid var(--line); border-radius: 9px; background: var(--panel2); }
+.grp .cell { width: var(--cw); height: var(--cw); }
+.grp.on { border-color: var(--tl); background: rgba(0,229,199,.07); }
+.grp.on .cell { color: var(--tl); border-color: rgba(0,229,199,.45); }
+.grp.done { border-color: rgba(124,92,255,.6); background: rgba(124,92,255,.07); }
+.grp.dim { opacity: .35; }
+.grp.or { border-color: var(--or); background: rgba(255,180,84,.07); }
+
+/* ---------- drobne ---------- */
+.arrow-down { text-align: center; font-size: 30px; color: var(--mu); line-height: 1; }
+.pill { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 15px; padding: 2px 10px; border-radius: 99px;
+        background: var(--chip); color: var(--tl); border: 1px solid rgba(0,229,199,.3); }
+.pill.or { color: var(--or); border-color: rgba(255,180,84,.35); }
+.qa { font-family: 'JetBrains Mono', monospace; font-size: 64px; font-weight: 700; color: var(--tl); text-align: center; }
+
+/* ---------- rysunki Trie ---------- */
+.triebox { display: flex; justify-content: center; }
+.trie { display: block; height: auto; overflow: visible; }
+.trie text { font-family: 'JetBrains Mono', monospace; }
+.trie .ed { stroke: #3a3a4c; stroke-width: 2.2; }
+.trie .ed.on { stroke: var(--or); stroke-width: 3.4; }
+.trie .ed.new { stroke: #a58bff; stroke-dasharray: 6 4; }
+.trie .ed.cut { stroke-dasharray: 5 5; opacity: .4; }
+.trie .ed.miss { stroke: var(--or); stroke-dasharray: 5 5; }
+.trie .ed.dim { opacity: .25; }
+.trie .nd circle, .trie .nd rect.b { fill: var(--panel); stroke: #4a4a60; stroke-width: 2.2; }
+.trie .nd text.l { fill: #e8e8f0; font-weight: 700; }
+.trie .nd.root rect.b { fill: var(--panel2); stroke: #5c5c74; }
+.trie .nd.root text.l { fill: var(--mu); font-weight: 500; letter-spacing: .04em; }
+.trie .nd.end circle { fill: #0d2421; stroke: var(--tl); }
+.trie .nd.end text.l { fill: var(--tl); }
+.trie .nd.new circle { fill: rgba(124,92,255,.2); stroke: #a58bff; stroke-dasharray: 5 3; }
+.trie .nd.new text.l { fill: #d6ccff; }
+.trie .nd.new.end circle { fill: #0d2421; stroke: var(--tl); stroke-dasharray: 5 3; }
+.trie .nd.new.end text.l { fill: var(--tl); }
+.trie .nd.on circle, .trie .nd.on rect.b { stroke: var(--or); stroke-width: 3.6; }
+.trie .nd.on.root text.l { fill: var(--or); }
+.trie .nd.hit circle { fill: rgba(255,180,84,.18); stroke: var(--or); stroke-width: 3.6; }
+.trie .nd.hit text.l { fill: var(--or); }
+.trie .nd.cut { opacity: .3; }
+.trie .nd.cut circle { stroke-dasharray: 5 4; }
+.trie .nd.miss circle { fill: rgba(255,180,84,.05); stroke: var(--or); stroke-dasharray: 5 4; }
+.trie .nd.miss text.l { fill: var(--or); opacity: .45; }
+.trie .nd .xx { stroke: var(--or); stroke-width: 3; stroke-linecap: round; }
+.trie .nd.dim { opacity: .28; }
+.trie .bdg rect { stroke-width: 1.5; }
+.trie .bdg text { font-weight: 700; }
+.trie .bdg.p rect { fill: #1e170d; stroke: rgba(255,180,84,.6); }
+.trie .bdg.p text { fill: var(--or); }
+.trie .bdg.e rect { fill: #0d2421; stroke: rgba(0,229,199,.6); }
+.trie .bdg.e text { fill: var(--tl); }
+.trie .bdg.i rect { fill: #17132b; stroke: rgba(124,92,255,.7); }
+.trie .bdg.i text { fill: #c6b8ff; }
+.trie .nd.dim .bdg, .trie .nd.cut .bdg { opacity: .6; }
+.trie .pod { fill: var(--mu); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.trie .pod.or { fill: var(--or); font-weight: 700; }
+.trie .pod.tl { fill: var(--tl); }
+.trie .pod.ix { fill: #c6b8ff; font-weight: 700; }
+.trie .pod.pu { fill: #c6b8ff; }
+
+/* legenda */
+.tleg { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; font-size: 15.5px; color: var(--mu); }
+.tleg span { display: inline-flex; align-items: center; gap: 8px; }
+.tleg .tl-n i { width: 18px; height: 18px; border-radius: 50%; border: 2.2px solid #4a4a60; background: var(--panel); display: inline-block; }
+.tleg .tl-n.end i { border-color: var(--tl); background: #0d2421; }
+.tleg .tl-n.on i { border-color: var(--or); border-width: 3px; }
+.tleg .tl-n.new i { border: 2.2px dashed #a58bff; background: rgba(124,92,255,.2); }
+.tleg .tl-n.hit i { border: 3px solid var(--or); background: rgba(255,180,84,.18); }
+.tleg .tl-n.cut i { border-style: dashed; opacity: .45; }
+.tleg .tl-n.miss i { border: 2.2px dashed var(--or); }
+.tleg .tl-b i { font-style: normal; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; padding: 1px 7px;
+                border-radius: 99px; border: 1.5px solid; }
+.tleg .tl-b.p i { color: var(--or); border-color: rgba(255,180,84,.6); background: #1e170d; }
+.tleg .tl-b.e i { color: var(--tl); border-color: rgba(0,229,199,.6); background: #0d2421; }
+.tleg .tl-b.i i { color: #c6b8ff; border-color: rgba(124,92,255,.7); background: #17132b; }
+
+/* węzeł z tablicą dzieci */
+.wz { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 14px; }
+.wz-cap { font-family: 'JetBrains Mono', monospace; font-size: 13px; letter-spacing: .12em; color: #c6b8ff; margin-bottom: 10px; }
+.wz-row { display: grid; gap: 4px; }
+.wz-c { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wz-l { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); }
+.wz-v { width: 100%; height: 30px; border: 1.8px solid var(--line); border-radius: 5px; background: var(--panel2);
+        display: flex; align-items: center; justify-content: center; color: var(--tl); font-size: 22px; line-height: 1; }
+.wz-c.on .wz-l { color: var(--tl); font-weight: 700; }
+.wz-c.on .wz-v { border-color: var(--tl); background: rgba(0,229,199,.12); }
+.wz.duze .wz-l { font-size: 18px; }
+.wz.duze .wz-v { height: 48px; font-size: 28px; }
+.wz-pola { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+.wz-p { border: 2px solid var(--line); border-radius: 8px; padding: 9px 12px; text-align: center; background: var(--panel2); }
+.wz-p b { display: block; font-family: 'JetBrains Mono', monospace; font-size: 22px; color: #fff; }
+.wz-p span { display: block; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--mu); margin-top: 3px; }
+.wz-p.tl { border-color: rgba(0,229,199,.55); }
+.wz-p.tl b { color: var(--tl); }
+.wz-p.or { border-color: rgba(255,180,84,.55); }
+.wz-p.or b { color: var(--or); }
+.wz-p.pu { border-color: rgba(124,92,255,.65); }
+.wz-p.pu b { color: #c6b8ff; }
+.wz-leg { display: flex; gap: 22px; margin-top: 12px; font-size: 14px; color: var(--mu); }
+.wz-leg span { display: inline-flex; align-items: center; gap: 7px; }
+.wz-leg i { width: 14px; height: 14px; border-radius: 3px; border: 1.8px solid var(--line); background: var(--panel2); display: inline-block; }
+.wz-leg i.on { border-color: var(--tl); background: rgba(0,229,199,.12); }
+
+/* słupki: ile węzłów na poziomie */
+.lvb { display: grid; grid-template-columns: 112px 1fr 150px; gap: 7px 14px; align-items: center;
+       font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--mu); }
+.lvb .lv { text-align: right; }
+.lvb .tr { height: 20px; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.lvb .br { height: 100%; min-width: 3px; background: var(--tl); }
+.lvb .br.cap { background: var(--or); }
+.lvb .vl { color: #fff; font-weight: 700; }
+.lvb .vl.cap { color: var(--or); }
+.lvb .dots { grid-column: 1 / -1; text-align: center; color: var(--mu); line-height: 1; }
+
+/* drobne */
+.mini { font-size: 16px; color: var(--mu); line-height: 1.45; }
+.mini b { color: #fff; }
+.qbox { font-family: 'JetBrains Mono', monospace; font-size: 22px; color: #fff; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 8px; padding: 10px 16px; }
+.qbox .tl { color: var(--tl); } .qbox .or { color: var(--or); } .qbox .mu { color: var(--mu); } .qbox .pu { color: #c6b8ff; }
+.wynik { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+.ramka { display: inline-block; min-width: 1.6em; outline: 2.5px solid var(--or); outline-offset: 3px; border-radius: 4px; }
+.trie-cap { font-family: 'JetBrains Mono', monospace; font-size: 14px; letter-spacing: .1em; color: #c6b8ff; text-align: center; }
+.wynik.tak { color: var(--tl); } .wynik.nie { color: var(--or); }
+table.tbl td.tak { color: var(--tl); font-weight: 700; } table.tbl td.nie { color: var(--or); font-weight: 700; }
+table.tbl td.mu { color: var(--mu); }
+table.tbl.mono td { font-family: 'JetBrains Mono', monospace; font-size: 17px; }
+table.tbl tr.hl td { background: rgba(0,229,199,.09) !important; }
+table.tbl tr.ho td { background: rgba(255,180,84,.08) !important; }
+.cover .deco .triebox { justify-content: flex-start; }
+</style>
+</head>
+<body>
+<section class="slide cover">
+  <div class="cover-l">
+    <div class="kicker">// T-OLIMPIANS — PREZENTACJA DO LEKCJI</div>
+    <h1>Maksymalny AND<br>pary</h1>
+    <div class="sub">Zadanie, które wygląda na Trie binarne — a wcale nim nie jest. Budujemy wynik zachłannie, bit po bicie, licząc pasujące liczby.</div>
+    <div class="meta">C++ · STRUKTURY DANYCH · TRIE · CZĘŚĆ 11 Z 12</div>
+    <div class="deco"><div class="qbox">13 & 14 = <span class="mu">1101</span> & <span class="mu">1110</span> = <span class="tl">1100</span></div></div>
+  </div>
+  <div class="cover-r"><div class="toc-t">Plan prezentacji</div><div class="toc"><span><b>01</b>Zadanie</span><span><b>02</b>Czy znowu Trie?</span><span><b>03</b>Pomysł bitowy</span><span><b>04</b>Algorytm i kod</span><span><b>05</b>Podsumowanie</span></div></div>
+  <div class="cover-foot"><b>T-Olimpians</b> Team Poland · t-olimpians.com</div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>01</b> · Zadanie</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">01</span><h2>Maksymalny AND pary</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.15fr 1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:16px"><p class="">Dana jest tablica <code class="ic">N</code> liczb dodatnich. Znajdź największą wartość <code class="ic">a[i] &amp; a[j]</code> dla dwóch <b>różnych</b> pozycji i ≠ j.</p><div class="note">GeeksforGeeks: <b>Maximum AND Value</b>. N do 10⁵.</div></div></div><div class="col"><div class="stack " style="--sg:10px"><div class="qbox">a = [ <span class="tl">4</span>, <span class="tl">11</span>, <span class="tl">13</span>, <span class="tl">14</span> ]</div><div class="qbox">wynik = <span class="tl">12</span> <span class="mu">(13 & 14)</span></div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>2 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>01</b> · Zadanie</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">01</span><h2>AND — przypomnienie</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:0.7fr 1.3fr;gap:34px;align-items:center"><div class="col"><table class="tbl mid ctr mono"><thead><tr><th>A</th><th>B</th><th>A & B</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td></tr><tr><td>1</td><td>0</td><td>0</td></tr><tr><td>1</td><td>1</td><td><b>1</b></td></tr></tbody></table></div><div class="col"><div class="stack " style="--sg:12px"><p class="">AND daje <b>1 tylko tam, gdzie oba bity to 1</b>.</p><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:8ch">13 =</div><div class="cell ">1</div><div class="cell ">1</div><div class="cell ">0</div><div class="cell ">1</div></div><div class="arow"><div class="al sm" style="width:8ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:8ch">14 =</div><div class="cell ">1</div><div class="cell ">1</div><div class="cell ">1</div><div class="cell ">0</div></div><div class="arow"><div class="al sm" style="width:8ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div><div class="bity"><div class="arr" style="--cw:60px;--cf:23px;--gap:6px"><div class="arow"><div class="al " style="width:8ch">13&amp;14 =</div><div class="cell ">1</div><div class="cell ">1</div><div class="cell ">0</div><div class="cell ">0</div></div><div class="arow"><div class="al sm" style="width:8ch">bit</div><div class="idx">3</div><div class="idx">2</div><div class="idx">1</div><div class="idx">0</div></div></div></div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>3 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>02</b> · Czy znowu Trie?</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">02</span><h2>Pokusa: zrobić to jak XOR</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.1fr 1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:16px"><p class="">Siłowo O(N²) — za wolno. Myślimy bitami i próbujemy jak w części 10: dla ustalonego <code class="ic">x</code> schodzimy po Trie od najstarszego bitu.</p><ol class="steps tight"><li>x ma bit 1 → chcemy partnera z bitem 1 (wtedy AND ma 1).</li><li>x ma bit 0 → AND i tak da 0, więc <b>oba</b> dzieci są tak samo dobre…</li></ol><div class="warn"><span class="warn-label">Uwaga:</span> …i nie wiadomo, w którą stronę iść. Trzeba by sprawdzać obie gałęzie, a to może oznaczać przejście całego drzewa.</div></div></div><div class="col"><div class="stack " style="--sg:8px"><div class="triebox"><svg class="trie" viewBox="0 0 500 320" style="width:min(100%, 500px)" xmlns="http://www.w3.org/2000/svg"><line class="ed " x1="250.0" y1="44.0" x2="125.0" y2="76.0"/><line class="ed on" x1="250.0" y1="44.0" x2="375.0" y2="76.0"/><line class="ed " x1="125.0" y1="106.0" x2="187.5" y2="138.0"/><line class="ed " x1="187.5" y1="168.0" x2="156.3" y2="200.0"/><line class="ed " x1="156.3" y1="230.0" x2="140.6" y2="262.0"/><line class="ed " x1="375.0" y1="106.0" x2="312.5" y2="138.0"/><line class="ed on" x1="375.0" y1="106.0" x2="437.5" y2="138.0"/><line class="ed " x1="312.5" y1="168.0" x2="343.8" y2="200.0"/><line class="ed " x1="343.8" y1="230.0" x2="359.4" y2="262.0"/><line class="ed " x1="437.5" y1="168.0" x2="406.3" y2="200.0"/><line class="ed " x1="437.5" y1="168.0" x2="468.8" y2="200.0"/><line class="ed " x1="406.3" y1="230.0" x2="421.9" y2="262.0"/><line class="ed " x1="468.8" y1="230.0" x2="453.1" y2="262.0"/><text class="pod or" x="140.6" y="308.0" text-anchor="middle" style="font-size:13px">4</text><text class="pod or" x="359.4" y="308.0" text-anchor="middle" style="font-size:13px">11</text><text class="pod or" x="421.9" y="308.0" text-anchor="middle" style="font-size:13px">13</text><text class="pod or" x="453.1" y="308.0" text-anchor="middle" style="font-size:13px">14</text><g class="nd root on"><rect class="b" x="210.0" y="14.0" width="80" height="30" rx="15"/><text class="l" x="250.0" y="33.6" text-anchor="middle" style="font-size:13px">korzeń</text></g><g class="nd "><circle cx="125.0" cy="91.0" r="15"/><text class="l" x="125.0" y="96.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="187.5" cy="153.0" r="15"/><text class="l" x="187.5" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="156.3" cy="215.0" r="15"/><text class="l" x="156.3" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="140.6" cy="277.0" r="15"/><text class="l" x="140.6" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd on"><circle cx="375.0" cy="91.0" r="15"/><text class="l" x="375.0" y="96.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd "><circle cx="312.5" cy="153.0" r="15"/><text class="l" x="312.5" y="158.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd "><circle cx="343.8" cy="215.0" r="15"/><text class="l" x="343.8" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="359.4" cy="277.0" r="15"/><text class="l" x="359.4" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd on"><circle cx="437.5" cy="153.0" r="15"/><text class="l" x="437.5" y="158.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd hit"><circle cx="406.3" cy="215.0" r="15"/><text class="l" x="406.3" y="220.8" text-anchor="middle" style="font-size:16px">0</text></g><g class="nd end"><circle cx="421.9" cy="277.0" r="15"/><text class="l" x="421.9" y="282.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd hit"><circle cx="468.8" cy="215.0" r="15"/><text class="l" x="468.8" y="220.8" text-anchor="middle" style="font-size:16px">1</text></g><g class="nd end"><circle cx="453.1" cy="277.0" r="15"/><text class="l" x="453.1" y="282.8" text-anchor="middle" style="font-size:16px">0</text></g></svg></div><div class="qbox">x = 13 = <span class="tl">1101</span>: na bicie 1 x ma 0 — iść w lewo czy w prawo?</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>4 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>02</b> · Czy znowu Trie?</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">02</span><h2>Uwaga, pułapka!</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.1fr 1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:14px"><div class="good">Przy <b>XOR</b> na każdym bicie był jeden najlepszy kierunek: przeciwny bit. Ścieżka w Trie była <b>jednoznaczna</b>.</div><div class="warn"><span class="warn-label">Uwaga:</span> Przy <b>AND</b> takiej ścieżki nie ma: gdy x ma 0, oba kierunki są równie dobre. Trie nie pomaga.</div></div></div><div class="col"><div class="stack " style="--sg:16px"><div class="big">To zadanie <em>wygląda</em> na Trie, ale jest zwykłą <strong>manipulacją bitami</strong>.</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>5 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>03</b> · Pomysł bitowy</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">03</span><h2>Pomysł: wynik budujemy bit po bicie</h2></div>
+  <div class="content"><div class="stack " style="--sg:16px"><ol class="steps big"><li>Chcemy jak największy AND, więc najbardziej zależy nam na <b>starszych</b> bitach (2ⁱ > 2ⁱ − 1).</li><li>Bit i może być 1 w wyniku tylko wtedy, gdy <b>co najmniej dwie</b> liczby mają ten bit.</li><li>Ale nie dowolne dwie: muszą też mieć wszystkie bity, które już wcześniej zapaliliśmy w wyniku.</li><li>Idziemy więc od najstarszego bitu i pytamy: czy co najmniej dwie liczby zawierają <b>wynik + ten bit</b>? Tak → zapalamy bit.</li></ol></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>6 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i></div>
+  <div class="top"><span><b>03</b> · Pomysł bitowy</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">03</span><h2>Przykład krok po kroku</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr;gap:34px;align-items:start"><div class="col"><table class="tbl mid ctr"><colgroup><col style="width:9%"><col style="width:17%"><col style="width:46%"><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th>bit</th><th>próba</th><th>liczby, które ją zawierają</th><th>ile</th><th>decyzja</th></tr></thead><tbody><tr class="hl"><td>3</td><td><code class="ic">1000</code></td><td>11 (1011), 13 (1101), 14 (1110)</td><td>3</td><td><span class="wynik tak">zapal</span></td></tr><tr class="hl"><td>2</td><td><code class="ic">1100</code></td><td>13 (1101), 14 (1110)</td><td>2</td><td><span class="wynik tak">zapal</span></td></tr><tr class=""><td>1</td><td><code class="ic">1110</code></td><td>14 (1110)</td><td>1</td><td><span class="wynik nie">pomiń</span></td></tr><tr class=""><td>0</td><td><code class="ic">1101</code></td><td>13 (1101)</td><td>1</td><td><span class="wynik nie">pomiń</span></td></tr></tbody></table></div></div><div class="stack " style="--sg:10px"><p class="">Liczba x „zawiera” próbę, gdy ma wszystkie jej bity: <code class="ic">(x &amp; proba) == proba</code>.</p><div class="qbox">wynik = <span class="tl">1100</span> = <span class="tl">12</span></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>7 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i></div>
+  <div class="top"><span><b>04</b> · Algorytm i kod</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">04</span><h2>Algorytm</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1fr;gap:34px;align-items:center"><div class="col"><ol class="steps tight"><li>wynik = 0</li><li>dla bitu od 30 do 0: próba = wynik | (1 << bit)</li><li>policz liczby x z (x & próba) == próba</li><li>jeśli są co najmniej 2 → wynik = próba</li></ol></div><div class="col"><div class="stack " style="--sg:16px"><div class="big">O(31 · N)</div><div class="note">Na końcu co najmniej dwie liczby zawierają wszystkie bity wyniku, więc ich AND jest ≥ wynik. A większego AND-a być nie może: miałby 1 na bicie, który pominęliśmy, bo zabrakło par.</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>8 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i></div>
+  <div class="top"><span><b>04</b> · Algorytm i kod</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">04</span><h2>Kod</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1.4fr 1fr;gap:34px;align-items:center"><div class="col"><div class="code-wrap"><pre class="code sm"><span class="ln"><span class="k">int</span> <span class="v">ileZawiera</span><span class="p">(</span><span class="k">int</span> <span class="v">wzor</span><span class="p">,</span> <span class="k">const</span> <span class="f">vector</span><span class="f">&lt;int&gt;</span><span class="p">&amp;</span> <span class="v">a</span><span class="p">)</span> <span class="p">{</span></span><span class="ln">    <span class="k">int</span> <span class="v">ile</span> <span class="p">=</span> <span class="n">0</span><span class="p">;</span></span><span class="ln">    <span class="k">for</span> <span class="p">(</span><span class="k">int</span> <span class="v">x</span> <span class="p">:</span> <span class="v">a</span><span class="p">)</span></span><span class="ln hl">        <span class="k">if</span> <span class="p">(</span><span class="p">(</span><span class="v">x</span> <span class="p">&amp;</span> <span class="v">wzor</span><span class="p">)</span> <span class="p">=</span><span class="p">=</span> <span class="v">wzor</span><span class="p">)</span> <span class="v">ile</span><span class="p">+</span><span class="p">+</span><span class="p">;</span>  <span class="c">// ma bity wzoru</span></span><span class="ln">    <span class="k">return</span> <span class="v">ile</span><span class="p">;</span></span><span class="ln"><span class="p">}</span></span><span class="ln"> </span><span class="ln"><span class="k">int</span> <span class="v">maxAnd</span><span class="p">(</span><span class="k">const</span> <span class="f">vector</span><span class="f">&lt;int&gt;</span><span class="p">&amp;</span> <span class="v">a</span><span class="p">)</span> <span class="p">{</span></span><span class="ln">    <span class="k">int</span> <span class="v">wynik</span> <span class="p">=</span> <span class="n">0</span><span class="p">;</span></span><span class="ln">    <span class="k">for</span> <span class="p">(</span><span class="k">int</span> <span class="v">bit</span> <span class="p">=</span> <span class="n">30</span><span class="p">;</span> <span class="v">bit</span> <span class="p">&gt;</span><span class="p">=</span> <span class="n">0</span><span class="p">;</span> <span class="v">bit</span><span class="p">-</span><span class="p">-</span><span class="p">)</span> <span class="p">{</span></span><span class="ln hl">        <span class="k">int</span> <span class="v">proba</span> <span class="p">=</span> <span class="v">wynik</span> <span class="p">|</span> <span class="p">(</span><span class="n">1</span> <span class="p">&lt;</span><span class="p">&lt;</span> <span class="v">bit</span><span class="p">)</span><span class="p">;</span>  <span class="c">// + ten bit</span></span><span class="ln hl">        <span class="k">if</span> <span class="p">(</span><span class="v">ileZawiera</span><span class="p">(</span><span class="v">proba</span><span class="p">,</span> <span class="v">a</span><span class="p">)</span> <span class="p">&gt;</span><span class="p">=</span> <span class="n">2</span><span class="p">)</span>   <span class="c">// jest para</span></span><span class="ln hl">            <span class="v">wynik</span> <span class="p">=</span> <span class="v">proba</span><span class="p">;</span></span><span class="ln">    <span class="p">}</span></span><span class="ln">    <span class="k">return</span> <span class="v">wynik</span><span class="p">;</span></span><span class="ln"><span class="p">}</span></span></pre></div></div><div class="col"><div class="stack " style="--sg:16px"><p class=""><code class="ic">ileZawiera</code> liczy liczby, które mają wszystkie bity wzoru.</p><p class=""><code class="ic">maxAnd</code> buduje wynik od bitu 30 w dół (liczby do 10⁹ < 2³⁰ mieszczą się w bitach 0–29, a bit 30 nic nie psuje).</p><div class="good">Bez Trie, bez dodatkowej pamięci — dwie pętle.</div></div></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>9 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+  <div class="top"><span><b>05</b> · Podsumowanie</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">05</span><h2>Morał</h2></div>
+  <div class="content"><div class="cols" style="grid-template-columns:1fr 1.1fr;gap:34px;align-items:center"><div class="col"><div class="stack " style="--sg:16px"><p class="">Trie binarne pomaga, gdy na każdym bicie istnieje <b>jeden najlepszy kierunek</b> — jak przeciwny bit przy XOR.</p><p class="">Gdy kierunków jest kilka równie dobrych (AND, OR), szukaj rozwiązania zachłannego po bitach i <b>liczenia</b> liczb, które pasują do wzoru.</p></div></div><div class="col"><table class="tbl mid"><colgroup><col style="width:22%"><col style="width:46%"><col style="width:32%"></colgroup><thead><tr><th>operacja</th><th>najlepszy kierunek na bicie</th><th>narzędzie</th></tr></thead><tbody><tr><td>XOR</td><td>zawsze jeden: przeciwny bit</td><td>Trie binarne</td></tr><tr><td>AND</td><td>gdy x ma 0 — dowolny</td><td>zachłannie + liczenie</td></tr></tbody></table></div></div></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>10 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="bar"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i></div>
+  <div class="top"><span><b>05</b> · Podsumowanie</span><span class="brand"><b>T-Olimpians</b> · trie · część 11 z 12</span></div>
+  <div class="head"><span class="num">05</span><h2>Ściąga: maksymalny AND</h2></div>
+  <div class="content"><table class="tbl mid"><colgroup><col style="width:28%"><col style="width:72%"></colgroup><thead><tr><th>Pojęcie</th><th>Co to znaczy</th></tr></thead><tbody><tr><td>AND</td><td>1 tylko tam, gdzie oba bity to 1</td></tr><tr><td>dlaczego nie Trie</td><td>gdy x ma 0, oba dzieci są równie dobre — brak jednej ścieżki</td></tr><tr><td>próba</td><td>wynik | (1 << bit) — dotychczasowy wynik plus nowy bit</td></tr><tr><td>x zawiera próbę</td><td>(x & próba) == próba</td></tr><tr><td>decyzja</td><td>co najmniej 2 liczby zawierają próbę → wynik = próba</td></tr><tr><td>złożoność</td><td>O(31 · N), pamięć O(1)</td></tr></tbody></table></div>
+  <div class="foot"><span>t-olimpians.com — Trie, część 11 — maksymalny AND pary</span><span>11 / 12</span></div>
+</section>
+<section class="slide cover">
+  <div class="end-c">
+    <div class="kicker">// KONIEC CZĘŚCI 11</div>
+    <h1>Nie każde zadanie<br>na bity to Trie</h1>
+    <div class="sub">Trie działa, gdy na każdym bicie jest jeden najlepszy kierunek. Przy AND wystarczy zachłanność i liczenie. W części 12 policzymy pary, których XOR jest mniejszy od K — tu Trie znów wraca.</div>
+    <div class="deco" style="margin-top:34px"><div class="qbox">wynik = <span class="tl">1100</span> <span class="mu">→ 12</span></div></div>
+  </div>
+  <div class="cover-foot"><b>T-Olimpians</b> Team Poland · t-olimpians.com</div>
+</section>
+</body>
+</html>

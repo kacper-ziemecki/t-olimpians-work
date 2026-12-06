@@ -145,6 +145,27 @@ zadań kroku (`zadania.html?dzial=…`) i zadania `rek-*` ze strony `zadania-tem
   (wpisuje frazę w wyszukiwarkę) i `?poziom=latwe|srednie|trudne`. Działy, tematy i kroki strona bierze
   z `network-data.json`, więc nazwy są zawsze takie jak w kompendium.
 
+## Trie (Struktury Danych, kroki 1–6)
+
+Temat `Trie` (*Struktury Danych*, za `Union-find — zadania`) ma 6 zagadnień `Krok 1 · …` – `Krok 6 · …`:
+Trie na napisach (budowa, operacje, liczniki, pamięć, prefiksy, sufiksy), a potem Trie binarne (maksymalny XOR,
+maksymalny AND jako pułapka, pary z XOR mniejszym od K). W każdym kroku: po dwie prezentacje („slajdy (część N): …”
+i „slajdy w PDF (część N)”), filmy Strivera z playlisty *Trie Series* (wszystkie 7) i zadania od najłatwiejszego
+(LeetCode, GeeksforGeeks, SPOJ, CodeChef — razem 18, każde z poziomem i wskazówką, część z linkiem do omówienia).
+
+- **Temat generuje** `node pdf-src/trie/kompendium.js` — wstawia go albo podmienia w całości, więc zmiany
+  (nazwy, notatki, filmy, zadania, wskazówki) rób w tym pliku, a nie w JSON-ie.
+- **Prezentacje**: `node pdf-src/build-prezentacja-trie.js` buduje wszystkie 12 części jako HTML
+  (`pdf-src/prezentacja-trie-NN-….html`), `node pdf-src/build-prezentacja-trie.js 3 5 --pdf` — wybrane części
+  razem z PDF w katalogu głównym (`prezentacja-trie-NN-…-t-olimpians.pdf`). Treść części jest w
+  `pdf-src/trie/NN-….js` (kolejność: `pdf-src/trie/talie.js`), rysunki drzew w `pdf-src/trie/rysunki.js`
+  (`trie()` dla słów, `trieBin()` dla liczb — ścieżki, liczniki, nowe i usunięte węzły), a cały kod C++ ze slajdów
+  w `pdf-src/trie/kod.js`. Przykłady na slajdach są liczone w JS i sprawdzane przy budowaniu (zły przykład = błąd).
+- `node pdf-src/trie/sprawdz-kod.js` składa kod z `kod.js` w programy, kompiluje je i uruchamia przez Compiler
+  Explorer (godbolt.org) na przykładach ze slajdów i losowych testach porównywanych z rozwiązaniem siłowym.
+  Można podać numery części: `node pdf-src/trie/sprawdz-kod.js 10 12`.
+- Nazwy i kolejność plików prezentacji są w linkach tematu — po ich zmianie uruchom znowu `kompendium.js`.
+
 ## Testy zadań T-Olimpians
 
 Testy to ~96% wagi zadań (kilka MB), a potrzebne są dopiero po kliknięciu „Wyślij” albo „Tryb ręczny”.

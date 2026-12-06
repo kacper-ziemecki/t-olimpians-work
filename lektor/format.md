@@ -337,7 +337,7 @@ Otwiera (`zakryj` — zamyka) rozwijany element `<details>` w celu — w praktyc
 
 ### 6.1 Sceny
 
-Symulacja to **scena** — to, co nauczyciel pokazuje, gdy mówi. Na szerokim ekranie (od 1000 px) scena stoi na stałe przy prawej krawędzi, na całą wysokość nad paskiem odtwarzacza, a strona zwęża się obok niej, więc nic nie wisi nad tekstem. Na węższym ekranie scena wysuwa się nad paskiem (do ok. 42% wysokości) tylko na czas pokazu. Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi, kropek do grupowania, lampek `bool`, schematu blokowego z pionkiem i innych. Naraz widać jedną scenę.
+Symulacja to **scena** — to, co nauczyciel pokazuje, gdy mówi. Na szerokim ekranie (od 1000 px) scena stoi na stałe przy prawej krawędzi, na całą wysokość nad paskiem odtwarzacza, a strona zwęża się obok niej, więc nic nie wisi nad tekstem. Na węższym ekranie scena wysuwa się nad paskiem (do ok. 42% wysokości) tylko na czas pokazu. Scena składa się z **elementów**: kodu ze strzałką wykonania, ekranu programu, pamięci ze zmiennymi, kropek do grupowania, lampek `bool`, schematu blokowego z pionkiem, kółka z zawijaniem modulo i innych. Naraz widać jedną scenę.
 
 Uczeń najlepiej uczy się, gdy **widzi** to, o czym słyszy, więc każdy rozdział lekcji powinien mieć scenę, a zmiany w niej (`sym`) powinny padać w trakcie zdań, przy słowach, których dotyczą (akcje w środku zdania, [4.5](#45-akcje-w-środku-zdania)) — także w „Sprawdź się” (animacja odpowiedzi po odsłonięciu) i w podsumowaniu (notatki `zapamietaj` pojawiające się zdanie po zdaniu).
 
@@ -653,6 +653,37 @@ Rodzaje bloków: `blok` (polecenie, domyślny), `warunek` (pytanie: zaokrąglone
 
 Przejazd pionka trwa ok. 0,5–0,9 s. Następną operację na tym samym elemencie (np. `ocen`) daj kilka słów później — nowy rysunek przerywa jazdę.
 
+#### `kolko` — miejsca w kółku (zawijanie modulo)
+
+Pokazuje `(x + k) % n`. W kole stoi `n` miejsc (godziny na tarczy, dni tygodnia, dzieci w kółku), numerowanych od 0, jak w zegarze: miejsce 0 jest na górze, a kolejne idą zgodnie ze wskazówkami zegara. Pionek idzie o `k` kroków po wewnętrznym torze, a za ostatnim miejscem trafia znowu na pierwsze. Mijane miejsca błyskają, za pionkiem rośnie żółty ślad. Miejsce, na którym pionek stanie, zapala się. Pod kołem może stać rachunek `suma = q · n + r`: `q` to pełne okrążenia liczone od miejsca 0, `r` to miejsce, na którym pionek stoi. Jeśli miejsca mają etykiety, po rachunku stoi też etykieta, np. `14 = 2 · 7 + 0 → Pn`.
+
+| Pole definicji | Znaczenie |
+|---|---|
+| `n` | liczba miejsc, od 2 do 24 |
+| `etykiety` | lista `n` krótkich napisów w miejscach, np. `["Pn", "Wt", …]`. Najlepiej do 3 znaków. Bez tego pola w miejscach stoją numery 0 … n−1 |
+| `numery` | małe numery 0 … n−1 obok kółka. Domyślnie `true`, gdy są `etykiety` |
+| `wskaznik` | gdzie na początku stoi pionek (np. `20`). Bez tego pola nie ma pionka |
+| `srodek` | napis w środku koła, np. `"(20 + 50) % 24"`. Najwyżej 3 wiersze rozdzielone `\n` i ok. 12–15 znaków w wierszu |
+| `wzor` | `true`: rachunek pod kołem (domyślnie go nie ma) |
+
+| Operacja | Przykład | Działanie |
+|---|---|---|
+| `idz` | `{"idz": 50}`, `{"idz": -5}` | pionek idzie o tyle kroków; liczba ujemna oznacza ruch w tył. Do sumy dochodzi `k`. Przy dużym `k` jazda pokazuje najwyżej dwa pełne okrążenia i resztę. Za pełne okrążenia zostaje blade koło, a mocny ślad pokazuje kroki ponad pełne okrążenia |
+| `ustaw` | `{"ustaw": 20}`, `{"ustaw": null}` | pionek staje od razu na miejscu `v % n` (suma = `v`, ślad znika); `null` — bez pionka |
+| `zaznacz` | `{"zaznacz": 0}`, `{"zaznacz": [0, 1, 2, 3]}`, `{"zaznacz": null}` | niebieska obwódka wokół miejsc |
+| `srodek` | `{"srodek": "+10"}`, `{"srodek": null}` | nowy napis w środku |
+
+Jazda trwa 0,4–1,6 s, zależnie od liczby kroków. Następną operację na tym samym kółku daj kilka słów później, bo nowy rysunek przerywa jazdę. Kółko ma na telefonie ok. 230 px wysokości, więc obok niego zmieści się najwyżej jeden mały element.
+
+```json
+{"id": "dni", "typ": "kolko", "n": 7, "etykiety": ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"], "wskaznik": 4, "wzor": true}
+```
+
+```json
+["Dziś jest ", {"sym": {"dni": {"zaznacz": 4}}}, "piątek. Idziesz o dziesięć dni do przodu: ", {"sym": {"dni": {"idz": 10}}},
+ "jedno pełne okrążenie i jeszcze trzy kroki. Wypada poniedziałek."]
+```
+
 ```json
 {"id": "s", "typ": "schemat", "bloki": [
   {"id": "start", "tekst": "wstajesz rano", "x": 0, "y": 0},
@@ -965,7 +996,7 @@ Odbiorca: osoba, która nigdy nie programowała i przerobiła wcześniejsze tema
 9. **Wymowa:** kod w `` ` ``; ułamki, działania i symbole przez `[[…|…]]`; bez skrótów. Sprawdź w trybie sprawdzania.
 10. **Nie wychodź poza sekcję.** Nie używaj tego, czego uczeń jeszcze nie zna (np. `if` w części o zmiennych). Jeśli coś przyjdzie później, powiedz: „wrócimy do tego w części o …”.
 11. **Na koniec:** podsumowanie w 2–3 zdaniach, podświetlenie ćwiczeń (`{"cwiczenia": true}`) i zachęta, żeby zacząć od łatwych. W pierwszej lekcji strony można pokazać filmy OKI (`{"css": "#filmy", "zakres": "strona"}`) jako uzupełnienie dla tych, którzy wolą oglądać.
-12. **Małe sceny:** do ok. 8 linii kodu i najwyżej 4 elementy (im mniej, tym lepiej), ekran do 6 wierszy — panel musi zmieścić się na telefonie. W scenie wystarczy często sam środek `main`, jak w przykładzie z `cin` (6.3). Na telefonie (375 × 812) panel ma ok. 300 px treści: kod zajmuje 36 px + 22 px na linię, pamięć z jednym rzędem zmiennych ok. 100 px, ekran 64 px + 22 px na każdy wiersz ponad pierwszy, schemat do 30vh, odstęp 12 px. Kod + ekran albo kod + pamięć mieszczą się mniej więcej do 6 linii kodu, a kod + pamięć + ekran razem — nigdy. Wtedy odtwarzacz przewija panel do tego, co się właśnie zmieniło (13), ale uczeń nie widzi wszystkiego naraz.
+12. **Małe sceny:** do ok. 8 linii kodu i najwyżej 4 elementy (im mniej, tym lepiej), ekran do 6 wierszy — panel musi zmieścić się na telefonie. W scenie wystarczy często sam środek `main`, jak w przykładzie z `cin` (6.3). Na telefonie (375 × 812) panel ma ok. 300 px treści: kod zajmuje 36 px + 22 px na linię, pamięć z jednym rzędem zmiennych ok. 100 px, ekran 64 px + 22 px na każdy wiersz ponad pierwszy, schemat do 30vh, kółko do 28vh (ok. 230 px), odstęp 12 px. Kod + ekran albo kod + pamięć mieszczą się mniej więcej do 6 linii kodu, a kod + pamięć + ekran razem — nigdy. Wtedy odtwarzacz przewija panel do tego, co się właśnie zmieniło (13), ale uczeń nie widzi wszystkiego naraz.
 
 ## 11. Przykład: lekcja 01
 
@@ -1132,6 +1163,7 @@ ELEMENTY   kod: linia zaznacz ustaw              konsola: wypisz (+z) wpisz wycz
            licznik: dodaj ustaw                  bity: ustaw dodaj zaznacz
            lampki: ustaw dodaj wyczysc           prosta: punkt usun zaznacz
            przemiana: przemien ustaw cofnij      schemat: idz ocen ustaw zaznacz wyczysc
+           kolko: idz ustaw zaznacz srodek
            każdy: pokaz ukryj mrugnij
 NAGRANIA   manifest: glos.nagrania · głos: lektor/nagrania/glos.json (Eleven v4, bloki do 1800 znaków)
            po zmianie tekstów: node lektor/nagraj.js (+--lekcja= --sucho --sprzataj --od-nowa --mimo)

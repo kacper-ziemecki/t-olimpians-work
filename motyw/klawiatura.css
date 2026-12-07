@@ -20,21 +20,47 @@ html { scrollbar-color: #45484D var(--k-bg); }
 ::selection { background: var(--k-c1); color: var(--k-ci); }
 :focus-visible { outline: 2px solid var(--k-c4); outline-offset: 2px; }
 
-/* ── Pasek nawigacji: obudowa z grubą dolną krawędzią ── */
+/* ── Pasek nawigacji: pływająca obudowa jak na stronie głównej —
+      odstęp od góry i boków, zaokrąglone rogi, najwyżej 1280 px szerokości.
+      Wysokość zostaje ze strony (zwykle 68 px), więc dół paska jest 14 px niżej niż dawniej. ── */
 .navbar, .navbar.scrolled {
+    top: 14px !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: calc(100% - 2 * max(2vw, 12px)) !important;
+    max-width: 1280px !important;
+    margin: 0 auto !important;
+    padding: 0 10px 0 14px !important;
+    border-radius: 20px !important;
     background: var(--k-case) !important;
-    border-bottom: 0 !important;
-    box-shadow: 0 4px 0 var(--k-case-e), 0 22px 30px -18px rgba(0, 0, 0, .75) !important;
+    border: 0 !important;
+    box-shadow: var(--k-case-sh) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
+.navbar .logo { gap: 11px !important; }
 .navbar .logo img:first-child {
-    width: 44px !important; height: 31px !important;
+    width: 46px !important; height: 32px !important;
     object-fit: contain !important; border-radius: 0 !important; box-shadow: none !important;
 }
 #polska-flaga, img[src*="polska_flaga"] { display: none !important; }   /* „Team Poland” jest w nowym logo */
-.logo-text { color: var(--k-ink) !important; }
-.logo-text-sub { color: var(--k-ink2) !important; }
+/* napis przy znaku w dwóch wierszach, jak na stronie głównej */
+.logo-text {
+    display: flex !important;
+    flex-direction: column;
+    font: 700 17px/1.15 Syne, var(--font-display, sans-serif) !important;
+    letter-spacing: -.02em !important;
+    color: var(--k-ink) !important;
+    white-space: nowrap;
+}
+.logo-text-sub {
+    margin: 0 !important;
+    font: 500 13px/1.2 'DM Sans', var(--font-body, system-ui), sans-serif !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    color: var(--k-ink2) !important;
+}
+@media (max-width: 520px) { .logo-text-sub { display: none !important; } }
 
 /* grupa „t-olimpians net” = wpuszczona płytka, na której stoją klawisze */
 .nav-group {
@@ -50,14 +76,31 @@ html { scrollbar-color: #45484D var(--k-bg); }
 }
 .nav-links a::after { display: none !important; }
 
-/* menu rozwijane (telefon, tablet) */
+/* menu rozwijane (telefon, tablet): osobna obudowa 10 px pod paskiem, wyrównana do jego krawędzi */
 .nav-links.open {
     background: var(--k-case) !important;
     border: 0 !important;
+    border-radius: 18px !important;
     box-shadow: 0 5px 0 var(--k-case-e), 0 34px 44px -24px rgba(0, 0, 0, .8) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
 }
+@media (max-width: 640px) {
+    .nav-links.open {
+        position: fixed !important;
+        top: 92px !important;   /* 14 px odstępu + 68 px paska + 10 px */
+        left: max(2vw, 12px) !important;
+        right: max(2vw, 12px) !important;
+        max-height: calc(100vh - 108px);
+        overflow-y: auto;
+    }
+}
+@media (min-width: 641px) and (max-width: 1023px) {
+    .nav-links.open { top: 92px !important; right: max(2vw, 12px) !important; }
+}
+
+/* kotwice w lekcjach C++ nie chowają nagłówka pod niższym paskiem */
+.syntax-section, .tips-section { scroll-margin-top: 96px !important; }
 
 /* na komputerze linki w pasku to małe grafitowe klawisze, bieżąca strona — klawisz z kości */
 @media (min-width: 1024px) {

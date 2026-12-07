@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#1D1E20">
     <title>C++ od podstaw — kurs dla przyszłych olimpijczyków | T-Olimpians</title>
     <!-- Tryb focus ustawiany przed pierwszym renderem, żeby strona nie mignęła w zwykłym trybie -->
-    <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); } catch (e) {}</script>
+    <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); if (localStorage.getItem('tolimpians:zestawy-ukryte') === '1') document.documentElement.classList.add('zs-ukryty', 'zs-pelna'); } catch (e) {}</script>
     <meta name="description" content="Darmowy kurs C++ i logiki od zera: zmienne, pętle, tablice, funkcje, STL i pierwsze zadania olimpijskie. Pierwszy krok w przygotowaniu do Olimpiady Informatycznej i OIJ.">
     <link rel="canonical" href="https://t-olimpians.com/materialy.html">
     <meta property="og:type" content="website">
@@ -65,7 +65,7 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 
 /* ── Klawisz 3D (jak na stronie głównej): góra --t, ścianki --w, spód --b, światło --l, grubość --kb ── */
 .btn,.chip,.stats li,.hw-et,.lk-a,.lk-nr,.spr-card,.spr-ico,.etap-chip,.nz,.nz-ico,.tor,.sciaga-btn,.zs,.zs-nr,.dl,.dl-ico,.net,.net-ico,.meta-karta,.meta-ico,
-.rk,.rk-m,.rk-staty li,.spr-filter,.spr-btn,.legenda a,.tu,.okno-x,.zb a,.zb-ico,.postep-calosc,.start a{
+.rk,.rk-m,.rk-staty li,.spr-filter,.spr-btn,.legenda a,.tu,.okno-x,.zb a,.zb-ico,.postep-calosc,.start a,.zs-schowaj,.zs-pokaz{
  --t:var(--g1);--w:var(--g2);--b:var(--g3);--l:var(--g4);--kb:10px;--ks:6px;--kt:3px;
  background:var(--t);
  box-shadow:inset 0 calc(-1*var(--kb)) 0 var(--b),inset var(--ks) 0 0 var(--w),inset calc(-1*var(--ks)) 0 0 var(--w),inset 0 var(--kt) 0 var(--l),var(--drop);
@@ -74,10 +74,10 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .k-sage,.spr-card,.sciaga-btn,.dl-ico,.nz-2{--t:var(--s1);--w:var(--s2);--b:var(--s3);--l:var(--s4);color:var(--si)}
 .k-green,.btn-main,.spr-ico,.meta-ico,.net-ico,.spr-btn-main,.tor[aria-pressed="true"],.start a,.lk.zrob .lk-nr,.lk.teraz .lk-nr,.zs.zrob .zs-nr{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
 /* najechanie: góra klawisza odrobinę jaśniejsza; wciśnięcie: niższa ścianka i zjazd w dół */
-:is(.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.legenda a,.okno-x,.zb a,.start a):hover{background:color-mix(in srgb,var(--t) 91%,#fff)}
+:is(.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.legenda a,.okno-x,.zb a,.start a,.zs-schowaj,.zs-pokaz):hover{background:color-mix(in srgb,var(--t) 91%,#fff)}
 :is(.btn,.lk-a,.nz,.zs,.net,.meta-karta,.zb a):active{--kb:4px;--drop:var(--drop-in);transform:translateY(5px)}
-:is(.spr-filter,.spr-btn,.legenda a,.okno-x,.start a):active{--kb:2px;--drop:var(--drop-in);transform:translateY(3px)}
-.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.legenda a,.okno-x,.zb a,.start a,.hw{-webkit-tap-highlight-color:transparent}
+:is(.spr-filter,.spr-btn,.legenda a,.okno-x,.start a,.zs-schowaj,.zs-pokaz):active{--kb:2px;--drop:var(--drop-in);transform:translateY(3px)}
+.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.legenda a,.okno-x,.zb a,.start a,.hw,.zs-schowaj,.zs-pokaz{-webkit-tap-highlight-color:transparent}
 
 /* ── wspólne klocki ── */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:3px 24px 10px;border:0;border-radius:14px;font-size:16px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -89,6 +89,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .lead strong{color:var(--ink)}
 .lead em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:.92em;font-weight:500;color:var(--c4)}
 .sek{padding:clamp(48px,6vw,88px) 0}
+/* Układ treści zależy od miejsca, jakie ma sekcja (panel zestawów po prawej zabiera część szerokości), a nie od szerokości okna. */
+main>section,.zestawy{container-type:inline-size}
 .sec-head{max-width:44em;margin-bottom:clamp(26px,3vw,38px)}
 .pasek{display:block;height:8px;border-radius:9px;background:var(--plate);box-shadow:inset 0 2px 0 rgba(0,0,0,.35);overflow:hidden}
 .pasek i{display:block;width:calc(var(--p,0) * 100%);height:100%;border-radius:inherit;background:var(--c1);transition:width .6s ease}
@@ -103,6 +105,9 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .stats li{display:flex;flex-direction:column;gap:4px;min-width:118px;padding:13px 18px 21px;border-radius:16px}
 .stats b{font:700 30px/1 'JetBrains Mono',monospace;letter-spacing:-.04em}
 .stats span{font-size:13px;font-weight:700;color:var(--ink2)}
+/* kolumna tekstu nagłówka to osobny kontener: 4 klawisze statystyk zostają w jednym rzędzie, gdy kolumna jest węższa */
+.hero-text{container-type:inline-size}
+@container (max-width:540px){.stats{gap:10px}.stats li{min-width:100px;padding-inline:14px}}
 .archi{position:relative;height:clamp(380px,40vw,520px)}
 .hw{position:absolute;display:grid;justify-items:center;width:46%;text-decoration:none;color:inherit}
 .hw-1{left:0;top:16%}
@@ -116,8 +121,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .hw-et b{display:grid;place-items:center;width:26px;height:26px;padding-bottom:3px;border-radius:8px;font:700 13px/1 'JetBrains Mono',monospace;background:var(--c1);color:var(--ci);box-shadow:inset 0 -4px 0 var(--c3),inset 0 2px 0 var(--c4)}
 .hw-et .ico{width:18px;height:18px;color:var(--s1)}
 .hw:hover .hw-et{background:color-mix(in srgb,var(--t) 91%,#fff)}
-@media(min-width:960px){.hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}}
-@media(max-width:959px){.archi{height:clamp(330px,66vw,500px);max-width:640px;width:100%;margin:0 auto}}
+@container (min-width:1040px){.hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}}
+@container (max-width:1039px){.archi{height:clamp(330px,66vw,500px);max-width:640px;width:100%;margin:0 auto}}
 
 /* ── Narzędzia i filmy: cztery klawisze ── */
 .nz-lista{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
@@ -135,8 +140,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .nz-tagi span{padding:2px 9px 3px;border-radius:7px;font:500 12px/1.4 'JetBrains Mono',monospace;background:rgba(0,0,0,.12);color:var(--li)}
 .nz-go{position:absolute;top:18px;right:18px;width:20px;height:20px;color:var(--li);transition:transform .2s}
 .nz:hover .nz-go{transform:translate(2px,-2px)}
-@media(max-width:1120px){.nz-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:620px){.nz-lista{grid-template-columns:1fr;gap:14px}}
+@container (max-width:1120px){.nz-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:620px){.nz-lista{grid-template-columns:1fr;gap:14px}}
 
 /* ── Mapa: nagłówek, legenda, postęp ── */
 .mapa-head{display:grid;gap:24px 40px;align-items:end;margin-bottom:30px}
@@ -147,7 +152,7 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .legenda .ico{width:18px;height:18px;color:var(--s1)}
 .postep-calosc{display:grid;gap:9px;width:min(100%,380px);padding:12px 16px 20px;border-radius:16px;font-size:14px;font-weight:700;--kb:8px;--ks:5px}
 .postep-calosc b{font-family:'JetBrains Mono',monospace}
-@media(min-width:960px){.mapa-head{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}}
+@container (min-width:960px){.mapa-head{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}}
 
 /* ── Archipelag: etapy na przemian (wyspa | kafle), łączniki z kropek ── */
 .archipelag{--kol:calc(25% - 14px)}
@@ -218,8 +223,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .most-p::after{left:50%;right:calc(var(--kol) - 2.5px);top:calc(50% - 2.5px);bottom:0;border-top-width:5px;border-right-width:5px;border-top-right-radius:30px}
 .most-l::before{right:calc(var(--kol) - 2.5px);width:calc(50% - var(--kol) + 2.5px);top:0;height:calc(50% + 2.5px);border-right-width:5px;border-bottom-width:5px;border-bottom-right-radius:30px}
 .most-l::after{right:50%;left:calc(var(--kol) - 2.5px);top:calc(50% - 2.5px);bottom:0;border-top-width:5px;border-left-width:5px;border-top-left-radius:30px}
-@media(max-width:1100px){.lk-lista{grid-template-columns:1fr}}
-@media(max-width:900px){
+@container (max-width:1200px){.lk-lista{grid-template-columns:1fr}}
+@container (max-width:900px){
  .etap{grid-template-columns:1fr;gap:12px}
  .etap-art{position:relative;top:auto}
  .etap-prawo .etap-art{order:0}
@@ -231,7 +236,7 @@ h2{font-size:clamp(28px,3.1vw,42px)}
  .most::after{display:none}
  .etap-koniec .etap-tresc{justify-self:center}
 }
-@media(max-width:640px){.lk-lista{grid-template-columns:1fr;gap:14px}.spr-card{grid-template-columns:auto minmax(0,1fr)}.spr-cta{grid-column:1/-1;justify-self:start}}
+@container (max-width:640px){.lk-lista{grid-template-columns:1fr;gap:14px}.spr-card{grid-template-columns:auto minmax(0,1fr)}.spr-cta{grid-column:1/-1;justify-self:start}}
 
 /* ── Wyspy w izometrii (kolory: grafit, kość, szałwia i zieleń strony) ── */
 .wy{--iz-top:#5F7D61;--iz-top2:#5A785C;--iz-lip-l:#506D52;--iz-lip-r:#456047;
@@ -342,7 +347,7 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .spr-state{font-size:14.5px;color:var(--ink2)}
 .spr-foot{margin-top:20px;font-size:13px;line-height:1.6;color:var(--ink2)}
 .spr-foot a{font-weight:700;color:var(--s4)}
-@media(max-width:640px){.spr-task{grid-template-columns:minmax(0,1fr)}.spr-actions{grid-column:1;grid-row:auto;justify-content:flex-start}.spr-tags{padding-left:0}}
+@container (max-width:640px){.spr-task{grid-template-columns:minmax(0,1fr)}.spr-actions{grid-column:1;grid-row:auto;justify-content:flex-start}.spr-tags{padding-left:0}}
 
 /* ── Zestawy: Olympic ProblemSet Track ── */
 .zs-gora{display:grid;gap:28px 40px;align-items:end;margin-bottom:36px}
@@ -390,7 +395,49 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .zb-t .zb-kiedy{margin-top:3px;font:500 12px/1.35 'JetBrains Mono',monospace}
 .zb.k-green a{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci);--li:var(--ci2)}
 .zb.k-green .zb-ico{--t:var(--b1);--w:var(--b2);--b:var(--b3);--l:var(--b4);color:var(--bi)}
-@media(min-width:960px){.zs-gora{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}}
+@container (min-width:960px){.zs-gora{grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}}
+
+/* ── Zestawy jako panel przypięty po prawej (od 1100 px, jak dawniej); można go schować ──
+   zs-ukryty: panel wysunięty w prawo; zs-pelna: treść na całą szerokość (zmienia się po wysunięciu panelu
+   albo przed jego powrotem, żeby przeliczenie układu nie wypadło w trakcie animacji). */
+.zs-glowka{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.zs-schowaj,.zs-pokaz,.zs-et{display:none}
+@media(min-width:1100px){
+ :root{--zs-w:304px}
+ main,.foot{margin-right:min(calc(var(--zs-w) + 36px - max(4vw, 18px)), max(0px, calc(1280px + 2 * (var(--zs-w) + 36px) - 100% - 2 * max(4vw, 18px))))}
+ html.zs-pelna main,html.zs-pelna .foot{margin-right:0}
+ .zestawy{position:fixed;z-index:40;top:100px;right:16px;bottom:16px;width:var(--zs-w);display:flex;flex-direction:column;padding:0;border-radius:26px;background:var(--case);box-shadow:var(--caseSh);transition:transform .34s cubic-bezier(.2,.8,.3,1),visibility 0s}
+ html.zs-ukryty .zestawy{transform:translateX(calc(100% + 28px));visibility:hidden;transition:transform .3s cubic-bezier(.5,0,.8,.4),visibility 0s .3s}
+ .zestawy>.wrap{flex:1;min-height:0;max-width:none;padding:0 16px 24px;scroll-padding-top:76px;overflow-y:auto;overscroll-behavior:contain;border-radius:inherit;scrollbar-width:thin;scrollbar-color:var(--g1) transparent}
+ /* nagłówek (etykieta + „schowaj”) zostaje u góry przy przewijaniu: .zs-gora i .sec-head nie mają tu własnych pudełek,
+    więc przyklejony .zs-glowka ma za kontener cały przewijany .wrap; górny odstęp daje sam nagłówek, nie padding przewijania */
+ .zestawy .zs-gora,.zestawy .sec-head{display:contents}
+ .zestawy .zs-glowka{position:sticky;top:0;z-index:3;margin:0 -16px;padding:16px 16px 0;border-top-left-radius:26px;background:var(--case);box-shadow:inset 0 1px 0 #38393D}
+ .zestawy .zs-glowka::after{content:'';position:absolute;left:0;right:0;top:100%;height:14px;background:linear-gradient(var(--case),transparent);pointer-events:none}
+ .zestawy .label{margin:9px 0 0;font-size:13.5px}
+ .zestawy h2{margin-top:14px;font-size:23px;line-height:1.08}
+ .zestawy .lead{margin-top:10px;font-size:14px;line-height:1.5}
+ .zestawy .zs-wsk{margin-top:14px;padding:12px 13px;font-size:12.5px;line-height:1.5}
+ .zestawy .zs-wsk .ico{width:18px;height:18px}
+ .zestawy .zs-panel{margin-top:16px;padding:0;gap:12px;background:none;box-shadow:none;border-radius:0}
+ .zestawy .tory{gap:8px;padding:8px}
+ .zestawy .tor small{font-size:11px;line-height:1.25}
+ .zestawy .tor small span{display:block}
+ .zestawy .tor-et{font-size:11px}
+ .zestawy .sciaga-btn{min-height:58px}
+ .zs-schowaj{display:grid;place-items:center;flex:none;width:42px;height:44px;padding:0 0 5px;border:0;border-radius:12px;cursor:pointer;color:var(--ink);--kb:6px;--ks:3px;--kt:2px}
+ .zs-schowaj .ico,.zs-pokaz .ico{width:20px;height:20px}
+ .zs-et{display:block;margin:24px 2px 18px;font:700 11.5px/1.3 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+ .zestawy .zs-lista{grid-template-columns:minmax(0,1fr);gap:18px}
+ .zestawy .zb a{gap:12px;padding:12px 14px 22px 12px}
+ .zestawy .zb-ico{width:40px;height:43px}
+ .zestawy .zb-t b{font-size:15px}
+ .zestawy .zb-t span{font-size:13px}
+ .zs-pokaz{position:fixed;z-index:40;top:100px;right:16px;align-items:center;gap:8px;min-height:50px;padding:4px 16px 12px 12px;border:0;border-radius:14px;cursor:pointer;font:700 15px/1.2 'DM Sans',sans-serif;--kb:8px;--ks:4px;--kt:2px}
+ html.zs-pelna .zs-pokaz{display:flex;animation:zs-wjazd .26s cubic-bezier(.2,.8,.3,1)}
+}
+@keyframes zs-wjazd{from{opacity:0;transform:translateX(18px)}}
+@media(min-width:1100px) and (prefers-reduced-motion:reduce){.zestawy,html.zs-ukryty .zestawy{transition:none}.zs-pokaz{animation:none!important}}
 
 /* ── Ranking ── */
 .rk-uklad{display:grid;gap:clamp(26px,4vw,56px);align-items:start}
@@ -399,6 +446,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .rk-staty li{padding:13px 18px 21px;border-radius:16px}
 .rk-staty b{display:block;font:700 28px/1.1 'JetBrains Mono',monospace;letter-spacing:-.04em}
 .rk-staty span{font-size:13px;font-weight:700;color:var(--ink2)}
+/* ranking w jednej kolumnie, ale szeroki: cztery liczby w jednym rzędzie */
+@container (min-width:720px) and (max-width:1039px){.rk-staty{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .rk-karta{padding:clamp(12px,2vw,20px);border-radius:28px;background:var(--case);box-shadow:var(--caseSh)}
 .rk-lista{display:grid;gap:14px;padding:14px;border-radius:20px;background:var(--plate);box-shadow:var(--plateSh)}
 .rk{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"m av o p" "m av pasek pasek";column-gap:12px;row-gap:8px;align-items:center;padding:11px 16px 20px 11px;border-radius:16px;--kb:9px;--ks:5px}
@@ -416,14 +465,15 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .rk-pasek{grid-area:pasek}
 .rk-pasek i{width:var(--w)}
 .rk-pusto{padding:14px;color:var(--ink2)}
-.rk-wsk{display:flex;gap:12px;margin-top:16px;padding:14px 16px;border-radius:16px;font-size:14px;line-height:1.55;background:var(--plate);box-shadow:var(--plateSh);color:var(--ink2)}
-.rk-wsk .ico{width:20px;height:20px;margin-top:1px;color:var(--s1)}
+.rk-wsk,.zs-wsk{display:flex;gap:12px;margin-top:16px;padding:14px 16px;border-radius:16px;font-size:14px;line-height:1.55;background:var(--plate);box-shadow:var(--plateSh);color:var(--ink2)}
+.rk-wsk .ico,.zs-wsk .ico{width:20px;height:20px;margin-top:1px;color:var(--s1)}
 .rk-wsk a,.rk-stopka a{font-weight:700;color:var(--s4)}
+.zs-wsk strong{color:var(--ink)}
 .rk-stopka{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-top:14px;padding:0 6px;font-size:12.5px;color:var(--ink2)}
 .rk-sync{display:inline-flex;align-items:center;gap:8px}
 .rk-sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c1)}
-@media(min-width:960px){.rk-uklad{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}
-@media(max-width:520px){.rk{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"m o p" "m pasek pasek"}.rk-av{display:none}}
+@container (min-width:1040px){.rk-uklad{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}
+@container (max-width:520px){.rk{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"m o p" "m pasek pasek"}.rk-av{display:none}}
 
 /* ── A co dalej? ── */
 .dl-lista{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
@@ -445,9 +495,9 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 .dolacz h3{margin-top:8px;font-size:clamp(24px,2.4vw,30px);line-height:1.15}
 .dolacz p{margin-top:10px;font-size:15.5px;color:var(--ink2)}
 .dolacz .actions{margin-top:24px}
-@media(max-width:1040px){.dl-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.dl-dol{grid-template-columns:1fr}}
-@media(max-width:520px){.dl-lista{grid-template-columns:1fr;gap:14px}}
+@container (max-width:1040px){.dl-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:760px){.dl-dol{grid-template-columns:1fr}}
+@container (max-width:520px){.dl-lista{grid-template-columns:1fr;gap:14px}}
 
 /* ── Stopka (jak na stronie głównej) ── */
 .foot{padding:10px 0 96px;font-size:14px;font-weight:500;color:var(--ink2)}
@@ -524,7 +574,7 @@ h2{font-size:clamp(28px,3.1vw,42px)}
  .foot{padding-bottom:calc(36px + env(safe-area-inset-bottom))}
  .foot-logo{height:34px}
 }
-@media(max-width:560px){
+@container (max-width:560px){
  .archi{height:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:end}
  .hw{position:relative;inset:auto;width:auto}
  .hw-et{gap:5px;margin-top:-10px;padding:4px 9px 9px 4px;font-size:11.5px;--kb:5px}
@@ -960,7 +1010,7 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.8-6 6.8-11.4a6.8 6.8 0 0 0-13.6 0C5.2 15 12 21 12 21z"/><circle cx="12" cy="9.6" r="2.4"/></symbol>
 <symbol id="i-zegar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
 <symbol id="i-miecze" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5L13 3h3v3l-3.5 3.5M5 14l2 2M3 18l3-3 3 3-3 3z"/></symbol>
-<symbol id="i-sciezka" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol>
+<symbol id="i-sciezka" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol><symbol id="i-schowaj" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M12 6l6 6-6 6"/></symbol><symbol id="i-wysun" viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M12 6l-6 6 6 6"/></symbol><symbol id="i-mieszaj" viewBox="0 0 24 24"><path d="M3 17h3.2c1.4 0 2.6-.7 3.4-1.8l4.8-6.4c.8-1.1 2-1.8 3.4-1.8H21M18 4l3 3-3 3M3 7h3.2c1.4 0 2.6.7 3.4 1.8l.9 1.2M13.5 14l.9 1.2c.8 1.1 2 1.8 3.4 1.8H21M18 14l3 3-3 3"/></symbol>
 </svg>
 
 <nav class="navbar" id="navbar">
@@ -1699,29 +1749,33 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 })();
 </script>
 
-<!-- ═══ OLYMPIC PROBLEMSET TRACK: 51 zestawów zadań na vjudge ═══ -->
-<section class="sek zestawy" id="zestawy" aria-labelledby="zsTytul">
+<!-- ═══ OLYMPIC PROBLEMSET TRACK: 51 zestawów zadań na vjudge. Od 1100 px to panel przypięty po prawej (jak dawniej),
+     który można schować; na węższym ekranie zwykła sekcja. ═══ -->
+<aside class="sek zestawy" id="zestawy" aria-labelledby="zsTytul">
  <div class="wrap">
   <div class="zs-gora">
    <div class="sec-head">
-    <p class="label"><svg class="ico" aria-hidden="true"><use href="#i-lista"/></svg><span>C++ Mastery · 51 zestawów</span></p>
+    <div class="zs-glowka"><p class="label"><svg class="ico" aria-hidden="true"><use href="#i-lista"/></svg><span>C++ Mastery · 51 zestawów</span></p><button type="button" class="zs-schowaj" id="zsSchowaj" aria-controls="zestawy" aria-expanded="true" title="Schowaj panel"><svg class="ico" aria-hidden="true"><use href="#i-schowaj"/></svg><span class="sr">Schowaj panel z zestawami</span></button></div>
     <h2 id="zsTytul">Olympic ProblemSet Track</h2>
     <p class="lead">Opanuj C++ do poziomu olimpijskiego. <strong>Gwarancja olimpijskiego C++:</strong> po ukończeniu wszystkich zestawów zostają tylko algorytmy i struktury danych.</p>
+    <p class="zs-wsk"><svg class="ico" aria-hidden="true"><use href="#i-mieszaj"/></svg><span><strong>Tematy są celowo losowe.</strong> Zestawy idą według trudności, ale nie mówią, czego użyć — jak na olimpiadzie, gdzie nie wiesz, jakiego algorytmu czy struktury danych wymaga zadanie. Tak ćwiczysz kreatywność i wpadanie na nowe pomysły.</span></p>
    </div>
    <div class="zs-panel">
     <div class="tory" role="group" aria-label="Tempo">
-     <button type="button" class="tor" data-tor="fast" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-ogien"/></svg><b>Fast</b><small>0.5 tyg / zestaw</small></button>
-     <button type="button" class="tor" data-tor="mid" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-blysk"/></svg><b>Mid</b><small>1 tyg / zestaw</small></button>
-     <button type="button" class="tor" data-tor="slow" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-lisc"/></svg><b>Slow</b><small>2 tyg / zestaw</small></button>
+     <button type="button" class="tor" data-tor="fast" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-ogien"/></svg><b>Fast</b><small><span>0.5 tyg</span> <span>na zestaw</span></small></button>
+     <button type="button" class="tor" data-tor="mid" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-blysk"/></svg><b>Mid</b><small><span>1 tyg</span> <span>na zestaw</span></small></button>
+     <button type="button" class="tor" data-tor="slow" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-lisc"/></svg><b>Slow</b><small><span>2 tyg</span> <span>na zestaw</span></small></button>
     </div>
     <p class="tor-et"><svg class="ico" aria-hidden="true"><use href="#i-kalendarz"/></svg><span id="trackLabelText">MID TRACK · ~51 tyg. · ok. 1 rok</span></p>
     <button type="button" class="sciaga-btn" id="sciagaBtn"><svg class="ico" aria-hidden="true"><use href="#i-plik"/></svg><span><b>Ściąga C++</b><small>Szablony olimpijskie</small></span><svg class="ico" aria-hidden="true"><use href="#i-strzalka"/></svg></button>
    </div>
   </div>
+  <p class="zs-et" aria-hidden="true">Zestawy zadań</p>
   <ol class="zs-lista zwin" id="problemSets" aria-label="Zestawy zadań"><li class="zs-pusto">Wczytuję zestawy…</li></ol>
   <div class="zs-wiecej"><button type="button" class="btn" id="zsWiecej" aria-controls="problemSets" aria-expanded="false">Pokaż wszystkie zestawy <svg class="ico" aria-hidden="true"><use href="#i-strzalka-dol"/></svg></button></div>
  </div>
-</section>
+</aside>
+<button type="button" class="zs-pokaz k-sage" id="zsPokaz" aria-controls="zestawy" aria-expanded="false" title="Pokaż panel Olympic ProblemSet Track"><svg class="ico" aria-hidden="true"><use href="#i-wysun"/></svg><span>Zestawy</span></button>
 
 <!-- ═══ TABLICA WYNIKÓW ZESTAWÓW (dane z vjudge.net) ═══ -->
 <section class="sek ranking" id="ranking" aria-labelledby="rkTytul">
@@ -1940,7 +1994,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
     }
 
     /* ═══════════ OLYMPIC PROBLEMSET TRACK ═══════════
-       Listy niżej czyta też `node vjudge-scrape.js` (id konkursów, zakresy ratingów, tematy) — zostaw ich format. */
+       Listy niżej czyta też `node vjudge-scrape.js` (id konkursów i zakresy ratingów) — zostaw ich format.
+       Zestawy celowo nie mają tematów: idą według trudności, a zadania są z różnych działów, jak na olimpiadzie. */
         const PSET_NAMES = [
             '19–144',   '144–172',  '172–185',  '186–210',  '212–231',
             '232–243',  '245–260',  '262–272',  '272–281',  '281–291',
@@ -1954,35 +2009,6 @@ h2{font-size:clamp(28px,3.1vw,42px)}
             '869–878',  '878–892',  '893–904',  '907–924',  '925–932',
             '932–942',  '943–949',  '949–961',  '962–982',  '983–992',
             '993–998',
-        ];
-
-        const PSET_TOPICS = [
-            'cin/cout, scanf/printf', 'int, long long, bool, char',
-            'Arytmetyka, priorytety', 'if/else, switch, ternary',
-            'while, do-while, break', 'for, range-for, nested',
-            'Definicja, return, overload', 'Rekurencja, stos wywołań',
-            'Tablice 1D, indeksy', 'Tablice 2D, prefix',
-            'std::string, getline', 'find, substr, compare',
-            'std::pair, make_pair', 'push_back, size, resize',
-            'insert, erase, iteratory', 'Comparator domyślny',
-            'Lambda comparator', 'Reszty, potęgowanie mod',
-            '__gcd, lcm, Euklides', 'Sito Eratostenesa',
-            'Sumy prefiksowe 1D', 'Sumy 2D, prostokąty',
-            'Wskaźniki, referencje', 'Struktury, inicjalizacja',
-            'std::stack, std::queue', 'std::deque, operacje',
-            'Iteratory, lower_bound', 'Mapowanie klucz–wartość',
-            'unordered_map/set', 'AND, OR, XOR, shift',
-            'Maski, popcount', 'Technika dwóch wskaźników',
-            'Okno przesuwne, max/min', 'Wyszukiwanie wartości',
-            'Bsearch na odpowiedzi', 'Zachłanne sortowanie',
-            'Exchange argument', 'Permutacje, podzbiory',
-            'N-Queens, sudoku', 'BFS, odległości',
-            'DFS, cykle, kolory', 'Dijkstra, Bellman-Ford',
-            'Drzewa, dzieci, rodzice', 'DFS na drzewie, LCA',
-            'Memoizacja, subproblemy', 'Plecak, coin change',
-            'LIS, LCS, edit dist.', 'Range query, update',
-            'Fenwick Tree, BIT', 'All STL, tricks',
-            'Zadania mieszane, OI-style'
         ];
 
         const PSET_URLS = {
@@ -2066,9 +2092,8 @@ h2{font-size:clamp(28px,3.1vw,42px)}
             const nr = String(i + 1).padStart(2, '0');
             const zrob = completedSets.includes(i);
             const url = PSET_URLS[i];
-            const temat = PSET_TOPICS[i] || 'Zestaw ' + (i + 1);
             const srodek = `<span class="zs-nr">${zrob ? ikona('check') : nr}</span>`
-                + `<span class="zs-t"><b>${esc(temat)}</b><small>rating <span class="nw">${esc(zakres)}</span>${url ? '' : ' · wkrótce'}</small></span>`
+                + `<span class="zs-t"><b>Zestaw ${i + 1}</b><small>rating <span class="nw">${esc(zakres)}</span>${url ? '' : ' · wkrótce'}</small></span>`
                 + `<span class="zs-tydz">${tydzien(i)}</span>`;
             html += url
                 ? `<li><a class="zs${zrob ? ' zrob' : ''}" data-i="${i}" href="${url}" target="_blank" rel="noopener" title="Zestaw ${i + 1} na vjudge.net">${srodek}</a></li>`
@@ -2114,6 +2139,48 @@ h2{font-size:clamp(28px,3.1vw,42px)}
         const nast = box.children[6] && box.children[6].querySelector('a, button');
         if (nast) nast.focus();
     });
+
+    // Szeroki ekran (od 1100 px): zestawy to panel przypięty po prawej, który można schować. Stan pamiętamy
+    // w localStorage; klasy ustawia już skrypt w <head>, więc po wczytaniu panel nie miga.
+    // zs-ukryty = panel wysunięty w prawo, zs-pelna = treść na całą szerokość. Szerokość treści zmieniamy po
+    // wysunięciu panelu albo przed jego powrotem, żeby przeliczenie układu nie wypadło w trakcie animacji.
+    const ZS_KLUCZ = 'tolimpians:zestawy-ukryte';
+    const korzen = document.documentElement;
+    const zsSchowaj = $('zsSchowaj'), zsPokaz = $('zsPokaz');
+    const trybPanelu = window.matchMedia('(min-width: 1100px)');
+    let zsCzas = 0;
+    const zsAria = (ukryty) => {
+        zsSchowaj.setAttribute('aria-expanded', String(!ukryty));
+        zsPokaz.setAttribute('aria-expanded', String(!ukryty));
+    };
+    const zsZapisz = (ukryty) => { try { localStorage.setItem(ZS_KLUCZ, ukryty ? '1' : '0'); } catch (e) {} };
+    function schowajZestawy() {
+        clearTimeout(zsCzas);
+        korzen.classList.add('zs-ukryty');
+        zsAria(true);
+        zsZapisz(true);
+        zsCzas = setTimeout(() => {
+            korzen.classList.add('zs-pelna');
+            if (trybPanelu.matches) zsPokaz.focus({ preventScroll: true });
+        }, trybPanelu.matches && !spokojnie.matches ? 300 : 0);
+    }
+    function pokazZestawy(fokus) {
+        clearTimeout(zsCzas);
+        korzen.classList.remove('zs-pelna');
+        zsAria(false);
+        zsZapisz(false);
+        requestAnimationFrame(() => {
+            korzen.classList.remove('zs-ukryty');
+            if (fokus) zsSchowaj.focus({ preventScroll: true });
+        });
+    }
+    zsSchowaj.addEventListener('click', schowajZestawy);
+    zsPokaz.addEventListener('click', () => pokazZestawy(true));
+    zsAria(korzen.classList.contains('zs-ukryty'));
+    // Link #zestawy otwiera schowany panel.
+    const zsZLinku = () => { if (location.hash === '#zestawy' && korzen.classList.contains('zs-ukryty')) pokazZestawy(false); };
+    window.addEventListener('hashchange', zsZLinku);
+    zsZLinku();
 
     /* ═══════════ ŚCIĄGA C++ ═══════════ */
         const sciagaCode = `// ============================================================

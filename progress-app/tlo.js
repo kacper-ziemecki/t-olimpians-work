@@ -23,7 +23,7 @@
   const reduce = mq("(prefers-reduced-motion: reduce)");
   const finePointer = mq("(pointer: fine)").matches;
 
-  const BLUE = "96,165,250", BLUE2 = "59,130,246", AMBER = "245,185,77";
+  const BLUE = "125,184,140", BLUE2 = "90,158,108", AMBER = "198,171,122";   // motyw klawiatura: zieleń zamiast niebieskiego
   const WAVE_S = 4.5;          // tyle sekund fala idzie od źródła do celu
   const PATH_S = 0.9;          // odtwarzanie ścieżki od celu do źródła
   const HOLD_S = 1.8;          // ścieżka świeci
@@ -167,7 +167,7 @@
       ctx.lineWidth = 1 + fresh;
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(x, y); ctx.stroke();
       if(k < 1){                                       // czoło fali
-        ctx.fillStyle = `rgba(220,235,255,${alpha * 0.9})`;
+        ctx.fillStyle = `rgba(199,225,206,${alpha * 0.9})`;
         ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 6.283); ctx.fill();
       }
     }

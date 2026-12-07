@@ -8,23 +8,23 @@
 <link rel="icon" href="./img/favicon2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <style>
     :root {
-        --bg-base: #0a0a0f;
-        --bg-surface: #111118;
-        --bg-card: #15151e;
-        --bg-elevated: #1c1c28;
-        --accent: #3b82f6;
-        --accent-bright: #60a5fa;
-        --accent-glow: rgba(59, 130, 246, 0.25);
-        --accent-dim: rgba(59, 130, 246, 0.12);
-        --text-primary: #f0f0f8;
-        --text-secondary: #9090aa;
-        --text-muted: #55556a;
-        --border: rgba(255,255,255,0.07);
-        --border-accent: rgba(59, 130, 246, 0.3);
+        --bg-base: #1d1e20;
+        --bg-surface: #242528;
+        --bg-card: #2a2b2e;
+        --bg-elevated: #34363a;
+        --accent: #5a9e6c;
+        --accent-bright: #7db88c;
+        --accent-glow: rgba(90, 158, 108, 0.25);
+        --accent-dim: rgba(90, 158, 108, 0.12);
+        --text-primary: #e9e5db;
+        --text-secondary: #a6a298;
+        --text-muted: #8a867d;
+        --border: rgba(242,239,233,0.07);
+        --border-accent: rgba(90, 158, 108, 0.3);
         --font-display: 'Syne', sans-serif;
         --font-body: 'DM Sans', sans-serif;
         --font-mono: 'JetBrains Mono', monospace;
@@ -67,7 +67,7 @@
         transform: translateX(-50%);
         width: 700px;
         height: 700px;
-        background: radial-gradient(circle, rgba(59,130,246,0.10) 0%, transparent 70%);
+        background: transparent;
         pointer-events: none;
         z-index: 0;
         animation: pulse-glow 6s ease-in-out infinite;
@@ -135,7 +135,7 @@
         height: 6px;
         background: var(--accent-bright);
         border-radius: 50%;
-        box-shadow: 0 0 8px var(--accent-bright);
+        box-shadow: none;
     }
 
     .error-code {
@@ -144,7 +144,7 @@
         font-size: clamp(72px, 14vw, 140px);
         line-height: 1;
         letter-spacing: -0.02em;
-        background: linear-gradient(180deg, var(--text-primary) 0%, var(--accent-bright) 120%);
+        background: var(--text-primary);
         -webkit-background-clip: text;
         background-clip: text;
         -webkit-text-fill-color: transparent;
@@ -198,13 +198,13 @@
     }
     .btn-primary {
         background: var(--accent);
-        color: white;
+        color: #08170D;
         border: 1px solid transparent;
     }
     .btn-primary:hover {
         background: var(--accent-bright);
         transform: translateY(-2px);
-        box-shadow: 0 8px 24px var(--accent-glow);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.39);
     }
     .btn-ghost {
         background: transparent;
@@ -255,13 +255,15 @@
         .btn { width: 100%; text-align: center; }
     }
 </style>
+    <meta name="motyw" content="klawiatura">
+    <link rel="stylesheet" href="/motyw/klawiatura.css">
 </head>
 <body>
     <div class="glow"></div>
 
     <div class="content">
         <a class="logo" href="/">
-            <img src="./img/t-olimpians-logo.jpg" alt="T-Olimpians logo">
+            <img src="./img/logo/t-olimpians-znak.svg" alt="T-Olimpians logo">
             <span class="logo-text">T-Olimpians Team Poland</span>
         </a>
 
@@ -323,40 +325,40 @@ function buildNotFoundEmailHtml(locationInfo) {
 
     const row = (label, valueHtml) => `
         <tr>
-            <td style="padding:6px 0;vertical-align:top;width:118px;color:#9090aa;font:500 13px/1.5 'DM Sans',Arial,sans-serif;white-space:nowrap;">${label}</td>
-            <td style="padding:6px 0;vertical-align:top;color:#f0f0f8;font:400 13px/1.6 'DM Sans',Arial,sans-serif;word-break:break-word;">${valueHtml}</td>
+            <td style="padding:6px 0;vertical-align:top;width:118px;color:#a6a298;font:500 13px/1.5 'DM Sans',Arial,sans-serif;white-space:nowrap;">${label}</td>
+            <td style="padding:6px 0;vertical-align:top;color:#e9e5db;font:400 13px/1.6 'DM Sans',Arial,sans-serif;word-break:break-word;">${valueHtml}</td>
         </tr>`;
 
     const ipInfo = locationInfo && locationInfo.ipInfo;
 
     const ipParts = ipInfo ? [ipInfo.city, ipInfo.region, ipInfo.country].filter(Boolean).join(', ') : '';
     const ipHtml = ipInfo
-        ? `${escapeHtml404(ipParts || '—')}${ipInfo.ip ? ` <span style="color:#55556a;">(IP: ${escapeHtml404(ipInfo.ip)})</span>` : ''}${(ipInfo.lat && ipInfo.lng) ? ` — <a href="https://www.google.com/maps?q=${ipInfo.lat},${ipInfo.lng}" style="color:#60a5fa;text-decoration:none;">mapa</a>` : ''}`
-        : '<span style="color:#55556a;">— niedostępne —</span>';
+        ? `${escapeHtml404(ipParts || '—')}${ipInfo.ip ? ` <span style="color:#8a867d;">(IP: ${escapeHtml404(ipInfo.ip)})</span>` : ''}${(ipInfo.lat && ipInfo.lng) ? ` — <a href="https://www.google.com/maps?q=${ipInfo.lat},${ipInfo.lng}" style="color:#7db88c;text-decoration:none;">mapa</a>` : ''}`
+        : '<span style="color:#8a867d;">— niedostępne —</span>';
 
     return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0a0a0f" style="width:100%;background-color:#0a0a0f;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#1d1e20" style="width:100%;background-color:#1d1e20;">
 <tr><td align="center" style="padding:32px 16px;font-family:'DM Sans',Arial,sans-serif;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;margin:0 auto;">
 
     <tr><td style="padding-bottom:24px;text-align:center;">
-        <span style="display:inline-block;padding:6px 16px;border-radius:100px;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.3);color:#f43f5e;font:600 11px/1.4 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;">🚫 T-Olimpians · Błąd 404</span>
+        <span style="display:inline-block;padding:6px 16px;border-radius:100px;background:rgba(194,113,127,0.12);border:1px solid rgba(194,113,127,0.3);color:#c2717f;font:600 11px/1.4 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;">🚫 T-Olimpians · Błąd 404</span>
     </td></tr>
 
     <tr><td style="text-align:center;padding-bottom:8px;">
-        <span style="font:800 24px/1.3 'Syne',Arial,sans-serif;color:#f0f0f8;">Ktoś trafił na stronę 404</span>
+        <span style="font:800 24px/1.3 'Syne',Arial,sans-serif;color:#e9e5db;">Ktoś trafił na stronę 404</span>
     </td></tr>
 
-    <tr><td style="text-align:center;padding-bottom:28px;color:#9090aa;font:400 14px/1.6 'DM Sans',Arial,sans-serif;">
+    <tr><td style="text-align:center;padding-bottom:28px;color:#a6a298;font:400 14px/1.6 'DM Sans',Arial,sans-serif;">
         Automatyczne zgłoszenie z formularza błędu 404 — użytkownik próbował otworzyć adres, który nie istnieje.
     </td></tr>
 
     <tr><td style="padding-bottom:24px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background:#15151e;border:1px solid rgba(255,255,255,0.07);border-radius:14px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background:#2a2b2e;border:1px solid rgba(242,239,233,0.07);border-radius:14px;">
             <tr>
                 <td style="padding:20px 24px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                        ${row('🔗 Adres URL', `<b style="color:#f43f5e;">${escapeHtml404(attemptedUrl)}</b>`)}
+                        ${row('🔗 Adres URL', `<b style="color:#c2717f;">${escapeHtml404(attemptedUrl)}</b>`)}
                         ${row('↩️ Skąd wszedł', escapeHtml404(referrer))}
                         ${row('🕓 Data i czas', now)}
                         ${row('📍 Lokalizacja (IP)', ipHtml)}
@@ -367,8 +369,8 @@ function buildNotFoundEmailHtml(locationInfo) {
         </table>
     </td></tr>
 
-    <tr><td style="padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;">
-        <span style="color:#55556a;font:400 12px/1.6 'DM Sans',Arial,sans-serif;">Wiadomość wygenerowana automatycznie ze strony 404 — T-Olimpians.</span>
+    <tr><td style="padding-top:8px;border-top:1px solid rgba(242,239,233,0.08);text-align:center;">
+        <span style="color:#8a867d;font:400 12px/1.6 'DM Sans',Arial,sans-serif;">Wiadomość wygenerowana automatycznie ze strony 404 — T-Olimpians.</span>
     </td></tr>
 
 </table>

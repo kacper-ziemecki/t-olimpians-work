@@ -19,7 +19,7 @@
  * Każde zadanie liczy się raz, niezależnie od liczby zgłoszeń.
  *
  * Skąd co jest (publicznie, bez logowania):
- *   • zestawy: id konkursów, zakresy ratingów i tematy — PSET_URLS, PSET_NAMES, PSET_TOPICS w materialy.html,
+ *   • zestawy: id konkursów i zakresy ratingów — PSET_URLS, PSET_NAMES w materialy.html,
  *   • vjudge.net/contest/<id>                       — lista zadań zestawu (textarea dataJson),
  *   • vjudge.net/contest/rank/single/<id>           — uczestnicy i zgłoszenia,
  *   • codechef.com/api/list/problems?start_rating=… — katalog zadań z ratingami, po kubełkach co 100
@@ -158,14 +158,13 @@ function poprzedniPlik() {
 
 // ────────────────────────────── zestawy ──────────────────────────────
 
-/* Id konkursów, zakresy ratingów i tematy zestawów z materialy.html. */
+/* Id konkursów i zakresy ratingów zestawów z materialy.html (tematów celowo nie ma). */
 function czytajZestawy(src) {
     const tablica = nazwa => {
         const m = src.match(new RegExp('const ' + nazwa + ' = \\[([\\s\\S]*?)\\];'));
         return m ? [...m[1].matchAll(/'([^']*)'/g)].map(x => x[1]) : [];
     };
     const names = tablica('PSET_NAMES');
-    const topics = tablica('PSET_TOPICS');
 
     const m = src.match(/const PSET_URLS = \{([\s\S]*?)\};/);
     if (!m) throw new Error('nie znalazłem PSET_URLS w materialy.html');
@@ -180,7 +179,6 @@ function czytajZestawy(src) {
             idx, contestId, range,
             lo: mm ? +mm[1] : null,
             hi: mm ? +mm[2] : null,
-            topic: topics[idx] || '',
         };
     });
 }
@@ -452,7 +450,7 @@ async function main() {
         managers: [...managers].sort(),
         sets: dane.map(p => ({
             idx: p.idx, contestId: p.contestId, title: p.title,
-            range: p.range, topic: p.topic,
+            range: p.range,
             problems: p.problems.length, points: p.points,
             ratings: p.ratings,
         })),

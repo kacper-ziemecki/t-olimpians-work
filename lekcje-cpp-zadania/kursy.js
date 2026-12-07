@@ -9,11 +9,11 @@
  * każdą część lekcji odhacza się jako przeczytaną, a każde zadanie jako zrobione.
  *
  * Skąd co jest:
- *   • lekcje, ich kolejność, etapy, numery, tytuły i opisy — węzły mapy nauki (li.lmap-item) w materialy.html,
+ *   • lekcje, ich kolejność, etapy, numery, tytuły i opisy — kafle lekcji na mapie nauki (li.lk) w materialy.html,
  *   • części lekcji — spis treści lekcji (a.spis-pozycja; lekcja bez spisu: sekcje z id i nagłówkiem h2),
  *   • zadania części i bazy zadań — zadania-tematowe-app/lekcje.json (pisze go build.js z lekcje.js),
  *   • liczba filmów z OKI — karty .wideo-karta w lekcji.
- * Nowa lekcja trafia więc do katalogu sama: wystarczy węzeł na mapie w materialy.html (a zadania — przebieg build.js).
+ * Nowa lekcja trafia więc do katalogu sama: wystarczy kafel na mapie w materialy.html (a zadania — przebieg build.js).
  *
  * Postęp ucznia trzyma klucze z tych id (postep.js): c|<lekcja>|<część> — część przeczytana,
  * cz|<zadanie> — zadanie zrobione. Nazwa pliku lekcji, kotwice części i id zadań nie powinny się więc zmieniać.
@@ -45,12 +45,12 @@ function tekst(html) {
 const czytaj = (p) => fs.readFileSync(p, 'utf8');
 
 /* ─ materialy.html: etapy i lekcje z mapy nauki (#mapa) w kolejności strony ─
-   Etap:   <div class="lmap-region" data-etap="N"> … <h3 class="lmap-gate-title">nazwa</h3>
-   Lekcja: <li class="lmap-item" data-kurs="id" data-title="pełny tytuł"> z <a class="lmap-node" href="c++_logika/id.html">,
-           numerem w span.lmap-num i opisem w span.lmap-desc (tytuł z data-title, bo w węźle „MAT:” jest plakietką). */
+   Etap (wyspa): <section class="etap…" id="etap-N" …> … <h3 class="etap-tytul" …>nazwa</h3>
+   Lekcja: <li class="lk" data-kurs="id" data-title="pełny tytuł"> z <a class="lk-a" href="c++_logika/id.html">,
+           numerem w span.lk-num i opisem w span.lk-opis (tytuł z data-title, bo na kaflu „MAT:” jest plakietką). */
 function lekcjeZMaterialow() {
     const html = czytaj(MATERIALY);
-    const re = /<div class="lmap-region" data-etap="(\d+)">[\s\S]*?<h3 class="lmap-gate-title">([\s\S]*?)<\/h3>|<li class="lmap-item"([^>]*)>([\s\S]*?)<\/li>/g;
+    const re = /<section class="etap[^"]*" id="etap-(\d+)"[^>]*>[\s\S]*?<h3 class="etap-tytul"[^>]*>([\s\S]*?)<\/h3>|<li class="lk"([^>]*)>([\s\S]*?)<\/li>/g;
     const etapy = [];
     const lekcje = [];
     let etap = 0;
@@ -68,12 +68,12 @@ function lekcjeZMaterialow() {
         };
         const link = wezel.match(/href="c\+\+_logika\/([\w-]+)\.html"/);
         const id = link ? link[1] : '';
-        if (!id) throw new Error(`materialy.html: węzeł mapy ${atr('data-kurs') || '?'} bez linku do c++_logika/*.html`);
-        if (atr('data-kurs') !== id) throw new Error(`materialy.html: węzeł ${id} ma data-kurs="${atr('data-kurs')}" (mapa liczy z niego postęp)`);
+        if (!id) throw new Error(`materialy.html: kafel mapy ${atr('data-kurs') || '?'} bez linku do c++_logika/*.html`);
+        if (atr('data-kurs') !== id) throw new Error(`materialy.html: kafel ${id} ma data-kurs="${atr('data-kurs')}" (mapa liczy z niego postęp)`);
         if (!etap) throw new Error(`materialy.html: lekcja ${id} przed pierwszym etapem`);
-        lekcje.push({ id, nr: pole('lmap-num'), etap, tytul: atr('data-title'), opis: pole('lmap-desc') });
+        lekcje.push({ id, nr: pole('lk-num'), etap, tytul: atr('data-title'), opis: pole('lk-opis') });
     }
-    if (!lekcje.length) throw new Error('materialy.html: nie znalazłem lekcji na mapie nauki (li.lmap-item)');
+    if (!lekcje.length) throw new Error('materialy.html: nie znalazłem lekcji na mapie nauki (li.lk)');
     return { etapy, lekcje };
 }
 

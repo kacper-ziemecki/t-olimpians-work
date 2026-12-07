@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Tablica wyników zestawów (materialy.html, sekcja #leaderboard) — vjudge-leaderboard.json
+ * Tablica wyników zestawów (materialy.html, sekcja #ranking) — vjudge-leaderboard.json
  *
  *   node vjudge-scrape.js              pobiera wyniki i zapisuje vjudge-leaderboard.json
  *   node vjudge-scrape.js --snapshot   do tego odświeża ranking wbudowany w materialy.html (LB_FALLBACK)

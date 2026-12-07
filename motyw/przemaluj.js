@@ -3,7 +3,7 @@
  * Motyw „klawiatura” (ciemny grafit, zielony akcent, klawisze 3D) — przemalowuje strony T-Olimpians.
  *
  *   node motyw/przemaluj.js                  wszystkie strony z listy STRONY (i lektor/lektor.css)
- *   node motyw/przemaluj.js materialy.html   tylko wybrane pliki
+ *   node motyw/przemaluj.js net.html         tylko wybrane pliki
  *   node motyw/przemaluj.js --sucho          nic nie zapisuje, tylko wypisuje, co by zmienił
  *
  * W każdym pliku:
@@ -27,12 +27,13 @@ const ROOT = path.resolve(__dirname, '..');
 const ZNACZNIK = '<meta name="motyw" content="klawiatura">';
 const ARKUSZ = '<link rel="stylesheet" href="/motyw/klawiatura.css">';
 
-// Strony serwisu. Celowo poza listą: index.html (przeniesiony ręcznie z projektu), pdf-src/ (źródła PDF-ów),
+// Strony serwisu. Celowo poza listą: index.html (przeniesiony ręcznie z projektu), materialy.html (przepisana
+// ręcznie w stylu strony głównej: latające wyspy, klawisze 3D), pdf-src/ (źródła PDF-ów),
 // animacja.html (źródło nagrania wideo z wynikami), prezentacja.html, email-instrukcja.html,
 // szukanie-nauczyciela-reklama.html (grafika reklamy), kacperos-test.html.
 const STRONY = [
     '404.html', 'cennik.html', 'gp_hash_table.html', 'instrukcja.html', 'kachim2.html', 'kacperos.html',
-    'konkursy.html', 'materialy.html', 'net.html', 'sciaga-struktury-cpp.html', 'wkuwanie.html', 'wskazniki.html',
+    'konkursy.html', 'net.html', 'sciaga-struktury-cpp.html', 'wkuwanie.html', 'wskazniki.html',
     'zadania-oi-oij.html', 'zapisy.html', 'arkusz-oceny-nauczyciela.html', 'arkusz-oceny-ucznia.html',
     'code-share-app/wspolne-kodowanie.html', 'kalendarz-app/kalendarz.html', 'kalendarz-app/panel.html',
     'mathematics-ai/fiszki-rachunek-zdan.html', 'planer-app/planer.html', 'progress-app/index.html',

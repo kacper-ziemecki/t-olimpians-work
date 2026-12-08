@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grafy od zera — wczytywanie, rodzaje i DFS | T-Olimpians</title>
+    <meta name="description" content="Grafy w C++ od zera pod OIJ: czym jest graf, rodzaje grafów, słowniczek, lista sąsiedztwa, lista krawędzi, macierz sąsiedztwa, plansza i przeszukiwanie w głąb (DFS) krok po kroku.">
+    <link rel="canonical" href="https://t-olimpians.com/grafy.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="T-Olimpians Team Poland">
+    <meta property="og:locale" content="pl_PL">
+    <meta property="og:url" content="https://t-olimpians.com/grafy.html">
+    <meta property="og:title" content="Grafy od zera — wczytywanie, rodzaje i DFS | T-Olimpians">
+    <meta property="og:description" content="Grafy w C++ od zera pod OIJ: czym jest graf, rodzaje grafów, słowniczek, lista sąsiedztwa, lista krawędzi, macierz sąsiedztwa, plansza i przeszukiwanie w głąb (DFS) krok po kroku.">
+    <meta property="og:image" content="https://t-olimpians.com/img/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="./img/favicon2.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #1d1e20;
+            --accent: #5a9e6c;
+            --accent-bright: #7db88c;
+            --accent-dim: rgba(90, 158, 108, 0.12);
+            --text-primary: #e9e5db;
+            --text-secondary: #a6a298;
+            --text-muted: #8a867d;
+            --border: rgba(242,239,233,0.07);
+            --font-display: 'Syne', sans-serif;
+            --font-body: 'DM Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --r1: #B86A5A; --r2: #A35D4F; --r3: #8A4E42; --r4: #C98070; --ri: #1F0F0B; --pen: #D2836F;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; scroll-padding-top: 100px; }
+        @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+        body { background-color: var(--bg-base); color: var(--text-primary); font-family: var(--font-body); overflow-x: hidden; line-height: 1.6; }
+        body::before {
+            content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.6;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+        }
+        a { color: var(--accent-bright); }
+        code { font-family: var(--font-mono); font-size: .88em; background: var(--k-plate); color: var(--k-b1); padding: .08em .38em; border-radius: 6px; }
+
+        /* ─── NAVBAR (wygląd obudowy daje /motyw/klawiatura.css) ─── */
+        .navbar { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; padding: 0 48px; height: 68px; background: rgba(29, 30, 32, 0.75); border-bottom: 1px solid var(--border); }
+        .logo { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .logo img:first-child { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; transition: transform 0.3s ease; }
+        .logo:hover img:first-child { transform: rotate(-5deg) scale(1.08); }
+        #polska-flaga { width: 22px; height: auto; border-radius: 3px; }
+        .logo-text { font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--text-primary); }
+        .navbar-right { display: flex; align-items: center; flex-shrink: 0; }
+        .nav-links { list-style: none; display: flex; align-items: center; gap: 4px; }
+        .nav-links a { text-decoration: none; color: var(--text-secondary); font-size: 14px; font-weight: 500; padding: 8px 16px; border-radius: var(--radius-sm); letter-spacing: 0.02em; position: relative; }
+        .nav-links .nav-cta a { background: var(--accent); color: #08170D; font-weight: 600; }
+        .nav-links .nav-cta { margin-left: 14px; padding-left: 18px; border-left: 1px solid var(--border); }
+        .hamburger { display: none; flex-direction: column; justify-content: center; gap: 5px; background: none; border: none; cursor: pointer; padding: 6px; z-index: 110; }
+        .hamburger span { display: block; width: 24px; height: 2px; background: var(--text-primary); border-radius: 2px; transition: transform 0.3s, opacity 0.3s; }
+        .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+        .hamburger.open span:nth-child(2) { opacity: 0; }
+        .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+        @media (min-width: 641px) { .logo { flex-shrink: 0; } .logo-text { white-space: nowrap; } }
+        @media (max-width: 1023px) {
+            .navbar { padding: 0 20px; }
+            .hamburger { display: flex; }
+            .nav-links { display: none; flex-direction: column; position: fixed; top: 76px; right: 20px; width: 340px; max-width: calc(100vw - 24px); background: #1d1e20; padding: 10px 0 16px; gap: 0; z-index: 99; }
+            .nav-links.open { display: flex; }
+            .nav-links li { width: 100%; }
+            .nav-links a { display: block; padding: 13px 24px; font-size: 15px; border-radius: 0; }
+            .nav-links .nav-cta { margin-left: 0; border-left: none; padding: 14px 16px 2px; }
+            .nav-links .nav-cta a { display: block; text-align: center; border-radius: var(--radius-md); padding: 14px; font-size: 16px; }
+        }
+
+        /* ─── KLAWISZE, OBUDOWY, PŁYTKI ─── */
+        .key {
+            --t: var(--k-g1); --w: var(--k-g2); --b: var(--k-g3); --l: var(--k-g4); --kb: 6px;
+            background: var(--t); border-radius: 14px;
+            box-shadow: inset 0 2px 0 var(--l), inset 4px 0 0 var(--w), inset -4px 0 0 var(--w),
+                0 var(--kb) 0 var(--b), 0 calc(var(--kb) + 2px) 0 #121314, 0 calc(var(--kb) + 10px) 14px -6px rgba(0, 0, 0, .6);
+        }
+        .key-bone { --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); color: var(--k-bi); }
+        .key-sage { --t: var(--k-s1); --w: var(--k-s2); --b: var(--k-s3); --l: var(--k-s4); color: var(--k-si); }
+        .key-green { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci); }
+        .key-red { --t: var(--r1); --w: var(--r2); --b: var(--r3); --l: var(--r4); color: var(--ri); }
+        .case { background: var(--k-case); border-radius: 24px; box-shadow: var(--k-case-sh); }
+        .plate { background: var(--k-plate); border-radius: 14px; box-shadow: var(--k-plate-sh); }
+        button.key, a.key { font: 700 14.5px var(--font-body); border: 0; cursor: pointer; color: var(--k-ink); text-decoration: none; transition: transform .1s, box-shadow .1s; }
+        button.key { padding: 10px 18px 11px; border-radius: 12px; }
+        button.key.key-green, a.key.key-green { color: var(--k-ci); }
+        a.key.key-bone { color: var(--k-bi); } a.key.key-bone:hover { --t: var(--k-b4); }
+        button.key:hover, a.key:hover { --t: #45484D; }
+        button.key.key-green:hover, a.key.key-green:hover { --t: #62A874; }
+        button.key:active, a.key:active { --kb: 2px; transform: translateY(4px); }
+        button.key:disabled { --kb: 3px; opacity: .45; cursor: default; transform: translateY(3px); }
+        .toggle[aria-pressed="true"] { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci); }
+        .toggle[aria-pressed="true"]:hover { --t: #62A874; }
+
+        /* ─── NAGŁÓWEK + SPIS ─── */
+        main { position: relative; z-index: 1; }
+        .hero { max-width: 820px; margin: 0 auto; padding: 146px 24px 34px; text-align: center; }
+        .breadcrumb { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-muted); margin-bottom: 22px; }
+        .breadcrumb a { color: var(--text-secondary); text-decoration: none; }
+        .hero-badge { display: inline-flex; align-items: center; gap: 9px; padding: 7px 15px 8px; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 26px; }
+        .hero-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+        h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.4rem, 7.6vw, 4.6rem); line-height: 1.02; letter-spacing: -.035em; margin-bottom: 20px; }
+        h1 span { color: var(--k-c4); }
+        .lead { font-size: clamp(1.05rem, 2.4vw, 1.22rem); color: var(--text-secondary); max-width: 620px; margin: 0 auto; }
+        .toc { max-width: 1040px; margin: 0 auto; padding: 22px 24px 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+        .toc a { display: flex; flex-direction: column; gap: 2px; padding: 13px 15px 15px; border-radius: 14px; }
+        .toc a small { font-family: var(--font-mono); font-size: 12px; opacity: .7; }
+        .toc a b { font-size: 15px; line-height: 1.25; }
+        @media (max-width: 860px) { .toc { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        @media (max-width: 540px) { .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding: 14px 16px 0; } }
+
+        /* ─── ROZDZIAŁY ─── */
+        .chapter { max-width: 1040px; margin: 0 auto; padding: 96px 24px 0; }
+        .ch-head { max-width: 700px; margin-bottom: 28px; }
+        .ch-num { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--k-c4); margin-bottom: 10px; letter-spacing: .04em; }
+        h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 4.6vw, 2.7rem); line-height: 1.06; letter-spacing: -.025em; margin-bottom: 12px; }
+        .ch-head p { color: var(--text-secondary); font-size: 1.06rem; }
+        .ch-head p strong { color: var(--text-primary); }
+        h3 { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; line-height: 1.2; margin-bottom: 10px; }
+        .sub { margin: 56px 0 18px; max-width: 700px; }
+        .sub p { color: var(--text-secondary); }
+        .sub p strong { color: var(--text-primary); }
+        .box { padding: 24px; }
+        .box > p { color: var(--text-secondary); }
+        .box > p strong { color: var(--text-primary); }
+        .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+        .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+        @media (max-width: 860px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+        @media (max-width: 640px) { .chapter { padding: 72px 16px 0; } .box { padding: 18px; } .case { border-radius: 20px; } }
+
+        /* definicja na start */
+        .def { display: flex; gap: 26px; align-items: center; padding: 26px 28px; }
+        .def-text { flex: 1; }
+        .def-text big { display: block; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.35rem, 3.4vw, 1.9rem); line-height: 1.15; margin-bottom: 12px; }
+        .def-text big span { color: var(--k-c4); }
+        .def-text p { color: var(--text-secondary); }
+        .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+        .legend span { --kb: 4px; border-radius: 10px; padding: 6px 12px 8px; font-size: 14px; font-weight: 600; }
+        .def .viz { flex: none; width: 300px; padding: 10px; }
+        @media (max-width: 760px) { .def { flex-direction: column; padding: 20px 18px; } .def .viz { width: 100%; } }
+
+        /* ─── GRAFY (SVG) ─── */
+        .g { display: block; width: 100%; height: auto; overflow: visible; }
+        .g .e { color: #6E7177; }
+        .g .e line, .g .e path.l { stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; transition: color .25s, stroke-width .25s; }
+        .g .e polygon { fill: currentColor; transition: color .25s; }
+        .g .e .wr { fill: var(--k-plate); stroke: #3A3C40; stroke-width: 1; }
+        .g .e .wt { fill: var(--k-b2); font: 700 12px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+        .g .e.hl { color: var(--k-c4); }
+        .g .e.hl line { stroke-width: 3.4; }
+        .g .e.tree { color: var(--k-c1); }
+        .g .e.tree line { stroke-width: 4; }
+        .g .e.chk { color: var(--k-b2); }
+        .g .e.chk line { stroke-dasharray: 6 5; stroke-width: 3; }
+        .g .e.off { opacity: 0; }
+        .g .e.dim { opacity: .25; }
+        .g .e.new { animation: pojaw .45s ease; }
+        @keyframes pojaw { from { opacity: 0; } }
+        .g .n circle, .g .n rect { fill: var(--k-g1); stroke: var(--k-g4); stroke-width: 2; transition: fill .25s, stroke .25s; }
+        .g .n text { fill: var(--k-ink); font: 700 14px var(--font-mono); text-anchor: middle; dominant-baseline: central; transition: fill .25s; }
+        .g .n.box text { font: 600 11.5px var(--font-body); }
+        .g .n.hl circle, .g .n.hl rect, .g .n.stack circle { fill: var(--k-c1); stroke: var(--k-c4); }
+        .g .n.hl text, .g .n.stack text { fill: var(--k-ci); }
+        .g .n.cur circle, .g .n.bone circle, .g .n.bone rect { fill: var(--k-b1); stroke: var(--k-b4); }
+        .g .n.cur text, .g .n.bone text { fill: var(--k-bi); }
+        .g .n.done circle, .g .n.sage circle, .g .n.sage rect { fill: var(--k-s2); stroke: var(--k-s4); }
+        .g .n.done text, .g .n.sage text { fill: var(--k-si); }
+        .g .n.red circle { fill: var(--r1); stroke: var(--r4); }
+        .g .n.red text { fill: var(--ri); }
+        .g .n.dim { opacity: .3; }
+        .g .note { fill: var(--k-ink2); font: 600 12px var(--font-mono); }
+        .g .note.c { fill: var(--k-c4); }
+        .g .note.b { fill: var(--k-b2); }
+        .g .note.s { fill: var(--k-s4); }
+        .g .hull { fill: none; stroke-width: 2; stroke-dasharray: 5 5; }
+
+        /* ─── KOD ─── */
+        pre.cpp {
+            font-family: var(--font-mono); font-size: 13.5px; line-height: 1.65; color: #D9D4C8;
+            background: #18191B; border-radius: 14px; padding: 16px 18px; overflow-x: auto;
+            box-shadow: inset 0 3px 0 rgba(0,0,0,.35);
+            tab-size: 4;
+        }
+        pre .k { color: #8FC29C; } pre .t { color: #C8B68A; } pre .s { color: #C99A7E; } pre .c { color: #7B786F; font-style: italic; } pre .d { color: #B5A3C9; } pre .p { color: #9AA6AE; }
+        pre .ln { display: block; margin: 0 -18px; padding: 0 18px; border-left: 3px solid transparent; transition: background .2s, border-color .2s; }
+        pre .ln.on { background: rgba(90, 158, 108, .16); border-left-color: var(--k-c4); }
+        .code-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; font-family: var(--font-mono); font-size: 12.5px; color: var(--k-ink2); }
+        .io { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+        .io pre.cpp { font-size: 13px; }
+        .io small { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--k-ink2); margin-bottom: 6px; }
+
+        /* ─── 01: budowanie listy sąsiedztwa ─── */
+        .build { padding: 24px; }
+        .build-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px; align-items: stretch; }
+        .inp { padding: 14px 0; font-family: var(--font-mono); font-size: 15px; }
+        .inp div { padding: 2px 18px; color: var(--k-ink2); border-left: 3px solid transparent; transition: background .2s, color .2s; }
+        .inp div.head { color: var(--k-b2); font-weight: 700; }
+        .inp div.read { color: var(--k-ink); }
+        .inp div.now { background: rgba(90,158,108,.16); border-left-color: var(--k-c4); color: var(--k-c4); font-weight: 700; }
+        .inp-cap { font-size: 11.5px !important; color: var(--k-ink2) !important; font-family: var(--font-body); padding-top: 10px !important; line-height: 1.4; }
+        .build .gwrap { padding: 12px; display: flex; align-items: center; }
+        .adj { padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; justify-content: center; }
+        .adj-row { display: flex; align-items: center; gap: 8px; min-height: 34px; font-family: var(--font-mono); }
+        .adj-row > span:first-child { flex: none; width: 74px; color: var(--k-b2); font-weight: 700; font-size: 14px; }
+        .adj-row .eq { color: var(--k-ink2); margin-right: 2px; }
+        .chip { --kb: 3px; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 28px; padding: 0 7px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+        .chip.new { animation: wskocz .4s cubic-bezier(.2,1.6,.4,1); }
+        @keyframes wskocz { from { transform: translateY(-10px) scale(.6); opacity: 0; } }
+        .build-foot { display: flex; align-items: center; gap: 16px; margin-top: 18px; flex-wrap: wrap; }
+        .build-code { flex: 1; min-width: 240px; font-family: var(--font-mono); font-size: 14px; color: var(--k-ink2); }
+        .build-code b { color: var(--k-c4); font-weight: 600; }
+        .ctrl { display: flex; gap: 12px; flex-wrap: wrap; }
+        @media (max-width: 860px) {
+            .build-grid { grid-template-columns: 120px minmax(0, 1fr); }
+            .adj { grid-column: 1 / -1; }
+        }
+        @media (max-width: 520px) {
+            .build { padding: 16px; }
+            .build-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+            .inp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 6px; font-size: 14px; }
+            .inp div { padding: 2px 6px; text-align: center; }
+            .inp div.head { grid-column: 1 / -1; }
+            .inp-cap { grid-column: 1 / -1; text-align: left !important; }
+            .ctrl { width: 100%; } .ctrl button { flex: 1; }
+        }
+
+        /* zadania */
+        .tasks { display: grid; gap: 16px; }
+        .task { padding: 20px 22px; }
+        .task-top { display: flex; gap: 14px; align-items: flex-start; }
+        .task-n { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; font-family: var(--font-display); font-weight: 800; font-size: 18px; --kb: 4px; }
+        .task h4 { font-size: 1.05rem; font-weight: 700; line-height: 1.35; margin-top: 7px; }
+        .task p { color: var(--text-secondary); margin-top: 6px; }
+        .task details { margin-top: 14px; }
+        .task summary { cursor: pointer; font-weight: 700; color: var(--k-c4); font-size: 14.5px; list-style: none; display: inline-flex; gap: 8px; align-items: center; }
+        .task summary::-webkit-details-marker { display: none; }
+        .task summary::before { content: '▸'; transition: transform .2s; }
+        .task details[open] summary::before { transform: rotate(90deg); }
+        .task details > *:not(summary) { margin-top: 12px; }
+        .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+        .links a { padding: 8px 14px 10px; border-radius: 11px; font-size: 14px; --kb: 4px; }
+
+        /* ─── 02: przełączniki rodzaju ─── */
+        .kind { padding: 24px; }
+        .kind-top { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+        .kind-top .lbl { font-family: var(--font-mono); font-size: 13px; color: var(--k-ink2); margin-right: 4px; }
+        .kind-name { margin-left: auto; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--k-c4); }
+        .kind-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 20px; }
+        .kind-grid .gwrap { padding: 12px; }
+        .kind-right { display: contents; }
+        .kind-right .adj { padding: 12px 16px; gap: 7px; }
+        .kind-right .chip { font-size: 13px; }
+        .kind-right pre { grid-column: 1 / -1; }
+        .adj-row { flex-wrap: wrap; }
+        .chip { white-space: nowrap; }
+        .chip .w { font-weight: 500; opacity: .7; margin-left: 3px; }
+        @media (max-width: 760px) { .kind-grid { grid-template-columns: minmax(0, 1fr); } .kind-name { margin-left: 0; width: 100%; } .kind { padding: 16px; } }
+
+        .card { padding: 20px 20px 22px; display: flex; flex-direction: column; }
+        .card .viz { padding: 10px; margin-bottom: 16px; }
+        .card p { color: var(--text-secondary); font-size: 15.5px; }
+        .card p + p { margin-top: 8px; }
+        .card p strong { color: var(--text-primary); }
+        .card .tag { align-self: flex-start; font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px 5px; border-radius: 8px; --kb: 3px; margin-bottom: 10px; }
+        .uses { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .uses span { font-size: 13px; font-weight: 600; padding: 4px 10px 6px; border-radius: 9px; --kb: 3px; }
+
+        /* plansza */
+        .board { display: grid; gap: 4px; padding: 12px; justify-content: center; }
+        .board i { width: 30px; height: 30px; border-radius: 7px; background: var(--k-g2); display: grid; place-items: center; font: 700 12px var(--font-mono); font-style: normal; color: var(--k-ink2); transition: background .2s, color .2s; }
+        .board i.wall { background: #3E4146; box-shadow: inset 0 2px 0 #4A4D53, 0 3px 0 #1C1D1F; }
+        .board i.st { background: var(--k-c1); color: var(--k-ci); }
+        .board i.en { background: var(--k-b1); color: var(--k-bi); }
+        .board i.me { background: var(--k-b1); color: var(--k-bi); }
+        .board i.nb { background: var(--k-c1); color: var(--k-ci); }
+        .board-ctrl { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+        .board-ctrl button.key { padding: 7px 13px 9px; font-size: 13.5px; --kb: 4px; border-radius: 10px; }
+
+        /* ─── 03: słowniczek ─── */
+        .vocab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+        .voc { padding: 18px 18px 20px; }
+        .voc .viz { padding: 8px; margin-bottom: 14px; }
+        .voc-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+        .voc-t b { font-family: var(--font-display); font-size: 1.12rem; }
+        .voc-t i { font-style: normal; font-family: var(--font-mono); font-size: 12px; color: var(--k-s4); text-align: right; }
+        .voc p { color: var(--text-secondary); font-size: 15px; }
+        .voc p strong { color: var(--text-primary); }
+        .voc .f { display: inline-block; margin-top: 8px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; padding: 3px 9px 5px; border-radius: 8px; --kb: 3px; }
+        @media (max-width: 860px) { .vocab { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 560px) { .vocab { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+
+        /* ─── 04: reprezentacje ─── */
+        .repr { padding: 24px; }
+        .tabs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+        .tabs button.key { padding: 9px 14px 11px; font-size: 14px; --kb: 5px; }
+        .tabs button.key small { font-family: var(--font-mono); font-size: 11px; font-weight: 700; opacity: .75; margin-left: 6px; }
+        .repr-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px; }
+        .repr-left { display: flex; flex-direction: column; gap: 14px; }
+        .repr-left .gwrap { padding: 12px; }
+        .repr-left .opts { display: flex; gap: 10px; flex-wrap: wrap; }
+        .repr-left .opts button.key { padding: 7px 13px 9px; font-size: 13.5px; --kb: 4px; border-radius: 10px; }
+        .repr-right { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+        .repr-view { padding: 16px; min-height: 120px; overflow-x: auto; }
+        .repr-info { display: flex; gap: 10px; flex-wrap: wrap; }
+        .repr-info span { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; padding: 4px 10px 6px; border-radius: 9px; --kb: 3px; }
+        .repr-desc { color: var(--text-secondary); }
+        .repr-desc strong { color: var(--text-primary); }
+        .mx { border-collapse: separate; border-spacing: 5px; font-family: var(--font-mono); margin: 0 auto; }
+        .mx th { font-size: 12px; color: var(--k-ink2); font-weight: 600; width: 34px; }
+        .mx td { width: 38px; height: 34px; text-align: center; border-radius: 8px; background: var(--k-g2); font-weight: 700; font-size: 14px; color: var(--k-ink2); cursor: default; transition: background .15s, color .15s; }
+        .mx td.one { background: var(--k-g1); color: var(--k-ink); box-shadow: inset 0 2px 0 var(--k-g4), 0 3px 0 var(--k-g3); }
+        .mx td.zero-row { opacity: .4; }
+        .mx td.on { background: var(--k-c1); color: var(--k-ci); box-shadow: inset 0 2px 0 var(--k-c4), 0 3px 0 var(--k-c3); }
+        .elist { display: flex; flex-wrap: wrap; gap: 10px; }
+        .elist .chip { padding: 0 9px; cursor: default; }
+        .elist .chip.on { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci); }
+        .nodes { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; justify-content: center; font-family: var(--font-mono); font-size: 13px; }
+        .nodebox { padding: 10px 12px 12px; border-radius: 12px; min-width: 150px; }
+        .nodebox b { display: block; font-size: 12px; color: var(--k-ink2); margin-bottom: 6px; }
+        .nodebox div { padding: 2px 0; }
+        @media (max-width: 860px) { .repr-grid { grid-template-columns: minmax(0, 1fr); } .repr { padding: 16px; } }
+
+        .cost { width: 100%; border-collapse: separate; border-spacing: 0 8px; font-size: 15px; }
+        .cost th { text-align: left; font-family: var(--font-mono); font-size: 12px; color: var(--k-ink2); font-weight: 600; padding: 0 14px; }
+        .cost td { background: var(--k-g2); padding: 12px 14px; }
+        .cost td:first-child { border-radius: 12px 0 0 12px; font-weight: 700; }
+        .cost td:last-child { border-radius: 0 12px 12px 0; }
+        .cost td.m { font-family: var(--font-mono); font-weight: 700; }
+        .cost .ok { color: var(--k-c4); } .cost .no { color: var(--pen); }
+        .cost-wrap { overflow-x: auto; }
+
+        .conv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+        .conv div { padding: 14px 16px 16px; border-radius: 14px; }
+        .conv b { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--k-c4); margin-bottom: 6px; }
+        .conv span { font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+        .conv span i { font-style: normal; color: var(--k-ink2); }
+        @media (max-width: 860px) { .conv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 520px) { .conv { grid-template-columns: minmax(0, 1fr); } }
+        .conv.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        @media (max-width: 860px) { .conv.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 520px) { .conv.c4 { grid-template-columns: minmax(0, 1fr); } }
+
+        /* ─── 05: DFS ─── */
+        .dfs { padding: 24px; }
+        .dfs-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 20px; }
+        .dfs-left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+        .dfs-left .gwrap { padding: 12px; }
+        .dfs-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+        .vis { padding: 12px 14px; }
+        .vis small, .stack small { display: block; font-family: var(--font-mono); font-size: 12px; color: var(--k-ink2); margin-bottom: 8px; }
+        .vis-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; font-family: var(--font-mono); text-align: center; }
+        .vis-row div { border-radius: 8px; background: var(--k-g2); padding: 4px 0 6px; transition: background .25s, color .25s; }
+        .vis-row div i { display: block; font-style: normal; font-size: 11px; color: var(--k-ink2); }
+        .vis-row div b { font-size: 14px; color: var(--k-ink2); }
+        .vis-row div.t { background: var(--k-c1); }
+        .vis-row div.t i, .vis-row div.t b { color: var(--k-ci); }
+        .stack { padding: 12px 14px; min-height: 96px; }
+        .stack-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .stack-row .chip { font-size: 13px; padding: 0 9px; }
+        .stack-row .chip.top { --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); color: var(--k-bi); }
+        .stack-row .arr { color: var(--k-ink2); font-size: 13px; }
+        .dfs-text { min-height: 54px; font-size: 1.02rem; }
+        .dfs-text strong { color: var(--k-c4); }
+        .dfs-text em { font-style: normal; color: var(--k-b2); font-weight: 600; }
+        .dfs-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+        .dfs-count { font-family: var(--font-mono); font-size: 13px; color: var(--k-ink2); margin-right: auto; }
+        .key-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--k-ink2); }
+        .key-legend span { display: inline-flex; align-items: center; gap: 6px; }
+        .key-legend i { width: 13px; height: 13px; border-radius: 50%; display: inline-block; }
+        @media (max-width: 860px) { .dfs-grid { grid-template-columns: minmax(0, 1fr); } .dfs { padding: 16px; } }
+        @media (max-width: 520px) { .dfs-foot .ctrl { width: 100%; } .dfs-foot .ctrl button { flex: 1; padding-left: 8px; padding-right: 8px; } }
+
+        .warn { display: flex; gap: 20px; align-items: center; padding: 22px 26px; }
+        .warn .key { flex: none; width: 56px; height: 56px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 28px; border-radius: 14px; }
+        .warn p { color: var(--text-secondary); }
+        .warn p strong { color: var(--text-primary); }
+        @media (max-width: 560px) { .warn { flex-direction: column; text-align: center; padding: 20px 18px; } }
+
+        .comp-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+        .comp-top .count { font-family: var(--font-mono); font-size: 14px; color: var(--k-ink2); }
+        .comp-top .count b { font-size: 22px; color: var(--k-c4); margin-left: 4px; }
+
+        /* ─── 06: zadania na etap szkolny ─── */
+        .zs .task { padding: 22px 24px 24px; }
+        .zs .task-top { align-items: center; }
+        .zs-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+        .zs .zs-title h4 { margin: 0; font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; }
+        .zs-tag { margin-left: auto; padding: 4px 10px 5px; border-radius: 9px; --kb: 3px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .zs-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; margin-top: 16px; }
+        .zs .zs-text > p:first-child { margin-top: 0; }
+        .zs-spec { display: grid; gap: 10px; margin-top: 14px; font-size: 14.5px; color: var(--text-secondary); }
+        .zs-spec b { display: block; font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--k-b2); margin-bottom: 2px; }
+        .zs-viz { padding: 8px; }
+        .zs-viz .board { padding: 8px 0 4px; }
+        .zs .zs-cap { margin: 6px 4px 2px; font-size: 12.5px; line-height: 1.45; color: var(--k-ink2); text-align: center; }
+        .zs .io { margin-top: 18px; }
+        .board i.rc { background: var(--k-s2); color: var(--k-si); }
+        @media (max-width: 760px) { .zs-body { grid-template-columns: minmax(0, 1fr); gap: 16px; } .zs-viz { max-width: 380px; width: 100%; justify-self: center; } }
+        @media (max-width: 520px) { .zs .task { padding: 18px 16px 20px; } .zs-tag { margin-left: 0; } .zs .io { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
+
+        /* ─── CTA, stopka ─── */
+        .cta { max-width: 1040px; margin: 0 auto; padding: 96px 24px 96px; }
+        .cta-card { padding: 40px 32px; text-align: center; }
+        .cta-card h2 { margin-bottom: 10px; }
+        .cta-card p { color: var(--text-secondary); max-width: 540px; margin: 0 auto 28px; }
+        .cta-btns { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+        .btn-primary, .btn-ghost { display: inline-block; text-decoration: none; padding: 13px 24px 14px; border-radius: 13px; font-weight: 700; font-size: 15px; }
+        @media (max-width: 640px) { .cta { padding: 72px 16px 72px; } .cta-card { padding: 30px 18px; } .cta-btns a { flex: 1 1 100%; text-align: center; } }
+        footer { border-top: 1px solid var(--border); padding: 32px 80px; display: flex; justify-content: space-between; align-items: center; color: var(--text-muted); font-size: 13px; position: relative; z-index: 1; }
+        footer span { font-family: var(--font-mono); }
+        @media (max-width: 900px) { footer { flex-direction: column; gap: 12px; padding: 24px; text-align: center; } }
+
+        .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1); }
+        .reveal.in { opacity: 1; transform: none; }
+        @media (prefers-reduced-motion: reduce) {
+            .reveal { opacity: 1; transform: none; transition: none; }
+            .chip.new, .g .e.new { animation: none; }
+        }
+    </style>
+    <meta name="motyw" content="klawiatura">
+    <link rel="stylesheet" href="/motyw/klawiatura.css">
+</head>
+<body>
+
+<nav class="navbar" id="navbar">
+    <a class="logo" href="index.html">
+        <img src="./img/logo/t-olimpians-znak.svg" alt="Logo">
+        <span class="logo-text">T-Olimpians <span class="logo-text-sub">Team Poland</span></span>
+        <img id="polska-flaga" src="./img/polska_flaga.png" alt="Flaga Polski">
+    </a>
+    <div class="navbar-right">
+        <ul class="nav-links" id="navLinks">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="materialy.html">Materiały</a></li>
+            <li><a href="net.html">Net</a></li>
+            <li class="nav-cta"><a href="zapisy.html">Dołącz →</a></li>
+        </ul>
+        <button class="hamburger" id="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+    </div>
+</nav>
+
+<main>
+    <header class="hero">
+        <div class="breadcrumb"><a href="index.html">Home</a> / <a href="materialy.html">Materiały</a> / Grafy</div>
+        <div class="hero-badge">Algorytmy · OIJ</div>
+        <h1>Grafy <span>od zera</span></h1>
+        <p class="lead">Czym jest graf, jak go wczytać i zapisać w C++, jakie są rodzaje grafów i jak przejść po nim DFS-em. Każdy rysunek możesz przeklikać krok po kroku, a na końcu czekają cztery proste zadania na etap szkolny.</p>
+    </header>
+
+    <nav class="toc" aria-label="Rozdziały">
+        <a class="key key-bone" href="#intro"><small>01</small><b>Czym jest graf</b></a>
+        <a class="key" href="#rodzaje"><small>02</small><b>Rodzaje grafów</b></a>
+        <a class="key" href="#slowniczek"><small>03</small><b>Słowniczek</b></a>
+        <a class="key" href="#zapisywanie"><small>04</small><b>Zapisywanie</b></a>
+        <a class="key" href="#dfs"><small>05</small><b>DFS</b></a>
+        <a class="key key-green" href="#zadania"><small>06</small><b>Zadania</b></a>
+    </nav>
+
+    <!-- ═══════════════ 01 INTRO ═══════════════ -->
+    <section class="chapter" id="intro">
+        <div class="ch-head reveal">
+            <div class="ch-num">01 — INTRO</div>
+            <h2>Czym jest graf</h2>
+            <p>Pomyśl o Mapach Google: miasta połączone drogami, a przy każdej drodze jej długość. Dokładnie tak wygląda graf.</p>
+        </div>
+
+        <div class="def case reveal">
+            <div class="def-text">
+                <big>Graf to zbiór <span>wierzchołków</span> i&nbsp;<span>krawędzi</span>.</big>
+                <p>Wierzchołki to punkty (miasta), krawędzie łączą pary wierzchołków (drogi). Czasem krawędź ma też liczbę — <strong style="color:var(--text-primary)">wagę</strong>, np. długość drogi w kilometrach.</p>
+                <div class="legend">
+                    <span class="key">wierzchołek = miasto</span>
+                    <span class="key">krawędź = droga</span>
+                    <span class="key key-bone">waga = długość drogi</span>
+                </div>
+            </div>
+            <div class="viz plate"><svg class="g" id="gMapa" viewBox="0 0 300 200" aria-label="Miasta połączone drogami z długościami"></svg></div>
+        </div>
+
+        <div class="sub reveal">
+            <h3>Jak graf wygląda na wejściu</h3>
+            <p>W pierwszej linii są dwie liczby: <code>n</code> — ilość wierzchołków i <code>m</code> — ilość krawędzi. Potem <code>m</code> linii, każda z parą <code>u v</code>: krawędź łącząca wierzchołki <code>u</code> i <code>v</code>. W większości zadań wierzchołki są ponumerowane <strong>od 1 do n</strong>.</p>
+        </div>
+
+        <div class="build case reveal" id="build">
+            <div class="build-grid">
+                <div class="inp plate" id="bInp" aria-label="Wejście"></div>
+                <div class="gwrap plate"><svg class="g" id="gBuild" viewBox="0 0 320 240" aria-label="Graf budowany krawędź po krawędzi"></svg></div>
+                <div class="adj plate" id="bAdj" aria-live="polite"></div>
+            </div>
+            <div class="build-foot">
+                <div class="build-code" id="bCode"></div>
+                <div class="ctrl">
+                    <button class="key" id="bPrev">← Wstecz</button>
+                    <button class="key key-green" id="bNext">Wczytaj krawędź →</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sub reveal">
+            <h3>Lista sąsiedztwa w C++</h3>
+            <p><code>graf[u]</code> to wszystkie wierzchołki, do których możemy dojść z <code>u</code> — inaczej mówiąc wszystko, co jest połączone z <code>u</code>. Tworzymy <code>n + 1</code> list, żeby indeks był równy numerowi wierzchołka (<code>graf[0]</code> zostaje pusty). Krawędź <code>u — v</code> działa w obie strony, więc dopisujemy ją dwa razy.</p>
+        </div>
+
+        <div class="box case reveal">
+            <pre class="cpp" data-in="5 7
+1 2
+5 3
+2 5
+4 3
+5 1
+1 3
+2 4">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;              // n -&gt; liczba wierzchołków (miasta), m -&gt; liczba krawędzi (drogi)
+    vector&lt;vector&lt;int&gt;&gt; graf(n + 1);
+
+    int u, v;
+    for (int i = 0; i &lt; m; i++) {   // pętla powtórzy się m razy
+        cin &gt;&gt; u &gt;&gt; v;
+        graf[u].push_back(v);        // z u możemy dojść do v
+        graf[v].push_back(u);        // z v możemy dojść do u
+    }
+
+    // wyświetlanie listy sąsiedztwa
+    for (int wierzcholek = 1; wierzcholek &lt;= n; wierzcholek++) {       // po wszystkich wierzchołkach
+        cout &lt;&lt; wierzcholek &lt;&lt; " -&gt; ";
+        for (int do_wierzcholka : graf[wierzcholek]) {             // po sąsiadach wierzchołka
+            cout &lt;&lt; do_wierzcholka &lt;&lt; ", ";
+        }
+        cout &lt;&lt; endl;
+    }
+}</pre>
+            <div class="io">
+                <div><small>wejście</small><pre class="cpp">5 7
+1 2
+5 3
+2 5
+4 3
+5 1
+1 3
+2 4</pre></div>
+                <div><small>wyjście</small><pre class="cpp">1 -&gt; 2, 5, 3,
+2 -&gt; 1, 5, 4,
+3 -&gt; 5, 4, 1,
+4 -&gt; 3, 2,
+5 -&gt; 3, 2, 1, </pre></div>
+            </div>
+        </div>
+
+        <div class="sub reveal"><h3>Zadania</h3></div>
+        <div class="tasks">
+            <div class="task case reveal">
+                <div class="task-top"><span class="task-n key key-bone">1</span><div>
+                    <h4>Wczytaj graf i wypisz go jako listę sąsiedztwa</h4>
+                    <p>Dla każdego wierzchołka wypisz linię <code>u -&gt; v1 v2 v3</code> z jego sąsiadami.</p>
+                </div></div>
+                <details><summary>Pokaż rozwiązanie</summary>
+                    <pre class="cpp" data-in="5 7
+1 2
+5 3
+2 5
+4 3
+5 1
+1 3
+2 4">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    vector&lt;vector&lt;int&gt;&gt; graf(n + 1);
+    for (int i = 0; i &lt; m; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        graf[u].push_back(v);
+        graf[v].push_back(u);
+    }
+    for (int j = 1; j &lt;= n; j++) {
+        cout &lt;&lt; j &lt;&lt; " -&gt; ";
+        for (int v : graf[j]) cout &lt;&lt; v &lt;&lt; ' ';
+        cout &lt;&lt; '\n';
+    }
+}</pre>
+                </details>
+            </div>
+            <div class="task case reveal">
+                <div class="task-top"><span class="task-n key key-bone">2</span><div>
+                    <h4>Wczytaj graf i wypisz go jako listę krawędzi</h4>
+                    <p>Ten sam graf, ale wypisany jako pary: <code>{{1,2} {1,5} {1,3} {2,1} …}</code>.</p>
+                </div></div>
+                <details><summary>Pokaż rozwiązanie</summary>
+                    <pre class="cpp" data-in="5 7
+1 2
+5 3
+2 5
+4 3
+5 1
+1 3
+2 4">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    vector&lt;vector&lt;int&gt;&gt; graf(n + 1);
+    for (int i = 0; i &lt; m; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        graf[u].push_back(v);
+        graf[v].push_back(u);
+    }
+    cout &lt;&lt; "{";
+    for (int k = 1; k &lt;= n; k++)
+        for (int e : graf[k])
+            cout &lt;&lt; "{" &lt;&lt; k &lt;&lt; "," &lt;&lt; e &lt;&lt; "} ";
+    cout &lt;&lt; "}\n";
+}</pre>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════ 02 RODZAJE ═══════════════ -->
+    <section class="chapter" id="rodzaje">
+        <div class="ch-head reveal">
+            <div class="ch-num">02 — TYPY</div>
+            <h2>Rodzaje grafów</h2>
+            <p>Graf może być <strong>skierowany</strong> (krawędzie to strzałki, idziemy tylko w jedną stronę) albo <strong>nieskierowany</strong>, a do tego <strong>ważony</strong> (liczby na krawędziach) albo <strong>nieważony</strong>. Przełącz i zobacz, jak zmienia się wczytywanie.</p>
+        </div>
+
+        <div class="kind case reveal">
+            <div class="kind-top">
+                <span class="lbl">graf:</span>
+                <button class="key toggle" id="kDir" aria-pressed="false">Skierowany</button>
+                <button class="key toggle" id="kW" aria-pressed="false">Ważony</button>
+                <span class="kind-name" id="kName"></span>
+            </div>
+            <div class="kind-grid">
+                <div class="gwrap plate"><svg class="g" id="gKind" viewBox="0 0 320 240" aria-label="Przykładowy graf"></svg></div>
+                <div class="kind-right">
+                    <div class="adj plate" id="kAdj"></div>
+                    <pre class="cpp" id="kCode"></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="sub reveal">
+            <h3>Grafy, które warto rozpoznawać</h3>
+            <p>Niektóre kształty grafów wracają w zadaniach bardzo często. Gdy je rozpoznasz w treści, od razu wiesz, jakich narzędzi użyć.</p>
+        </div>
+
+        <div class="grid2">
+            <article class="card case reveal">
+                <span class="tag key key-red">Meduza</span>
+                <div class="viz plate"><svg class="g" id="gMeduza" viewBox="0 0 320 200" aria-label="Graf meduza: cykl z doczepionymi drzewami"></svg></div>
+                <p><strong>Cykl</strong> to zbiór wierzchołków i krawędzi, w którym z każdego wierzchołka da się dojść do każdego innego w cyklu. Meduza to jeden cykl (głowa), do którego „wpadają” drzewka (macki).</p>
+                <p>Najczęściej <strong>ściągamy cały cykl w jeden wierzchołek</strong> — tracimy cykl i zostaje zwykłe drzewo.</p>
+            </article>
+            <article class="card case reveal">
+                <span class="tag key key-green">DAG</span>
+                <div class="viz plate"><svg class="g" id="gDag" viewBox="0 0 320 200" aria-label="DAG: plan nauki"></svg></div>
+                <p><strong>Directed Acyclic Graph</strong> — graf skierowany i bez cykli. Przykład: plan nauki, w którym strzałka mówi „najpierw to, potem tamto”.</p>
+                <div class="uses"><span class="key">sortowanie topologiczne</span><span class="key">programowanie dynamiczne</span></div>
+            </article>
+            <article class="card case reveal">
+                <span class="tag key key-bone">Drzewo</span>
+                <div class="viz plate"><svg class="g" id="gDrzewo" viewBox="0 0 320 200" aria-label="Drzewo: korzeń, rodzic, synowie, liście"></svg></div>
+                <p>Graf spójny <strong>bez cykli</strong>. Na górze <strong>korzeń</strong>, każdy wierzchołek (poza korzeniem) ma jednego <strong>rodzica</strong> (ojca), może mieć <strong>synów</strong> (dzieci). Wierzchołki bez dzieci to <strong>liście</strong>.</p>
+            </article>
+            <article class="card case reveal">
+                <span class="tag key key-sage">Grid / plansza</span>
+                <div class="board-ctrl">
+                    <button class="key toggle" data-ruch="4" aria-pressed="true">4 kierunki</button>
+                    <button class="key toggle" data-ruch="8" aria-pressed="false">8 kierunków</button>
+                    <button class="key toggle" data-ruch="s" aria-pressed="false">skoczek</button>
+                </div>
+                <div class="viz plate board" id="boardRuch" style="grid-template-columns:repeat(7,30px)"></div>
+                <p>Plansza też jest grafem: pole to wierzchołek, a krawędź łączy pola, między którymi można się ruszyć. Na planszy bywają przeszkody (ściany, bomby, jeziora). Ruch zależy od treści: <strong>4 kierunki</strong>, <strong>8 kierunków</strong> albo np. jak <strong>skoczek</strong> szachowy.</p>
+            </article>
+        </div>
+
+        <div class="sub reveal"><h3>Zadania</h3><p>Wczytaj graf i wypisz jego listę sąsiedztwa — w czterech wersjach. Przełączniki u góry pokazują, czym się różnią.</p></div>
+        <div class="conv c4 reveal">
+            <div class="key"><b>1</b><span>nieważony <i>i</i> nieskierowany</span></div>
+            <div class="key"><b>2</b><span>nieważony <i>i</i> skierowany</span></div>
+            <div class="key"><b>3</b><span>ważony <i>i</i> nieskierowany</span></div>
+            <div class="key"><b>4</b><span>ważony <i>i</i> skierowany</span></div>
+        </div>
+        <div class="warn case reveal" style="margin-top:18px">
+            <span class="key key-red">!</span>
+            <p><strong>Plansza: zadanie „Mało ryb” jest bardzo trudne — proszę go nie robić.</strong> Służy tylko jako ilustracja, jak mogą wyglądać zadania z&nbsp;planszą (gridem) na przykładowych olimpiadach czy na późniejszych etapach nauki. <a href="https://solve.edu.pl/contest/root-wsi-sparingi2025-s51/problem/5297/view" target="_blank" rel="noopener">Zobacz samą treść na solve.edu.pl ↗</a> Prostą planszę do zrobienia znajdziesz w&nbsp;<a href="#zadania">zadaniach na etap szkolny</a>.</p>
+        </div>
+    </section>
+
+    <!-- ═══════════════ 03 SŁOWNICZEK ═══════════════ -->
+    <section class="chapter" id="slowniczek">
+        <div class="ch-head reveal">
+            <div class="ch-num">03 — WŁASNOŚCI</div>
+            <h2>Słowniczek grafów</h2>
+            <p>Słowa, które pojawiają się w treściach zadań. Obok polskiej nazwy jest angielska — przyda się na LeetCode, Codeforces i AtCoderze.</p>
+        </div>
+        <div class="vocab" id="vocab"></div>
+    </section>
+
+    <!-- ═══════════════ 04 ZAPISYWANIE ═══════════════ -->
+    <section class="chapter" id="zapisywanie">
+        <div class="ch-head reveal">
+            <div class="ch-num">04 — ZAPISYWANIE</div>
+            <h2>Jak zapisać graf w kodzie</h2>
+            <p>Ten sam graf można trzymać w pamięci na kilka sposobów. <strong>Lista sąsiedztwa wystarcza w 99% zadań</strong>, ale pozostałe też warto znać. Najedź na macierz albo krawędź, żeby zobaczyć ją na rysunku.</p>
+        </div>
+
+        <div class="repr case reveal">
+            <div class="tabs" id="rTabs" role="tablist">
+                <button class="key toggle" data-r="adj" aria-pressed="true">Lista sąsiedztwa<small>99%</small></button>
+                <button class="key toggle" data-r="edges" aria-pressed="false">Lista krawędzi</button>
+                <button class="key toggle" data-r="mx" aria-pressed="false">Macierz sąsiedztwa</button>
+                <button class="key toggle" data-r="ptr" aria-pressed="false">Wskaźniki</button>
+                <button class="key toggle" data-r="grid" aria-pressed="false">Plansza</button>
+            </div>
+            <div class="repr-grid">
+                <div class="repr-left">
+                    <div class="gwrap plate" id="rGraphWrap"><svg class="g" id="gRepr" viewBox="0 0 280 230" aria-label="Graf: 4 wierzchołki, 4 krawędzie"></svg></div>
+                    <div class="opts" id="rOpts">
+                        <button class="key toggle" id="rDir" aria-pressed="false">Skierowany</button>
+                        <button class="key toggle" id="rW" aria-pressed="false">Ważony</button>
+                    </div>
+                    <p class="repr-desc" id="rDesc"></p>
+                </div>
+                <div class="repr-right">
+                    <div class="repr-info" id="rInfo"></div>
+                    <div class="repr-view plate" id="rView"></div>
+                    <pre class="cpp" id="rCode"></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="sub reveal"><h3>Zadania: przepisz graf z jednej postaci na drugą</h3><p>Każde zadanie zrób dwa razy: raz dla grafu <strong>nieskierowanego i nieważonego</strong>, raz dla <strong>skierowanego i ważonego</strong>.</p></div>
+        <div class="conv reveal">
+            <div class="key"><b>1</b><span>wejście → lista sąsiedztwa → lista krawędzi</span></div>
+            <div class="key"><b>2</b><span>wejście → macierz sąsiedztwa → lista sąsiedztwa</span></div>
+            <div class="key"><b>3</b><span>wejście → lista krawędzi → macierz sąsiedztwa</span></div>
+            <div class="key"><b>4</b><span>wejście → lista sąsiedztwa → macierz sąsiedztwa</span></div>
+            <div class="key"><b>5</b><span>wejście → macierz sąsiedztwa → lista krawędzi</span></div>
+            <div class="key"><b>6</b><span>wejście → lista krawędzi → lista sąsiedztwa</span></div>
+        </div>
+    </section>
+
+    <!-- ═══════════════ 05 DFS ═══════════════ -->
+    <section class="chapter" id="dfs">
+        <div class="ch-head reveal">
+            <div class="ch-num">05 — DFS</div>
+            <h2>DFS — przeszukiwanie w głąb</h2>
+            <p><strong>Depth First Search.</strong> Idziemy jak najdalej się da, a gdy nie ma już gdzie iść — cofamy się i próbujemy innej drogi. Przeklikaj przejście po grafie z ośmioma wierzchołkami, startując z 1.</p>
+        </div>
+
+        <div class="grid2 reveal" style="margin-bottom:22px">
+            <div class="box case">
+                <h3>Pseudokod</h3>
+                <p style="margin-bottom:10px"><code>G</code> — graf, <code>V</code> — tablica odwiedzonych wierzchołków.</p>
+                <pre class="cpp">DFS(wierzchołek):
+    zaznaczamy, że odwiedzamy wierzchołek
+    iterujemy przez wszystkie wierzchołki,
+    do których możemy pójść z aktualnego:
+        jeżeli kolejny wierzchołek nie jest odwiedzony
+            to wołamy DFS(kolejny wierzchołek)</pre>
+            </div>
+            <div class="box case">
+                <h3>visited</h3>
+                <p><code>visited[u]</code> mówi, czy byliśmy już w wierzchołku <code>u</code>: <code>true</code> — odwiedzony, <code>false</code> — jeszcze nie. Sprawdzenie to jeden odczyt z tablicy, czyli <code>O(1)</code>.</p>
+                <p style="margin-top:10px">Bez tej tablicy DFS chodziłby w kółko: z 1 do 7, z 7 z powrotem do 1, i tak bez końca.</p>
+            </div>
+        </div>
+
+        <div class="dfs case reveal" id="dfsBox">
+            <div class="dfs-grid">
+                <div class="dfs-left">
+                    <div class="gwrap plate"><svg class="g" id="gDfs" viewBox="0 0 400 250" aria-label="Graf z ośmioma wierzchołkami"></svg></div>
+                    <div class="key-legend">
+                        <span><i style="background:var(--k-b1)"></i>tu jesteśmy</span>
+                        <span><i style="background:var(--k-c1)"></i>na stosie wywołań</span>
+                        <span><i style="background:var(--k-s2)"></i>skończony</span>
+                        <span><i style="border:2px dashed var(--k-b2)"></i>sprawdzana krawędź</span>
+                    </div>
+                    <p class="dfs-text" id="dfsText" aria-live="polite"></p>
+                </div>
+                <div class="dfs-right">
+                    <pre class="cpp" id="dfsCode"></pre>
+                    <div class="vis plate"><small>visited</small><div class="vis-row" id="dfsVis"></div></div>
+                    <div class="stack plate"><small>stos wywołań</small><div class="stack-row" id="dfsStack"></div></div>
+                </div>
+            </div>
+            <div class="dfs-foot">
+                <span class="dfs-count" id="dfsCount"></span>
+                <div class="ctrl">
+                    <button class="key" id="dPrev">←</button>
+                    <button class="key" id="dPlay">▶ Odtwórz</button>
+                    <button class="key key-green" id="dNext">Krok →</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sub reveal">
+            <h3>DFS na liście sąsiedztwa</h3>
+            <p>Najbardziej optymalna wersja: dla każdego wierzchołka przeglądamy tylko jego sąsiadów. Każdy wierzchołek odwiedzamy raz, a każdą krawędź oglądamy dwa razy (z obu końców) — razem <strong>O(n + m)</strong>, gdzie <code>n</code> to liczba wierzchołków (vertices), a <code>m</code> — krawędzi (edges).</p>
+        </div>
+        <div class="box case reveal">
+            <pre class="cpp" data-in="8 10
+1 7
+7 5
+5 8
+8 2
+2 4
+4 3
+4 6
+1 3
+1 5
+2 6">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; graf;
+vector&lt;bool&gt; visited;
+
+void dfs(int u) {
+    visited[u] = true;
+    cout &lt;&lt; u &lt;&lt; ' ';                 // kolejność odwiedzania
+    for (int v : graf[u]) {
+        if (!visited[v]) dfs(v);      // O(1) — sprawdzenie w tablicy
+    }
+}
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    graf.resize(n + 1);
+    visited.assign(n + 1, false);
+    for (int i = 0; i &lt; m; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        graf[u].push_back(v);
+        graf[v].push_back(u);
+    }
+    dfs(1);
+}</pre>
+            <div class="io">
+                <div><small>wejście (graf z animacji)</small><pre class="cpp">8 10
+1 7
+7 5
+5 8
+8 2
+2 4
+4 3
+4 6
+1 3
+1 5
+2 6</pre></div>
+                <div><small>wyjście</small><pre class="cpp">1 7 5 8 2 4 3 6 </pre></div>
+            </div>
+        </div>
+
+        <div class="sub reveal">
+            <h3>Porównanie złożoności</h3>
+            <p>W <strong>99% zadań</strong> <code>n, m ≤ 10⁶</code>, a w sekundę zrobimy około <code>2·10⁸</code> prostych operacji. DFS na innej reprezentacji grafu po prostu się nie zmieści w czasie.</p>
+        </div>
+        <div class="box case reveal cost-wrap">
+            <table class="cost">
+                <thead><tr><th>reprezentacja</th><th>DFS</th><th>dla n, m = 10⁶</th><th></th></tr></thead>
+                <tbody>
+                    <tr><td>Lista sąsiedztwa</td><td class="m">O(n + m)</td><td class="m">2·10⁶</td><td class="m ok">✓ mieści się</td></tr>
+                    <tr><td>Lista krawędzi</td><td class="m">O(n · m)</td><td class="m">10¹²</td><td class="m no">✗ za wolno</td></tr>
+                    <tr><td>Macierz sąsiedztwa</td><td class="m">O(n²)</td><td class="m">10¹²</td><td class="m no">✗ za wolno</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="sub" style="margin-top:28px"></div>
+        <div class="warn case reveal">
+            <span class="key key-red">!</span>
+            <p><strong>DFS odwiedza wszystkie wierzchołki, do których może dojść</strong> — czyli całą spójną składową, w której zaczął. Wierzchołków z innych składowych nie zobaczy. Funkcja <code>dfs</code> wywoła się co najwyżej <code>n</code> razy, bo każdy wierzchołek odwiedzamy tylko raz.</p>
+        </div>
+
+        <div class="sub reveal">
+            <h3>Liczenie spójnych składowych</h3>
+            <p>Ile części ma graf? Przechodzimy po wszystkich wierzchołkach i gdy trafimy na nieodwiedzony — to nowa składowa: zwiększamy licznik i puszczamy z niego DFS, który „zamaluje” całą składową.</p>
+        </div>
+        <div class="box case reveal">
+            <div class="comp-top">
+                <button class="key key-green" id="compRun">▶ Policz składowe</button>
+                <span class="count">składowych:<b id="compCount">0</b></span>
+            </div>
+            <div class="grid2">
+                <div class="plate" style="padding:12px;align-self:start;position:sticky;top:100px"><svg class="g" id="gComp" viewBox="0 0 400 190" aria-label="Graf z trzema spójnymi składowymi"></svg></div>
+                <pre class="cpp" data-in="8 6
+1 4
+4 5
+6 8
+2 3
+3 7
+7 2">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; graf;
+vector&lt;bool&gt; visited;
+
+void dfs(int u) {
+    visited[u] = true;
+    for (int v : graf[u])
+        if (!visited[v]) dfs(v);
+}
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    graf.resize(n + 1);
+    visited.assign(n + 1, false);
+    for (int i = 0; i &lt; m; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        graf[u].push_back(v);
+        graf[v].push_back(u);
+    }
+    int skladowe = 0;
+    for (int u = 1; u &lt;= n; u++) {
+        if (!visited[u]) {
+            skladowe++;
+            dfs(u);
+        }
+    }
+    cout &lt;&lt; skladowe &lt;&lt; '\n';
+}</pre>
+            </div>
+        </div>
+
+        <div class="sub reveal">
+            <h3>DFS po planszy</h3>
+            <p>Na planszy nie ma listy sąsiedztwa — sąsiadów liczymy w locie. Z pola <code>(i, j)</code> idziemy o jeden w górę, w lewo, w prawo i w dół (albo jeszcze po skosie). Przesunięcia trzymamy w tablicach <code>dirY</code> i <code>dirX</code>, a <code>sprawdz</code> pilnuje, żeby nie wyjść poza planszę.</p>
+        </div>
+        <div class="grid2 reveal">
+            <div class="box case">
+                <div class="board-ctrl">
+                    <button class="key toggle" data-kier="4" aria-pressed="true">4 kierunki</button>
+                    <button class="key toggle" data-kier="8" aria-pressed="false">8 kierunków</button>
+                </div>
+                <div class="plate board" id="boardKier" style="grid-template-columns:repeat(3,minmax(0,86px));gap:6px"></div>
+            </div>
+            <div class="box case">
+                <pre class="cpp" id="gridCode"></pre>
+            </div>
+        </div>
+
+        <div class="sub reveal"><h3>Zadania</h3></div>
+        <div class="tasks">
+            <div class="task case reveal">
+                <div class="task-top"><span class="task-n key key-bone">1</span><div>
+                    <h4>Lista krawędzi + DFS</h4>
+                    <p>Wczytaj graf jako <strong style="color:var(--text-primary)">listę krawędzi</strong> i przejdź go DFS-em, zaczynając od wierzchołka 1.</p>
+                </div></div>
+            </div>
+            <div class="task case reveal">
+                <div class="task-top"><span class="task-n key key-bone">2</span><div>
+                    <h4>Macierz sąsiedztwa + DFS</h4>
+                    <p>Wczytaj graf jako <strong style="color:var(--text-primary)">macierz sąsiedztwa</strong> i przejdź go DFS-em, zaczynając od wierzchołka 1.</p>
+                </div></div>
+            </div>
+            <div class="task case reveal">
+                <div class="task-top"><span class="task-n key key-bone">3</span><div>
+                    <h4>Czy istnieje ścieżka od A do B?</h4>
+                    <p>Na wejściu <code>n m</code>, krawędzie, a potem <code>q</code> zapytań <code>a b</code>. Dla każdego odpowiedz, czy da się dojść z <code>a</code> do <code>b</code>. Wskazówka: <code>dfs</code> może zwracać <code>true</code>, gdy dojdzie do celu — wynik „wraca” w górę przez wszystkie wywołania.</p>
+                </div></div>
+                <details><summary>Pokaż dfs zwracający true / false</summary>
+                    <pre class="cpp" data-in="8 10
+1 7
+7 5
+5 8
+8 2
+2 4
+4 3
+4 6
+1 3
+1 5
+2 6">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; graf;
+vector&lt;bool&gt; visited;
+
+bool dfs(int u, int cel) {
+    if (u == cel) return true;
+    visited[u] = true;
+    for (int v : graf[u])
+        if (!visited[v] &amp;&amp; dfs(v, cel)) return true;   // true wraca w górę
+    return false;
+}
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    graf.resize(n + 1);
+    for (int i = 0; i &lt; m; i++) {
+        int u, v;
+        cin &gt;&gt; u &gt;&gt; v;
+        graf[u].push_back(v);
+        graf[v].push_back(u);
+    }
+    visited.assign(n + 1, false);
+    cout &lt;&lt; (dfs(1, 6) ? "TAK" : "NIE") &lt;&lt; '\n';
+}</pre>
+                </details>
+                <div class="links">
+                    <a class="key" href="https://leetcode.com/problems/find-if-path-exists-in-graph/" target="_blank" rel="noopener">LeetCode: Find if Path Exists in Graph ↗</a>
+                </div>
+            </div>
+            <div class="task case reveal">
+                <div class="task-top"><span class="task-n key key-bone">4</span><div>
+                    <h4>DFS po planszy i więcej</h4>
+                    <p>Zamalowywanie obszaru na planszy to klasyczny DFS po gridzie. Do tego zadanie z AtCodera na przechodzenie po drzewie.</p>
+                </div></div>
+                <div class="links">
+                    <a class="key" href="https://leetcode.com/problems/flood-fill/" target="_blank" rel="noopener">LeetCode: Flood Fill ↗</a>
+                    <a class="key" href="https://atcoder.jp/contests/adt_medium_20231219_2/tasks/abc263_b" target="_blank" rel="noopener">AtCoder: ABC263 B ↗</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ═══════════════ 06 ZADANIA ═══════════════ -->
+    <section class="chapter" id="zadania">
+        <div class="ch-head reveal">
+            <div class="ch-num">06 — ZADANIA</div>
+            <h2>Zadania: etap szkolny — grafy</h2>
+            <p>Cztery naprawdę proste zadania w&nbsp;stylu etapu szkolnego OIJ. Każde ma przykład z&nbsp;rysunkiem. <strong>Najpierw spróbuj sam</strong> — wskazówkę i&nbsp;rozwiązanie odkryj dopiero, gdy utkniesz.</p>
+        </div>
+
+        <div class="tasks zs">
+            <!-- 1: stopień -->
+            <article class="task case reveal">
+                <div class="task-top">
+                    <span class="task-n key key-bone">1</span>
+                    <div class="zs-title"><h4>Drogi</h4><span class="zs-tag key">stopień wierzchołka</span></div>
+                </div>
+                <div class="zs-body">
+                    <div class="zs-text">
+                        <p>W Bajtocji jest <code>n</code> miast połączonych <code>m</code> dwukierunkowymi drogami. Burmistrz każdego miasta chce wiedzieć, ile dróg wychodzi z&nbsp;jego miasta.</p>
+                        <div class="zs-spec">
+                            <div><b>Wejście</b>W pierwszym wierszu liczby <code>n</code> i&nbsp;<code>m</code> (1 ≤ n ≤ 1000, 0 ≤ m ≤ 10&nbsp;000). W&nbsp;każdym z&nbsp;kolejnych <code>m</code> wierszy dwie liczby <code>a b</code> — droga między miastami <code>a</code> i&nbsp;<code>b</code>.</div>
+                            <div><b>Wyjście</b>Jeden wiersz z&nbsp;<code>n</code> liczbami: ile dróg wychodzi z&nbsp;miasta 1, 2, …, n.</div>
+                        </div>
+                    </div>
+                    <div class="zs-viz plate">
+                        <svg class="g" id="zs1" viewBox="0 0 320 150" role="img" aria-label="Graf z przykładu: z miasta 1 wychodzą 2 drogi, z miasta 2 też 2, z miasta 3 trzy, a z miasta 4 jedna"></svg>
+                        <p class="zs-cap">Przy każdym mieście: ile dróg z&nbsp;niego wychodzi.</p>
+                    </div>
+                </div>
+                <div class="io">
+                    <div><small>przykładowe wejście</small><pre class="cpp">4 4
+1 2
+1 3
+2 3
+3 4</pre></div>
+                    <div><small>przykładowe wyjście</small><pre class="cpp">2 2 3 1</pre></div>
+                </div>
+                <details><summary>Wskazówka</summary>
+                    <p>Nie trzeba nawet budować listy sąsiedztwa. Wystarczy tablica <code>stopien</code> rozmiaru <code>n + 1</code>: każda droga <code>a b</code> dodaje 1 do <code>stopien[a]</code> i&nbsp;1 do <code>stopien[b]</code>.</p>
+                </details>
+                <details><summary>Pokaż rozwiązanie</summary>
+                    <pre class="cpp" data-in="4 4
+1 2
+1 3
+2 3
+3 4">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    vector&lt;int&gt; stopien(n + 1, 0);
+    for (int i = 0; i &lt; m; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        stopien[a]++;      // droga wychodzi z a…
+        stopien[b]++;      // …i z b
+    }
+    for (int i = 1; i &lt;= n; i++) cout &lt;&lt; stopien[i] &lt;&lt; ' ';
+    cout &lt;&lt; '\n';
+}</pre>
+                </details>
+            </article>
+
+            <!-- 2: lista sąsiedztwa -->
+            <article class="task case reveal">
+                <div class="task-top">
+                    <span class="task-n key key-bone">2</span>
+                    <div class="zs-title"><h4>Znajomi</h4><span class="zs-tag key">lista sąsiedztwa</span></div>
+                </div>
+                <div class="zs-body">
+                    <div class="zs-text">
+                        <p>W klasie jest <code>n</code> uczniów ponumerowanych od 1 do <code>n</code> i&nbsp;<code>m</code> par znajomych — znajomość działa w&nbsp;obie strony. Wypisz rosnąco wszystkich znajomych ucznia <code>k</code>.</p>
+                        <div class="zs-spec">
+                            <div><b>Wejście</b>W pierwszym wierszu liczby <code>n m k</code> (1 ≤ k ≤ n ≤ 1000, 0 ≤ m ≤ 10&nbsp;000). W&nbsp;kolejnych <code>m</code> wierszach pary <code>a b</code> — uczniowie <code>a</code> i&nbsp;<code>b</code> się znają. Każda para pojawia się co najwyżej raz.</div>
+                            <div><b>Wyjście</b>Numery znajomych ucznia <code>k</code> w&nbsp;kolejności rosnącej, oddzielone spacjami. Jeśli <code>k</code> nie ma znajomych, wypisz <code>BRAK</code>.</div>
+                        </div>
+                    </div>
+                    <div class="zs-viz plate">
+                        <svg class="g" id="zs2" viewBox="0 0 320 150" role="img" aria-label="Graf z przykładu: uczeń 2 zna uczniów 1, 3 i 5"></svg>
+                        <p class="zs-cap">Uczeń <code>k = 2</code> i&nbsp;jego znajomi: 1, 3, 5.</p>
+                    </div>
+                </div>
+                <div class="io">
+                    <div><small>przykładowe wejście</small><pre class="cpp">5 5 2
+1 2
+2 5
+3 4
+2 3
+5 1</pre></div>
+                    <div><small>przykładowe wyjście</small><pre class="cpp">1 3 5</pre></div>
+                </div>
+                <details><summary>Wskazówka</summary>
+                    <p>Zbuduj listę sąsiedztwa jak w&nbsp;<a href="#intro">rozdziale 01</a> i&nbsp;wypisz <code>graf[k]</code>. Żeby było rosnąco, najpierw posortuj: <code>sort(graf[k].begin(), graf[k].end())</code>.</p>
+                </details>
+                <details><summary>Pokaż rozwiązanie</summary>
+                    <pre class="cpp" data-in="5 5 2
+1 2
+2 5
+3 4
+2 3
+5 1">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int main() {
+    int n, m, k;
+    cin &gt;&gt; n &gt;&gt; m &gt;&gt; k;
+    vector&lt;vector&lt;int&gt;&gt; graf(n + 1);
+    for (int i = 0; i &lt; m; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        graf[a].push_back(b);
+        graf[b].push_back(a);
+    }
+    if (graf[k].empty()) {
+        cout &lt;&lt; "BRAK\n";
+        return 0;
+    }
+    sort(graf[k].begin(), graf[k].end());
+    for (int v : graf[k]) cout &lt;&lt; v &lt;&lt; ' ';
+    cout &lt;&lt; '\n';
+}</pre>
+                </details>
+            </article>
+
+            <!-- 3: DFS -->
+            <article class="task case reveal">
+                <div class="task-top">
+                    <span class="task-n key key-bone">3</span>
+                    <div class="zs-title"><h4>Wycieczka</h4><span class="zs-tag key">DFS</span></div>
+                </div>
+                <div class="zs-body">
+                    <div class="zs-text">
+                        <p>W Bajtocji jest <code>n</code> miast i&nbsp;<code>m</code> dwukierunkowych dróg. Bajtek mieszka w&nbsp;mieście 1 i&nbsp;chce pojechać na wycieczkę do miasta <code>n</code>. Czy da się tam dojechać?</p>
+                        <div class="zs-spec">
+                            <div><b>Wejście</b>W pierwszym wierszu liczby <code>n m</code> (2 ≤ n ≤ 1000, 0 ≤ m ≤ 10&nbsp;000), potem <code>m</code> wierszy z&nbsp;parami <code>a b</code> — droga między miastami <code>a</code> i&nbsp;<code>b</code>.</div>
+                            <div><b>Wyjście</b><code>TAK</code>, jeśli z&nbsp;miasta 1 da się dojechać do miasta <code>n</code>, a&nbsp;w&nbsp;przeciwnym razie <code>NIE</code>.</div>
+                        </div>
+                    </div>
+                    <div class="zs-viz plate">
+                        <svg class="g" id="zs3" viewBox="0 0 320 150" role="img" aria-label="Graf z przykładu: z miasta 1 da się dojechać do miasta 6 drogą 1, 2, 3, 6"></svg>
+                        <p class="zs-cap">Droga 1 → 2 → 3 → 6 istnieje, więc odpowiedź to <code>TAK</code>.</p>
+                    </div>
+                </div>
+                <div class="io">
+                    <div><small>przykładowe wejście</small><pre class="cpp">6 5
+1 2
+2 3
+3 6
+4 5
+5 1</pre></div>
+                    <div><small>przykładowe wyjście</small><pre class="cpp">TAK</pre></div>
+                </div>
+                <details><summary>Wskazówka</summary>
+                    <p>Uruchom <code>dfs(1)</code> — odwiedzi wszystkie miasta, do których da się dojechać z&nbsp;miasta 1. Na końcu wystarczy sprawdzić <code>visited[n]</code>.</p>
+                </details>
+                <details><summary>Pokaż rozwiązanie</summary>
+                    <pre class="cpp" data-in="6 5
+1 2
+2 3
+3 6
+4 5
+5 1">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+vector&lt;vector&lt;int&gt;&gt; graf;
+vector&lt;bool&gt; visited;
+
+void dfs(int u) {
+    visited[u] = true;
+    for (int v : graf[u])
+        if (!visited[v]) dfs(v);
+}
+
+int main() {
+    int n, m;
+    cin &gt;&gt; n &gt;&gt; m;
+    graf.resize(n + 1);
+    visited.assign(n + 1, false);
+    for (int i = 0; i &lt; m; i++) {
+        int a, b;
+        cin &gt;&gt; a &gt;&gt; b;
+        graf[a].push_back(b);
+        graf[b].push_back(a);
+    }
+    dfs(1);
+    cout &lt;&lt; (visited[n] ? "TAK" : "NIE") &lt;&lt; '\n';
+}</pre>
+                </details>
+            </article>
+
+            <!-- 4: DFS po planszy -->
+            <article class="task case reveal">
+                <div class="task-top">
+                    <span class="task-n key key-bone">4</span>
+                    <div class="zs-title"><h4>Ogród</h4><span class="zs-tag key">DFS · plansza</span></div>
+                </div>
+                <div class="zs-body">
+                    <div class="zs-text">
+                        <p>Ogród ma kształt prostokąta <code>n × m</code>. Pole <code>.</code> to trawa, a&nbsp;<code>#</code> to krzak. Kret Bajtek stoi w&nbsp;lewym górnym rogu i&nbsp;chodzi tylko po trawie: w&nbsp;górę, w&nbsp;dół, w&nbsp;lewo i&nbsp;w&nbsp;prawo. Ile pól trawy może odwiedzić (razem z&nbsp;polem startowym)?</p>
+                        <div class="zs-spec">
+                            <div><b>Wejście</b>W pierwszym wierszu liczby <code>n m</code> (1 ≤ n, m ≤ 100), potem <code>n</code> wierszy po <code>m</code> znaków <code>.</code> albo <code>#</code>. Lewy górny róg to zawsze trawa.</div>
+                            <div><b>Wyjście</b>Jedna liczba — ile pól może odwiedzić Bajtek.</div>
+                        </div>
+                    </div>
+                    <div class="zs-viz plate">
+                        <div class="board" id="zs4" style="grid-template-columns:repeat(5,30px)" role="img" aria-label="Plansza z przykładu: Bajtek odwiedza 6 pól, pola po prawej są odcięte krzakami"></div>
+                        <p class="zs-cap">Liczby to kolejność odwiedzania przez DFS (góra, prawo, dół, lewo). Pola po prawej odcinają krzaki.</p>
+                    </div>
+                </div>
+                <div class="io">
+                    <div><small>przykładowe wejście</small><pre class="cpp">4 5
+..#..
+.###.
+..#..
+#.#.#</pre></div>
+                    <div><small>przykładowe wyjście</small><pre class="cpp">6</pre></div>
+                </div>
+                <details><summary>Wskazówka</summary>
+                    <p>Każde pole trawy to wierzchołek, a&nbsp;sąsiednie pola trawy łączy krawędź. Zrób DFS z&nbsp;pola <code>(0, 0)</code> i&nbsp;licz odwiedzone pola — tak jak w&nbsp;<a href="#dfs">DFS-ie po planszy z&nbsp;rozdziału 05</a>.</p>
+                </details>
+                <details><summary>Pokaż rozwiązanie</summary>
+                    <pre class="cpp" data-in="4 5
+..#..
+.###.
+..#..
+#.#.#">#include &lt;bits/stdc++.h&gt;
+using namespace std;
+
+int n, m, ile = 0;
+vector&lt;string&gt; ogrod;
+vector&lt;vector&lt;bool&gt;&gt; visited;
+vector&lt;int&gt; dirY = {-1, 0, 1, 0};   // góra, prawo, dół, lewo
+vector&lt;int&gt; dirX = {0, 1, 0, -1};
+
+bool sprawdz(int y, int x) {        // czy można wejść na pole (y, x)?
+    return y &gt;= 0 &amp;&amp; y &lt; n &amp;&amp; x &gt;= 0 &amp;&amp; x &lt; m &amp;&amp; ogrod[y][x] == '.' &amp;&amp; !visited[y][x];
+}
+
+void dfs(int y, int x) {
+    visited[y][x] = true;
+    ile++;
+    for (int d = 0; d &lt; 4; d++)
+        if (sprawdz(y + dirY[d], x + dirX[d])) dfs(y + dirY[d], x + dirX[d]);
+}
+
+int main() {
+    cin &gt;&gt; n &gt;&gt; m;
+    ogrod.resize(n);
+    for (int i = 0; i &lt; n; i++) cin &gt;&gt; ogrod[i];
+    visited.assign(n, vector&lt;bool&gt;(m, false));
+    dfs(0, 0);
+    cout &lt;&lt; ile &lt;&lt; '\n';
+}</pre>
+                </details>
+            </article>
+        </div>
+    </section>
+
+    <section class="cta">
+        <div class="cta-card case reveal">
+            <h2>Teraz zadania z olimpiady</h2>
+            <p>Grafy to ok. 7% zadań na etapie szkolnym OIJ — mało, ale DFS wraca potem na każdym kolejnym etapie.</p>
+            <div class="cta-btns">
+                <a class="btn-primary" href="zadania-oi-oij.html">Zadania OI i OIJ →</a>
+                <a class="btn-ghost" href="etap-szkolny-oij.html">Strategia na etap szkolny</a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <span>© 2026 T-Olimpians Team Poland</span>
+    <span style="color: var(--text-muted);">Built for champions 🏆</span>
+</footer>
+
+<script>
+(function () {
+    'use strict';
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ── menu ── */
+    const hamburger = $('#hamburger'), navLinks = $('#navLinks');
+    hamburger.addEventListener('click', () => { navLinks.classList.toggle('open'); hamburger.classList.toggle('open'); });
+    $$('a', navLinks).forEach((a) => a.addEventListener('click', () => { navLinks.classList.remove('open'); hamburger.classList.remove('open'); }));
+    const navbar = $('#navbar');
+    addEventListener('scroll', () => navbar.classList.toggle('scrolled', scrollY > 40), { passive: true });
+
+    /* ── pojawianie się ── */
+    const obs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); } }), { threshold: 0.08 });
+    $$('.reveal').forEach((el) => obs.observe(el));
+
+    /* ── podświetlanie C++ ── */
+    const KW = /^(int|bool|void|struct|return|for|if|else|true|false|new|auto|const|while|long|char|using|namespace)$/;
+    const TY = /^(vector|pair|string|Edge|Node|make_pair|push_back|resize|assign|pb|size|cin|cout|endl)$/;
+    function koloruj(src) {
+        const re = /(\/\/[^\n]*)|(#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)')|([A-Za-z_]\w*)|(\b\d+\b)/g;
+        let out = '', last = 0, m;
+        while ((m = re.exec(src))) {
+            out += esc(src.slice(last, m.index));
+            const t = esc(m[0]);
+            if (m[1]) out += '<span class="c">' + t + '</span>';
+            else if (m[2]) out += '<span class="p">' + t + '</span>';
+            else if (m[3]) out += '<span class="s">' + t + '</span>';
+            else if (m[4]) out += KW.test(m[4]) ? '<span class="k">' + t + '</span>' : TY.test(m[4]) ? '<span class="t">' + t + '</span>' : t;
+            else out += '<span class="d">' + t + '</span>';
+            last = re.lastIndex;
+        }
+        return out + esc(src.slice(last));
+    }
+    function kod(pre, src, liniami) {
+        const html = koloruj(src);
+        pre.innerHTML = liniami ? html.split('\n').map((l, i) => '<span class="ln" data-l="' + i + '">' + (l || ' ') + '</span>').join('') : html;
+    }
+    $$('pre.cpp').forEach((p) => { if (p.textContent.trim() && !p.closest('.io') && !p.id) kod(p, p.textContent); });
+
+    /* ── rysowanie grafów ──
+       G = { pos: {id: [x, y]}, edges: [[u, v, w?]], r, box: {id: [szer, wys]}, label: {id: 'tekst'} } */
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    function el(tag, attrs, parent) {
+        const e = document.createElementNS(SVGNS, tag);
+        for (const k in attrs) e.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+    function rysuj(svg, G, o = {}) {
+        svg.innerHTML = '';
+        const r = G.r || 17;
+        const gE = el('g', {}, svg), gN = el('g', {}, svg);
+        const edges = [], nodes = {};
+        const promien = (id, dx, dy) => {
+            if (G.box && G.box[id]) {
+                const [w, h] = G.box[id];
+                return Math.min(w / 2 / Math.abs(dx || 1e-9), h / 2 / Math.abs(dy || 1e-9));
+            }
+            return r;
+        };
+        G.edges.forEach((ed, i) => {
+            const [u, v, w] = ed;
+            const [x1, y1] = G.pos[u], [x2, y2] = G.pos[v];
+            const len = Math.hypot(x2 - x1, y2 - y1), dx = (x2 - x1) / len, dy = (y2 - y1) / len;
+            const r1 = promien(u, dx, dy), r2 = promien(v, dx, dy);
+            const g = el('g', { class: 'e', 'data-i': i, 'data-u': u, 'data-v': v }, gE);
+            const sx = x1 + dx * r1, sy = y1 + dy * r1;
+            let ex = x2 - dx * r2, ey = y2 - dy * r2;
+            if (o.directed) {
+                const ax = ex, ay = ey; ex -= dx * 9; ey -= dy * 9;
+                el('polygon', { points: [ax, ay, ex - dy * 5.5, ey + dx * 5.5, ex + dy * 5.5, ey - dx * 5.5].map((n) => n.toFixed(1)).join(' ') }, g);
+            }
+            el('line', { x1: sx.toFixed(1), y1: sy.toFixed(1), x2: ex.toFixed(1), y2: ey.toFixed(1) }, g);
+            if (o.weighted && w != null) {
+                const mx = (x1 + x2) / 2 + (o.wShift ? -dy * o.wShift : 0), my = (y1 + y2) / 2 + (o.wShift ? dx * o.wShift : 0);
+                const tw = String(w).length * 8 + 12;
+                el('rect', { class: 'wr', x: mx - tw / 2, y: my - 10, width: tw, height: 20, rx: 6 }, g);
+                el('text', { class: 'wt', x: mx, y: my + 1 }, g).textContent = w;
+            }
+            edges.push(g);
+        });
+        for (const id in G.pos) {
+            const [x, y] = G.pos[id];
+            const g = el('g', { class: 'n' + (G.box && G.box[id] ? ' box' : ''), 'data-n': id }, gN);
+            if (G.box && G.box[id]) {
+                const [w, h] = G.box[id];
+                el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 9 }, g);
+            } else el('circle', { cx: x, cy: y, r }, g);
+            el('text', { x, y: y + 1 }, g).textContent = (G.label && G.label[id]) || id;
+            nodes[id] = g;
+        }
+        return { edges, nodes, svg };
+    }
+    function notka(svg, x, y, txt, cls, anchor) {
+        const t = el('text', { class: 'note ' + (cls || ''), x, y, 'text-anchor': anchor || 'middle' }, svg);
+        t.textContent = txt;
+        return t;
+    }
+
+    /* ═══════ 01: mapa i budowanie listy ═══════ */
+    rysuj($('#gMapa'), {
+        r: 15,
+        pos: { A: [40, 40], B: [170, 28], C: [265, 80], D: [70, 160], E: [190, 150] },
+        edges: [['A', 'B', 50], ['B', 'C', 15], ['A', 'D', 20], ['D', 'E', 10], ['B', 'E', 5], ['C', 'E', 100]],
+    }, { weighted: true });
+
+    const G5 = {
+        pos: { 1: [70, 45], 2: [250, 45], 3: [70, 195], 4: [250, 195], 5: [160, 120] },
+        edges: [[1, 2, 3], [5, 3, 5], [2, 5, 1], [4, 3, 1], [5, 1, 10], [1, 3, 7], [2, 4, 10]],
+    };
+    const N5 = 5;
+    (function budowanie() {
+        const inp = $('#bInp'), adj = $('#bAdj'), codeEl = $('#bCode');
+        const R = rysuj($('#gBuild'), G5);
+        inp.innerHTML = '<div class="head">5 7</div>' + G5.edges.map((e) => '<div>' + e[0] + ' ' + e[1] + '</div>').join('') +
+            '<div class="inp-cap">n = 5 wierzchołków<br>m = 7 krawędzi</div>';
+        const linie = $$('div:not(.head):not(.inp-cap)', inp);
+        let k = 0;
+        function pokaz(nowy) {
+            const lists = {}; for (let i = 1; i <= N5; i++) lists[i] = [];
+            for (let i = 0; i < k; i++) { const [u, v] = G5.edges[i]; lists[u].push(v); lists[v].push(u); }
+            const [cu, cv] = k ? G5.edges[k - 1] : [];
+            adj.innerHTML = Object.keys(lists).map((u) => '<div class="adj-row"><span>graf[' + u + ']</span><span class="eq">=</span>' +
+                lists[u].map((v, j) => {
+                    const swiezy = nowy && j === lists[u].length - 1 && ((+u === cu && v === cv) || (+u === cv && v === cu));
+                    return '<span class="chip key' + (swiezy ? ' key-green new' : '') + '">' + v + '</span>';
+                }).join('') + '</div>').join('');
+            R.edges.forEach((g, i) => { g.classList.toggle('off', i >= k); g.classList.toggle('hl', i === k - 1); if (nowy && i === k - 1) { g.classList.remove('new'); void g.getBBox(); g.classList.add('new'); } });
+            Object.entries(R.nodes).forEach(([id, g]) => g.classList.toggle('hl', k > 0 && (+id === cu || +id === cv)));
+            linie.forEach((d, i) => { d.classList.toggle('read', i < k - 1); d.classList.toggle('now', i === k - 1); });
+            codeEl.innerHTML = k === 0
+                ? 'Wczytane <b>n = 5</b>, <b>m = 7</b>. Wszystkie listy są puste.'
+                : k <= G5.edges.length
+                    ? 'Krawędź <b>' + cu + ' — ' + cv + '</b>: <b>graf[' + cu + '].push_back(' + cv + ')</b> i <b>graf[' + cv + '].push_back(' + cu + ')</b>'
+                    : '';
+            if (k === G5.edges.length) codeEl.innerHTML += '<br>Gotowe — wszystkie 7 krawędzi wczytane.';
+            $('#bPrev').disabled = k === 0;
+            $('#bNext').textContent = k === G5.edges.length ? 'Od nowa ↺' : 'Wczytaj krawędź →';
+        }
+        $('#bNext').addEventListener('click', () => { k = k === G5.edges.length ? 0 : k + 1; pokaz(k > 0); });
+        $('#bPrev').addEventListener('click', () => { k = Math.max(0, k - 1); pokaz(false); });
+        pokaz(false);
+    })();
+
+    /* ═══════ 02: rodzaje ═══════ */
+    (function rodzaje() {
+        const st = { dir: false, w: false };
+        const svg = $('#gKind');
+        function pokaz() {
+            rysuj(svg, G5, { directed: st.dir, weighted: st.w });
+            const lists = {}; for (let i = 1; i <= N5; i++) lists[i] = [];
+            G5.edges.forEach(([u, v, w]) => { lists[u].push([v, w]); if (!st.dir) lists[v].push([u, w]); });
+            $('#kAdj').innerHTML = Object.keys(lists).map((u) => '<div class="adj-row"><span>graf[' + u + ']</span><span class="eq">=</span>' +
+                (lists[u].length ? lists[u].map(([v, w]) => '<span class="chip key">' + (st.w ? '{' + v + ',<span class="w">' + w + '</span>}' : v) + '</span>').join('') : '<span class="eq">{ }</span>') + '</div>').join('');
+            $('#kName').textContent = 'graf ' + (st.w ? 'ważony' : 'nieważony') + ' ' + (st.dir ? 'skierowany' : 'nieskierowany');
+            const typ = st.w ? 'vector<vector<pair<int, int>>> graf(n + 1);   // pair = {wierzchołek, waga}' : 'vector<vector<int>> graf(n + 1);';
+            const czyt = st.w ? 'int u, v, w;\nfor (int i = 0; i < m; i++) {\n    cin >> u >> v >> w;' : 'int u, v;\nfor (int i = 0; i < m; i++) {\n    cin >> u >> v;';
+            const a = st.w ? 'graf[u].push_back(make_pair(v, w));' : 'graf[u].push_back(v);';
+            const b = st.w ? 'graf[v].push_back(make_pair(u, w));' : 'graf[v].push_back(u);';
+            kod($('#kCode'), typ + '\n' + czyt + '\n    ' + a + '   // z u do v' + (st.dir ? '' : '\n    ' + b + '   // i z v do u') + '\n}');
+            $('#kDir').setAttribute('aria-pressed', st.dir); $('#kW').setAttribute('aria-pressed', st.w);
+        }
+        $('#kDir').addEventListener('click', () => { st.dir = !st.dir; pokaz(); });
+        $('#kW').addEventListener('click', () => { st.w = !st.w; pokaz(); });
+        pokaz();
+    })();
+
+    // meduza: cykl 1-2-3-4, do niego wpadają drzewka
+    (function () {
+        const svg = $('#gMeduza');
+        const R = rysuj(svg, {
+            r: 14,
+            pos: { 1: [125, 40], 2: [195, 40], 3: [195, 100], 4: [125, 100], 5: [60, 45], 6: [265, 30], 7: [270, 105], 8: [95, 165], 9: [160, 165], 10: [30, 120], 11: [300, 170] },
+            edges: [[1, 2], [2, 3], [3, 4], [4, 1], [5, 1], [6, 2], [7, 3], [8, 4], [9, 4], [10, 5], [11, 7]],
+        }, { directed: true });
+        [1, 2, 3, 4].forEach((i) => R.nodes[i].classList.add('red'));
+        R.edges.slice(0, 4).forEach((g) => g.classList.add('hl'));
+        notka(svg, 160, 74, 'cykl', 'b');
+    })();
+    // DAG: plan nauki
+    (function () {
+        const B = [74, 30];
+        const svg = $('#gDag');
+        const R = rysuj(svg, {
+            pos: { a: [50, 30], b: [160, 30], c: [270, 30], d: [50, 120], e: [160, 120], f: [270, 170], g: [160, 185] },
+            box: { a: B, b: B, c: B, d: B, e: B, f: B, g: B },
+            label: { a: 'Intro', b: 'Wczytywanie', c: 'Pętle', d: 'Matematyka', e: 'Sortowanie', f: 'Grafy', g: 'Wyszukiwanie' },
+            edges: [['a', 'b'], ['b', 'c'], ['c', 'e'], ['b', 'e'], ['d', 'e'], ['e', 'g'], ['e', 'f'], ['d', 'g']],
+        }, { directed: true });
+        R.nodes.a.classList.add('hl'); R.nodes.f.classList.add('bone');
+    })();
+    // drzewo
+    (function () {
+        const svg = $('#gDrzewo');
+        const R = rysuj(svg, {
+            r: 15,
+            pos: { 1: [160, 28], 2: [95, 90], 3: [225, 90], 4: [50, 160], 5: [135, 160], 6: [225, 160] },
+            edges: [[1, 2], [1, 3], [2, 4], [2, 5], [3, 6]],
+        });
+        R.nodes[1].classList.add('hl');
+        [4, 5, 6].forEach((i) => R.nodes[i].classList.add('sage'));
+        R.nodes[2].classList.add('bone');
+        notka(svg, 186, 32, 'korzeń', 'c', 'start');
+        notka(svg, 60, 94, 'rodzic', 'b', 'end');
+        notka(svg, 92, 192, 'synowie', 'b');
+        notka(svg, 275, 165, 'liście', 's', 'start');
+    })();
+    // plansza z ruchami
+    (function () {
+        const box = $('#boardRuch');
+        const W = 7, H = 5, cy = 2, cx = 3;
+        const sciany = new Set(['0,0', '0,1', '4,6', '3,0', '1,6']);
+        const RUCHY = {
+            4: [[-1, 0], [0, -1], [0, 1], [1, 0]],
+            8: [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]],
+            s: [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]],
+        };
+        function pokaz(t) {
+            const nb = new Set(RUCHY[t].map(([a, b]) => (cy + a) + ',' + (cx + b)));
+            let h = '';
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                const k = y + ',' + x;
+                h += '<i class="' + (y === cy && x === cx ? 'me' : sciany.has(k) ? 'wall' : nb.has(k) ? 'nb' : '') + '"></i>';
+            }
+            box.innerHTML = h;
+            $$('[data-ruch]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ruch === t));
+        }
+        $$('[data-ruch]').forEach((b) => b.addEventListener('click', () => pokaz(b.dataset.ruch)));
+        pokaz('4');
+    })();
+
+    /* ═══════ 03: słowniczek ═══════ */
+    (function () {
+        const P = { 1: [80, 18], 2: [26, 52], 3: [134, 52], 4: [46, 100], 5: [114, 100] };
+        const PE = [[1, 2], [1, 3], [2, 4], [3, 5], [4, 5]];
+        const SL = [
+            { pl: 'Wierzchołek', en: 'vertex / node', d: 'Pojedynczy punkt grafu — miasto, osoba, pole planszy.',
+              g: { pos: P, edges: PE }, f: (R) => R.nodes[1].classList.add('hl') },
+            { pl: 'Krawędź', en: 'edge', d: 'Linia łącząca <strong>dwa</strong> wierzchołki.',
+              g: { pos: P, edges: PE }, f: (R) => R.edges[0].classList.add('hl') },
+            { pl: 'Stopień', en: 'degree', d: 'Liczba krawędzi przy wierzchołku. W grafie skierowanym liczymy osobno wchodzące (<strong>in-degree</strong>) i wychodzące (<strong>out-degree</strong>).',
+              g: { pos: { 1: [80, 50], 2: [26, 16], 3: [134, 16], 4: [80, 92] }, edges: [[1, 2], [1, 3], [1, 4]] },
+              f: (R, s) => { R.nodes[1].classList.add('hl'); R.edges.forEach((e) => e.classList.add('hl')); notka(s, 80, 117, 'deg(1) = 3', 'c'); } },
+            { pl: 'Ścieżka', en: 'path', d: 'Ciąg wierzchołków, w którym każda kolejna para jest połączona krawędzią.',
+              g: { pos: { 1: [20, 60], 2: [60, 60], 3: [100, 60], 4: [140, 60] }, edges: [[1, 2], [2, 3], [3, 4]] },
+              f: (R, s) => { R.nodes[1].classList.add('hl'); R.nodes[4].classList.add('hl'); R.edges.forEach((e) => e.classList.add('hl')); notka(s, 80, 104, '1 → 2 → 3 → 4', 'c'); } },
+            { pl: 'Cykl', en: 'cycle', d: 'Ścieżka, która zaczyna się i kończy w tym samym wierzchołku.',
+              g: { pos: { 1: [45, 20], 2: [115, 20], 3: [115, 90], 4: [45, 90] }, edges: [[1, 2], [2, 3], [3, 4], [4, 1]] },
+              f: (R, s) => { R.nodes[1].classList.add('hl'); R.edges.forEach((e) => e.classList.add('hl')); notka(s, 80, 59, '1→2→3→4→1', 'c'); }, dir: true },
+            { pl: 'Graf spójny', en: 'connected graph', d: 'Z każdego wierzchołka da się dojść do każdego innego.',
+              g: { pos: P, edges: PE }, f: (R) => Object.values(R.nodes).forEach((n) => n.classList.add('sage')) },
+            { pl: 'Spójna składowa', en: 'connected component', d: 'Największa grupa wierzchołków, w której każdy jest osiągalny z każdego. Tu: <strong>{1, 2, 3}</strong> i <strong>{4, 5, 6}</strong>.',
+              g: { pos: { 1: [36, 22], 2: [18, 70], 3: [56, 98], 4: [118, 18], 5: [100, 72], 6: [144, 82] }, edges: [[1, 2], [2, 3], [4, 5], [5, 6], [6, 4]] },
+              f: (R) => { [1, 2, 3].forEach((i) => R.nodes[i].classList.add('hl')); [4, 5, 6].forEach((i) => R.nodes[i].classList.add('bone')); } },
+            { pl: 'Drzewo', en: 'tree', d: 'Graf spójny bez cykli. Ma dokładnie <strong>n − 1</strong> krawędzi: mniej — graf jest niespójny, więcej — ma cykl.',
+              g: { pos: { 1: [80, 16], 2: [40, 60], 3: [120, 60], 4: [18, 104], 5: [62, 104], 6: [120, 104] }, edges: [[1, 2], [1, 3], [2, 4], [2, 5], [3, 6]] },
+              f: (R) => R.nodes[1].classList.add('hl'), fx: 'm = n − 1' },
+            { pl: 'Klika', en: 'complete graph', d: 'Każda para wierzchołków jest połączona. W zadaniach rzadko wprost, ale „rozważ każdą parę osób” to właśnie klika.',
+              g: { pos: P, edges: [[1, 2], [1, 3], [1, 4], [1, 5], [2, 3], [2, 4], [2, 5], [3, 4], [3, 5], [4, 5]] },
+              f: (R) => R.edges.forEach((e) => e.classList.add('hl')), fx: 'm = n(n − 1) / 2 ≈ n²' },
+            { pl: 'Graf rzadki', en: 'sparse graph', d: 'Krawędzi jest mało — około <strong>n</strong> albo kilka razy n. Większość grafów w zadaniach jest rzadka.',
+              g: { pos: { 1: [20, 40], 2: [60, 20], 3: [100, 50], 4: [140, 25], 5: [50, 95], 6: [120, 100] }, edges: [[1, 2], [2, 3], [3, 4], [1, 5], [3, 6]] },
+              f: () => {}, fx: 'm ≈ n' },
+            { pl: 'Graf gęsty', en: 'dense graph', d: 'Prawie każda możliwa krawędź istnieje. Od tego, czy graf jest rzadki, czy gęsty, zależy wybór reprezentacji.',
+              g: { pos: { 1: [20, 40], 2: [60, 20], 3: [100, 50], 4: [140, 25], 5: [50, 95], 6: [120, 100] },
+                   edges: [[1, 2], [1, 3], [1, 5], [1, 6], [2, 3], [2, 4], [2, 5], [3, 4], [3, 5], [3, 6], [4, 6], [5, 6], [2, 6]] },
+              f: () => {}, fx: 'm ≈ n²' },
+            { pl: 'Ważony / nieważony', en: 'weighted / unweighted', d: 'Liczby na krawędziach to <strong>waga</strong>: koszt, odległość albo czas. Bez liczb wszystkie krawędzie są „równe”.',
+              g: { pos: P, edges: [[1, 2, 4], [1, 3, 2], [2, 4, 1], [3, 5, 3], [4, 5, 6]] }, f: () => {}, w: true },
+        ];
+        $('#vocab').innerHTML = SL.map((s, i) => '<article class="voc case reveal"><div class="viz plate"><svg class="g" viewBox="0 0 160 120" data-v="' + i + '"></svg></div>' +
+            '<div class="voc-t"><b>' + s.pl + '</b><i>' + s.en + '</i></div><p>' + s.d + '</p>' +
+            (s.fx ? '<span class="f key key-bone">' + s.fx + '</span>' : '') + '</article>').join('');
+        SL.forEach((s, i) => {
+            const svg = $('svg[data-v="' + i + '"]');
+            const R = rysuj(svg, Object.assign({ r: 12 }, s.g), { directed: s.dir, weighted: s.w });
+            s.f(R, svg);
+        });
+        $$('#vocab .reveal').forEach((e) => obs.observe(e));
+    })();
+
+    /* ═══════ 04: reprezentacje ═══════ */
+    (function () {
+        const G4 = { pos: { 1: [60, 45], 2: [220, 45], 3: [175, 165], 4: [55, 190] }, edges: [[1, 2, 9], [1, 3, 7], [2, 3, 3], [1, 4, 4]] };
+        const N = 4;
+        const st = { r: 'adj', dir: false, w: false };
+        let R;
+        const kody = {
+            adj: (d, w) => (w ? 'vector<vector<pair<int, int>>> graf(n + 1);' : 'vector<vector<int>> graf(n + 1);') + '\nfor (int i = 0; i < m; i++) {\n    cin >> u >> v' + (w ? ' >> w' : '') + ';\n    graf[u].push_back(' + (w ? 'make_pair(v, w)' : 'v') + ');' + (d ? '' : '\n    graf[v].push_back(' + (w ? 'make_pair(u, w)' : 'u') + ');') + '\n}',
+            edges: (d, w) => w
+                ? 'struct Edge {\n    int u, v, w;\n    Edge(int a, int b, int c) { u = a; v = b; w = c; }\n};\n\nvector<Edge> graf;\nfor (int i = 0; i < m; i++) {\n    cin >> u >> v >> w;\n    graf.push_back(Edge(u, v, w));' + (d ? '' : '\n    graf.push_back(Edge(v, u, w));') + '\n}\ncout << graf[0].u << " do " << graf[0].v << " z wagą: " << graf[0].w;\n// zamiast struct: pair<int, pair<int, int>>\n//   .first, .second.first, .second.second'
+                : 'vector<pair<int, int>> graf;\nfor (int i = 0; i < m; i++) {\n    cin >> u >> v;\n    graf.push_back(make_pair(u, v));' + (d ? '' : '\n    graf.push_back(make_pair(v, u));   // usuń, gdy graf jest skierowany') + '\n}',
+            mx: (d, w) => '// (n + 1) × (n + 1) zer — dużo pamięci przy dużym n!\nvector<vector<int>> graf(n + 1, vector<int>(n + 1, 0));\nfor (int i = 0; i < m; i++) {\n    cin >> u >> v' + (w ? ' >> w' : '') + ';\n    graf[u][v] = ' + (w ? 'w' : '1') + ';' + (d ? '' : '\n    graf[v][u] = ' + (w ? 'w' : '1') + ';   // usuń, gdy graf jest skierowany') + '\n}',
+            ptr: () => 'struct Node {\n    vector<Node*> vertices;   // sąsiedzi\n    int val;\n    Node(int v) { val = v; }\n};\n\n// 5 --> 6\n// |\n// v\n// 2\nNode* n1 = new Node(5);\nNode* n2 = new Node(6);\nNode* n3 = new Node(2);\nn1->vertices.push_back(n2);\nn1->vertices.push_back(n3);',
+            grid: () => '// wejście: n m, potem n wierszy po m znaków\nint n, m;\ncin >> n >> m;\nvector<string> graf(n);\nfor (int i = 0; i < n; i++) cin >> graf[i];\n// pole (i, j) to graf[i][j]: \'#\' — ściana, \'.\' — wolne\n\n// albo liczby: 1 — ściana, 0 — wolne, 2 — start, 3 — koniec\nvector<vector<int>> plansza(n, vector<int>(m));',
+        };
+        const opisy = {
+            adj: 'Dla każdego wierzchołka lista jego sąsiadów. Zajmuje mało pamięci i od razu wiemy, dokąd można pójść. <strong>Tego używamy prawie zawsze.</strong>',
+            edges: 'Jedna długa lista par <code>{u, v}</code>. Prosta do wczytania i posortowania (np. po wagach), ale żeby znaleźć sąsiadów <code>u</code>, trzeba przejrzeć całą listę.',
+            mx: 'Tabela <code>(n+1) × (n+1)</code>: <code>graf[u][v]</code> to 1 (albo waga), gdy jest krawędź, 0 — gdy jej nie ma. Sprawdzenie krawędzi w <code>O(1)</code>, ale pamięć rośnie jak <code>n²</code>.',
+            ptr: 'Każdy wierzchołek to obiekt, który trzyma wskaźniki na sąsiadów. Tak buduje się grafy np. na LeetCode; na olimpiadzie rzadko.',
+            grid: 'Plansza <code>n × m</code> wczytana jako napisy albo liczby. Sąsiadów pola nie zapisujemy — liczymy ich w locie (o tym w rozdziale DFS).',
+        };
+        const info = {
+            adj: [['pamięć O(n + m)', 'key-green'], ['sąsiedzi u: od razu', '']],
+            edges: [['pamięć O(m)', 'key-green'], ['sąsiedzi u: O(m)', 'key-red']],
+            mx: [['pamięć O(n²)', 'key-red'], ['czy jest u—v: O(1)', 'key-green']],
+            ptr: [['obiekty + wskaźniki', '']],
+            grid: [['n × m pól', ''], ['4 lub 8 sąsiadów', '']],
+        };
+        function lukiKrawedzi() {
+            const out = [];
+            G4.edges.forEach(([u, v, w], i) => { out.push([u, v, w, i]); if (!st.dir) out.push([v, u, w, i]); });
+            return out;
+        }
+        function zaznacz(i, on) { if (R) R.edges.forEach((g, j) => g.classList.toggle('hl', on && j === i)); }
+        function pokaz() {
+            const { r, dir, w } = st;
+            $$('#rTabs [data-r]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.r === r));
+            $('#rDir').setAttribute('aria-pressed', dir); $('#rW').setAttribute('aria-pressed', w);
+            const grafowa = r === 'adj' || r === 'edges' || r === 'mx';
+            $('#rOpts').style.display = grafowa ? '' : 'none';
+            $('#rDesc').innerHTML = opisy[r];
+            $('#rInfo').innerHTML = info[r].map(([t, c]) => '<span class="key ' + c + '">' + t + '</span>').join('');
+            kod($('#rCode'), kody[r](dir, w));
+            const view = $('#rView');
+            const svg = $('#gRepr');
+            if (r === 'ptr') {
+                R = rysuj(svg, { r: 20, pos: { 5: [140, 50], 6: [235, 50], 2: [140, 180] }, edges: [[5, 6], [5, 2]] }, { directed: true });
+                notka(svg, 50, 54, 'n1', 'b'); notka(svg, 235, 100, 'n2', 'b'); notka(svg, 80, 184, 'n3', 'b');
+                view.innerHTML = '<div class="nodes">' + [['n1', 5, ['n2', 'n3']], ['n2', 6, []], ['n3', 2, []]].map(([n, v, s]) =>
+                    '<div class="nodebox key"><b>Node* ' + n + '</b><div>val = ' + v + '</div><div>vertices = {' + s.join(', ') + '}</div></div>').join('') + '</div>';
+                return;
+            }
+            if (r === 'grid') {
+                svg.innerHTML = '';
+                const P = ['2.#..', '..#.#', '.....', '##.#3'];
+                const wiersze = P.map((row) => row.split('').map((c) => c === '#' ? 'wall' : c === '2' ? 'st' : c === '3' ? 'en' : ''));
+                const rect = (x, y, cls) => {
+                    el('rect', { x, y, width: 46, height: 46, rx: 7, fill: cls === 'wall' ? '#5E6168' : cls === 'st' ? 'var(--k-c1)' : cls === 'en' ? 'var(--k-b1)' : '#26282B' }, svg);
+                    if (cls === 'wall') el('path', { d: 'M' + (x + 8) + ' ' + (y + 38) + 'L' + (x + 38) + ' ' + (y + 8) + 'M' + (x + 8) + ' ' + (y + 22) + 'L' + (x + 22) + ' ' + (y + 8) + 'M' + (x + 24) + ' ' + (y + 38) + 'L' + (x + 38) + ' ' + (y + 24), stroke: '#43464B', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg);
+                };
+                wiersze.forEach((row, y) => row.forEach((c, x) => {
+                    rect(22 + x * 48, 20 + y * 48, c);
+                    const t = el('text', { x: 45 + x * 48, y: 44 + y * 48, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: 'font:700 14px var(--font-mono);fill:' + (c === 'st' ? 'var(--k-ci)' : c === 'en' ? 'var(--k-bi)' : 'var(--k-ink2)') }, svg);
+                    t.textContent = c === 'st' ? 'S' : c === 'en' ? 'K' : '';
+                }));
+                view.innerHTML = '<div class="io" style="margin:0"><div><small>wejście jako napisy</small><pre class="cpp">4 5\n' + P.map((p) => p.replace('2', '.').replace('3', '.')).join('\n') + '</pre></div>' +
+                    '<div><small>albo liczby</small><pre class="cpp">4 5\n' + P.map((p) => p.split('').map((c) => c === '#' ? 1 : c === '.' ? 0 : c).join(' ')).join('\n') + '</pre></div></div>';
+                return;
+            }
+            R = rysuj(svg, G4, { directed: dir, weighted: w });
+            if (r === 'adj') {
+                const lists = {}; for (let i = 1; i <= N; i++) lists[i] = [];
+                G4.edges.forEach(([u, v, ww], i) => { lists[u].push([v, ww, i]); if (!dir) lists[v].push([u, ww, i]); });
+                view.innerHTML = '<div class="adj" style="padding:0">' + Object.keys(lists).map((u) => '<div class="adj-row"><span>graf[' + u + ']</span><span class="eq">=</span>' +
+                    (lists[u].length ? lists[u].map(([v, ww, i]) => '<span class="chip key" data-e="' + i + '">' + (w ? '{' + v + ',<span class="w">' + ww + '</span>}' : v) + '</span>').join('') : '<span class="eq">{ }</span>') + '</div>').join('') + '</div>';
+            } else if (r === 'edges') {
+                view.innerHTML = '<div class="elist">' + lukiKrawedzi().map(([u, v, ww, i]) => '<span class="chip key" data-e="' + i + '">{' + u + ', ' + v + (w ? ', <span class="w">' + ww + '</span>' : '') + '}</span>').join('') + '</div>';
+            } else {
+                const M = Array.from({ length: N + 1 }, () => Array(N + 1).fill(0));
+                const idx = {};
+                G4.edges.forEach(([u, v, ww], i) => { M[u][v] = w ? ww : 1; idx[u + ',' + v] = i; if (!dir) { M[v][u] = w ? ww : 1; idx[v + ',' + u] = i; } });
+                let h = '<table class="mx"><tr><th></th>' + M.map((_, j) => '<th>' + j + '</th>').join('') + '</tr>';
+                M.forEach((row, i) => { h += '<tr><th>' + i + '</th>' + row.map((x, j) => '<td class="' + (x ? 'one' : '') + (i === 0 || j === 0 ? ' zero-row' : '') + '"' + (x ? ' data-e="' + idx[i + ',' + j] + '"' : '') + '>' + x + '</td>').join('') + '</tr>'; });
+                view.innerHTML = h + '</table>';
+            }
+            $$('[data-e]', view).forEach((c) => {
+                const on = () => { const i = +c.dataset.e; zaznacz(i, true); $$('[data-e="' + i + '"]', view).forEach((x) => x.classList.add('on')); };
+                const off = () => { zaznacz(0, false); $$('[data-e]', view).forEach((x) => x.classList.remove('on')); };
+                c.addEventListener('mouseenter', on); c.addEventListener('mouseleave', off);
+                c.addEventListener('click', on);
+            });
+        }
+        $$('#rTabs [data-r]').forEach((b) => b.addEventListener('click', () => { st.r = b.dataset.r; pokaz(); }));
+        $('#rDir').addEventListener('click', () => { st.dir = !st.dir; pokaz(); });
+        $('#rW').addEventListener('click', () => { st.w = !st.w; pokaz(); });
+        pokaz();
+    })();
+
+    /* ═══════ 05: DFS krok po kroku ═══════ */
+    (function () {
+        const G8 = {
+            pos: { 1: [60, 60], 3: [205, 28], 4: [305, 80], 5: [175, 112], 7: [55, 160], 6: [355, 165], 2: [250, 175], 8: [125, 220] },
+            edges: [[1, 7], [7, 5], [5, 8], [8, 2], [2, 4], [4, 3], [4, 6], [1, 3], [1, 5], [2, 6]],
+        };
+        const N = 8;
+        const adj = {}; for (let i = 1; i <= N; i++) adj[i] = [];
+        G8.edges.forEach(([u, v], i) => { adj[u].push([v, i]); adj[v].push([u, i]); });
+        const SRC = 'void dfs(int u) {\n    visited[u] = true;\n    for (int v : graf[u]) {\n        if (!visited[v]) dfs(v);\n    }\n}';
+        // ślad wykonania
+        const kroki = [];
+        (function () {
+            const vis = {};
+            const go = (u, p) => {
+                vis[u] = true;
+                kroki.push({ t: 'in', u, p });
+                for (const [v, e] of adj[u]) {
+                    kroki.push({ t: 'chk', u, v, e, was: !!vis[v] });
+                    if (!vis[v]) go(v, u);
+                }
+                kroki.push({ t: 'out', u, p });
+            };
+            go(1, 0);
+        })();
+        const R = rysuj($('#gDfs'), G8);
+        $('#dfsVis').innerHTML = Array.from({ length: N }, (_, i) => '<div data-i="' + (i + 1) + '"><i>' + (i + 1) + '</i><b>F</b></div>').join('');
+        kod($('#dfsCode'), SRC, true);
+        let k = -1, timer = 0;
+        function stan(do_k) {
+            const vis = new Set(), done = new Set(), tree = new Set(), stack = [];
+            let chk = null;
+            for (let i = 0; i <= do_k; i++) {
+                const s = kroki[i];
+                if (s.t === 'in') { vis.add(s.u); stack.push(s.u); }
+                if (s.t === 'chk' && !s.was) tree.add(s.e);
+                if (s.t === 'out') { done.add(s.u); stack.pop(); }
+            }
+            const s = kroki[do_k];
+            if (s && s.t === 'chk') chk = s.e;
+            return { vis, done, tree, stack, chk, s };
+        }
+        function pokaz() {
+            const { vis, done, tree, stack, chk, s } = stan(k);
+            const cur = stack[stack.length - 1];
+            Object.entries(R.nodes).forEach(([id, g]) => {
+                const n = +id;
+                g.classList.toggle('cur', n === cur);
+                g.classList.toggle('stack', stack.includes(n) && n !== cur);
+                g.classList.toggle('done', done.has(n));
+            });
+            R.edges.forEach((g, i) => { g.classList.toggle('tree', tree.has(i)); g.classList.toggle('chk', i === chk && !tree.has(i)); g.classList.toggle('hl', i === chk && tree.has(i)); });
+            $$('#dfsVis div').forEach((d) => { const t = vis.has(+d.dataset.i); d.classList.toggle('t', t); d.querySelector('b').textContent = t ? 'T' : 'F'; });
+            $('#dfsStack').innerHTML = stack.length
+                ? stack.map((u, i) => '<span class="chip key' + (i === stack.length - 1 ? ' top' : ' key-green') + '">dfs(' + u + ')</span>').join('<span class="arr">→</span>')
+                : '<span class="eq" style="color:var(--k-ink2);font-size:13px">' + (k < 0 ? 'pusty — wołamy dfs(1)' : 'pusty — koniec') + '</span>';
+            const line = !s ? -1 : s.t === 'in' ? 1 : s.t === 'chk' ? 3 : 5;
+            $$('#dfsCode .ln').forEach((l) => l.classList.toggle('on', +l.dataset.l === line));
+            let txt;
+            if (!s) txt = 'Startujemy: <strong>dfs(1)</strong>. Na razie żaden wierzchołek nie jest odwiedzony — w <code>visited</code> same <em>F</em>.';
+            else if (s.t === 'in') txt = 'Wchodzimy do <strong>' + s.u + '</strong> i ustawiamy <code>visited[' + s.u + '] = true</code>.';
+            else if (s.t === 'chk') txt = s.was
+                ? 'Z ' + s.u + ' patrzymy na sąsiada <em>' + s.v + '</em> — już odwiedzony, pomijamy.'
+                : 'Z ' + s.u + ' patrzymy na sąsiada <strong>' + s.v + '</strong> — nieodwiedzony, więc wołamy <strong>dfs(' + s.v + ')</strong>.';
+            else txt = s.p
+                ? 'Wszyscy sąsiedzi ' + s.u + ' sprawdzeni — <em>wracamy</em> do ' + s.p + '.'
+                : 'Wszyscy sąsiedzi 1 sprawdzeni — <strong>koniec</strong>. Odwiedziliśmy całą spójną składową w kolejności 1, 7, 5, 8, 2, 4, 3, 6.';
+            $('#dfsText').innerHTML = txt;
+            $('#dfsCount').textContent = 'krok ' + (k + 1) + ' / ' + kroki.length;
+            $('#dPrev').disabled = k < 0;
+            $('#dNext').disabled = k >= kroki.length - 1;
+        }
+        function stop() { clearInterval(timer); timer = 0; $('#dPlay').textContent = '▶ Odtwórz'; }
+        $('#dNext').addEventListener('click', () => { stop(); k = Math.min(kroki.length - 1, k + 1); pokaz(); });
+        $('#dPrev').addEventListener('click', () => { stop(); k = Math.max(-1, k - 1); pokaz(); });
+        $('#dPlay').addEventListener('click', () => {
+            if (timer) { stop(); return; }
+            if (k >= kroki.length - 1) k = -1;
+            $('#dPlay').textContent = '❚❚ Pauza';
+            timer = setInterval(() => { k++; pokaz(); if (k >= kroki.length - 1) stop(); }, reduce ? 1400 : 900);
+        });
+        pokaz();
+    })();
+
+    /* ═══════ 05: spójne składowe ═══════ */
+    (function () {
+        const GC = {
+            pos: { 1: [55, 45], 4: [140, 85], 5: [70, 145], 6: [230, 35], 8: [205, 150], 2: [305, 45], 3: [365, 120], 7: [295, 155] },
+            edges: [[1, 4], [4, 5], [6, 8], [2, 3], [3, 7], [7, 2]],
+        };
+        const R = rysuj($('#gComp'), GC);
+        const adj = {}; for (let i = 1; i <= 8; i++) adj[i] = [];
+        GC.edges.forEach(([u, v], i) => { adj[u].push([v, i]); adj[v].push([u, i]); });
+        const KOL = ['hl', 'bone', 'sage'];
+        let timers = [];
+        $('#compRun').addEventListener('click', () => {
+            timers.forEach(clearTimeout); timers = [];
+            Object.values(R.nodes).forEach((g) => g.classList.remove(...KOL, 'cur'));
+            R.edges.forEach((g) => g.classList.remove('hl', 'tree'));
+            $('#compCount').textContent = 0;
+            const vis = {}, plan = [];
+            let c = 0;
+            for (let u = 1; u <= 8; u++) {
+                if (vis[u]) continue;
+                c++;
+                plan.push({ cnt: c });
+                const go = (x) => { vis[x] = true; plan.push({ n: x, kol: KOL[(c - 1) % 3] }); for (const [v, e] of adj[x]) if (!vis[v]) { plan.push({ e }); go(v); } };
+                go(u);
+            }
+            const dt = reduce ? 0 : 380;
+            plan.forEach((p, i) => timers.push(setTimeout(() => {
+                if (p.cnt) $('#compCount').textContent = p.cnt;
+                if (p.n) R.nodes[p.n].classList.add(p.kol);
+                if (p.e != null) R.edges[p.e].classList.add('tree');
+            }, i * dt)));
+        });
+    })();
+
+    /* ═══════ 05: kierunki na planszy ═══════ */
+    (function () {
+        const box = $('#boardKier');
+        function pokaz(n) {
+            const d8 = n === '8';
+            let h = '';
+            for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+                const srodek = !a && !b, prosto = !a !== !b;
+                const t = (a ? 'i' + (a < 0 ? '−1' : '+1') : 'i') + ', ' + (b ? 'j' + (b < 0 ? '−1' : '+1') : 'j');
+                h += '<i class="' + (srodek ? 'me' : prosto || d8 ? 'nb' : '') + '" style="width:auto;height:52px;font-size:12.5px">' + (srodek || prosto || d8 ? '(' + t + ')' : '') + '</i>';
+            }
+            box.innerHTML = h;
+            $$('[data-kier]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.kier === n));
+            kod($('#gridCode'), '// plansza n × m, pola od (0, 0)\nbool sprawdz(int y, int x) {\n    if (y < 0 || x < 0 || y >= n || x >= m) return false;\n    return true;\n}\n\nvoid dfs(int y, int x) {\n    vis[y][x] = true;\n' +
+                (d8 ? '    vector<int> dirY = {-1, 0, 1, 0, -1, -1, 1, 1};\n    vector<int> dirX = {0, 1, 0, -1, -1, 1, 1, -1};\n'
+                    : '    vector<int> dirY = {-1, 0, 1, 0};\n    vector<int> dirX = {0, 1, 0, -1};\n') +
+                '    for (int i = 0; i < dirY.size(); i++) {\n        int y1 = y + dirY[i];\n        int x1 = x + dirX[i];\n        if (sprawdz(y1, x1) && !vis[y1][x1]) dfs(y1, x1);\n    }\n}');
+        }
+        $$('[data-kier]').forEach((b) => b.addEventListener('click', () => pokaz(b.dataset.kier)));
+        pokaz('4');
+    })();
+
+    /* ═══════ 06: rysunki do zadań na etap szkolny ═══════ */
+    (function () {
+        // 1: ile dróg wychodzi z każdego miasta
+        rysuj($('#zs1'), {
+            pos: { 1: [60, 42], 2: [60, 112], 3: [170, 78], 4: [275, 78] },
+            edges: [[1, 2], [1, 3], [2, 3], [3, 4]],
+        });
+        notka($('#zs1'), 60, 14, '2 drogi', 'b');
+        notka($('#zs1'), 60, 145, '2 drogi', 'b');
+        notka($('#zs1'), 170, 46, '3 drogi', 'b');
+        notka($('#zs1'), 275, 46, '1 droga', 'b');
+
+        // 2: znajomi ucznia k = 2
+        const z2 = rysuj($('#zs2'), {
+            pos: { 1: [70, 38], 2: [160, 82], 3: [250, 38], 4: [265, 122], 5: [70, 122] },
+            edges: [[1, 2], [2, 5], [3, 4], [2, 3], [5, 1]],
+        });
+        z2.nodes[2].classList.add('bone');
+        [1, 3, 5].forEach((id) => z2.nodes[id].classList.add('hl'));
+        [0, 1, 3].forEach((i) => z2.edges[i].classList.add('hl'));
+        notka($('#zs2'), 160, 52, 'k = 2', 'b');
+
+        // 3: droga z 1 do n = 6
+        const z3 = rysuj($('#zs3'), {
+            pos: { 1: [40, 78], 2: [115, 35], 3: [200, 35], 6: [280, 78], 5: [115, 120], 4: [200, 120] },
+            edges: [[1, 2], [2, 3], [3, 6], [4, 5], [5, 1]],
+        });
+        [0, 1, 2].forEach((i) => z3.edges[i].classList.add('tree'));
+        [1, 2, 3].forEach((id) => z3.nodes[id].classList.add('hl'));
+        z3.nodes[6].classList.add('bone');
+        notka($('#zs3'), 40, 50, 'start', 'c');
+        notka($('#zs3'), 280, 50, 'cel', 'b');
+
+        // 4: plansza — DFS z (0, 0) w kolejności góra, prawo, dół, lewo
+        const ogrod = ['..#..', '.###.', '..#..', '#.#.#'];
+        const kol = ogrod.map((w) => [...w].map(() => 0));
+        let nr = 0;
+        const dfs = (y, x) => {
+            kol[y][x] = ++nr;
+            [[-1, 0], [0, 1], [1, 0], [0, -1]].forEach(([dy, dx]) => {
+                const ny = y + dy, nx = x + dx;
+                if (ogrod[ny] && ogrod[ny][nx] === '.' && !kol[ny][nx]) dfs(ny, nx);
+            });
+        };
+        dfs(0, 0);
+        const plansza = $('#zs4');
+        ogrod.forEach((w, y) => [...w].forEach((c, x) => {
+            const i = document.createElement('i');
+            if (c === '#') { i.className = 'wall'; i.textContent = '#'; }
+            else if (kol[y][x]) { i.className = kol[y][x] === 1 ? 'st' : 'rc'; i.textContent = kol[y][x]; }
+            else i.textContent = '.';
+            plansza.appendChild(i);
+        }));
+    })();
+})();
+</script>
+<!-- licznik odwiedzin -> panel kacperos.html -->
+<script type="module" src="/track.js"></script>
+</body>
+</html>

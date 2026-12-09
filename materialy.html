@@ -175,25 +175,39 @@ main>section,.zestawy{container-type:inline-size}
 .pf-claim{font-size:13.5px;font-weight:700;line-height:1.35;color:var(--ink)}
 .pf-claim b{font:700 19px/1 Syne,sans-serif;letter-spacing:-.02em;color:var(--c4)}
 .pf-dane{font-weight:500;line-height:1.45}
-.pf-wyniki summary{width:max-content;max-width:100%;cursor:pointer;font-weight:700;color:var(--s4)}
-.pf-wyniki summary:hover{color:var(--ink)}
-.pf-wyniki[open] summary{margin-bottom:8px}
-.pf-przewin{overflow-x:auto}
+/* „Wyniki z ostatnich 7 edycji OIJ” otwiera okno #oijWyniki z tabelą edycji — rozwijana w boksie wydłużała
+   nagłówek mapy, który spychał mapę w dół i zostawiał pustkę obok */
+.pf-wyniki{display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;padding:0;border:0;background:none;font:inherit;font-weight:700;line-height:1.35;color:var(--s4);text-align:left;cursor:pointer}
+.pf-wyniki .ico{flex:none;width:15px;height:15px;transition:transform .2s}
+.pf-wyniki:hover{color:var(--ink)}
+.pf-wyniki:hover .ico{transform:translateX(2px)}
+.okno-in.pf-okno{width:min(620px,100%)}
+.pf-okno-tresc{overflow-y:auto;overscroll-behavior:contain;padding:2px 22px 24px}
+.pf-przewin{overflow-x:auto;padding:4px 18px 6px;border-radius:18px;background:var(--plate);box-shadow:var(--plateSh)}
 .pf-tab{width:100%;border-collapse:collapse}
-.pf-tab th,.pf-tab td{padding:4px 0 4px 11px;text-align:right;white-space:nowrap;vertical-align:top}
-.pf-zn{margin:0 2px;color:var(--ink3)}
+.pf-tab th,.pf-tab td{padding:11px 0 11px 16px;text-align:right;white-space:nowrap;vertical-align:middle}
 .pf-tab th:first-child{padding-left:0;text-align:left}
-.pf-tab thead th{padding-bottom:6px;font-size:11.5px;font-weight:600;color:var(--ink3)}
-.pf-tab tbody th{font-weight:700;line-height:1.2;color:var(--ink)}
-.pf-tab small{display:block;font:500 10.5px/1.3 'JetBrains Mono',monospace;color:var(--ink3)}
-.pf-tab td{font:500 11px/1.35 'JetBrains Mono',monospace}
-.pf-tab tbody tr+tr>*{border-top:1px solid rgba(233,229,219,.06)}
+.pf-tab thead th{padding-top:12px;padding-bottom:10px;font-size:12.5px;font-weight:600;color:var(--ink3)}
+.pf-tab tbody th{font-size:15px;font-weight:700;line-height:1.2;color:var(--ink)}
+.pf-tab small{display:block;margin-top:3px;font:500 11.5px/1.3 'JetBrains Mono',monospace;color:var(--ink3)}
+.pf-tab td{font:500 14px/1.35 'JetBrains Mono',monospace}
+.pf-tab td b{font-weight:700}
+.pf-tab tbody tr>*{border-top:1px solid rgba(233,229,219,.07)}
+.pf-prog{margin-left:7px;color:var(--ink3)}
+.pf-zn{margin-right:4px}
 .pf-ok{color:var(--ink)}
-.pf-za-malo{color:#D98C7A}
+.pf-za-malo,.pf-za-malo .pf-prog{color:#D98C7A}
 .pf-nic{color:var(--ink3)}
-.pf-tak{color:var(--c4);font-weight:700}
-.pf .pf-uwaga{margin-top:8px;font-size:11.5px;font-weight:500;line-height:1.45;color:var(--ink3)}
-.pf-uwaga a{color:var(--s4)}
+.pf-tak{font-size:17px;font-weight:700;color:var(--c4)}
+.pf-uwaga{margin-top:14px;padding:0 4px;font-size:13px;font-weight:500;line-height:1.55;color:var(--ink2)}
+.pf-uwaga a{font-weight:700;color:var(--s4)}
+@media(max-width:480px){
+ .pf-okno-tresc{padding:2px 12px 18px}
+ .pf-przewin{padding:2px 12px 4px}
+ .pf-tab th,.pf-tab td{padding:10px 0 10px 12px}
+ .pf-tab td{font-size:13px}
+ .pf-prog{display:block;margin:2px 0 0;font-size:12px}
+}
 @container (min-width:960px){
  .mapa-head{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);grid-template-rows:auto auto 1fr;column-gap:40px}
  .mapa-head .sec-head{grid-column:1}
@@ -1965,6 +1979,18 @@ main>section,.zestawy{container-type:inline-size}
     </div>
 </div>
 
+<!-- Wyniki z ostatnich edycji OIJ: czy same zadania ze sprawdzianów dałyby tytuł finalisty. Otwiera je przycisk
+     .pf-wyniki w boksie „Twój postęp zadań OIJ”; tabelę wpisuje skrypt sprawdzianów (pole finalistaOij). -->
+<div class="okno" id="oijWyniki" role="dialog" aria-modal="true" aria-labelledby="oijWynikiTytul">
+    <div class="okno-in pf-okno">
+        <div class="okno-gora">
+            <div><b id="oijWynikiTytul">Wyniki z ostatnich edycji OIJ</b><small id="oijWynikiPod"></small></div>
+            <button type="button" class="okno-x" data-zamknij aria-label="Zamknij"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="pf-okno-tresc" id="oijWynikiTresc"></div>
+    </div>
+</div>
+
 <script>
 /* ═══ Materiały C++: nawigacja, okna, zestawy, ściąga, postęp na mapie, sprawdziany ═══ */
 (function () {
@@ -3070,22 +3096,36 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         }
         // Czy same zadania ze sprawdzianów dałyby tytuł finalisty w ostatnich edycjach OIJ: pełne punkty za
         // każde zadanie ze sprawdzianów, 0 za resztę i 0 z testu wiedzy (liczy generator, pole finalistaOij).
+        // W boksie zostaje teza i jedno zdanie, a tabela edycji jest w oknie #oijWyniki (przycisk .pf-wyniki).
         function finalistaHtml(edycje) {
             if (!edycje.length) return '';
             const ed = edycje.slice().sort((a, b) => b.rok - a.rok);
             const rz = (e) => e.edycja.replace(' OIJ', '');
             const ok = ed.filter((e) => e.finalista).length;
+            const zakres = `${rz(ed[ed.length - 1])}–${rz(ed[0])}`;
+            wynikiOij(ed, rz, ok, zakres);
+            return '<div class="pf">'
+                + '<p class="pf-claim">Opanowanie tego materiału daje <b>97%</b> szans na tytuł finalisty OIJ.</p>'
+                + `<p class="pf-dane">${ok === ed.length ? 'W każdej' : `W ${ok}`} z ${ed.length} ostatnich edycji (${zakres}) `
+                + 'same zadania ze sprawdzianów dałyby tytuł finalisty — nawet bez punktów z testu wiedzy.</p>'
+                + `<button type="button" class="pf-wyniki" aria-haspopup="dialog" aria-controls="oijWyniki">Wyniki z ostatnich ${ed.length} edycji OIJ${ikona('strzalka')}</button></div>`;
+        }
+        // Tabela w oknie: na każdym etapie punkty z zadań ze sprawdzianów ≥ próg, na końcu czy jest tytuł.
+        function wynikiOij(ed, rz, ok, zakres) {
+            const tresc = $('oijWynikiTresc');
+            if (!tresc) return;
             const komorka = (s) => {
                 if (!s || s.odbyl === false || s.prog == null) return '<td class="pf-nic">—</td>';
                 const dosc = s.pkt >= s.prog;
                 const opis = `${['', 'I', 'II', 'III'][s.etap]} etap: ${liczba(s.pkt)} z ${liczba(s.maks)} pkt`
                     + `${s.test ? ` (test wiedzy za ${s.test} pkt liczony jako 0)` : ''}, próg ${liczba(s.prog)} pkt`;
-                return `<td class="${dosc ? 'pf-ok' : 'pf-za-malo'}" title="${opis}">${liczba(s.pkt)}<span class="pf-zn">${dosc ? '≥' : '&lt;'}</span>${liczba(s.prog)}</td>`;
+                return `<td class="${dosc ? 'pf-ok' : 'pf-za-malo'}" title="${opis}"><b>${liczba(s.pkt)}</b>`
+                    + `<span class="pf-prog"><span class="pf-zn">${dosc ? '≥' : '&lt;'}</span>${liczba(s.prog)}</span></td>`;
             };
             const wiersze = ed.map((e) => {
                 const s = (n) => e.etapy.find((x) => x.etap === n);
                 return `<tr><th scope="row">${rz(e)} <small>${e.lata}</small></th>${komorka(s(1))}${komorka(s(2))}${komorka(s(3))}`
-                    + `<td class="pf-tak">${e.finalista ? '✓' : '✗'}</td></tr>`;
+                    + `<td class="${e.finalista ? 'pf-tak' : 'pf-za-malo'}">${e.finalista ? '✓' : '✗'}</td></tr>`;
             }).join('');
             // Zasady tytułu: kolejne edycje z tą samą zasadą razem („XVII–XX: awans do III etapu”).
             const grupy = [];
@@ -3095,17 +3135,18 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                 else grupy.push({ tytul: e.tytul, od: rz(e), do: rz(e) });
             });
             const zasady = grupy.reverse().map((g) => `${g.od === g.do ? g.od : `${g.od}–${g.do}`}: ${g.tytul}`).join('; ');
-            return '<div class="pf">'
-                + '<p class="pf-claim">Opanowanie tego materiału daje <b>97%</b> szans na tytuł finalisty OIJ.</p>'
-                + `<p class="pf-dane">${ok === ed.length ? 'W każdej' : `W ${ok}`} z ${ed.length} ostatnich edycji (${rz(ed[ed.length - 1])}–${rz(ed[0])}) `
-                + 'same zadania ze sprawdzianów dałyby tytuł finalisty — nawet bez punktów z testu wiedzy.</p>'
-                + `<details class="pf-wyniki"><summary>Wyniki z ostatnich ${ed.length} edycji OIJ</summary>`
-                + '<div class="pf-przewin"><table class="pf-tab"><thead><tr><th scope="col">Edycja</th><th scope="col">I etap</th><th scope="col">II etap</th>'
+            $('oijWynikiTytul').textContent = `Wyniki z ostatnich ${ed.length} edycji OIJ`;
+            $('oijWynikiPod').textContent = `${zakres} · tytuł finalisty w ${ok} z ${ed.length} edycji`;
+            tresc.innerHTML = '<div class="pf-przewin"><table class="pf-tab"><thead><tr><th scope="col">Edycja</th><th scope="col">I etap</th><th scope="col">II etap</th>'
                 + `<th scope="col">III etap</th><th scope="col">Tytuł</th></tr></thead><tbody>${wiersze}</tbody></table></div>`
                 + '<p class="pf-uwaga">Punkty z zadań ze sprawdzianów ≥ próg z <a href="https://oij.edu.pl" target="_blank" rel="noopener">oij.edu.pl</a>. '
                 + 'Liczymy pełne punkty za każde zadanie ze sprawdzianów, 0 za pozostałe zadania i 0 z testu wiedzy. '
-                + `Tytuł finalisty — ${zasady}.</p></details></div>`;
+                + `Tytuł finalisty — ${zasady}.</p>`;
         }
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest && e.target.closest('.pf-wyniki');
+            if (b) otworzOkno($('oijWyniki'), b);
+        });
 
         /* ── lista zadań pod kafelkiem ── */
         function wiersz(z, nr) {

@@ -9,6 +9,9 @@
  *   W katalogu jest też „etapyOlimpiady”: ile różnych zadań I, II i III etapu (wszystkie edycje
  *   OIJ, OIG i MOI z bazy, także te bez rozwiązania w zadania-oij/) trafiło do sprawdzianów —
  *   strona pokazuje to pod „Twój postęp zadań OIJ”.
+ *   Pole „finalistaOij”: ile punktów w każdym etapie OIJ XIV–XX dałyby zadania ze sprawdzianów
+ *   (pełne punkty za zadanie ze sprawdzianu, 0 za resztę i 0 z testu wiedzy) i czy to wystarczyłoby
+ *   na tytuł finalisty — progi i zadania punktowane są w zadania-oij/progi-finalisty.json.
  *
  * Wejście:
  *   zadania-oij/sprawdziany-lista.json — które rozwiązania trafiają do którego
@@ -227,6 +230,7 @@ const wynik = {
     lekcje: {},
     sprawdziany: [],
     etapyOlimpiady: [],
+    finalistaOij: [],
 };
 // Pomysł i kod każdego zadania idą do osobnego pliku: katalog wczytuje się razem ze stroną (postęp na mapie),
 // a rozwiązania dopiero po otwarciu pierwszego z nich.
@@ -317,6 +321,48 @@ for (const etap of [1, 2, 3]) {
     });
 }
 
+/* ── czy zadania ze sprawdzianów wystarczyłyby na tytuł finalisty OIJ ── */
+// Uczestnik dostaje pełne punkty za każde zadanie ze sprawdzianów, 0 za resztę i 0 z testu wiedzy.
+// Finalista = w każdym etapie z progiem ma co najmniej tyle punktów, ile wynosi próg.
+const progiFinalisty = czytajJson(path.join(DIR, 'progi-finalisty.json'));
+const RZYM_Z_LICZBY = Object.fromEntries(Object.entries(RZYM).map(([r, n]) => [n, r]));
+const uwagiFinalista = [];
+const idyWSprawdzianach = new Set(wynik.sprawdziany.flatMap((s) => s.zadania.map((z) => z.id)));
+for (const ed of progiFinalisty.edycje) {
+    const etapy = ed.etapy.map((e) => {
+        if (e.odbyl === false) return { etap: e.etap, odbyl: false };
+        const o = { etap: e.etap, pkt: 0, maks: e.test || 0, zadan: e.zadania.length, wSprawdzianach: 0 };
+        for (const z of e.zadania) {
+            const kod = typeof z === 'string' ? z : z.kod;
+            const pkt = typeof z === 'string' ? 100 : z.pkt;
+            if (!baza.some((b) => b.year === ed.rok && b.stage === e.etap && b.code === kod)) {
+                blad(`progi-finalisty.json: zadania ${kod} (${RZYM_Z_LICZBY[ed.rok]} OIJ, ${ETAP[e.etap]} etap) nie ma w zadania-oij.json`);
+            }
+            o.maks += pkt;
+            if (idyWSprawdzianach.has(`oij${ed.rok}-${e.etap}-${kod}`)) { o.pkt += pkt; o.wSprawdzianach++; }
+        }
+        if (e.test) o.test = e.test;
+        if (e.prog != null) o.prog = e.prog;
+        // Zadanie tej edycji w sprawdzianach, którego nie ma ani wśród punktowanych, ani próbnych — pewnie literówka w kodzie.
+        const znane = new Set([...e.zadania.map((z) => (typeof z === 'string' ? z : z.kod)), ...(e.proby || [])]);
+        for (const id of idyWSprawdzianach) {
+            const m = id.match(/^oij(\d+)-(\d)-(.+)$/);
+            if (m && +m[1] === ed.rok && +m[2] === e.etap && !znane.has(m[3])) {
+                uwagiFinalista.push(`progi-finalisty.json: ${id} jest w sprawdzianach, ale nie ma go ani w „zadania”, ani w „proby”`);
+            }
+        }
+        return o;
+    });
+    wynik.finalistaOij.push({
+        rok: ed.rok,
+        edycja: `${RZYM_Z_LICZBY[ed.rok]} OIJ`,
+        lata: ed.lata,
+        tytul: ed.tytul,
+        etapy,
+        finalista: etapy.every((e) => e.prog == null || e.pkt >= e.prog),
+    });
+}
+
 /* ── pominięte ─────────────────────────────────────────────────── */
 const pominiete = lista.pominiete || {};
 for (const plik of Object.keys(pominiete)) {
@@ -347,7 +393,14 @@ for (const s of wynik.sprawdziany) {
 console.log('  Z każdego etapu olimpiady w sprawdzianach: ' + wynik.etapyOlimpiady
     .map((e) => `${ETAP[e.etap]} etap ${e.wSprawdzianach} z ${e.wszystkich} (${Math.round(100 * e.wSprawdzianach / e.wszystkich)}%)`)
     .join(', '));
+console.log(`  Tytuł finalisty OIJ za same zadania ze sprawdzianów (0 z testu): ${wynik.finalistaOij.filter((e) => e.finalista).length} z ${wynik.finalistaOij.length} edycji`);
+for (const ed of wynik.finalistaOij) {
+    console.log(`    ${ed.edycja.padEnd(10)} ${ed.finalista ? 'tak' : 'NIE'}  ` + ed.etapy
+        .map((e) => `${ETAP[e.etap]}: ${e.odbyl === false ? 'nie było' : `${e.pkt}/${e.maks}${e.prog != null ? ` (próg ${e.prog})` : ''}`}`)
+        .join(', '));
+}
 if (ostrzezenia.length) console.warn('  Uwaga — tych plików nie ma w liczeniu etapów:\n    ' + ostrzezenia.join('\n    '));
+if (uwagiFinalista.length) console.warn('  Uwaga:\n    ' + uwagiFinalista.join('\n    '));
 
 const opisPliku = (plik) => {
     const src = fs.readFileSync(path.join(DIR, plik), 'utf8').replace(/\r\n/g, '\n');

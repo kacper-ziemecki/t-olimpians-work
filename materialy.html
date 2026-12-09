@@ -163,6 +163,30 @@ main>section,.zestawy{container-type:inline-size}
 .pe-w .pasek i{background:var(--s4)}
 .pe-w b{text-align:right;color:var(--ink)}
 .pe-l{text-align:right;white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:11.5px}
+/* czy same zadania ze sprawdzianów dałyby tytuł finalisty OIJ (liczy generator, pole finalistaOij) */
+.pf{display:grid;gap:7px;margin-top:3px;padding-top:11px;border-top:1px solid rgba(233,229,219,.1)}
+.pf-claim{font-size:13.5px;font-weight:700;line-height:1.35;color:var(--ink)}
+.pf-claim b{font:700 19px/1 Syne,sans-serif;letter-spacing:-.02em;color:var(--c4)}
+.pf-dane{font-weight:500;line-height:1.45}
+.pf-wyniki summary{width:max-content;max-width:100%;cursor:pointer;font-weight:700;color:var(--s4)}
+.pf-wyniki summary:hover{color:var(--ink)}
+.pf-wyniki[open] summary{margin-bottom:8px}
+.pf-przewin{overflow-x:auto}
+.pf-tab{width:100%;border-collapse:collapse}
+.pf-tab th,.pf-tab td{padding:4px 0 4px 11px;text-align:right;white-space:nowrap;vertical-align:top}
+.pf-zn{margin:0 2px;color:var(--ink3)}
+.pf-tab th:first-child{padding-left:0;text-align:left}
+.pf-tab thead th{padding-bottom:6px;font-size:11.5px;font-weight:600;color:var(--ink3)}
+.pf-tab tbody th{font-weight:700;line-height:1.2;color:var(--ink)}
+.pf-tab small{display:block;font:500 10.5px/1.3 'JetBrains Mono',monospace;color:var(--ink3)}
+.pf-tab td{font:500 11px/1.35 'JetBrains Mono',monospace}
+.pf-tab tbody tr+tr>*{border-top:1px solid rgba(233,229,219,.06)}
+.pf-ok{color:var(--ink)}
+.pf-za-malo{color:#D98C7A}
+.pf-nic{color:var(--ink3)}
+.pf-tak{color:var(--c4);font-weight:700}
+.pf .pf-uwaga{margin-top:8px;font-size:11.5px;font-weight:500;line-height:1.45;color:var(--ink3)}
+.pf-uwaga a{color:var(--s4)}
 @container (min-width:960px){.mapa-head{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}}
 
 /* ── Archipelag: etapy na przemian (wyspa | kafle), łączniki z kropek ── */
@@ -1625,7 +1649,7 @@ main>section,.zestawy{container-type:inline-size}
      <li><a href="#meta"><svg class="ico" aria-hidden="true"><use href="#i-flaga"/></svg>Meta</a></li>
     </ul>
     <p class="postep-calosc" id="lmapSum" hidden><span class="postep-txt"></span><span class="pasek"><i></i></span></p>
-    <p class="postep-calosc postep-oij" id="lmapOij" hidden><span class="postep-txt"></span><span class="pasek"><i></i></span><span class="postep-pod" hidden>Zrobione zadania odhaczaj ✓ w <a href="#sprawdzian-1">sprawdzianach wiedzy</a> na końcu każdej wyspy.</span><span class="postep-etapy" hidden></span></p>
+    <div class="postep-calosc postep-oij" id="lmapOij" hidden><span class="postep-txt"></span><span class="pasek"><i></i></span><span class="postep-pod" hidden>Zrobione zadania odhaczaj ✓ w <a href="#sprawdzian-1">sprawdzianach wiedzy</a> na końcu każdej wyspy.</span><div class="postep-etapy" hidden></div></div>
    </div>
   </div>
   <div class="archipelag">
@@ -3024,9 +3048,48 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                         return `<span class="pe-w"><span>${['', 'I', 'II', 'III'][e.etap]} etap</span>`
                             + `<span class="pasek" style="--p:${p.toFixed(3)}"><i></i></span><b>${Math.round(p * 100)}%</b>`
                             + `<span class="pe-l">${liczba(e.wSprawdzianach)} z ${liczba(e.wszystkich)}</span></span>`;
-                    }).join('');
+                    }).join('')
+                    + finalistaHtml(dane.finalistaOij || []);
                 et.hidden = false;
             }
+        }
+        // Czy same zadania ze sprawdzianów dałyby tytuł finalisty w ostatnich edycjach OIJ: pełne punkty za
+        // każde zadanie ze sprawdzianów, 0 za resztę i 0 z testu wiedzy (liczy generator, pole finalistaOij).
+        function finalistaHtml(edycje) {
+            if (!edycje.length) return '';
+            const ed = edycje.slice().sort((a, b) => b.rok - a.rok);
+            const rz = (e) => e.edycja.replace(' OIJ', '');
+            const ok = ed.filter((e) => e.finalista).length;
+            const komorka = (s) => {
+                if (!s || s.odbyl === false || s.prog == null) return '<td class="pf-nic">—</td>';
+                const dosc = s.pkt >= s.prog;
+                const opis = `${['', 'I', 'II', 'III'][s.etap]} etap: ${liczba(s.pkt)} z ${liczba(s.maks)} pkt`
+                    + `${s.test ? ` (test wiedzy za ${s.test} pkt liczony jako 0)` : ''}, próg ${liczba(s.prog)} pkt`;
+                return `<td class="${dosc ? 'pf-ok' : 'pf-za-malo'}" title="${opis}">${liczba(s.pkt)}<span class="pf-zn">${dosc ? '≥' : '&lt;'}</span>${liczba(s.prog)}</td>`;
+            };
+            const wiersze = ed.map((e) => {
+                const s = (n) => e.etapy.find((x) => x.etap === n);
+                return `<tr><th scope="row">${rz(e)} <small>${e.lata}</small></th>${komorka(s(1))}${komorka(s(2))}${komorka(s(3))}`
+                    + `<td class="pf-tak">${e.finalista ? '✓' : '✗'}</td></tr>`;
+            }).join('');
+            // Zasady tytułu: kolejne edycje z tą samą zasadą razem („XVII–XX: awans do III etapu”).
+            const grupy = [];
+            ed.slice().reverse().forEach((e) => {
+                const g = grupy[grupy.length - 1];
+                if (g && g.tytul === e.tytul) g.do = rz(e);
+                else grupy.push({ tytul: e.tytul, od: rz(e), do: rz(e) });
+            });
+            const zasady = grupy.reverse().map((g) => `${g.od === g.do ? g.od : `${g.od}–${g.do}`}: ${g.tytul}`).join('; ');
+            return '<div class="pf">'
+                + '<p class="pf-claim">Opanowanie tego materiału daje <b>97%</b> szans na tytuł finalisty OIJ.</p>'
+                + `<p class="pf-dane">${ok === ed.length ? 'W każdej' : `W ${ok}`} z ${ed.length} ostatnich edycji (${rz(ed[ed.length - 1])}–${rz(ed[0])}) `
+                + 'same zadania ze sprawdzianów dałyby tytuł finalisty — nawet bez punktów z testu wiedzy.</p>'
+                + `<details class="pf-wyniki"><summary>Wyniki z ostatnich ${ed.length} edycji OIJ</summary>`
+                + '<div class="pf-przewin"><table class="pf-tab"><thead><tr><th scope="col">Edycja</th><th scope="col">I etap</th><th scope="col">II etap</th>'
+                + `<th scope="col">III etap</th><th scope="col">Tytuł</th></tr></thead><tbody>${wiersze}</tbody></table></div>`
+                + '<p class="pf-uwaga">Punkty z zadań ze sprawdzianów ≥ próg z <a href="https://oij.edu.pl" target="_blank" rel="noopener">oij.edu.pl</a>. '
+                + 'Liczymy pełne punkty za każde zadanie ze sprawdzianów, 0 za pozostałe zadania i 0 z testu wiedzy. '
+                + `Tytuł finalisty — ${zasady}.</p></details></div>`;
         }
 
         /* ── lista zadań pod kafelkiem ── */

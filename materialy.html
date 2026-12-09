@@ -65,19 +65,19 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 
 /* ── Klawisz 3D (jak na stronie głównej): góra --t, ścianki --w, spód --b, światło --l, grubość --kb ── */
 .btn,.chip,.stats li,.hw-et,.lk-a,.lk-nr,.spr-card,.spr-ico,.etap-chip,.nz,.nz-ico,.tor,.sciaga-btn,.zs,.zs-nr,.dl,.dl-ico,.net,.net-ico,.meta-karta,.meta-ico,
-.rk,.rk-m,.rk-staty li,.spr-filter,.spr-btn,.legenda a,.tu,.okno-x,.zb a,.zb-ico,.postep-calosc,.start a,.zs-schowaj,.zs-pokaz{
+.rk,.rk-m,.rk-staty li,.spr-filter,.spr-btn,.spr-zrob,.legenda a,.tu,.okno-x,.zb a,.zb-ico,.postep-calosc,.start a,.zs-schowaj,.zs-pokaz{
  --t:var(--g1);--w:var(--g2);--b:var(--g3);--l:var(--g4);--kb:10px;--ks:6px;--kt:3px;
  background:var(--t);
  box-shadow:inset 0 calc(-1*var(--kb)) 0 var(--b),inset var(--ks) 0 0 var(--w),inset calc(-1*var(--ks)) 0 0 var(--w),inset 0 var(--kt) 0 var(--l),var(--drop);
  transition:--kb .1s,transform .1s,background-color .15s}
 .k-bone,.chip,.lk-nr,.zs-nr,.net,.meta-karta,.tu,.spr-filter.is-active,.nz-1{--t:var(--b1);--w:var(--b2);--b:var(--b3);--l:var(--b4);color:var(--bi)}
 .k-sage,.spr-card,.sciaga-btn,.dl-ico,.nz-2{--t:var(--s1);--w:var(--s2);--b:var(--s3);--l:var(--s4);color:var(--si)}
-.k-green,.btn-main,.spr-ico,.meta-ico,.net-ico,.spr-btn-main,.tor[aria-pressed="true"],.start a,.lk.zrob .lk-nr,.lk.teraz .lk-nr,.zs.zrob .zs-nr{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
+.k-green,.btn-main,.spr-ico,.meta-ico,.net-ico,.spr-btn-main,.tor[aria-pressed="true"],.start a,.lk.zrob .lk-nr,.lk.teraz .lk-nr,.zs.zrob .zs-nr,.spr-zrob[aria-pressed="true"],.spr-btn[aria-pressed="true"]{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
 /* najechanie: góra klawisza odrobinę jaśniejsza; wciśnięcie: niższa ścianka i zjazd w dół */
-:is(.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.legenda a,.okno-x,.zb a,.start a,.zs-schowaj,.zs-pokaz):hover{background:color-mix(in srgb,var(--t) 91%,#fff)}
+:is(.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.spr-zrob,.legenda a,.okno-x,.zb a,.start a,.zs-schowaj,.zs-pokaz):hover{background:color-mix(in srgb,var(--t) 91%,#fff)}
 :is(.btn,.lk-a,.nz,.zs,.net,.meta-karta,.zb a):active{--kb:4px;--drop:var(--drop-in);transform:translateY(5px)}
-:is(.spr-filter,.spr-btn,.legenda a,.okno-x,.start a,.zs-schowaj,.zs-pokaz):active{--kb:2px;--drop:var(--drop-in);transform:translateY(3px)}
-.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.legenda a,.okno-x,.zb a,.start a,.hw,.zs-schowaj,.zs-pokaz{-webkit-tap-highlight-color:transparent}
+:is(.spr-filter,.spr-btn,.spr-zrob,.legenda a,.okno-x,.start a,.zs-schowaj,.zs-pokaz):active{--kb:2px;--drop:var(--drop-in);transform:translateY(3px)}
+.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.spr-zrob,.legenda a,.okno-x,.zb a,.start a,.hw,.zs-schowaj,.zs-pokaz{-webkit-tap-highlight-color:transparent}
 
 /* ── wspólne klocki ── */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:3px 24px 10px;border:0;border-radius:14px;font-size:16px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
@@ -152,6 +152,9 @@ main>section,.zestawy{container-type:inline-size}
 .legenda .ico{width:18px;height:18px;color:var(--s1)}
 .postep-calosc{display:grid;gap:9px;width:min(100%,380px);padding:12px 16px 20px;border-radius:16px;font-size:14px;font-weight:700;--kb:8px;--ks:5px}
 .postep-calosc b{font-family:'JetBrains Mono',monospace}
+/* postęp zadań z OIJ (odhaczanych w sprawdzianach) — pod postępem ze sprawdzarki */
+.postep-pod{font-size:12.5px;font-weight:500;line-height:1.45;color:var(--ink2)}
+.postep-pod a{font-weight:700;color:var(--s4)}
 @container (min-width:960px){.mapa-head{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr)}}
 
 /* ── Archipelag: etapy na przemian (wyspa | kafle), łączniki z kropek ── */
@@ -201,6 +204,10 @@ main>section,.zestawy{container-type:inline-size}
 .spr-cta{display:inline-flex;align-items:center;gap:8px;padding:8px 12px 9px;border-radius:12px;font-size:14px;font-weight:700;white-space:nowrap;background:rgba(24,32,26,.1);box-shadow:inset 0 2px 0 rgba(0,0,0,.12)}
 .spr-cta .ico{width:18px;height:18px;transition:transform .2s}
 .spr-card[aria-expanded="true"] .spr-cta .ico{transform:rotate(180deg)}
+.spr-t>.spr-postep{display:flex;align-items:center;gap:10px;max-width:300px;margin-top:10px;font:500 12.5px/1.2 'JetBrains Mono',monospace;color:var(--si2)}
+.spr-postep .pasek{flex:1;height:7px;background:rgba(24,32,26,.2);box-shadow:inset 0 2px 0 rgba(0,0,0,.18)}
+.spr-postep .pasek i{background:var(--c3)}
+.spr-t .spr-postep b{display:inline;margin:0;font:600 12.5px/1.2 'JetBrains Mono',monospace;letter-spacing:0;white-space:nowrap}
 .spr-panel{margin-top:22px}
 
 /* meta kursu */
@@ -317,7 +324,7 @@ main>section,.zestawy{container-type:inline-size}
 .etap-prawo .etap-art .c2{right:auto;left:0}
 
 /* ── Panel zadań sprawdzianu (zadania-oij/sprawdziany.json) ── */
-.spr-panel{padding:clamp(16px,2.4vw,26px);border-radius:24px;background:var(--case);box-shadow:var(--caseSh)}
+.spr-panel{padding:clamp(16px,2.4vw,26px);border-radius:24px;background:var(--case);box-shadow:var(--caseSh);container-type:inline-size}
 .spr-intro{font-size:14.5px;line-height:1.65;color:var(--ink2)}
 .spr-intro strong{color:var(--ink)}
 .spr-filters{display:flex;flex-wrap:wrap;gap:12px 8px;margin:18px 0 6px}
@@ -329,7 +336,7 @@ main>section,.zestawy{container-type:inline-size}
 .spr-group-title::after{content:"";flex:1;height:1px;background:#3A3C40}
 .spr-group-n{color:var(--s1)}
 .spr-list{display:grid;gap:10px}
-.spr-task{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:14px 16px;border-radius:16px;background:var(--plate);box-shadow:var(--plateSh);scroll-margin-top:110px}
+.spr-task{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:14px 16px;border-radius:16px;background:var(--plate);box-shadow:var(--plateSh);scroll-margin-top:110px}
 .spr-task.is-current{box-shadow:var(--plateSh),inset 0 0 0 2px var(--c1)}
 .spr-head{display:flex;align-items:flex-start;gap:12px}
 .spr-num{min-width:22px;padding-top:3px;font:500 12px/1.4 'JetBrains Mono',monospace;color:var(--ink3)}
@@ -337,17 +344,32 @@ main>section,.zestawy{container-type:inline-size}
 .spr-meta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-top:4px;font-size:12.5px;color:var(--ink2)}
 .spr-dot{width:9px;height:9px;border-radius:3px;flex:none;background:var(--c)}
 .spr-pkt{font:500 12px/1.3 'JetBrains Mono',monospace;color:var(--ink)}
-.spr-tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-left:34px}
+.spr-tags{order:2;display:flex;flex-wrap:wrap;gap:6px;padding-left:76px}
 .spr-tag{padding:3px 9px 4px;border-radius:7px;font-size:12.5px;line-height:1.35;text-decoration:none;color:var(--s4);background:rgba(148,168,149,.1);transition:background-color .15s,color .15s}
 .spr-tag:hover{color:var(--ink);background:rgba(148,168,149,.2)}
-.spr-actions{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px 8px}
+/* panel stoi w kolumnie obok wyspy (do ~540 px), więc przyciski są pod nazwą, nie obok niej */
+.spr-actions{order:1;display:flex;flex-wrap:wrap;gap:10px 8px;padding-left:76px}
 .spr-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 10px;border:0;border-radius:10px;font-size:13px;font-weight:700;line-height:1.2;white-space:nowrap;text-decoration:none;cursor:pointer;--kb:5px;--ks:3px;--kt:2px}
 .spr-btn-ext::after{content:"↗";font-size:12px;opacity:.7}
 .spr-btn[disabled]{opacity:.45;cursor:default;transform:none}
 .spr-state{font-size:14.5px;color:var(--ink2)}
 .spr-foot{margin-top:20px;font-size:13px;line-height:1.6;color:var(--ink2)}
 .spr-foot a{font-weight:700;color:var(--s4)}
-@container (max-width:640px){.spr-task{grid-template-columns:minmax(0,1fr)}.spr-actions{grid-column:1;grid-row:auto;justify-content:flex-start}.spr-tags{padding-left:0}}
+/* szukanie po nazwie, „Ukryj zrobione” i odhaczanie zadań ✓ (zapis w localStorage „tolimpians:oij”) */
+.spr-narz{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:14px}
+.spr-szukaj{display:flex;align-items:center;gap:8px;flex:1 1 220px;max-width:360px;padding:0 12px;border-radius:10px;background:var(--plate);box-shadow:inset 0 2px 0 rgba(0,0,0,.35);cursor:text}
+.spr-szukaj .ico{width:17px;height:17px;color:var(--ink3)}
+.spr-szukaj input{flex:1;min-width:0;height:38px;padding:0;border:0;background:none;font:500 14px/1 'DM Sans',sans-serif;color:var(--ink);outline:none}
+.spr-szukaj input::placeholder{color:var(--ink3)}
+.spr-szukaj:focus-within{box-shadow:inset 0 2px 0 rgba(0,0,0,.35),0 0 0 2px var(--s1)}
+.spr-brak{margin-top:18px;font-size:14.5px;color:var(--ink2)}
+.spr-zrob{display:grid;place-items:center;flex:none;width:30px;height:32px;margin-top:-2px;padding:0 0 4px;border:0;border-radius:9px;cursor:pointer;color:var(--ink2);--kb:4px;--ks:2px;--kt:2px}
+.spr-zrob .ico{width:17px;height:17px;stroke-width:2.6;opacity:.3;transition:opacity .15s}
+.spr-zrob:hover .ico{opacity:.75}
+.spr-zrob[aria-pressed="true"] .ico{opacity:1}
+.spr-task.is-done .spr-name,.spr-task.is-done .spr-num{color:var(--c4)}
+.spr-btn .ico{width:16px;height:16px;stroke-width:2.4}
+@container (max-width:440px){.spr-actions,.spr-tags{padding-left:0}}
 
 /* ── Zestawy: Olympic ProblemSet Track ── */
 .zs-gora{display:grid;gap:28px 40px;align-items:end;margin-bottom:36px}
@@ -1585,7 +1607,7 @@ main>section,.zestawy{container-type:inline-size}
    <div class="sec-head">
     <p class="label"><svg class="ico" aria-hidden="true"><use href="#i-mapa"/></svg><span>Ścieżka nauki · <span data-ile-lekcji-tekst>29 lekcji</span> · 3 etapy</span></p>
     <h2 id="mapaTytul">Mapa nauki C++</h2>
-    <p class="lead">Idź ścieżką po kolei — od pierwszego programu do kopców i bitsetów. Każda wyspa kończy się sprawdzianem z zadaniami z OIJ, a zadania zaliczone w sprawdzarce zapalają się na mapie jako Twój postęp.</p>
+    <p class="lead">Idź ścieżką po kolei — od pierwszego programu do kopców i bitsetów. Każda wyspa kończy się sprawdzianem z zadaniami z OIJ, a zadania zaliczone w sprawdzarce zapalają się na mapie jako Twój postęp. Zadania z OIJ wysyłasz na Szkopuł i odhaczasz ✓ w sprawdzianie.</p>
    </div>
    <div class="mapa-bok">
     <ul class="legenda" aria-label="Wyspy na mapie">
@@ -1595,6 +1617,7 @@ main>section,.zestawy{container-type:inline-size}
      <li><a href="#meta"><svg class="ico" aria-hidden="true"><use href="#i-flaga"/></svg>Meta</a></li>
     </ul>
     <p class="postep-calosc" id="lmapSum" hidden><span class="postep-txt"></span><span class="pasek"><i></i></span></p>
+    <p class="postep-calosc postep-oij" id="lmapOij" hidden><span class="postep-txt"></span><span class="pasek"><i></i></span><span class="postep-pod" hidden>Zrobione zadania odhaczaj ✓ w <a href="#sprawdzian-1">sprawdzianach wiedzy</a> na końcu każdej wyspy.</span></p>
    </div>
   </div>
   <div class="archipelag">
@@ -1621,7 +1644,7 @@ main>section,.zestawy{container-type:inline-size}
      </ol>
      <div class="spr-card" id="sprawdzian-1" data-sprawdzian="1" data-kurs="spr1" role="button" tabindex="0" aria-expanded="false" aria-controls="sprPanel1">
       <span class="spr-ico"><svg class="ico" aria-hidden="true"><use href="#i-flaga"/></svg></span>
-      <span class="spr-t"><small>Sprawdzian wiedzy · koniec wyspy</small><b>ZADANIA 1.0</b><span>Zestaw zadań z OIJ zamykający Etap 1 — podstawy C++. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</span></span>
+      <span class="spr-t"><small>Sprawdzian wiedzy · koniec wyspy</small><b>ZADANIA 1.0</b><span>Zestaw zadań z OIJ zamykający Etap 1 — podstawy C++. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</span><span class="spr-postep" hidden><span class="pasek"><i></i></span><b></b></span></span>
       <span class="spr-cta"><span class="spr-cta-text">Pokaż zadania</span><svg class="ico" aria-hidden="true"><use href="#i-strzalka-dol"/></svg></span>
      </div>
      <div class="spr-panel" id="sprPanel1" hidden></div>
@@ -1651,7 +1674,7 @@ main>section,.zestawy{container-type:inline-size}
      </ol>
      <div class="spr-card" id="sprawdzian-2" data-sprawdzian="2" data-kurs="spr2" role="button" tabindex="0" aria-expanded="false" aria-controls="sprPanel2">
       <span class="spr-ico"><svg class="ico" aria-hidden="true"><use href="#i-flaga"/></svg></span>
-      <span class="spr-t"><small>Sprawdzian wiedzy · koniec wyspy</small><b>ZADANIA 2.0</b><span>Zestaw zadań z OIJ zamykający Etap 2 — struktury danych STL. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</span></span>
+      <span class="spr-t"><small>Sprawdzian wiedzy · koniec wyspy</small><b>ZADANIA 2.0</b><span>Zestaw zadań z OIJ zamykający Etap 2 — struktury danych STL. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</span><span class="spr-postep" hidden><span class="pasek"><i></i></span><b></b></span></span>
       <span class="spr-cta"><span class="spr-cta-text">Pokaż zadania</span><svg class="ico" aria-hidden="true"><use href="#i-strzalka-dol"/></svg></span>
      </div>
      <div class="spr-panel" id="sprPanel2" hidden></div>
@@ -1685,7 +1708,7 @@ main>section,.zestawy{container-type:inline-size}
      </ol>
      <div class="spr-card" id="sprawdzian-3" data-sprawdzian="3" data-kurs="spr3" role="button" tabindex="0" aria-expanded="false" aria-controls="sprPanel3">
       <span class="spr-ico"><svg class="ico" aria-hidden="true"><use href="#i-flaga"/></svg></span>
-      <span class="spr-t"><small>Sprawdzian wiedzy · koniec wyspy</small><b>ZADANIA 3.0</b><span>Zestaw zadań z OIJ zamykający Etap 3 — zaawansowane struktury i algorytmy. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</span></span>
+      <span class="spr-t"><small>Sprawdzian wiedzy · koniec wyspy</small><b>ZADANIA 3.0</b><span>Zestaw zadań z OIJ zamykający Etap 3 — zaawansowane struktury i algorytmy. Przy każdym rozwiązanie, treść i wysyłanie na Szkopule.</span><span class="spr-postep" hidden><span class="pasek"><i></i></span><b></b></span></span>
       <span class="spr-cta"><span class="spr-cta-text">Pokaż zadania</span><svg class="ico" aria-hidden="true"><use href="#i-strzalka-dol"/></svg></span>
      </div>
      <div class="spr-panel" id="sprPanel3" hidden></div>
@@ -1848,7 +1871,7 @@ main>section,.zestawy{container-type:inline-size}
     </div>
 </div>
 
-<!-- Rozwiązanie zadania ze sprawdzianu wiedzy (wypełniane z zadania-oij/sprawdziany.json) -->
+<!-- Rozwiązanie zadania ze sprawdzianu wiedzy (zadania-oij/sprawdziany.json + pomysł i kod z sprawdziany-rozwiazania.json) -->
 <div class="okno rozw-popup" id="rozwPopup" role="dialog" aria-modal="true" aria-labelledby="rozwTitle" hidden>
     <div class="okno-in">
         <div class="okno-gora">
@@ -1862,6 +1885,7 @@ main>section,.zestawy{container-type:inline-size}
         <div class="rozw-toolbar">
             <a class="spr-btn spr-btn-ext" id="rozwTresc" target="_blank" rel="noopener">Treść na Szkopule</a>
             <a class="spr-btn spr-btn-ext" id="rozwWyslij" target="_blank" rel="noopener">Wyślij na Szkopuł</a>
+            <button type="button" class="spr-btn" id="rozwZrob" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span id="rozwZrobT">Oznacz jako zrobione</span></button>
             <button type="button" class="spr-btn" id="rozwKopiuj">Kopiuj kod</button>
             <button type="button" class="spr-btn" id="rozwPobierz">Pobierz .cpp</button>
             <a class="spr-btn spr-btn-ext" id="rozwOmowienie" target="_blank" rel="noopener">Omówienie OIJ</a>
@@ -2846,14 +2870,22 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     /* ─── SPRAWDZIANY WIEDZY ─────────────────────────────────────────────
        Kafelki ZADANIA 1.0 / 2.0 / 3.0 rozwijają listę zadań z OIJ. Każde zadanie ma
        rozwiązanie (okno z pomysłem i kodem), treść i wysyłanie na Szkopule, a tagi
-       prowadzą do części lekcji. Dane: zadania-oij/sprawdziany.json — generuje je
-       `node zadania-oij/sprawdziany.js` z zadania-oij/sprawdziany-lista.json.
+       prowadzą do części lekcji. Dane: zadania-oij/sprawdziany.json (katalog, wczytywany,
+       gdy mapa zbliża się do ekranu) i sprawdziany-rozwiazania.json (pomysły i kody, dopiero
+       po otwarciu rozwiązania) — generuje je `node zadania-oij/sprawdziany.js`
+       z zadania-oij/sprawdziany-lista.json.
+       Zadania z OIJ wysyła się na Szkopuł, więc strona nie wie, które są zrobione — uczeń
+       odhacza je ✓ (localStorage „tolimpians:oij”: tablica id), a postęp widać w nagłówku
+       mapy i na kafelkach sprawdzianów.
        Adres #sprawdzian-N otwiera listę, #zadanie-<id> od razu rozwiązanie. */
     (function () {
         const DANE_URL = 'zadania-oij/sprawdziany.json';
+        const ROZW_URL = 'zadania-oij/sprawdziany-rozwiazania.json';
+        const OIJ_KEY = 'tolimpians:oij';
         const GRUPY = ['Rozgrzewka', 'Średnie', 'Trudne'];
         const MATERIAL = { 1: 'z Etapu 1', 2: 'z Etapów 1–2', 3: 'z Etapów 1–3' };
         let dane = null, ladowanie = null, biezace = null, powrotFocus = null;
+        let rozw = null, rozwLadowanie = null;
         const poId = new Map(); // id -> { z, s, nr }
 
         const $ = (id) => document.getElementById(id);
@@ -2894,6 +2926,8 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                 + `<span class="spr-pkt" title="${esc(tip)}">${z.rating}${z.szac ? ' (szac.)' : ''} pkt trudności</span>`;
         }
         const tagiHtml = (z) => z.tagi.map((t) => `<a class="spr-tag" href="${esc(t.u)}">${esc(t.e)}</a>`).join('');
+        // szukanie bez polskich znaków i wielkości liter: „cieżarowki” znajdzie „Ciężarówki”
+        const bezZnakow = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l');
 
         function wczytaj() {
             if (dane) return Promise.resolve(dane);
@@ -2903,18 +2937,83 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                     .then((d) => {
                         d.sprawdziany.forEach((s) => s.zadania.forEach((z, i) => poId.set(z.id, { z, s, nr: i + 1 })));
                         dane = d;
+                        postepOij();
                         return d;
                     })
                     .catch((e) => { ladowanie = null; throw e; });
             }
             return ladowanie;
         }
+        function wczytajRozw() {
+            if (rozw) return Promise.resolve(rozw);
+            if (!rozwLadowanie) {
+                rozwLadowanie = fetch(ROZW_URL)
+                    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then((d) => { rozw = (d && d.zadania) || {}; return rozw; })
+                    .catch((e) => { rozwLadowanie = null; throw e; });
+            }
+            return rozwLadowanie;
+        }
+
+        /* ── zrobione zadania z OIJ (odhaczane ✓) i postęp na mapie ── */
+        function wczytajZrob() {
+            try {
+                const a = JSON.parse(localStorage.getItem(OIJ_KEY) || '[]');
+                return new Set(Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []);
+            } catch (e) { return new Set(); }
+        }
+        let zrob = wczytajZrob();
+        const opisZrob = (on) => (on ? 'Zrobione — kliknij, żeby odznaczyć' : 'Oznacz jako zrobione');
+        function ustawZrob(id, on) {
+            zrob = wczytajZrob(); // mogło się zmienić w innej karcie
+            if (on) zrob.add(id); else zrob.delete(id);
+            try { localStorage.setItem(OIJ_KEY, JSON.stringify([...zrob])); } catch (e) { /* tryb prywatny — zostaje do odświeżenia */ }
+            pokazZrob();
+        }
+        function pokazZrob() {
+            document.querySelectorAll('.spr-task').forEach((li) => {
+                const on = zrob.has(li.dataset.id);
+                li.classList.toggle('is-done', on);
+                const b = li.querySelector('.spr-zrob');
+                if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = opisZrob(on); }
+            });
+            if (biezace) {
+                const on = zrob.has(biezace.id);
+                el.zrob.setAttribute('aria-pressed', on ? 'true' : 'false');
+                el.zrobT.textContent = on ? 'Zrobione' : 'Oznacz jako zrobione';
+            }
+            document.querySelectorAll('.spr-panel[data-gotowe]').forEach(zastosuj);
+            postepOij();
+        }
+        // „Twój postęp zadań OIJ” w nagłówku mapy i pasek na każdym kafelku sprawdzianu
+        function postepOij() {
+            if (!dane) return;
+            let ok = 0, all = 0;
+            dane.sprawdziany.forEach((s) => {
+                const n = s.zadania.length, k = s.zadania.filter((z) => zrob.has(z.id)).length;
+                ok += k;
+                all += n;
+                const p = document.querySelector(`#sprawdzian-${s.nr} .spr-postep`);
+                if (!p) return;
+                p.hidden = false;
+                p.querySelector('.pasek').style.setProperty('--p', (n ? k / n : 0).toFixed(3));
+                p.querySelector('b').textContent = `✓ ${k} z ${n} zadań`;
+            });
+            const box = $('lmapOij');
+            if (!box) return;
+            box.hidden = !all;
+            box.querySelector('.postep-txt').innerHTML = 'Twój postęp zadań OIJ: <b>' + liczba(ok) + '</b> z ' + liczba(all);
+            box.querySelector('.pasek').style.setProperty('--p', (all ? ok / all : 0).toFixed(3));
+            box.querySelector('.postep-pod').hidden = ok > 0;
+        }
 
         /* ── lista zadań pod kafelkiem ── */
         function wiersz(z, nr) {
             const lekcje = [...new Set(z.tagi.map((t) => t.l))].join(' ');
-            return `<li class="spr-task" id="zadanie-${esc(z.id)}" data-id="${esc(z.id)}" data-lekcje="${esc(lekcje)}">
+            const on = zrob.has(z.id);
+            return `<li class="spr-task${on ? ' is-done' : ''}" id="zadanie-${esc(z.id)}" data-id="${esc(z.id)}" data-lekcje="${esc(lekcje)}" data-q="${esc(bezZnakow(z.nazwa + ' ' + z.edycja))}">
                 <div class="spr-head">
+                    <button type="button" class="spr-zrob" data-zrob="${esc(z.id)}" aria-pressed="${on}" aria-label="Zrobione: ${esc(z.nazwa)}" title="${opisZrob(on)}"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></button>
                     <span class="spr-num">${String(nr).padStart(2, '0')}</span>
                     <div>
                         <div class="spr-name">${esc(z.nazwa)}</div>
@@ -2943,31 +3042,52 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             const grupy = [[], [], []];
             s.zadania.forEach((z, i) => grupy[grupa(z, s)].push(wiersz(z, i + 1)));
             panel.innerHTML = `
-                <p class="spr-intro"><strong>${s.zadania.length} ${odmiana(s.zadania.length)}</strong> z Olimpiady Informatycznej Juniorów, do których wystarczy materiał ${MATERIAL[s.etap] || ''} — od najłatwiejszego do najtrudniejszego. Przy każdym jest treść i wysyłanie na Szkopule oraz nasze rozwiązanie z wyjaśnionym pomysłem. Tagi to tematy z lekcji: kliknij, żeby do nich wrócić.</p>
+                <p class="spr-intro"><strong>${s.zadania.length} ${odmiana(s.zadania.length)}</strong> z Olimpiady Informatycznej Juniorów (także z jej dawnych edycji: OIG i MOI), do których wystarczy materiał ${MATERIAL[s.etap] || ''} — od najłatwiejszego do najtrudniejszego. Przy każdym jest treść i wysyłanie na Szkopule oraz nasze rozwiązanie z wyjaśnionym pomysłem. Zrobione zadanie odhacz przyciskiem ✓ — liczy się do Twojego postępu na mapie. Tagi to tematy z lekcji: kliknij, żeby do nich wrócić.</p>
                 <div class="spr-filters" role="group" aria-label="Pokaż zadania z działu">${filtry.join('')}</div>
+                <div class="spr-narz">
+                    <label class="spr-szukaj"><svg class="ico" aria-hidden="true"><use href="#i-lupa"/></svg><input type="search" class="spr-q" placeholder="Szukaj po nazwie lub edycji…" aria-label="Szukaj zadania po nazwie lub edycji" autocomplete="off" spellcheck="false"></label>
+                    <button type="button" class="spr-filter spr-ukryj" aria-pressed="false">Ukryj zrobione</button>
+                </div>
                 ${grupy.map((g, i) => (g.length ? `<section class="spr-group" data-grupa="${i}">
                     <h4 class="spr-group-title">${GRUPY[i]} <span class="spr-group-n">${g.length}</span></h4>
                     <ol class="spr-list">${g.join('')}</ol></section>` : '')).join('')}
-                <p class="spr-foot">Treści zadań pochodzą z Olimpiady Informatycznej Juniorów i są na <a href="https://szkopul.edu.pl/" target="_blank" rel="noopener">szkopul.edu.pl</a> — do wysyłania potrzebne jest tam konto. Więcej zadań: <a href="zadania-oi-oij.html">Zadania OI i OIJ</a>.</p>`;
+                <p class="spr-brak" hidden>Żadne zadanie nie pasuje — zmień dział, wyszukiwanie albo pokaż zrobione.</p>
+                <p class="spr-foot">Treści zadań pochodzą z Olimpiady Informatycznej Juniorów (dawniej OIG) i są na <a href="https://szkopul.edu.pl/" target="_blank" rel="noopener">szkopul.edu.pl</a> — do wysyłania potrzebne jest tam konto. Trudność z dopiskiem „szac.” to nasze oszacowanie. Więcej zadań: <a href="zadania-oi-oij.html">Zadania OI i OIJ</a>.</p>`;
             panel.dataset.gotowe = '1';
         }
 
-        function filtruj(panel, lekcja) {
-            panel.querySelectorAll('.spr-filter').forEach((b) => {
-                const on = b.dataset.lekcja === lekcja;
-                b.classList.toggle('is-active', on);
-                b.setAttribute('aria-pressed', on ? 'true' : 'false');
-            });
+        // Widoczne są zadania z wybranego działu, pasujące do wyszukiwania i — przy „Ukryj zrobione” — nieodhaczone.
+        function zastosuj(panel) {
+            const lekcja = panel.dataset.lekcja || '';
+            const pole = panel.querySelector('.spr-q');
+            const q = pole ? bezZnakow(pole.value.trim()) : '';
+            const ukryj = panel.dataset.ukryj === '1';
+            let razem = 0;
             panel.querySelectorAll('.spr-group').forEach((g) => {
                 let n = 0;
                 g.querySelectorAll('.spr-task').forEach((li) => {
-                    const ok = !lekcja || li.dataset.lekcje.split(' ').includes(lekcja);
+                    const ok = (!lekcja || li.dataset.lekcje.split(' ').includes(lekcja))
+                        && (!q || li.dataset.q.includes(q))
+                        && !(ukryj && li.classList.contains('is-done'));
                     li.hidden = !ok;
                     if (ok) n++;
                 });
                 g.hidden = n === 0;
                 g.querySelector('.spr-group-n').textContent = n;
+                razem += n;
             });
+            const brak = panel.querySelector('.spr-brak');
+            if (brak) brak.hidden = razem > 0;
+        }
+
+        function filtruj(panel, lekcja) {
+            panel.dataset.lekcja = lekcja;
+            panel.querySelectorAll('.spr-filter[data-lekcja]').forEach((b) => {
+                const on = b.dataset.lekcja === lekcja;
+                b.classList.toggle('is-active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            zastosuj(panel);
         }
 
         function ustawPanel(nr, otworz, zmienAdres) {
@@ -2991,6 +3111,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             tresc: $('rozwTresc'), wyslij: $('rozwWyslij'), kopiuj: $('rozwKopiuj'), pobierz: $('rozwPobierz'),
             omow: $('rozwOmowienie'), poprz: $('rozwPoprz'), nast: $('rozwNast'), punkty: $('rozwPunkty'),
             zl: $('rozwZl'), tagi: $('rozwTagi'), kod: $('rozwKod'), zamknij: $('rozwClose'),
+            zrob: $('rozwZrob'), zrobT: $('rozwZrobT'),
         };
 
         // Kolejność „Poprzednie / Następne” = kolejność widocznych zadań w panelu (z filtrem).
@@ -3012,26 +3133,49 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             el.wyslij.href = z.szkopul + '?key=submit';
             el.omow.hidden = !z.omowienie;
             if (z.omowienie) el.omow.href = z.omowienie; else el.omow.removeAttribute('href');
-            el.punkty.innerHTML = z.pomysl.punkty.map((p) => `<li>${ladnie(p.t)}`
-                + (p.sub ? `<ul>${p.sub.map((x) => `<li>${ladnie(x)}</li>`).join('')}</ul>` : '')
-                + (p.po ? `<span class="rozw-po">${ladnie(p.po)}</span>` : '') + '</li>').join('');
-            el.zl.hidden = !z.pomysl.zlozonosc;
-            if (z.pomysl.zlozonosc) el.zl.innerHTML = `Złożoność: <b>${ladnie(z.pomysl.zlozonosc.replace(/\.$/, ''))}</b>`;
             el.tagi.innerHTML = tagiHtml(z);
-            el.kod.textContent = z.zrodlo.slice(z.kodOd);
-            podswietl(el.kod);
+            if (rozw) wypelnijRozw(id);
+            else {
+                el.punkty.innerHTML = '<li>Wczytuję rozwiązanie…</li>';
+                el.zl.hidden = true;
+                el.kod.textContent = '';
+                wczytajRozw().catch((err) => console.warn('Sprawdziany:', err))
+                    .then(() => { if (biezace && biezace.id === id) wypelnijRozw(id); });
+            }
             el.body.scrollTop = 0;
             const lista = kolejnosc(id), i = lista.indexOf(id);
             el.poprz.disabled = i <= 0;
             el.nast.disabled = i < 0 || i >= lista.length - 1;
             biezace = { id, lista };
+            const on = zrob.has(id);
+            el.zrob.setAttribute('aria-pressed', on ? 'true' : 'false');
+            el.zrobT.textContent = on ? 'Zrobione' : 'Oznacz jako zrobione';
             document.querySelectorAll('.spr-task.is-current').forEach((li) => li.classList.remove('is-current'));
             const li = $('zadanie-' + id);
             if (li) li.classList.add('is-current');
             adres('#zadanie-' + id);
         }
 
+        // pomysł i kod — z pliku rozwiązań (wczytanego albo z błędem: wtedy prośba o odświeżenie)
+        function wypelnijRozw(id) {
+            const r = rozw && rozw[id];
+            if (!r) {
+                el.punkty.innerHTML = '<li>Nie udało się wczytać rozwiązania. Odśwież stronę i spróbuj jeszcze raz.</li>';
+                el.zl.hidden = true;
+                el.kod.textContent = '';
+                return;
+            }
+            el.punkty.innerHTML = r.pomysl.punkty.map((p) => `<li>${ladnie(p.t)}`
+                + (p.sub ? `<ul>${p.sub.map((x) => `<li>${ladnie(x)}</li>`).join('')}</ul>` : '')
+                + (p.po ? `<span class="rozw-po">${ladnie(p.po)}</span>` : '') + '</li>').join('');
+            el.zl.hidden = !r.pomysl.zlozonosc;
+            if (r.pomysl.zlozonosc) el.zl.innerHTML = `Złożoność: <b>${ladnie(r.pomysl.zlozonosc.replace(/\.$/, ''))}</b>`;
+            el.kod.textContent = r.zrodlo.slice(r.kodOd);
+            podswietl(el.kod);
+        }
+
         function otworzRozw(id, wywolujacy) {
+            wczytajRozw().catch(() => { /* pokazRozw pokaże komunikat */ });
             return wczytaj().then(() => {
                 if (!poId.has(id)) return;
                 powrotFocus = wywolujacy || document.activeElement;
@@ -3093,11 +3237,13 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(gotowe, awaryjnie);
             else awaryjnie();
         });
+        el.zrob.addEventListener('click', () => { if (biezace) ustawZrob(biezace.id, !zrob.has(biezace.id)); });
         el.pobierz.addEventListener('click', () => {
             const info = biezace && poId.get(biezace.id);
-            if (!info) return;
+            const r = biezace && rozw && rozw[biezace.id];
+            if (!info || !r) return;
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([info.z.zrodlo], { type: 'text/plain;charset=utf-8' }));
+            a.href = URL.createObjectURL(new Blob([r.zrodlo], { type: 'text/plain;charset=utf-8' }));
             a.download = info.z.plik.replace(/^[._]+/, '');
             document.body.appendChild(a);
             a.click();
@@ -3126,7 +3272,18 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                 ustawPanel(+karta.dataset.sprawdzian, karta.getAttribute('aria-expanded') !== 'true');
                 return;
             }
-            const f = e.target.closest('.spr-filter');
+            const zb = e.target.closest('.spr-zrob');
+            if (zb) { ustawZrob(zb.dataset.zrob, zb.getAttribute('aria-pressed') !== 'true'); return; }
+            const uk = e.target.closest('.spr-ukryj');
+            if (uk) {
+                const panel = uk.closest('.spr-panel'), on = panel.dataset.ukryj !== '1';
+                panel.dataset.ukryj = on ? '1' : '';
+                uk.classList.toggle('is-active', on);
+                uk.setAttribute('aria-pressed', on ? 'true' : 'false');
+                zastosuj(panel);
+                return;
+            }
+            const f = e.target.closest('.spr-filter[data-lekcja]');
             if (f) { filtruj(f.closest('.spr-panel'), f.dataset.lekcja); return; }
             const r = e.target.closest('.spr-panel [data-rozw]');
             if (r) otworzRozw(r.dataset.rozw, r);
@@ -3139,6 +3296,23 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
                 karta.click();
             }
         });
+
+        document.addEventListener('input', (e) => {
+            if (e.target.classList && e.target.classList.contains('spr-q')) zastosuj(e.target.closest('.spr-panel'));
+        });
+        // odhaczenie w innej karcie (albo wyczyszczone dane) — od razu widać tutaj
+        window.addEventListener('storage', (e) => {
+            if (e.key === OIJ_KEY || e.key === null) { zrob = wczytajZrob(); pokazZrob(); }
+        });
+        // Katalog jest potrzebny już do postępu w nagłówku mapy — wczytujemy go, gdy mapa zbliża się do ekranu.
+        const naMapie = () => wczytaj().catch((err) => console.warn('Sprawdziany:', err));
+        const glowaMapy = document.querySelector('.mapa-head');
+        if ('IntersectionObserver' in window && glowaMapy) {
+            const obs = new IntersectionObserver((wpisy) => {
+                if (wpisy.some((w) => w.isIntersecting)) { obs.disconnect(); naMapie(); }
+            }, { rootMargin: '900px 0px' });
+            obs.observe(glowaMapy);
+        } else naMapie();
 
         /* ── adresy #sprawdzian-N i #zadanie-<id> ── */
         function zAdresu() {

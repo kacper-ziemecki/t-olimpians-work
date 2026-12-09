@@ -1,13 +1,22 @@
 #!/usr/bin/env node
 /*
- * Buduje zadania-oij/sprawdziany.json — dane list zadań przy kafelkach
- * „Sprawdzian wiedzy” (ZADANIA 1.0 / 2.0 / 3.0) na materialy.html.
+ * Buduje dane list zadań przy kafelkach „Sprawdzian wiedzy” (ZADANIA 1.0 / 2.0 / 3.0)
+ * na materialy.html:
+ *   zadania-oij/sprawdziany.json — katalog: zadania, tagi, trudność, linki do Szkopuła
+ *       (czytają go też planer-app i progress-app),
+ *   zadania-oij/sprawdziany-rozwiazania.json — pomysł i kod każdego zadania (strona
+ *       wczytuje go dopiero po otwarciu rozwiązania).
  *
  * Wejście:
  *   zadania-oij/sprawdziany-lista.json — które rozwiązania trafiają do którego
  *       sprawdzianu i z jakimi tagami (tag = "lekcja#część", np. "sortowanie#zachlanne"),
- *       oraz lista pominiętych plików z powodem,
- *   zadania-oij/*.cpp — rozwiązania (nagłówek komentarza: nazwa, edycja, obserwacje),
+ *       oraz lista pominiętych plików z powodem. Wpis może mieć też:
+ *         "rating": 1500 — własny szacunek trudności (wymagany, gdy baza ma tylko płaską
+ *                          wartość zastępczą dla całego etapu, jak przy większości zadań OIG),
+ *         "szkopul": "https://szkopul.edu.pl/problemset/problem/…/site/" — gdy w bazie
+ *                          trzeba wskazać konkretne zadanie,
+ *   zadania-oij/*.cpp — rozwiązania (nagłówek komentarza: nazwa, edycja, obserwacje);
+ *       edycje OIJ, dawnej OIG (zawody indywidualne i drużynowe), MOI i obozów OIJ,
  *   zadania-oij.json — linki do Szkopuła, rating trudności, omówienia,
  *   c++_logika/kursy.json — tytuły lekcji i nazwy ich części (z nich powstają tagi,
  *       więc tag zawsze jest prawdziwym tematem z lekcji).
@@ -73,15 +82,23 @@ function naglowek(plik, src) {
     const [, nazwa, skrot] = t;
     const reszta = t[3].split(/\s{2,}\(/)[0].trim(); // bez dopisków o samym pliku
 
-    let rok, etap, edycja, oboz = null;
+    // OIJ to dawna OIG (Olimpiada Informatyczna Gimnazjalistów); edycje XII i XIII nazywały się MOI.
+    // OIG VII–XI miała osobno zawody indywidualne i drużynowe — w bazie to pole „tryb”.
+    let rok, etap, edycja, oboz = null, olimpiada = 'OIJ', tryb = null, dopisek = '';
     const e = reszta.match(/^([IVX]+) OIJ,\s*(?:([IV]+) etap|zawody ([IV]+) stopnia)\s*,?\s*\(?([^)]*?)\)?$/);
+    const g = reszta.match(/^([IVX]+) (OIG|MOI),\s*(?:zawody (drużynowe|indywidualne)(?:\s*\((próbne)\))?,\s*)?etap ([IV]+)$/);
     const o = reszta.match(/^Letni obóz treningowy OIJ (\d{4}), dzień (\d+)/);
     if (e) {
         rok = RZYM[e[1]];
         etap = RZYM[e[2] || e[3]];
-        let dopisek = (e[4] || '').trim();
+        dopisek = (e[4] || '').trim();
         if (dopisek === 'próbne') dopisek = 'zadanie próbne';
-        edycja = `${e[1]} OIJ · ${ETAP[etap]} etap` + (dopisek ? ` · ${dopisek}` : '');
+    } else if (g) {
+        rok = RZYM[g[1]];
+        olimpiada = g[2];
+        tryb = g[3] || null;
+        etap = RZYM[g[5]];
+        if (g[4]) dopisek = 'zawody próbne';
     } else if (o) {
         oboz = o[1];
         etap = 0;
@@ -90,7 +107,16 @@ function naglowek(plik, src) {
         blad(`${plik}: nie rozpoznaję edycji „${reszta}”`);
         return null;
     }
-    return { nazwa, skrot, rok, etap, oboz, edycja, linie: linie.slice(1), kodOd: m.index + m[0].length };
+    const n = { nazwa, skrot, rok, etap, oboz, olimpiada, tryb, dopisek, edycja, linie: linie.slice(1), kodOd: m.index + m[0].length };
+    if (!oboz) n.edycja = opisEdycji(n, etap);
+    return n;
+}
+
+// „XI OIG · zawody drużynowe · II etap”, „XVII OIJ · I etap · zadanie otwarte”
+function opisEdycji(n, etap) {
+    const rzym = Object.keys(RZYM).find((k) => RZYM[k] === n.rok);
+    return `${rzym} ${n.olimpiada}` + (n.tryb ? ` · zawody ${n.tryb}` : '') + ` · ${ETAP[etap]} etap`
+        + (n.dopisek ? ` · ${n.dopisek}` : '');
 }
 
 // "Obserwacje: 1. … 2. … Złożoność: …" -> punkty z podpunktami i złożoność.
@@ -148,14 +174,34 @@ function pomysl(linie) {
     };
 }
 
-function wBazie(plik, n) {
+// Kilka nazw w bazie zaczyna się od „Zadanie …”.
+const bezZadanie = (s) => s.replace(/^Zadanie\s+/, '');
+const nazwaBazy = (z) => norm(bezZadanie(z.name));
+
+// OIJ i obozy nie mają trybu; zawody drużynowe OIG trzeba odróżnić od indywidualnych
+// (w niektórych latach indywidualne nie mają w bazie trybu wcale).
+function pasujeTryb(z, n) {
+    if (n.olimpiada === 'OIJ' || n.oboz) return !z.tryb;
+    return n.tryb === 'drużynowe' ? z.tryb === 'drużynowe' : z.tryb !== 'drużynowe';
+}
+
+function wBazie(plik, n, wpis) {
     let k;
-    if (n.oboz) {
-        k = baza.filter((z) => z.stage === 0 && norm(z.name) === norm(n.nazwa));
+    if (wpis.szkopul) {
+        k = baza.filter((z) => z.url === wpis.szkopul);
+    } else if (n.oboz) {
+        k = baza.filter((z) => z.stage === 0 && nazwaBazy(z) === norm(n.nazwa));
     } else {
-        k = baza.filter((z) => z.year === n.rok && z.stage === n.etap && norm(z.name) === norm(n.nazwa));
+        const tenRok = baza.filter((z) => z.year === n.rok && pasujeTryb(z, n));
+        k = tenRok.filter((z) => z.stage === n.etap && nazwaBazy(z) === norm(n.nazwa));
         // Nazwa w nagłówku bywa odrobinę inna niż oficjalna — wtedy decyduje kod zadania.
-        if (k.length !== 1) k = baza.filter((z) => z.year === n.rok && z.stage === n.etap && z.code === n.skrot);
+        if (!k.length) k = tenRok.filter((z) => z.stage === n.etap && z.code === n.skrot);
+        // Etap w nagłówku bywa inny niż w archiwum Szkopuła (np. XI OIG drużynowo) — wtedy wygrywa baza.
+        if (!k.length) k = tenRok.filter((z) => nazwaBazy(z) === norm(n.nazwa));
+    }
+    // To samo zadanie wrzucone na Szkopuła kilka razy (identyczne treści) — bierzemy pierwszy link.
+    if (k.length > 1 && k.every((z) => nazwaBazy(z) === nazwaBazy(k[0]) && z.stage === k[0].stage && z.year === k[0].year)) {
+        k = [k[0]];
     }
     if (k.length !== 1) { blad(`${plik}: ${k.length} pasujących zadań w zadania-oij.json`); return null; }
     if (!/^https:\/\/szkopul\.edu\.pl\/problemset\/problem\/[\w-]+\/site\/$/.test(k[0].url)) {
@@ -170,9 +216,15 @@ const wszystkiePliki = fs.readdirSync(DIR).filter((f) => f.endsWith('.cpp')).sor
 const wSprawdzianie = new Map();
 const ids = new Set();
 const wynik = {
-    uwaga: 'Plik generowany przez zadania-oij/sprawdziany.js na podstawie sprawdziany-lista.json — nie edytuj ręcznie.',
+    uwaga: 'Plik generowany przez zadania-oij/sprawdziany.js na podstawie sprawdziany-lista.json — nie edytuj ręcznie. Pomysły i kody rozwiązań są w sprawdziany-rozwiazania.json.',
     lekcje: {},
     sprawdziany: [],
+};
+// Pomysł i kod każdego zadania idą do osobnego pliku: katalog wczytuje się razem ze stroną (postęp na mapie),
+// a rozwiązania dopiero po otwarciu pierwszego z nich.
+const rozwiazania = {
+    uwaga: 'Plik generowany przez zadania-oij/sprawdziany.js — pomysł (z komentarza w pliku) i pełny kod każdego zadania z sprawdziany.json.',
+    zadania: {},
 };
 
 for (const s of lista.sprawdziany) {
@@ -186,11 +238,21 @@ for (const s of lista.sprawdziany) {
         const zrodlo = fs.readFileSync(sciezka, 'utf8').replace(/\r\n/g, '\n');
         const n = naglowek(plik, zrodlo);
         if (!n) continue;
-        const z = wBazie(plik, n);
+        const z = wBazie(plik, n, wpis);
         if (!z) continue;
-        const id = n.oboz ? `oboz${n.oboz}-${z.code}` : `oij${n.rok}-${n.etap}-${z.code}`;
+        // Etap z bazy (archiwum Szkopuła), chyba że baza go nie zna (0 poza obozem).
+        const etap = n.oboz || !z.stage ? n.etap : z.stage;
+        if (!n.oboz && etap !== n.etap) n.edycja = opisEdycji(n, etap);
+        // Identyfikatory zadań OIJ i obozów zostają jak dawniej (planer i lista ucznia trzymają postęp pod nimi).
+        const id = n.oboz ? `oboz${n.oboz}-${z.code}`
+            : n.olimpiada === 'OIJ' ? `oij${n.rok}-${etap}-${z.code}`
+                : `${n.olimpiada.toLowerCase()}${n.rok}-${etap}${n.tryb === 'drużynowe' ? 'd' : ''}-${z.code}`;
         if (ids.has(id)) { blad(`${plik}: powtórzony identyfikator ${id}`); continue; }
         ids.add(id);
+        // Rating zastępczy z bazy (płaski dla całego etapu, bez źródła szacunku) musi mieć w liście własny szacunek.
+        const zastepczy = z.est && !z.estZrodlo;
+        if (zastepczy && !wpis.rating) blad(`${plik}: rating ${z.rating} w bazie to tylko wartość zastępcza — dopisz "rating" w sprawdziany-lista.json`);
+        if (wpis.rating && !(wpis.rating >= 800 && wpis.rating <= 3600)) blad(`${plik}: dziwny rating ${wpis.rating}`);
         const tagi = (wpis.tagi || []).map((t) => tag(t, plik)).filter(Boolean);
         if (!tagi.length) blad(`${plik}: zadanie bez tagów`);
         const p = pomysl(n.linie);
@@ -198,18 +260,16 @@ for (const s of lista.sprawdziany) {
         const kodOd = n.kodOd + (zrodlo.slice(n.kodOd).match(/^\s*/)[0].length);
         const o = {
             id,
-            nazwa: z.name,
+            nazwa: bezZadanie(z.name),
             skrot: z.code,
             edycja: n.edycja,
-            rating: z.rating,
+            rating: wpis.rating || z.rating,
             szkopul: z.url,
             plik,
             tagi,
-            pomysl: p,
-            zrodlo,
-            kodOd,
         };
-        if (z.est) o.szac = true;
+        rozwiazania.zadania[id] = { pomysl: p, zrodlo, kodOd };
+        if (z.est || wpis.rating) o.szac = true;
         if (z.omowienie) o.omowienie = z.omowienie;
         zadania.push(o);
     }
@@ -236,9 +296,11 @@ if (bledy.length) {
 
 const wyjscie = path.join(DIR, 'sprawdziany.json');
 fs.writeFileSync(wyjscie, JSON.stringify(wynik) + '\n');
+const wyjscieRozw = path.join(DIR, 'sprawdziany-rozwiazania.json');
+fs.writeFileSync(wyjscieRozw, JSON.stringify(rozwiazania) + '\n');
 
-const kb = (fs.statSync(wyjscie).size / 1024).toFixed(0);
-console.log(`Zapisano ${path.relative(ROOT, wyjscie)} (${kb} KB)`);
+const kb = (p) => (fs.statSync(p).size / 1024).toFixed(0) + ' KB';
+console.log(`Zapisano ${path.relative(ROOT, wyjscie)} (${kb(wyjscie)}) i ${path.relative(ROOT, wyjscieRozw)} (${kb(wyjscieRozw)})`);
 for (const s of wynik.sprawdziany) {
     const [a, b] = s.progi;
     const grupy = [s.zadania.filter((z) => z.rating < a).length,

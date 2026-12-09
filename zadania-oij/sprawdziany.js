@@ -6,6 +6,9 @@
  *       (czytają go też planer-app i progress-app),
  *   zadania-oij/sprawdziany-rozwiazania.json — pomysł i kod każdego zadania (strona
  *       wczytuje go dopiero po otwarciu rozwiązania).
+ *   W katalogu jest też „etapyOlimpiady”: ile różnych zadań I, II i III etapu (wszystkie edycje
+ *   OIJ, OIG i MOI z bazy, także te bez rozwiązania w zadania-oij/) trafiło do sprawdzianów —
+ *   strona pokazuje to pod „Twój postęp zadań OIJ”.
  *
  * Wejście:
  *   zadania-oij/sprawdziany-lista.json — które rozwiązania trafiają do którego
@@ -70,15 +73,16 @@ const ETAP = ['', 'I', 'II', 'III'];
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/ł/g, 'l').replace(/[^a-z0-9]+/g, ' ').trim();
 
-function naglowek(plik, src) {
+// zglos: gdzie trafiają problemy (domyślnie błędy, które blokują zapis).
+function naglowek(plik, src, zglos = blad) {
     const m = src.match(/\/\*([\s\S]*?)\*\//);
-    if (!m) { blad(`${plik}: brak komentarza z opisem rozwiązania`); return null; }
+    if (!m) { zglos(`${plik}: brak komentarza z opisem rozwiązania`); return null; }
     const wiersze = m[1].split('\n').filter((w) => w.trim() !== '');
     const wciecie = Math.min(...wiersze.map((w) => w.match(/^ */)[0].length));
     const linie = wiersze.map((w) => w.slice(wciecie).replace(/\s+$/, ''));
 
     const t = linie[0].match(/^(?:Zadanie:\s*)?(.+?)\s*\((\w+)\)\s*-\s*(.+)$/);
-    if (!t) { blad(`${plik}: nie rozumiem pierwszej linii komentarza: ${linie[0]}`); return null; }
+    if (!t) { zglos(`${plik}: nie rozumiem pierwszej linii komentarza: ${linie[0]}`); return null; }
     const [, nazwa, skrot] = t;
     const reszta = t[3].split(/\s{2,}\(/)[0].trim(); // bez dopisków o samym pliku
 
@@ -104,7 +108,7 @@ function naglowek(plik, src) {
         etap = 0;
         edycja = `Letni obóz OIJ ${o[1]} · dzień ${o[2]}`;
     } else {
-        blad(`${plik}: nie rozpoznaję edycji „${reszta}”`);
+        zglos(`${plik}: nie rozpoznaję edycji „${reszta}”`);
         return null;
     }
     const n = { nazwa, skrot, rok, etap, oboz, olimpiada, tryb, dopisek, edycja, linie: linie.slice(1), kodOd: m.index + m[0].length };
@@ -185,7 +189,7 @@ function pasujeTryb(z, n) {
     return n.tryb === 'drużynowe' ? z.tryb === 'drużynowe' : z.tryb !== 'drużynowe';
 }
 
-function wBazie(plik, n, wpis) {
+function wBazie(plik, n, wpis, zglos = blad) {
     let k;
     if (wpis.szkopul) {
         k = baza.filter((z) => z.url === wpis.szkopul);
@@ -203,9 +207,9 @@ function wBazie(plik, n, wpis) {
     if (k.length > 1 && k.every((z) => nazwaBazy(z) === nazwaBazy(k[0]) && z.stage === k[0].stage && z.year === k[0].year)) {
         k = [k[0]];
     }
-    if (k.length !== 1) { blad(`${plik}: ${k.length} pasujących zadań w zadania-oij.json`); return null; }
+    if (k.length !== 1) { zglos(`${plik}: ${k.length} pasujących zadań w zadania-oij.json`); return null; }
     if (!/^https:\/\/szkopul\.edu\.pl\/problemset\/problem\/[\w-]+\/site\/$/.test(k[0].url)) {
-        blad(`${plik}: nietypowy link do Szkopuła ${k[0].url}`);
+        zglos(`${plik}: nietypowy link do Szkopuła ${k[0].url}`);
         return null;
     }
     return k[0];
@@ -215,10 +219,14 @@ function wBazie(plik, n, wpis) {
 const wszystkiePliki = fs.readdirSync(DIR).filter((f) => f.endsWith('.cpp')).sort();
 const wSprawdzianie = new Map();
 const ids = new Set();
+// Jedno zadanie z bazy — to samo zadanie wrzucone na Szkopuła kilka razy ma ten sam klucz.
+const kluczBazy = (z) => [z.year, z.tryb || '', z.stage, nazwaBazy(z)].join('|');
+const kluczeWSprawdzianach = new Set();
 const wynik = {
     uwaga: 'Plik generowany przez zadania-oij/sprawdziany.js na podstawie sprawdziany-lista.json — nie edytuj ręcznie. Pomysły i kody rozwiązań są w sprawdziany-rozwiazania.json.',
     lekcje: {},
     sprawdziany: [],
+    etapyOlimpiady: [],
 };
 // Pomysł i kod każdego zadania idą do osobnego pliku: katalog wczytuje się razem ze stroną (postęp na mapie),
 // a rozwiązania dopiero po otwarciu pierwszego z nich.
@@ -240,6 +248,7 @@ for (const s of lista.sprawdziany) {
         if (!n) continue;
         const z = wBazie(plik, n, wpis);
         if (!z) continue;
+        kluczeWSprawdzianach.add(kluczBazy(z));
         // Etap z bazy (archiwum Szkopuła), chyba że baza go nie zna (0 poza obozem).
         const etap = n.oboz || !z.stage ? n.etap : z.stage;
         if (!n.oboz && etap !== n.etap) n.edycja = opisEdycji(n, etap);
@@ -281,6 +290,33 @@ for (const s of lista.sprawdziany) {
     .sort((a, b) => a[1].kolej - b[1].kolej)
     .forEach(([id, l]) => { wynik.lekcje[id] = l; });
 
+/* ── ile zadań z każdego etapu olimpiady jest w sprawdzianach ──── */
+// Wszystkie zadania etapu = różne zadania z bazy (wszystkie edycje OIJ, OIG i MOI), także te, których
+// rozwiązania nie ma jeszcze w zadania-oij/. Etap jak przy budowie: z bazy, a gdy baza go nie zna
+// (0 poza obozem) — z nagłówka rozwiązania. Zadania z obozów nie należą do żadnego etapu.
+const ostrzezenia = [];
+const wpisyListy = new Map(lista.sprawdziany.flatMap((s) => s.zadania.map((w) => [w.plik, w])));
+const etapZadania = new Map(); // klucz bazy -> etap 1–3
+for (const plik of wszystkiePliki) {
+    const zglos = (msg) => ostrzezenia.push(msg);
+    const zrodlo = fs.readFileSync(path.join(DIR, plik), 'utf8').replace(/\r\n/g, '\n');
+    const n = naglowek(plik, zrodlo, zglos);
+    if (!n || n.oboz) continue;
+    const z = wBazie(plik, n, wpisyListy.get(plik) || {}, zglos);
+    if (z) etapZadania.set(kluczBazy(z), z.stage || n.etap);
+}
+for (const z of baza) {
+    if (z.stage && !etapZadania.has(kluczBazy(z))) etapZadania.set(kluczBazy(z), z.stage);
+}
+for (const etap of [1, 2, 3]) {
+    const klucze = [...etapZadania].filter(([, e]) => e === etap).map(([k]) => k);
+    wynik.etapyOlimpiady.push({
+        etap,
+        wSprawdzianach: klucze.filter((k) => kluczeWSprawdzianach.has(k)).length,
+        wszystkich: klucze.length,
+    });
+}
+
 /* ── pominięte ─────────────────────────────────────────────────── */
 const pominiete = lista.pominiete || {};
 for (const plik of Object.keys(pominiete)) {
@@ -308,6 +344,10 @@ for (const s of wynik.sprawdziany) {
         s.zadania.filter((z) => z.rating >= b).length];
     console.log(`  Sprawdzian ${s.nr}.0: ${s.zadania.length} zadań (rozgrzewka ${grupy[0]}, średnie ${grupy[1]}, trudne ${grupy[2]})`);
 }
+console.log('  Z każdego etapu olimpiady w sprawdzianach: ' + wynik.etapyOlimpiady
+    .map((e) => `${ETAP[e.etap]} etap ${e.wSprawdzianach} z ${e.wszystkich} (${Math.round(100 * e.wSprawdzianach / e.wszystkich)}%)`)
+    .join(', '));
+if (ostrzezenia.length) console.warn('  Uwaga — tych plików nie ma w liczeniu etapów:\n    ' + ostrzezenia.join('\n    '));
 
 const opisPliku = (plik) => {
     const src = fs.readFileSync(path.join(DIR, plik), 'utf8').replace(/\r\n/g, '\n');

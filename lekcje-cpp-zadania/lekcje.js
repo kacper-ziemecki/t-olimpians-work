@@ -2041,6 +2041,93 @@ const LEKCJE = [
         ],
     },
     {
+        temat: 'Listy',
+        prefix: 'li-',
+        plik: 'c++_logika/listy.html',
+        pliki: ['listy-cwiczenia-1.js', 'listy-cwiczenia-2.js', 'listy-cwiczenia-3.js', 'listy-baza.js'],
+        note: 'Lekcja o listach od podstaw: dlaczego erase ze środka vectora jest wolne, łańcuch zamiast rzędu (tablica nast, spacer po łańcuchu, głowa, ' +
+            'odwracanie), lista dwukierunkowa na tablicach nast i poprz ze strażnikami i usuwanie w O(1), wstawianie i przestawianie w O(1), ' +
+            'std::list z iteratorami (insert, erase, splice, sort, remove), iterator jako kursor w edytorze tekstu i pamięć LRU, lista w kółku i wyliczanki, ' +
+            'sąsiedzi po usunięciu (aktualizacja przyrostowa, rundy, kopiec z leniwym usuwaniem) oraz wiele list naraz (kolejki do kas, tory, listy sąsiedztwa na tablicach).',
+        bazaOpisy: {
+            latwe: 'Listy w prostych przebraniach: podchody z pułapką, sztafeta, paragon ze storno, słoiki na półce, ranking na żywo, kolejka do lekarza, ' +
+                'wyliczanka imion, bransoletka, dyżury w kółku i sito Flawiusza.',
+            srednie: 'Kursory, kółka i sąsiedzi w nowych zadaniach: półka i stos na biurku, wyścig z pit stopami, edytor ze schowkiem, kolejka z kolegami, ' +
+                'rundy w kółku, krzywy płot, największy skok, najbardziej podobny pomiar, sortownia paczek i sortowanie pozycyjne.',
+            trudne: 'Listy w poważnych algorytmach: lampki na choince, edytor dla dwojga, kulki w rzędzie, sygnały między wieżami, mediana po każdym usunięciu, ' +
+                'lekcja tańca i pamięć LFU — a na koniec wielki finał: notatnik z wieloma wierszami.',
+        },
+        kroki: [
+            {
+                nr: 1, kotwica: 'lancuch', spis: 'Łańcuch zamiast rzędu — kto stoi za kim',
+                nazwa: 'Krok 1 · Łańcuch zamiast rzędu — kto stoi za kim',
+                kategoria: 'Listy / krok 1: łańcuch',
+                note: 'Dlaczego erase ze środka vectora jest wolne, elementy z numerami i tablica nast (0 = koniec), spacer po łańcuchu, głowa i ogon, ' +
+                    'k-ty element, poprz zbudowane z nast i odwracanie łańcucha: podchody, długość pociągu, paciorki na nitce, który stoi k-ty, ' +
+                    'kto stoi przed kim, gdzie jest lokomotywa, za rękę i pociąg w drugą stronę.',
+            },
+            {
+                nr: 2, kotwica: 'usuwanie', spis: 'Usuwanie w O(1) — lista dwukierunkowa',
+                nazwa: 'Krok 2 · Usuwanie w O(1) — lista dwukierunkowa ze strażnikami',
+                kategoria: 'Listy / krok 2: usuwanie w O(1)',
+                note: 'Tablice nast i poprz, usuwanie dwoma przypisaniami, strażnicy 0 i n + 1, nowi sąsiedzi, flaga „już usunięty”, wycinanie kawałka i pomiar vector kontra lista: ' +
+                    'wychodzą z szeregu, nowi sąsiedzi, pierwszy i ostatni, ktoś już wyszedł, wyjmowanie kart, wycinanie taśmy, zamknięte przystanki i wielka zbiórka.',
+            },
+            {
+                nr: 3, kotwica: 'wstawianie', spis: 'Wstawianie i przestawianie',
+                nazwa: 'Krok 3 · Wstawianie i przestawianie — cztery przypisania w dobrej kolejności',
+                kategoria: 'Listy / krok 3: wstawianie i przestawianie',
+                note: 'wstawZa i wstawPrzed, kolejność przypisań, nowe numery i strażnik końca, przenoszenie jako usunięcie i wstawienie, zamiana miejscami i odwracanie flagą: ' +
+                    'nowi w szeregu, za kim i przed kim, kolejka do kina, przesiadki, na początek albo na koniec, zamiana miejscami, odwracanie i pudełka w rzędzie.',
+            },
+            {
+                nr: 4, kotwica: 'std-list', spis: 'std::list — lista z biblioteki',
+                nazwa: 'Krok 4 · std::list — lista z biblioteki i jej iteratory',
+                kategoria: 'Listy / krok 4: std::list',
+                note: 'list<int> i jej metody, brak l[i], iteratory, insert i erase (i co zwracają), usuwanie w pętli, remove, sort, unique, merge, reverse i splice: ' +
+                    'półka z dwóch stron, bez tego wykonawcy, zero przed każdym minusem, od lewej i od prawej, połówki parzystych, dwie listy obecności, ' +
+                    'przekładanie kart i lista zakupów.',
+            },
+            {
+                nr: 5, kotwica: 'kursor', spis: 'Iterator jako kursor — edytor tekstu',
+                nazwa: 'Krok 5 · Iterator jako kursor — edytor tekstu i pamięć LRU',
+                kategoria: 'Listy / krok 5: iterator jako kursor',
+                note: 'Edytor na list<char> z kursorem, iteratory, które nie tracą ważności, vector iteratorów do szybkiego usuwania: zapis klawiszy, edytor z Home i End, ' +
+                    'gdzie jest kursor, co stoi obok kursora, odtwarzacz w kółko, każdy wie, gdzie stoi, kolejka z rezygnacjami i pamięć podręczna LRU.',
+            },
+            {
+                nr: 6, kotwica: 'kolko', spis: 'Lista w kółku — wyliczanki',
+                nazwa: 'Krok 6 · Lista w kółku — wyliczanki w obie strony',
+                kategoria: 'Listy / krok 6: lista w kółku',
+                note: 'Lista cykliczna na tablicach i na std::list, wyliczanka (Józef Flawiusz), krok (k − 1) % ile i liczenie w obie strony: wyliczanka, kto zostanie ostatni, ' +
+                    'ene, due, rike, fake, okrągły stół, wyliczanka z nawrotami, balony z karteczkami, dwaj wychowawcy i kto ma zacząć.',
+            },
+            {
+                nr: 7, kotwica: 'sasiedzi', spis: 'Sąsiedzi po usunięciu',
+                nazwa: 'Krok 7 · Sąsiedzi po usunięciu — liczenie na bieżąco',
+                kategoria: 'Listy / krok 7: sąsiedzi po usunięciu',
+                note: 'Aktualizacja wyniku przy usuwaniu (odejmij stare pary, dodaj nową), lista i multiset, rundy usuwania, kandydaci do sprawdzenia i kopiec z leniwym usuwaniem: ' +
+                    'koraliki tego samego koloru, wycinka drzew, suma podejść, najdłuższa przerwa, kto ma mniej od sąsiada, odpada (także dla miliona graczy), ' +
+                    'rybki w rurze i sklejanie kamieni.',
+            },
+            {
+                nr: 8, kotwica: 'wiele-list', spis: 'Wiele list naraz',
+                nazwa: 'Krok 8 · Wiele list naraz — kolejki, tory i listy sąsiedztwa',
+                kategoria: 'Listy / krok 8: wiele list naraz',
+                note: 'Tablica list, splice całej listy w O(1), głowa i ogon na tablicach, listy kubełków, listy sąsiedztwa grafu na tablicach i łączenie mniejszej grupy do większej: ' +
+                    'kubełki z ocenami, listy sąsiedztwa, kolejki do kas, BFS na tablicach glowa i nast, przepinanie wagonów, szuflady z priorytetami, ' +
+                    'wytnij i wklej wagony oraz łączenie drużyn.',
+            },
+            {
+                nr: 9, kotwica: 'baza', spis: 'Baza zadań', baza: true,
+                nazwa: 'Baza zadań — podsumowanie tematu',
+                kategoria: 'Listy / baza zadań',
+                note: '28 zadań na cały temat — od podchodów z pułapką, paragonu ze storno i sita Flawiusza, przez edytor ze schowkiem, rundy w kółku i sortownię paczek, ' +
+                    'po lampki na choince, medianę po każdym usunięciu, lekcję tańca i pamięć LFU — a na koniec wielki finał: notatnik z wieloma wierszami.',
+            },
+        ],
+    },
+    {
         temat: 'Liczby dwójkowe',
         prefix: 'ld-',
         plik: 'c++_logika/liczby-dwojkowe.html',

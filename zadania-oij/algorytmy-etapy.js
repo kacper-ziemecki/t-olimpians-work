@@ -24,6 +24,11 @@
  * zawody drużynowe OIG i obozy OIJ nie decydują o tytule — ich tematy trafiają tylko do dodatków
  * laureata. Zadania próbne są jednak pokazywane na kartach (na końcu listy, z dopiskiem „próbne”).
  *
+ * Wygląd jak kompendium: grupy to karty kategorii (dwie kolumny; na telefonie zwinięte), temat to jeden
+ * wiersz z liczbą zadań, a kliknięcie otwiera okienko #oeOkno z opisem, zagadnieniami, zadaniami i linkami
+ * (treść okienka leży ukryta przy wierszu w .oe-szczegoly). Adres net.html#oe-<klucz> otwiera okienko tematu.
+ * Style są ręcznie w net.html (sekcja „OIJ: ALGORYTMY NA FINALISTĘ / LAUREATA”), skrypt okienka generuje ten plik.
+ *
  * Wyjście: HTML między znacznikami <!-- OIJ-ETAPY:START --> i <!-- OIJ-ETAPY:END --> w net.html.
  * Uruchom z dowolnego miejsca:  node zadania-oij/algorytmy-etapy.js
  * Z opcją --sprawdz tylko wypisuje podział tematów, bez zapisu.
@@ -152,16 +157,8 @@ function zadanieHtml(z, zEtapem) {
         : `<li><span class="${klasa}" title="${esc(tytul)}">${tresc}</span></li>`;
 }
 
-/* Pierwsze 4 zadania widać od razu, reszta pokazuje się po kliknięciu „+N” (bez JS: :has(details[open]) w CSS). */
-function listaZadan(lista, zEtapem, widoczne = 4) {
-    const glowna = lista.slice(0, widoczne).map((z) => zadanieHtml(z, zEtapem)).join('');
-    const reszta = lista.slice(widoczne);
-    const wiecej = reszta.length
-        ? reszta.map((z) => zadanieHtml(z, zEtapem).replace('<li>', '<li class="oe-z-reszta">')).join('')
-            + `<li class="oe-z-wiecej"><details><summary title="Pokaż pozostałe zadania">+${reszta.length}</summary></details></li>`
-        : '';
-    return `<ul class="oe-zadania">${glowna}${wiecej}</ul>`;
-}
+/* W okienku tematu są wszystkie zadania naraz — jest tam dość miejsca, nie trzeba ich zwijać. */
+const listaZadan = (lista, zEtapem) => `<ul class="oe-zadania">${lista.map((z) => zadanieHtml(z, zEtapem)).join('')}</ul>`;
 
 /* ── linki: lekcje C++ (/c++_logika/plik.html#kotwica) i kompendium (#temat=kategoria/temat) muszą istnieć ── */
 const tdxSlug = (s) => String(s || '')
@@ -194,93 +191,118 @@ function sprawdzLink(url, gdzie) {
     }
 }
 
-/* Zagadnienia pomocnicze: chipy z nazwami (link do karty tematu na stronie albo do lekcji), a ich wyjaśnienia
-   rozwija przycisk „wyjaśnienia” na końcu wiersza (bez JS: :has(details[open]) w CSS; na komputerze też dymek title). */
+/* Zagadnienia pomocnicze: w okienku tematu każde ma nazwę (link do innego tematu z tych list, do lekcji
+   albo kompendium) i od razu pod nią wyjaśnienie. */
 function pomocniczeHtml(t) {
     if (!t.pomocnicze || !t.pomocnicze.length) return '';
-    const chipy = t.pomocnicze.map((p) => {
-        const tytul = p.opis ? ` title="${esc(p.opis)}"` : '';
-        const opis = p.opis ? `<span class="oe-chip-opis">${esc(p.opis)}</span>` : '';
+    const wpisy = t.pomocnicze.map((p) => {
+        const opis = p.opis ? `<span class="oe-pomoc-opis">${esc(p.opis)}</span>` : '';
         if (p.temat && !tematy.has(p.temat)) bledy.push(`${t.klucz}: pomocniczy temat „${p.temat}” nie istnieje`);
         if (p.link) sprawdzLink(p.link, `${t.klucz} → „${p.nazwa}”`);
-        if (p.temat && naStronie.has(p.temat)) {
-            return `<li><a class="oe-chip oe-chip-temat" href="#oe-${esc(p.temat)}"${tytul}>${esc(p.nazwa)}</a>${opis}</li>`;
-        }
-        if (p.link) return `<li><a class="oe-chip" href="${esc(p.link)}"${tytul}>${esc(p.nazwa)}</a>${opis}</li>`;
-        return `<li><span class="oe-chip"${tytul}>${esc(p.nazwa)}</span>${opis}</li>`;
+        let nazwa;
+        if (p.temat && naStronie.has(p.temat)) nazwa = `<a class="oe-chip oe-chip-temat" href="#oe-${esc(p.temat)}" title="Otwórz ten temat">${esc(p.nazwa)}</a>`;
+        else if (p.link) nazwa = `<a class="oe-chip oe-chip-link" href="${esc(p.link)}">${esc(p.nazwa)}</a>`;
+        else nazwa = `<span class="oe-chip">${esc(p.nazwa)}</span>`;
+        return `<li>${nazwa}${opis}</li>`;
     });
-    const przycisk = t.pomocnicze.some((p) => p.opis)
-        ? `<li class="oe-pokaz"><details><summary title="Pokaż albo ukryj wyjaśnienia zagadnień"></summary></details></li>`
-        : '';
-    return `<div class="oe-wiersz"><span class="oe-etykieta">Pomaga zrozumieć</span><ul class="oe-chipy">${chipy.join('')}${przycisk}</ul></div>`;
+    return `<div class="oe-blok"><div class="oe-etykieta">Pomaga zrozumieć</div><ul class="oe-pomoc">${wpisy.join('')}</ul></div>`;
 }
 
 function linkiHtml(t) {
     const linki = (t.linki || []).map((l) => {
         sprawdzLink(l.url, `${t.klucz} → link „${l.nazwa}”`);
-        return `<a class="compendium-topic-link" href="${esc(l.url)}"${/^https?:/.test(l.url) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.nazwa)}</a>`;
+        const [rodzaj, ...reszta] = l.nazwa.split(': ');
+        const tekst = reszta.length ? `<small>${esc(rodzaj)}</small>${esc(reszta.join(': '))}` : esc(l.nazwa);
+        return `<a class="oe-link" href="${esc(l.url)}"${/^https?:/.test(l.url) ? ' target="_blank" rel="noopener"' : ''}>${tekst}<span aria-hidden="true">→</span></a>`;
     });
-    return linki.length ? `<div class="oe-linki">${linki.join('')}</div>` : '';
+    return linki.length ? `<div class="oe-blok"><div class="oe-etykieta">Gdzie się tego nauczyć</div><div class="oe-linki">${linki.join('')}</div></div>` : '';
 }
 
 const wymien = (lista) => (lista.length > 1 ? `${lista.slice(0, -1).join(', ')} i ${lista[lista.length - 1]}` : lista[0] || '');
 
-function kartaHtml(t, rodzaj) {
+const liczbaZadan = (n) => `${n} ${forma(n, ['zadanie', 'zadania', 'zadań'])}`;
+const pigulka = (n, opis, tytul) => `<span class="tdx-stat"${tytul ? ` title="${esc(tytul)}"` : ''}><b>${n}</b> ${esc(opis)}</span>`;
+
+/* Wszystko, co wiadomo o temacie w danej sekcji: zadania-dowody, odznaka, liczniki. */
+function daneTematu(t, rodzaj) {
     if (!t.opis) bledy.push(`${t.klucz}: brak opisu`);
     const u = uzycie.get(t.klucz);
     const p = uzycieProb.get(t.klucz) || { 1: [], 2: [], 3: [] };
     const ileProbnych = p[1].length + p[2].length + p[3].length;
-    let dowody, odznaka = '', etykieta, licznik, tytulLicznika, klasa = 'oe-temat';
+    const w = { dodatek: !u, odznaka: '', krotka: '' };
     if (u) {
         /* zadania z etapów sekcji: najpierw punktowane, na końcu próbne z tych samych etapów */
         const etapy = rodzaj === 'finalista' ? [2] : [3, 1];
         const punkt = etapy.flatMap((e) => u[e]);
-        dowody = [...punkt, ...etapy.flatMap((e) => p[e])].sort(najpierwPunktowane);
+        w.dowody = [...punkt, ...etapy.flatMap((e) => p[e])].sort(najpierwPunktowane);
         if (!punkt.some((z) => z.comp === 'OIJ')) {
             const gdzie = rodzaj === 'finalista' ? 'II etapu' : 'I i III etapu';
-            odznaka = `<span class="oe-odznaka" title="W punktowanych zadaniach ${gdzie} ten temat był dotąd potrzebny tylko w dawnej OIG lub MOI (edycje do 2018/19), a w OIJ jeszcze nie">tylko OIG / MOI</span>`;
+            const tytul = `W punktowanych zadaniach ${gdzie} ten temat był dotąd potrzebny tylko w dawnej OIG lub MOI (edycje do 2018/19), a w OIJ jeszcze nie`;
+            w.odznaka = `<span class="oe-odznaka" title="${tytul}">tylko OIG / MOI</span>`;
+            w.krotka = `<span class="oe-odznaka" title="${tytul}">OIG / MOI</span>`;
         }
-        etykieta = `Zadania z ${[1, 2, 3].filter((e) => dowody.some((z) => z.etap === e)).map((e) => ETAP[e]).join(' i ')} etapu`;
-        licznik = [2, 1, 3].filter((e) => u[e].length).map((e) => `${ETAP[e]} etap: <b>${u[e].length}</b>`)
-            .concat(ileProbnych ? [`próbne: <b>${ileProbnych}</b>`] : []).join(' · ');
-        tytulLicznika = `W ilu punktowanych zadaniach zawodów indywidualnych (według etapów)${ileProbnych ? ' i w ilu zadaniach próbnych' : ''} ten temat był potrzebny na 100 pkt`;
+        w.etykieta = `Zadania z ${[1, 2, 3].filter((e) => w.dowody.some((z) => z.etap === e)).map((e) => ETAP[e]).join(' i ')} etapu`;
+        const tytulLicznika = `W ilu punktowanych zadaniach zawodów indywidualnych (według etapów)${ileProbnych ? ' i w ilu zadaniach próbnych' : ''} ten temat był potrzebny na 100 pkt`;
+        w.pigulki = [2, 1, 3].filter((e) => u[e].length).map((e) => pigulka(u[e].length, `${ETAP[e]} etap`, tytulLicznika))
+            .concat(ileProbnych ? [pigulka(ileProbnych, ileProbnych === 1 ? 'próbne' : 'próbnych', tytulLicznika)] : []);
+        w.ile = punkt.length;
+        w.tytulIle = `${liczbaZadan(punkt.length)} ${rodzaj === 'finalista' ? 'II etapu' : 'I i III etapu'} z punktami, w których ten temat był potrzebny na 100 pkt`;
     } else {
         /* dodatek: temat tylko z zawodów drużynowych OIG, z obozu OIJ albo z zadań próbnych */
         const d = uzycieDod.get(t.klucz) || { druzynowe: [], oboz: [] };
         const pr = [...p[1], ...p[2], ...p[3]];
-        dowody = [...d.druzynowe, ...d.oboz, ...pr].sort(nowsze);
+        w.dowody = [...d.druzynowe, ...d.oboz, ...pr].sort(nowsze);
         const zrodla = [d.druzynowe.length && 'drużynowe OIG', d.oboz.length && 'obóz OIJ', pr.length && (pr.length === 1 ? 'zadanie próbne' : 'zadania próbne')].filter(Boolean);
         const miejsca = [d.druzynowe.length && 'w zawodach drużynowych OIG', d.oboz.length && 'na letnim obozie treningowym OIJ', pr.length && 'w zadaniach próbnych, za które nie ma punktów'].filter(Boolean);
-        odznaka = `<span class="oe-odznaka oe-odznaka-dodatek" title="Ten temat nie był potrzebny w żadnym punktowanym zadaniu zawodów indywidualnych (OIJ, OIG, MOI) — tylko ${wymien(miejsca)}. To dodatek dla ambitnych.">${zrodla.join(' + ')}</span>`;
+        const tytul = `Ten temat nie był potrzebny w żadnym punktowanym zadaniu zawodów indywidualnych (OIJ, OIG, MOI) — tylko ${wymien(miejsca)}. To dodatek dla ambitnych.`;
+        w.odznaka = `<span class="oe-odznaka oe-odznaka-dodatek" title="${tytul}">${zrodla.join(' + ')}</span>`;
+        w.krotka = `<span class="oe-odznaka oe-odznaka-dodatek" title="${tytul}">dodatek</span>`;
         const kod = [d.druzynowe.length && 'd', d.oboz.length && 'o', pr.length && 'p'].filter(Boolean).join('');
-        etykieta = { d: 'Zadania z zawodów drużynowych OIG', o: 'Zadania z obozu OIJ', do: 'Zadania z zawodów drużynowych i obozu', p: pr.length === 1 ? 'Zadanie próbne' : 'Zadania próbne', dp: 'Zadania drużynowe i próbne', op: 'Zadania z obozu i próbne', dop: 'Zadania drużynowe, z obozu i próbne' }[kod];
-        licznik = [d.druzynowe.length && `drużynowe: <b>${d.druzynowe.length}</b>`, d.oboz.length && `obóz: <b>${d.oboz.length}</b>`, pr.length && `próbne: <b>${pr.length}</b>`].filter(Boolean).join(' · ');
-        tytulLicznika = `W ilu zadaniach ${wymien([d.druzynowe.length && 'zawodów drużynowych OIG', d.oboz.length && 'obozu OIJ', pr.length && 'próbnych'].filter(Boolean))} ten temat był potrzebny na 100 pkt`;
-        klasa += ' oe-dodatek';
+        w.etykieta = { d: 'Zadania z zawodów drużynowych OIG', o: 'Zadania z obozu OIJ', do: 'Zadania z zawodów drużynowych i obozu', p: pr.length === 1 ? 'Zadanie próbne' : 'Zadania próbne', dp: 'Zadania drużynowe i próbne', op: 'Zadania z obozu i próbne', dop: 'Zadania drużynowe, z obozu i próbne' }[kod];
+        const tytulLicznika = `W ilu zadaniach ${wymien([d.druzynowe.length && 'zawodów drużynowych OIG', d.oboz.length && 'obozu OIJ', pr.length && 'próbnych'].filter(Boolean))} ten temat był potrzebny na 100 pkt`;
+        w.pigulki = [d.druzynowe.length && pigulka(d.druzynowe.length, 'drużynowe', tytulLicznika), d.oboz.length && pigulka(d.oboz.length, 'obóz', tytulLicznika),
+            pr.length && pigulka(pr.length, pr.length === 1 ? 'próbne' : 'próbnych', tytulLicznika)].filter(Boolean);
+        w.ile = w.dowody.length;
+        w.tytulIle = `${liczbaZadan(w.dowody.length)} spoza punktowanych zawodów indywidualnych, w których ten temat był potrzebny na 100 pkt`;
     }
-    return `<article class="${klasa}" id="oe-${esc(t.klucz)}">
-                    <div class="oe-temat-gora">
-                        <h4>${esc(t.nazwa)}</h4>
-                        ${odznaka}
-                    </div>
-                    <p class="oe-opis">${t.opis}</p>
-                    ${pomocniczeHtml(t)}
-                    <div class="oe-wiersz"><span class="oe-etykieta">${etykieta}</span>${listaZadan(dowody, rodzaj !== 'finalista')}</div>
-                    <div class="oe-stopka"><span class="oe-licznik" title="${tytulLicznika}">${licznik}</span>${linkiHtml(t)}</div>
-                </article>`;
+    return w;
+}
+
+/* Wiersz tematu na liście (przycisk otwiera okienko) + ukryta treść okienka, którą skrypt wkłada do okna.
+   id="oe-klucz" zostaje na wierszu, więc stare linki net.html#oe-klucz dalej działają (i otwierają okienko). */
+function wpisHtml(t, rodzaj, grupa, maks) {
+    const w = daneTematu(t, rodzaj);
+    const sekcja = rodzaj === 'finalista' ? 'Na finalistę OIJ' : 'Na laureata OIJ';
+    const pasek = Math.max(0.06, w.ile / maks).toFixed(3);
+    return `<li id="oe-${esc(t.klucz)}"${w.dodatek ? ' class="oe-dodatek"' : ''}>
+                        <button type="button" class="oe-wpis" data-oe="${esc(t.klucz)}" aria-haspopup="dialog">
+                            <span class="oe-wpis-nazwa">${esc(t.nazwa)}</span>${w.krotka}
+                            <span class="oe-wpis-ile" title="${esc(w.tytulIle)}"><span class="oe-wpis-pasek" style="--w:${pasek}"></span><b>${w.ile}</b></span>
+                        </button>
+                        <div class="oe-szczegoly" hidden data-kat="${esc(`${sekcja} · ${grupa}`)}">
+                            <div class="oe-sz-meta">${w.odznaka}${w.pigulki.join('')}</div>
+                            <div class="oe-sz-tresc">
+                                <p class="oe-opis">${t.opis}</p>
+                                ${pomocniczeHtml(t)}
+                                <div class="oe-blok"><div class="oe-etykieta">${w.etykieta} <small>${w.dowody.length}</small></div>${listaZadan(w.dowody, rodzaj !== 'finalista')}</div>
+                                ${linkiHtml(t)}
+                            </div>
+                        </div>
+                    </li>`;
 }
 
 function grupyHtml(lista, rodzaj) {
+    const maks = Math.max(...lista.map((t) => daneTematu(t, rodzaj).ile));
     return opisy.grupy
         .map((g) => {
             const wGrupie = lista.filter((t) => t.grupa === g);
             if (!wGrupie.length) return '';
-            return `<section class="oe-grupa reveal">
-                <h3 class="oe-grupa-tytul">${esc(g)} <small>${liczbaTematow(wGrupie.length)}</small></h3>
-                <div class="oe-siatka">
-                ${wGrupie.map((t) => kartaHtml(t, rodzaj)).join('\n                ')}
-                </div>
-            </section>`;
+            return `<details class="oe-kat reveal" open>
+                <summary class="oe-kat-gora"><span class="oe-kat-nazwa">${esc(g)}</span><span class="oe-kat-ile">${liczbaTematow(wGrupie.length)}</span><span class="oe-kat-przelacz" aria-hidden="true"></span></summary>
+                <ul class="oe-wpisy">
+                    ${wGrupie.map((t) => wpisHtml(t, rodzaj, g, maks)).join('\n                    ')}
+                </ul>
+            </details>`;
         })
         .join('\n            ');
 }
@@ -320,11 +342,120 @@ function sekcjaHtml(rodzaj, lista) {
         <div class="oe-pasek reveal">
             ${c.pasek.map((p) => `<div class="oe-pasek-pole"><b>${zamien(p.liczba)}</b><span>${zamien(p.opis, Number(zamien(p.liczba)))}</span></div>`).join('\n            ')}
         </div>
-        <div class="oe-grupy">
+        <p class="oe-legenda reveal"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania ${rodzaj === 'finalista' ? 'II etapu' : 'I i III etapu'}, w których był potrzebny${rodzaj === 'laureat' ? ' (przy dodatkach: zadania drużynowe, z obozu i próbne)' : ''}.</p>
+        <div class="oe-katalog">
             ${grupyHtml(lista, rodzaj)}
         </div>
     </div>`;
 }
+
+/* Okienko tematu: jedno na obie sekcje. Treść bierze z ukrytego .oe-szczegoly przy wierszu. */
+const okno = `<div id="oeOkno" class="topic-detail-overlay oe-okno">
+        <div class="oe-modal" role="dialog" aria-modal="true" aria-labelledby="oeOknoTytul">
+            <div class="topic-detail-header">
+                <div class="topic-detail-headertext">
+                    <span class="topic-detail-cat" id="oeOknoKat"></span>
+                    <h3 class="topic-detail-title" id="oeOknoTytul"></h3>
+                    <div class="tdx-headmeta" id="oeOknoMeta"></div>
+                </div>
+                <button type="button" class="topic-detail-close" data-oe-zamknij aria-label="Zamknij">✕</button>
+            </div>
+            <div class="topic-detail-body" id="oeOknoTresc"></div>
+            <div class="oe-nawigacja">
+                <button type="button" class="oe-nav" data-oe-krok="-1"><span aria-hidden="true">←</span><span class="oe-nav-nazwa"></span></button>
+                <span class="oe-nav-ktory" id="oeOknoKtory"></span>
+                <button type="button" class="oe-nav oe-nav-dalej" data-oe-krok="1"><span class="oe-nav-nazwa"></span><span aria-hidden="true">→</span></button>
+            </div>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var okno = document.getElementById('oeOkno');
+        if (!okno) return;
+        var modal = okno.querySelector('.oe-modal');
+        var tresc = document.getElementById('oeOknoTresc');
+        var obecny = null, skad = null;
+        var wpis = function (klucz) { return document.querySelector('.oe-wpis[data-oe="' + klucz + '"]'); };
+        var lista = function (b) { return Array.prototype.slice.call(b.closest('.oe-sekcja').querySelectorAll('.oe-wpis')); };
+        function blokuj(tak) {
+            var b = document.body;
+            if (tak) { var p = innerWidth - document.documentElement.clientWidth; if (p > 0) b.style.paddingRight = p + 'px'; b.classList.add('modal-open'); }
+            else { b.classList.remove('modal-open'); b.style.paddingRight = ''; }
+        }
+        function otworz(klucz, zFocusem) {
+            var b = wpis(klucz);
+            if (!b) return false;
+            var li = b.parentElement, sz = li.querySelector('.oe-szczegoly');
+            var sekcja = b.closest('.oe-sekcja');
+            if (!okno.classList.contains('visible')) { skad = zFocusem || document.activeElement; blokuj(true); }
+            obecny = b;
+            modal.className = 'oe-modal ' + (sekcja.classList.contains('oe-laureat') ? 'oe-laureat' : 'oe-finalista') + (li.classList.contains('oe-dodatek') ? ' oe-dodatek' : '');
+            document.getElementById('oeOknoKat').textContent = sz.dataset.kat;
+            document.getElementById('oeOknoTytul').textContent = b.querySelector('.oe-wpis-nazwa').textContent;
+            document.getElementById('oeOknoMeta').innerHTML = sz.querySelector('.oe-sz-meta').innerHTML;
+            tresc.innerHTML = sz.querySelector('.oe-sz-tresc').innerHTML;
+            var l = lista(b), i = l.indexOf(b);
+            [-1, 1].forEach(function (k) {
+                var n = l[i + k], btn = modal.querySelector('[data-oe-krok="' + k + '"]');
+                btn.hidden = !n;
+                if (n) btn.querySelector('.oe-nav-nazwa').textContent = n.querySelector('.oe-wpis-nazwa').textContent;
+            });
+            document.getElementById('oeOknoKtory').textContent = (i + 1) + ' / ' + l.length;
+            okno.classList.add('visible');
+            modal.scrollTop = 0;
+            history.replaceState(null, '', '#oe-' + klucz);
+            modal.querySelector('[data-oe-zamknij]').focus({ preventScroll: true });
+            return true;
+        }
+        function zamknij() {
+            if (!okno.classList.contains('visible')) return;
+            okno.classList.remove('visible');
+            blokuj(false);
+            if (/^#oe-/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+            if (skad && skad.focus) skad.focus({ preventScroll: true });
+            obecny = null;
+        }
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest('.oe-wpis');
+            if (b) { otworz(b.dataset.oe, b); return; }
+            if (!okno.classList.contains('visible')) return;
+            if (e.target === okno || e.target.closest('[data-oe-zamknij]')) { zamknij(); return; }
+            var k = e.target.closest('[data-oe-krok]');
+            if (k && obecny) { var l = lista(obecny), n = l[l.indexOf(obecny) + Number(k.dataset.oeKrok)]; if (n) otworz(n.dataset.oe); return; }
+            var a = e.target.closest('#oeOkno a[href^="#"]');
+            if (!a) return;
+            var h = a.getAttribute('href');
+            if (/^#oe-/.test(h)) { e.preventDefault(); otworz(h.slice(4)); }
+            else zamknij(); /* np. #temat=… — otworzy się okno kompendium */
+        });
+        document.addEventListener('keydown', function (e) {
+            if (!okno.classList.contains('visible')) return;
+            if (e.key === 'Escape') { e.stopImmediatePropagation(); zamknij(); }
+            else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) {
+                var btn = modal.querySelector('[data-oe-krok="' + (e.key === 'ArrowLeft' ? -1 : 1) + '"]');
+                if (!btn.hidden) btn.click();
+            } else if (e.key === 'Tab') {
+                var f = Array.prototype.filter.call(modal.querySelectorAll('a[href], button'), function (x) { return !x.hidden && x.offsetParent; });
+                if (!f.length) return;
+                if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+                else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+            }
+        }, true);
+        /* na telefonie kategorie startują zwinięte, jak w kompendium — inaczej lista ma kilka ekranów */
+        if (matchMedia('(max-width: 640px)').matches) {
+            Array.prototype.forEach.call(document.querySelectorAll('.oe-kat'), function (d) { d.open = false; });
+        }
+        function zAdresu() {
+            var m = location.hash.match(/^#oe-([\\w-]+)$/);
+            if (!m || !wpis(m[1])) return;
+            var kat = wpis(m[1]).closest('.oe-kat');
+            if (kat) kat.open = true;
+            otworz(m[1]);
+        }
+        window.addEventListener('hashchange', zAdresu);
+        zAdresu();
+    })();
+    </script>`;
 
 const html = `<!-- OIJ-ETAPY:START — generowane przez node zadania-oij/algorytmy-etapy.js, nie edytuj ręcznie -->
     ${sekcjaHtml('finalista', finalista)}
@@ -335,6 +466,8 @@ const html = `<!-- OIJ-ETAPY:START — generowane przez node zadania-oij/algoryt
         <summary>${esc(s.metoda.tytul)}</summary>
         ${s.metoda.akapity.map((p) => `<p>${zamien(p)}</p>`).join('\n        ')}
     </details>
+
+    ${okno}
     <!-- OIJ-ETAPY:END -->`;
 
 /* ── raport ── */

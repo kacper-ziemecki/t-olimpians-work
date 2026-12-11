@@ -2689,6 +2689,275 @@
     </style>
     <meta name="motyw" content="klawiatura">
     <link rel="stylesheet" href="/motyw/klawiatura.css">
+    <style id="styl-strony-glownej">
+        /* ═══════════ WYGLĄD JAK NA STRONIE GŁÓWNEJ (index.html) ═══════════
+           Ten sam układ co na index.html: każda sekcja to obudowa (jak .feature), w niej wnęki (jak .pad-in),
+           a karty to klawisze z wewnętrzną ścianką (grafit; otwarta kategoria — kość, licznik — jak .stats).
+           Etykiety nad nagłówkami jak .label (pogrubione, z małym klawiszem z szałwii zamiast „// mono”),
+           nagłówki jednym kolorem. Tokeny --k-* są w motyw/klawiatura.css. */
+        :root {
+            --gl-drop: 0 2px 0 #121314, 0 12px 16px -8px rgba(0,0,0,.65);
+            --gl-drop-wcisniety: 0 1px 0 #121314, 0 5px 8px -6px rgba(0,0,0,.6);
+            --gl-plate-sh: inset 0 3px 0 rgba(0,0,0,.4);
+        }
+        #particles { display: none; }   /* strona główna ma gładkie tło */
+
+        /* ── obudowy: sekcje strony ── */
+        main > #finalista-oij, main > #laureat-oij, main > #kompendium, main > #platformy, main > #ksiazki, main > #konkursy,
+        .manifesto-card, a.cpp-banner-inner {
+            background: var(--k-case) !important; border: 0 !important; border-radius: 30px !important;
+            box-shadow: var(--k-case-sh) !important;
+        }
+        main > #finalista-oij, main > #laureat-oij, main > #kompendium, main > #platformy, main > #ksiazki, main > #konkursy {
+            margin-top: 40px; padding: clamp(22px, 3.2vw, 44px);
+        }
+        .oe-sekcja + .oe-sekcja { margin-top: 40px; }
+        .manifesto-section { padding-top: 40px; }
+        .manifesto-card { padding: clamp(22px, 3.2vw, 44px) !important; }
+        .manifesto-card::before, .manifesto-card::after, .cpp-banner-inner::before, .cpp-banner-inner::after { display: none; }
+        .cpp-banner { margin: 40px 0 0; }
+        a.cpp-banner-inner { padding: clamp(20px, 2.6vw, 32px) clamp(22px, 3.2vw, 44px); transition: transform .1s !important; }
+        a.cpp-banner-inner:hover { transform: none; }
+        a.cpp-banner-inner:active { transform: translateY(3px); }
+        .section-header { padding: 0; border-top: 0; }
+
+        /* ── nagłówki i teksty: jak .label / h2 / .f-text na stronie głównej ── */
+        .section-label, .manifesto-label, .cpp-banner-label, .platform-group-label, .contest-group-label, .terminarz-label, .k-sciaga-kicker {
+            display: inline-flex !important; align-items: center; gap: 10px;
+            font-family: var(--font-body) !important; font-size: 15px !important; font-weight: 700 !important;
+            letter-spacing: 0 !important; text-transform: none !important; color: var(--k-ink2) !important;
+            margin-bottom: 16px;
+        }
+        .section-label::before, .manifesto-label::before, .cpp-banner-label::before, .platform-group-label::before,
+        .contest-group-label::before, .terminarz-label::before, .k-sciaga-kicker::before {
+            content: ''; display: inline-block; flex: none; width: 15px; height: 15px; border-radius: 4px;
+            background: var(--k-s1) !important; box-shadow: inset 0 -4px 0 var(--k-s3), inset 0 1px 0 var(--k-s4), 0 1px 0 #121314;
+            animation: none !important;
+        }
+        .platform-group-label, .contest-group-label, .terminarz-label { font-size: 14px !important; margin-bottom: 18px; }
+        .section-header > h2, .manifesto-title, .cpp-banner-title {
+            font-weight: 700 !important; letter-spacing: -.03em; line-height: 1.06;
+        }
+        .section-header > h2 { font-size: clamp(28px, 3.1vw, 42px); margin-bottom: 18px; }
+        .section-header h2 span:not(.wip-badge):not(.wip-dot), .oe-sekcja .section-header h2 span,
+        .manifesto-title span, .cpp-banner-title span, .page-hero h1 span {
+            background: none !important; -webkit-text-fill-color: currentColor !important; color: inherit !important;
+        }
+        .section-header p { font-size: 16px; line-height: 1.7; color: var(--k-ink2); margin-bottom: 16px; }
+        .section-header p:last-child { margin-bottom: 0; }
+        .section-header p strong, .manifesto-body strong { color: var(--k-ink) !important; font-weight: 700; }
+        .manifesto-body { font-size: 16px; color: var(--k-ink2); }
+
+        /* ── klawisze (grafit), jak .stats li / .fo-list li na stronie głównej ── */
+        .manifesto-stat, .platform-card, .contest-card, .contest-platform-card, .oe-pasek-pole, .compendium-cat-header,
+        .k-sciaga-btn, .cpp-banner-icon, .oe-kat-przelacz, .compendium-cat-toggle {
+            --t: var(--k-g1); --w: var(--k-g2); --b: var(--k-g3); --l: var(--k-g4); --kb: 10px; --ks: 6px; --kt: 3px;
+            background: var(--t) !important; border: 0 !important;
+            box-shadow: inset 0 calc(-1 * var(--kb)) 0 var(--b), inset var(--ks) 0 0 var(--w), inset calc(-1 * var(--ks)) 0 0 var(--w),
+                inset 0 var(--kt) 0 var(--l), var(--gl-drop) !important;
+            transition: transform .1s, background-color .15s !important;
+        }
+        .platform-card::before, .contest-card::before, .contest-platform-card::before { display: none !important; }
+        .platform-card:hover, .contest-card:hover, .contest-platform-card:hover, .manifesto-stat:hover,
+        .compendium-cat-header:hover, .k-sciaga-btn.ghost:hover { --t: #45484D; transform: none !important; }
+        .platform-card:active, .contest-card:active, .contest-platform-card:active, .compendium-cat-header:active, .k-sciaga-btn:active {
+            --kb: 4px; --gl-drop: var(--gl-drop-wcisniety); transform: translateY(5px) !important;
+        }
+        .platform-card { padding: 16px 18px 26px !important; border-radius: 18px !important; overflow: visible !important; }
+        .contest-card { padding: 12px 18px 22px !important; border-radius: 18px !important; overflow: visible !important; }
+        .contest-platform-card { padding: 16px 18px 26px !important; border-radius: 18px !important; overflow: visible !important; }
+        .manifesto-stat { padding: 16px 20px 26px !important; border-radius: 18px !important; }
+        .platform-name, .contest-name, .cp-name, .manifesto-stat-title { color: var(--k-ink) !important; }
+        .platform-desc, .contest-desc, .cp-desc, .cp-freq, .manifesto-stat-desc { color: var(--k-ink2) !important; }
+        .manifesto-stat-icon, .cpp-banner-icon { border: 0 !important; }
+        .manifesto-stat-icon { background: var(--k-plate) !important; box-shadow: var(--gl-plate-sh); }
+        .contest-tag { background: var(--k-plate) !important; border-color: transparent !important; }
+        .cp-tag { background: var(--k-plate) !important; border-color: transparent !important; color: var(--k-ink2) !important; }
+        .contest-arrow { color: var(--k-ink2); }
+        /* ikona C++: klawisz z szałwii */
+        .cpp-banner-icon { --t: var(--k-s1); --w: var(--k-s2); --b: var(--k-s3); --l: var(--k-s4); --kb: 6px; --ks: 4px; --kt: 2px;
+            width: 52px !important; height: 52px !important; padding-bottom: 6px; border-radius: 13px !important; color: var(--k-si); animation: none !important; transform: none !important; }
+        .cpp-banner-cta { color: var(--k-s4) !important; font-weight: 700; }
+        .cpp-banner-tag { background: var(--k-plate) !important; border-color: transparent !important; color: var(--k-ink2) !important; }
+        .cpp-banner-desc { color: var(--k-ink2); }
+
+        /* ── wnęki: grupy kart w obudowie, jak klawiatura w .pad ── */
+        .platform-group, .contest-group, .terminarz-card, .k-stats, .k-sciaga, .oe-kat, .kompendium-panel {
+            background: var(--k-plate) !important; border: 0 !important; box-shadow: var(--gl-plate-sh) !important;
+            border-radius: 22px !important;
+        }
+        .platform-group:hover, .contest-group:hover, .terminarz-card:hover { box-shadow: var(--gl-plate-sh) !important; }
+        .terminarz-stage::before { box-shadow: 0 0 0 3px var(--k-plate), 0 0 0 4px var(--t-border) !important; }
+        .platform-groups { padding: 28px 0 0 !important; }
+        #ksiazki > .platforms-grid { padding: 28px 0 0 !important; }
+        .contests-layout { padding: 28px 0 0 !important; margin: 0; }
+        .terminarz-section { padding: 28px 0 0 !important; }
+        .k-stats-head { border-bottom: 1px solid rgba(0,0,0,.28) !important; font-family: var(--font-body) !important; font-size: 13px !important; letter-spacing: 0 !important; text-transform: none !important; font-weight: 700; color: var(--k-ink2) !important; }
+        .k-stats-head b { color: var(--k-ink2) !important; font-weight: 700 !important; }
+        .k-stats-head span:last-child { font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
+        .k-sciaga-btn { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); --kb: 7px; --ks: 4px; --kt: 2px;
+            color: var(--k-ci) !important; font-weight: 700; border-radius: 12px !important; padding-bottom: 14px !important; }
+        .k-sciaga-btn.ghost { --t: var(--k-g1); --w: var(--k-g2); --b: var(--k-g3); --l: var(--k-g4); color: var(--k-ink) !important; }
+        .k-sciaga-btn:hover { --t: #62A874; }
+
+        /* ── listy OIJ: liczniki jak .stats, kategorie jako wnęki, przełącznik jak .pm ── */
+        .oe-pasek { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible !important;
+            gap: 16px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important; }
+        .oe-pasek-pole { border: 0 !important; border-radius: 16px !important; padding: 13px 18px 23px !important; }
+        .oe-pasek-pole b { font: 700 30px/1.05 var(--font-mono) !important; letter-spacing: -.04em !important; color: var(--k-ink) !important; }
+        .oe-pasek-pole span { color: var(--k-ink2) !important; font-weight: 500; }
+        .oe-legenda { margin: 30px 0 16px; font-size: 14px; color: var(--k-ink2); }
+        .oe-legenda-klik { color: var(--k-ink); }
+        .oe-katalog { column-gap: 16px; }
+        .oe-kat { margin-bottom: 16px; overflow: hidden; }
+        .oe-kat:hover { border-color: transparent; }
+        .oe-kat-gora { background: transparent !important; padding: 14px 14px 12px 18px !important; }
+        .oe-kat-gora:hover { background: rgba(255,255,255,.025) !important; }
+        .oe-kat-przelacz { --kb: 5px; --ks: 3px; --kt: 1px; width: 32px !important; height: 32px !important; border-radius: 9px !important;
+            padding-bottom: 5px; color: var(--k-ink) !important; font-size: 16px !important; }
+        .oe-kat[open] .oe-kat-przelacz { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci) !important; }
+        .oe-wpisy > li { border-top-color: rgba(255,255,255,.05); }
+        .oe-wpisy > li:nth-child(even) { background: rgba(255,255,255,.012); }
+        .oe-wpis-pasek { background: var(--k-g2); }
+        .oe-wpis .oe-odznaka { background: var(--k-g3); border-color: transparent; }
+
+        /* ── kompendium: kategorie jak pytania FAQ na stronie głównej (klawisz; otwarta — kość, lista we wnęce) ── */
+        .compendium-category { background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; }
+        .compendium-cat-header { border-radius: 18px !important; padding: 15px 16px 24px 22px !important; }
+        .compendium-category.open .compendium-cat-header {
+            --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); --kb: 6px; transform: translateY(4px);
+        }
+        .compendium-category.open .compendium-cat-title { color: var(--k-bi) !important; }
+        .compendium-category.open .compendium-cat-count { color: #6A6458 !important; }
+        .compendium-cat-toggle { --t: var(--k-g4); --w: var(--k-g2); --b: var(--k-g3); --l: #55585E; --kb: 5px; --ks: 3px; --kt: 1px;
+            width: 36px !important; height: 36px !important; border-radius: 10px !important; padding-bottom: 5px; color: var(--k-ink) !important; }
+        .compendium-category.open .compendium-cat-toggle { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci) !important; }
+        .compendium-cat-body { border-radius: 18px; background: var(--k-plate); box-shadow: var(--gl-plate-sh); }
+        .compendium-category.open .compendium-cat-body { margin-top: 14px; }
+        .compendium-topic { border-top-color: rgba(255,255,255,.05) !important; }
+        .compendium-topic:first-child { border-top: 0 !important; }
+        .compendium-list { gap: 14px; }
+        .compendium-cat-count { white-space: nowrap; }
+
+        /* ── stopka jak na stronie głównej: poziome logo, linia nad, zwykły tekst ── */
+        footer.stopka-glowna { max-width: 1280px; margin: 56px auto 0; padding: 22px 80px 96px; border-top: 0; flex-wrap: wrap; gap: 12px;
+            font-size: 14px; font-weight: 500; color: var(--k-ink2); position: relative; }
+        footer.stopka-glowna::before { content: ''; position: absolute; top: 0; left: 80px; right: 80px; border-top: 1px solid #333438; }
+        footer.stopka-glowna span { font-family: var(--font-body); }
+        .stopka-logo { height: 40px; width: auto; }
+        .stopka-txt { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+        @media (max-width: 900px) { footer.stopka-glowna { flex-direction: row; justify-content: space-between; text-align: left; padding: 22px 24px calc(36px + env(safe-area-inset-bottom)); margin-top: 36px; } footer.stopka-glowna::before { left: 24px; right: 24px; } }
+        @media (max-width: 640px) { .stopka-logo { height: 34px; } }
+        /* ── ranking współautorów i ostatnie zgłoszenia: etykiety jak wyżej, listy we wnękach ── */
+        .network-leaderboard-title, .network-recent-title { font-family: var(--font-body) !important; font-size: 14px !important; font-weight: 700 !important;
+            letter-spacing: 0 !important; text-transform: none !important; color: var(--k-ink2) !important; gap: 10px !important; }
+        .network-leaderboard-title::before { content: ''; width: 15px; height: 15px; border-radius: 4px; background: var(--k-s1); box-shadow: inset 0 -4px 0 var(--k-s3), inset 0 1px 0 var(--k-s4), 0 1px 0 #121314; }
+        .network-recent-title-icon { font-size: 0 !important; width: 15px !important; height: 15px !important; border: 0 !important; border-radius: 4px !important; animation: none !important;
+            background: var(--k-s1) !important; box-shadow: inset 0 -4px 0 var(--k-s3), inset 0 1px 0 var(--k-s4), 0 1px 0 #121314; }
+        .network-recent-title-text { background: none !important; -webkit-text-fill-color: currentColor !important; animation: none !important; }
+        .network-leaderboard-list { background: var(--k-plate) !important; border: 0 !important; box-shadow: var(--gl-plate-sh); border-radius: 16px !important; padding: 16px 20px !important; }
+        .network-leaderboard-track { background: var(--k-g2) !important; }
+        .network-leaderboard { margin-bottom: 0 !important; }
+        .network-recent { margin-bottom: 0 !important; }
+        .network-recent-item { background: var(--k-plate) !important; border: 0 !important; box-shadow: var(--gl-plate-sh) !important; border-radius: 16px !important; }
+        .network-recent-item:hover { transform: none !important; background: #232427 !important; }
+        .network-recent-item::before { top: 12px !important; bottom: 12px !important; border-radius: 0 3px 3px 0; }
+
+        @media (max-width: 640px) {
+            main > #finalista-oij, main > #laureat-oij, main > #kompendium, main > #platformy, main > #ksiazki, main > #konkursy { margin-top: 22px; border-radius: 24px !important; }
+            .manifesto-section { padding-top: 22px; }
+            .cpp-banner { margin-top: 22px; }
+            .manifesto-card, a.cpp-banner-inner { border-radius: 24px !important; }
+            .platform-group, .contest-group, .terminarz-card, .k-stats, .k-sciaga, .oe-kat { border-radius: 18px !important; }
+            .oe-pasek { gap: 10px; grid-template-columns: 1fr 1fr !important; }
+            .oe-pasek-pole { padding: 12px 12px 21px !important; }
+            .oe-pasek-pole b { font-size: 24px !important; }
+            .section-header p { font-size: 15.5px; }
+            /* mniej zagnieżdżonych marginesów: main → obudowa → wnęka → klawisz */
+            main { padding: 0 12px !important; }
+            main > #finalista-oij, main > #laureat-oij, main > #kompendium, main > #platformy, main > #ksiazki, main > #konkursy,
+            .manifesto-card { padding: 22px 16px !important; }
+            a.cpp-banner-inner { padding: 22px 18px !important; }
+            .platform-group, .contest-group, .terminarz-card { padding: 16px 12px 16px !important; }
+            .contest-card { gap: 12px !important; padding: 12px 14px 22px !important; }
+            .contest-arrow { display: none; }
+            footer.stopka-glowna { padding-left: 12px; padding-right: 12px; } footer.stopka-glowna::before { left: 12px; right: 12px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .platform-card, .contest-card, .contest-platform-card, .compendium-cat-header { transition: none !important; }
+        }
+        /* ── KOLORY: mocniejsze akcenty, żeby strona nie była szara ──
+           Każda sekcja ma swój kolor (--sek): etykieta, słowo w nagłówku, najedzenie na klawisz.
+           Liczniki OIJ to kolorowe klawisze jak karty wyników na stronie głównej (zieleń, szałwia, kość). */
+        .page-hero, .manifesto-card, a.cpp-banner-inner, main > #finalista-oij, main > #kompendium { --sek: #7DC48F; }
+        main > #laureat-oij { --sek: #E08C9A; }
+        main > #platformy { --sek: #6CC2CC; }
+        main > #ksiazki { --sek: #D9C463; }
+        main > #konkursy { --sek: #DDA95F; }
+        a.cpp-banner-inner { --sek-tytul: #AEB3EC; }
+
+        .section-label, .manifesto-label, .cpp-banner-label, .k-sciaga-kicker { color: var(--sek, var(--k-s4)) !important; }
+        .section-label::before, .manifesto-label::before, .cpp-banner-label::before, .k-sciaga-kicker::before,
+        .platform-group-label::before, .contest-group-label::before, .terminarz-label::before,
+        .network-leaderboard-title::before, .network-recent-title-icon {
+            background: var(--sek, var(--k-s1)) !important;
+            box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--sek, var(--k-s1)) 62%, #000), inset 0 1px 0 color-mix(in srgb, var(--sek, var(--k-s1)) 70%, #fff), 0 1px 0 #121314 !important;
+        }
+        .platform-group-label, .contest-group-label, .terminarz-label { color: var(--k-ink) !important; }
+        /* grupy z własnym kolorem (np. złote „Polskie olimpiady”) zostawiają go na kwadraciku */
+        .platform-group[style*="--group-accent"] .platform-group-label::before, .contest-group[style*="--group-accent"] .contest-group-label::before {
+            background: var(--group-accent) !important;
+            box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--group-accent) 62%, #000), inset 0 1px 0 color-mix(in srgb, var(--group-accent) 70%, #fff), 0 1px 0 #121314 !important;
+        }
+        .section-header > h2 span:not(.wip-badge):not(.wip-dot), .oe-sekcja .section-header h2 span, .manifesto-title span, .page-hero h1 span {
+            color: var(--sek) !important; -webkit-text-fill-color: var(--sek) !important;
+        }
+        .cpp-banner-title span { color: var(--sek-tytul) !important; -webkit-text-fill-color: var(--sek-tytul) !important; }
+
+        /* jaśniejsze teksty (na grafitowych klawiszach szary #A6A298 gasł) */
+        .section-header p, .manifesto-body, .cpp-banner-desc, .oe-legenda { color: #C2BDB2 !important; }
+        .platform-desc, .contest-desc, .cp-desc, .cp-freq, .manifesto-stat-desc, .oe-pasek-pole span { color: #C4BFB4 !important; }
+        .section-header p strong, .manifesto-body strong { color: var(--sek, var(--k-ink)) !important; }
+
+        /* najechanie na klawisz zabarwia go kolorem sekcji */
+        .platform-card:hover, .contest-card:hover, .contest-platform-card:hover, .manifesto-stat:hover, .compendium-cat-header:hover {
+            --t: color-mix(in srgb, var(--sek, #45484D) 24%, #3D4045);
+        }
+
+        /* liczniki OIJ: kolorowe klawisze (pierwszy w kolorze sekcji, potem szałwia, kość, grafit) */
+        .oe-pasek-pole:nth-child(1) { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); }
+        .oe-laureat .oe-pasek-pole:nth-child(1) { --t: #C9727F; --w: #B2606E; --b: #964E5B; --l: #D98C98; }
+        .oe-pasek-pole:nth-child(2) { --t: var(--k-s1); --w: var(--k-s2); --b: var(--k-s3); --l: var(--k-s4); }
+        .oe-pasek-pole:nth-child(3) { --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); }
+        .oe-pasek-pole:nth-child(1) b, .oe-pasek-pole:nth-child(1) span { color: #0B1A10 !important; }
+        .oe-laureat .oe-pasek-pole:nth-child(1) b, .oe-laureat .oe-pasek-pole:nth-child(1) span { color: #2A0F15 !important; }
+        .oe-pasek-pole:nth-child(2) b, .oe-pasek-pole:nth-child(2) span { color: var(--k-si) !important; }
+        .oe-pasek-pole:nth-child(3) b, .oe-pasek-pole:nth-child(3) span { color: var(--k-bi) !important; }
+        .oe-pasek-pole:nth-child(-n+3) span { opacity: .78; }
+
+        /* kompendium: zamknięta kategoria z zielonym „+”, liczba tematów w kolorze */
+        .compendium-cat-toggle { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci) !important; }
+        .compendium-category:not(.open) .compendium-cat-count { color: var(--k-s4) !important; }
+        /* listy OIJ: nazwa kategorii jaśniej, liczba w kolorze sekcji */
+        .oe-kat-ile { color: color-mix(in srgb, var(--oe) 75%, #fff) !important; }
+        .oe-wpis-ile b { color: var(--k-ink) !important; }
+        .oe-wpis-pasek::after { opacity: 1 !important; }
+
+        /* ikony w kartach: pełniejsze tło w kolorze platformy / konkursu */
+        .manifesto-stat-icon { background: color-mix(in srgb, var(--sek) 22%, var(--k-plate)) !important; }
+        .contest-tag { background: var(--contest-accent-dim) !important; border-color: var(--contest-accent-border) !important; }
+        .cpp-banner-tag { color: var(--k-s4) !important; }
+        /* klawisze kart zabarwione kolorem grupy / konkursu (zamiast czystego grafitu) */
+        .platform-card, .contest-platform-card, .contest-card { --kol: var(--sek, #5A9E6C); --mocno: 7%; --kt: 3px;
+            --t: color-mix(in srgb, var(--kol) var(--mocno), #3D4045); --w: color-mix(in srgb, var(--kol) 10%, #303236);
+            --b: color-mix(in srgb, var(--kol) 55%, #1E2022); --l: color-mix(in srgb, var(--kol) 85%, #fff); }
+        .platform-group .platform-card, .contest-group .contest-platform-card { --kol: var(--group-accent, var(--sek)); }
+        .contest-card { --kol: var(--contest-accent, var(--sek)); }
+        .platform-card:hover, .contest-card:hover, .contest-platform-card:hover { --t: color-mix(in srgb, var(--kol) 16%, #45484D); }
+        .compendium-topic { color: #D2CDC2; }
+        .compendium-topic-counts { opacity: 1; color: #BDB8AD; }
+        .oe-wpis { color: #D2CDC2; }
+    </style>
 </head>
 <body>
 
@@ -2754,7 +3023,7 @@
         <div class="manifesto-card reveal">
             <div class="manifesto-inner">
                 <div class="manifesto-left">
-                    <span class="manifesto-label" data-nosnippet>// dlaczego t-olimpians</span>
+                    <span class="manifesto-label" data-nosnippet>Dlaczego T-Olimpians</span>
                     <h2 class="manifesto-title">Jedna platforma<br>to za <span>mało</span></h2>
                     <div class="manifesto-body">
                         <p>Przekonaliśmy się o tym na własnej skórze — jako finaliści i laureaci OI i OIJ wiemy, ile czasu traci się na szukanie rozproszonych materiałów. Dlatego <strong>nie odkrywamy Ameryki na nowo.</strong></p>
@@ -2818,7 +3087,7 @@
     <!-- OIJ-ETAPY:START — generowane przez node zadania-oij/algorytmy-etapy.js, nie edytuj ręcznie -->
     <div id="finalista-oij" class="oe-sekcja oe-finalista">
         <div class="section-header reveal">
-            <span class="section-label">// oij · ii etap · finalista</span>
+            <span class="section-label">OIJ · II etap · finalista</span>
             <h2>Algorytmy i struktury danych na <span>finalistę OIJ</span></h2>
             <p>Od XVII edycji (2022/23) tytuł finalisty dostaje każdy, kto awansuje do III etapu, więc decyduje o nim II etap. Poniżej są wszystkie algorytmy i struktury danych, bez których nie da się zdobyć 100 pkt w co najmniej jednym punktowanym zadaniu II etapu — z OIJ i z jej dawnych edycji: OIG i MOI.</p>
             <p>W okienku każdego tematu są zagadnienia, które pomagają go zrozumieć, i zadania z II etapu, w których był potrzebny. Zadanie otwiera się na Szkopule, więc od razu możesz je rozwiązać. Zadania próbne są na końcu listy: nie dają punktów, więc nie decydują o tym, w której sekcji jest temat. Odznaka „tylko OIG / MOI” znaczy, że w punktowanych zadaniach II etapu temat był dotąd potrzebny tylko w dawnej OIG lub MOI (do 2018/19), a w OIJ jeszcze nie.</p>
@@ -3501,7 +3770,7 @@
 
     <div id="laureat-oij" class="oe-sekcja oe-laureat">
         <div class="section-header reveal">
-            <span class="section-label">// oij · i oraz iii etap · laureat</span>
+            <span class="section-label">OIJ · I i III etap · laureat</span>
             <h2>Algorytmy i struktury danych na <span>laureata OIJ</span></h2>
             <p>Laureat musi umieć wszystko z sekcji <a href="#finalista-oij">na finalistę</a> i do tego tematy poniżej. To algorytmy i struktury danych z zadań III etapu (finału) i I etapu, które nie były potrzebne w żadnym punktowanym zadaniu II etapu.</p>
             <p>Na końcu niektórych grup są dodatki ze złotą odznaką: tematy potrzebne tylko w zawodach drużynowych OIG, na letnim obozie treningowym OIJ albo w zadaniach próbnych, za które nie ma punktów. W punktowanych zadaniach zawodów indywidualnych jeszcze nie były potrzebne, ale warto je znać, jeśli celujesz w czołówkę. Odznaka „tylko OIG / MOI” znaczy tu, że w punktowanych zadaniach I i III etapu temat był dotąd potrzebny tylko w dawnej OIG lub MOI.</p>
@@ -4453,7 +4722,7 @@
     <!-- ═══ KOMPENDIUM ═══ -->
     <div id="kompendium">
         <div class="section-header reveal">
-            <span class="section-label">// kompendium algorytmiczne</span>
+            <span class="section-label">Kompendium algorytmiczne</span>
             <h2>Kompendium <span>tematów</span> <span class="wip-badge"><span class="wip-dot"></span>W BUDOWIE</span></h2>
             <p>Temat oznaczony tagiem <span class="compendium-topic-tag tag-trzeba">trzeba znać</span> to zagadnienie, bez którego ciężko zostać finalistą lub laureatem — każdy z naszego zespołu, kto był finalistą lub laureatem, zna je na wylot.</p>
             <p>Zestaw tematów i zadań przygotowujących pod Olimpiadę Informatyczną oraz Olimpiadę Informatyczną Juniorów. Nie jest to żaden oficjalny sylabus — nie daje on żadnej gwarancji, że rzeczy spoza niego nie pojawią się na OIJ/OI.</p>
@@ -4467,7 +4736,7 @@
                 </a>
                 <div class="k-sciaga-body">
                     <div class="k-sciaga-head">
-                        <div class="k-sciaga-kicker">// mapa PDF · 3 strony</div>
+                        <div class="k-sciaga-kicker">Mapa PDF · 3 strony</div>
                         <h2>Mapa ścieżki olimpijskiej</h2>
                     </div>
                     <p>Kolejność nauki na jednej mapie: od sortowania i std::sort, przez trzy ścieżki fundamentów — łatwe grafy, struktury danych i programowanie dynamiczne — aż po trudne grafy, algorytmy tekstowe i geometrię obliczeniową. Materiały i zadania do każdego tematu znajdziesz niżej w kompendium.</p>
@@ -4537,7 +4806,7 @@
     <!-- ═══ PLATFORMY ═══ -->
     <div id="platformy">
         <div class="section-header reveal">
-            <span class="section-label">// platformy</span>
+            <span class="section-label">Platformy</span>
             <h2>Gdzie <span>ćwiczyć</span></h2>
             <p>Najlepsze miejsca do trenowania algorytmiki — od klasycznych zadań konkursowych po materiały ukierunkowane bezpośrednio na OI i OIJ.</p>
         </div>
@@ -4676,7 +4945,7 @@
     <!-- ═══ KSIĄŻKI ═══ -->
     <div id="ksiazki">
         <div class="section-header reveal">
-            <span class="section-label">// książki</span>
+            <span class="section-label">Książki</span>
             <h2>Polecane <span>książki</span></h2>
             <p>Sprawdzone pozycje do nauki algorytmiki — od polskich podręczników po kultowe anglojęzyczne opracowania CP. Pozycje oznaczone <strong style="color:#c2717f;">★ laureat</strong> nie są wymagane do tytułu finalisty, ale znacząco pomagają przy staraniu się o wyższe miejsca.</p>
         </div>
@@ -4732,7 +5001,7 @@
     <!-- ═══ KONKURSY ═══ -->
     <div id="konkursy">
         <div class="section-header reveal">
-            <span class="section-label">// konkursy i olimpiady</span>
+            <span class="section-label">Konkursy i olimpiady</span>
             <h2>Gdzie <span>startować</span></h2>
             <p>Polskie olimpiady i międzynarodowe konkursy — od szkoły podstawowej po poziom mistrzowski. Udział w konkursach to najszybsza droga do realnego progresu.</p>
         </div>
@@ -5183,9 +5452,9 @@
 </main>
 
 <div class="divider"></div>
-<footer>
-    <span>© 2025 T-Olimpians</span>
-    <span>t.olympians.poland@gmail.com</span>
+<footer class="stopka-glowna">
+    <img class="stopka-logo" src="./img/logo/t-olimpians-logo-poziom.svg" alt="T-Olimpians Team Poland" width="208" height="40" loading="lazy">
+    <span class="stopka-txt"><span>© 2025 T-Olimpians</span><span>t.olympians.poland@gmail.com</span></span>
 </footer>
 
 <script>
@@ -5409,7 +5678,7 @@ function renderKompendiumStats() {
         ['c-blue', ic.czas, 'nagrań do obejrzenia', [[h, 'godz.'], [m, 'min']]]
     ];
     const box = document.getElementById('kompendiumStats');
-    box.innerHTML = `<div class="k-stats-head"><span>// <b>dane kompendium</b></span><span>OI · OIJ · Kompendium tematów</span></div>
+    box.innerHTML = `<div class="k-stats-head"><span><b>Dane kompendium</b></span><span>OI · OIJ · Kompendium tematów</span></div>
         <div class="k-stats-grid">${items.map(([cls, icon, label, parts]) => `
             <div class="k-stat ${cls}">
                 <span class="k-stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span>

@@ -2,7 +2,7 @@
    T-Olimpians — strona konkursu ligi
 
      /liga/           T-Olimpians League: konto, ligi, rundy i ranking (league.js)
-     /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → zakończenie (zakonczenie.js) → wyniki
+     /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → zakończenie (zakonczenie.js) → podium i wyniki
 
    Zawodnik loguje się haszem (konto.js): uczeń tym z listy postępów, pozostali swoim z konta otwartego. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
    Skąd są wyniki:
@@ -40,6 +40,7 @@ let k = null;                // konkurs
 let karty = [];              // karty ligi na żywo (ze zdjęciami)
 let kartySa = false;
 let sklad = null;            // skład zamrożony na starcie
+let wynikiSa = false;
 let rating = null;           // zmiany ratingu; null = admin jeszcze nie naliczył
 let wyniki = new Map();      // id karty → dokument z wynikami
 let zadania = null;          // dopiero po starcie
@@ -116,7 +117,7 @@ function otworz(){
     odswiez(true);
   }, blad);
   onSnapshot(wynikiCol(ID), s => {
-    ({ sklad, rating, wyniki } = rozdzielWyniki(s.docs));
+    ({ sklad, rating, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
     odswiez();
   }, blad);
   setInterval(tik, 200);
@@ -165,8 +166,10 @@ function tik(){
   }
   if(f === "trwa" && koniec(k) - t < 30000) wczytajMuzyke().catch(() => {});
   if(final) final.tik();
-  else if(f === "koniec" && !finalBylo && k.prez && zadania && sklad && kartySa){
-    if(t < koniec(k) + przebieg(daneFinalu()).razem) zacznijFinal(koniec(k));
+  else if(f === "koniec" && !finalBylo && zadania && wynikiSa && kartySa){
+    const p = przebieg(daneFinalu());
+    if(k.prez && sklad && t < koniec(k) + p.razem) zacznijFinal(koniec(k), "razem");
+    else if(p.podium.length) zacznijFinal(t, "podium");          // ktoś zagląda później: od razu podium, całość pod guzikiem
     else finalBylo = true;
   }
   for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
@@ -176,7 +179,7 @@ function tik(){
 function zamknijPokaz(){ if(pokaz) pokaz.zamknij(); pokaz = null; }
 
 const daneFinalu = () => ({ k, zadania, ludzie: tablicaKonkursu(k, zadania, sklad, karty, wyniki), wyniki });
-function zacznijFinal(od){ final = zakonczenie(daneFinalu(), ja ? ja.idK : "", od, () => { final = null; finalBylo = true; }); }
+function zacznijFinal(od, tryb){ final = zakonczenie(daneFinalu(), ja ? ja.idK : "", od, tryb, () => { final = null; finalBylo = true; }); }
 
 /* zadania pobieramy dopiero po starcie (i od nowa, gdy admin coś w nich poprawi) */
 async function pobierzZadania(){
@@ -347,7 +350,7 @@ tresc.addEventListener("click", async e => {
   if(!b) return;
   if(b.dataset.zak){ zakladka = b.dataset.zak; odswiez(true); }
   else if(b.dataset.zad){ wybrane = +b.dataset.zad; odswiez(true); }
-  else if("zakonczenie" in b.dataset){ if(!final) zacznijFinal(teraz()); }
+  else if("zakonczenie" in b.dataset){ if(!final) zacznijFinal(teraz(), "calosc"); }
   else if("kopiuj" in b.dataset){
     try{ await navigator.clipboard.writeText(b.closest("div").querySelector("pre").textContent); b.textContent = "Skopiowano"; }
     catch(err){ b.textContent = "Nie udało się"; }

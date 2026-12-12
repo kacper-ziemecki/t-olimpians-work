@@ -105,8 +105,8 @@ export async function wczytajZadania(id){
 
 /* ─ prezentacja i fazy ─ */
 
-export const INTRO_MS = 5000, GRUPA_MS = 6500, FINAL_MS = 5000;
-export const dlugoscPrezentacji = n => INTRO_MS + Math.ceil(n / 3) * GRUPA_MS + FINAL_MS;
+export const INTRO_MS = 7000, OSOBA_MS = 7000, FINAL_MS = 5000;
+export const dlugoscPrezentacji = n => INTRO_MS + n * OSOBA_MS + FINAL_MS;
 
 /** Kiedy ruszają zadania i kiedy się kończą. */
 export const poczatek = k => k.start + k.prez;

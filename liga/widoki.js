@@ -48,7 +48,7 @@ export function konkurs(s, zakladki, r){
       <div class="odliczanie" id="odliczanie" role="timer"></div>
       <p class="kiedy">Start: <b>${esc(kiedy(k.start))}</b></p>${gosc(s)}
       ${k.opis ? `<p class="opis">${esc(k.opis)}</p>` : ""}
-      <ul class="zasady"><li>Zaczynamy od prezentacji banerów wszystkich uczestników. Zadania odsłonią się zaraz po niej.</li><li>${PUNKTACJE[k.punktacja].opis}</li></ul></section>
+      <ul class="zasady"><li>Zaczynamy od prezentacji wszystkich uczestników, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li></ul></section>
     <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<a class="btn-ghost" href="/progress-app/">Edytuj swój baner</a>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
   if(f === "sklad" || f === "prezentacja") return `<section class="obudowa">${glowka(k)}${gosc(s)}
       ${pusto(f === "prezentacja" ? `Trwa prezentacja uczestników. Zadania za <b data-zegar></b>` : s.moge ? "Zaczynamy…" : "Konkurs ruszy, gdy wejdzie pierwszy uczestnik.")}</section>`;
@@ -148,10 +148,11 @@ function zadanie(s, r){
       + (z.ograniczenia.length ? `<h3>Ograniczenia</h3><ul>${z.ograniczenia.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "")
       + z.przyklady.map((p, i) => `<h3>Przykład${z.przyklady.length > 1 ? " " + (i + 1) : ""}</h3><div class="przyklad">${[["Wejście", p.we], ["Wyjście", p.wy]]
         .map(([n, v]) => `<div><span>${n}<button type="button" data-kopiuj>Kopiuj</button></span><pre>${esc(v)}</pre></div>`).join("")}</div>`).join("")
-    : `<p>Treść jest na ${z.z === "cf" ? "Codeforces" : "Szkopule"} i otworzy się w nowej karcie. Wynik pokaże się tutaj.</p><a class="btn-primary" href="${esc(z.url)}" target="_blank" rel="noopener">Otwórz treść</a>`;
+    : z.z === "szkopul" ? `<div data-szkopul="${esc(z.id)}"></div><p class="nota">Źródło: <a href="${esc(z.url)}" target="_blank" rel="noopener">to zadanie na Szkopule</a></p>`
+    : `<p>Treść jest na Codeforces i otworzy się w nowej karcie. Wynik pokaże się tutaj.</p><a class="btn-primary" href="${esc(z.url)}" target="_blank" rel="noopener">Otwórz treść</a>`;
   const prawa = s.f === "koniec"
     ? `<p class="nota">Konkurs się skończył.${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>` : wysylanie(s, z);
-  return `<div class="zadanie"><section class="obudowa tresc"><h2>${z.lit}. ${esc(z.nazwa)}</h2>
+  return `<div class="zadanie${z.z === "szkopul" ? " szkopul" : ""}"><section class="obudowa tresc"><h2>${z.lit}. ${esc(z.nazwa)}</h2>
       <p class="limity">${esc([z.skad || SKAD[z.z], z.czas && "limit czasu " + z.czas, z.pamiec && "pamięć " + z.pamiec].filter(Boolean).join(" · "))}</p>${tresc}</section>
     <section class="obudowa wyslij">${prawa}<div id="moje">${r.moje}</div></section></div>`;
 }

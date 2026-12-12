@@ -3,7 +3,7 @@
 
    Wstęp → banery ligi po kolei, jeden na raz, od najwyższego ratingu (najwyżej MAX_PREZ) → odliczanie 5, 4, 3, 2, 1.
    Scena wynika tylko z czasu serwera, więc wszyscy widzą to samo w tej samej chwili, a kto się spóźni, dołącza w połowie.
-   W tle gra muzyka z YouTube (muzyka.js), też od miejsca, które wynika z czasu.
+   W tle leci filmik (tlo.js) i gra muzyka z YouTube (muzyka.js), też od miejsca, które wynika z czasu.
    Wygląd banerów: banerHTML w progress-app/baner.js, reszta w liga/strona.css.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -11,6 +11,7 @@ import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
 import { INTRO_MS, OSOBA_MS, MAX_PREZ, teraz as zegar, poczatek, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
 import { graj } from "/liga/muzyka.js";
+import { tlo } from "/liga/tlo.js";
 
 /** karty: skład z miejscami (ranking() w baner.js); ja = id karty ucznia. Zwraca { tik(t), zamknij() }. */
 export function prezentacja(k, wszyscy, ja){
@@ -45,6 +46,7 @@ export function prezentacja(k, wszyscy, ja){
     licznik.textContent = i >= 0 && i < karty.length ? (i + 1) + " / " + karty.length : "";
     if(paski.length && Math.abs(paski[0].currentTime - m) > 400) ustawPaski(m);
   }
+  tlo(d, () => minelo() / 1000);
   document.body.appendChild(d);
   d.showModal();
 

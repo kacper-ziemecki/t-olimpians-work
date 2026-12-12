@@ -1111,7 +1111,7 @@
     <div class="hm-day" id="hmDay" hidden></div>
   </section>
 
-  <!-- liga i zawody: logowanie do Szkopuła, wybór ligi, rating i nadchodzące zawody (liga.js, liga.css) -->
+  <!-- liga i zawody: logowanie do Szkopuła, wybór ligi, rating i konkursy ligi (liga.js, liga.css) -->
   <section class="card" id="liga">
     <div class="lg-head"><h2>Liga i zawody</h2><div id="ligaMeta"></div></div>
     <div id="ligaBody"></div>
@@ -1234,7 +1234,7 @@ import {
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats
 } from "/progress-app/postep.js";
-import { openLiga, closeLiga, zapomnijSzkopul, profil } from "/progress-app/liga.js";
+import { openLiga, closeLiga, zapomnijSzkopul, profil, odswiezKarte } from "/progress-app/liga.js";
 import { otworzProfil, zamknijProfil } from "/progress-app/profil.js";
 
 /* Jedna strona dla wszystkich uczniów (zamiast kopii gryglo.html, pankubix_79997.html…):
@@ -3158,6 +3158,7 @@ function renderHeatmap(items){
   for(const x of nums){ run = (prev !== null && x === prev + 1) ? run + 1 : 1; best = Math.max(best, run); prev = x; }
   const ile = kind => [...hmByDay.values()].flat().filter(e => e.kind === kind).length;
   aktywnosc = { zadania: ile("zadanie"), tematy: ile("temat"), seria: best };   // na baner ucznia
+  odswiezKarte();
   const active = new Set(nums);
   let cur = 0, k = active.has(todayNo) ? todayNo : active.has(todayNo - 1) ? todayNo - 1 : null;
   if(k !== null) while(active.has(k)){ cur++; k--; }

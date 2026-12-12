@@ -1,20 +1,20 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians — baner ucznia: odznaki, statystyki, rysowanie i pokaz na starcie rundy
+   T-Olimpians — baner ucznia: odznaki, statystyki, rysowanie i karta widoczna dla innych
 
-   Używają tego: liga.js (zapisy na zawody i pokaz banerów), profil.js (okno edycji), admin.html (usuwanie kart).
+   Używają tego: liga.js (publikowanie karty), profil.js (okno edycji), admin.html (usuwanie kart), liga/ (strona i panel konkursów).
    Wygląd: baner.css, rysunki odznak: img/odznaki/<id>.svg (romby w stylu rang „Klawisz”), ramki: ramki.js.
 
    DANE
      training_items_<hasz>_liga/profil    to, co uczeń ustawił w oknie edycji:
        { nick, kolor, ramka, avatar, baner, odznaki: [id|""×3], staty: [id|""×3], wart: { id: "812" }, wlasna: { n, w }, t }
        avatar i baner = data:image/… (obrazki przycięte i zmniejszone w przeglądarce: 256×256 i 480×640)
-     training_items_zawody_<id zawodów>/<id karty>    karta uczestnika, którą widzą inni (karta() niżej).
-       Powstaje dopiero, gdy uczeń zapisze się na zawody, i znika dobę po ich końcu albo po wypisaniu się.
+     training_items_liga_<liga>/<id karty>    karta ucznia, którą widzą inni z tej ligi (karta() niżej): uczestnicy konkursów ligi.
+       Powstaje, gdy uczeń wybierze ligę, odświeża się przy wejściu na listę postępów, a po zmianie ligi przechodzi do nowej.
        ID karty = skrót SHA-256 hasza — z karty nie da się odczytać hasza ucznia.
    Karty innych uczniów pochodzą z bazy, więc przed narysowaniem zawsze przechodzą przez czystaKarta().
    ══════════════════════════════════════════════════════════════════ */
 
-import { doc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, collection, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX } from "/progress-app/uczniowie.js";
 import { ramkaOf, ramkaHTML } from "/progress-app/ramki.js";
 
@@ -167,7 +167,7 @@ export function karta(p, f){
     staty: p.staty.map(statOf).filter(Boolean).map(s => ({ n: statNazwa(s, p), w: statWartosc(s, p, f) })).filter(s => s.n && s.w)
   };
 }
-function czystaKarta(id, k){
+export function czystaKarta(id, k){
   return {
     id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", ramka: ramkaOf(k.ramka) ? k.ramka : "", baner: obraz(k.baner),
     liga: ligaOf(k.liga) ? k.liga : "", rating: Math.round(liczba(k.rating)), t: liczba(k.t),
@@ -176,20 +176,40 @@ function czystaKarta(id, k){
   };
 }
 
-/* ─ zawody w bazie ─ */
+/* ─ karta w bazie ─ */
 
-/** ID zawodów: pole „id” z zawody.json, a gdy go nie ma — z nazwy i terminu. */
-export function idZawodow(z){
-  const slug = s => String(s ?? "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
-  return slug(z.id) || [slug(z.nazwa), Math.round(Date.parse(z.start) / 60000).toString(36)].filter(Boolean).join("-");
+/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga } z kolekcji ligi ucznia,
+    a = { zadania, tematy, seria } z listy postępów; null = jeszcze nieznane. */
+export function faktyZ(dokumenty, a){
+  const l = dokumenty.liga, h = (l && Array.isArray(l.historia) ? l.historia : []).filter(x => x && Number.isFinite(x.po)), s = dokumenty.szkopul;
+  return {
+    liga: l && ligaOf(l.liga) ? l.liga : "", rating: h.length ? h[h.length - 1].po : 0,
+    szkopul: s && s.login ? (Array.isArray(s.zrobione) ? s.zrobione.length : 0) : null,
+    zadania: a ? a.zadania : null, tematy: a ? a.tematy : null, seria: a ? a.seria : null,
+    zawody: h.length, wygrane: h.filter(x => x.miejsce === 1).length,
+    passa: h.reduce((p, x) => { const n = x.miejsce === 1 ? p.n + 1 : 0; return { n, max: Math.max(p.max, n) }; }, { n: 0, max: 0 }).max      // najwięcej wygranych pod rząd
+  };
 }
-const kartyRef = idZ => collection(db, PREFIX + "zawody_" + idZ);
-export const kartaRef = (idZ, idK) => doc(db, PREFIX + "zawody_" + idZ, idK);
+export const kartyLigiCol = liga => collection(db, PREFIX + "liga_" + liga);
+export const kartaLigiRef = (liga, idK) => doc(db, PREFIX + "liga_" + liga, idK);
 export async function idKarty(hash){
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("t-olimpians/karta/" + hash));
   return Array.from(new Uint8Array(d).slice(0, 12), b => b.toString(16).padStart(2, "0")).join("");
 }
-export { kartyRef };
+/** Dopisuje kartę uczniowi, który wybrał ligę, ale jeszcze jej nie ma (np. nie wchodził na listę postępów od czasu wprowadzenia kart).
+    dokumenty = { szkopul, liga, profil }. Istniejącej karty nie rusza, bo ta z listy postępów ma więcej statystyk. */
+export async function dopiszKarte(hash, imie, dokumenty){
+  const f = faktyZ(dokumenty, null);
+  if(!f.liga) return false;
+  const ref = kartaLigiRef(f.liga, await idKarty(hash));
+  if((await getDoc(ref)).exists()) return false;
+  await setDoc(ref, { ...karta(czystyProfil(dokumenty.profil, imie), f), t: Date.now() });
+  return true;
+}
+/** Kasuje kartę we wszystkich ligach oprócz podanej (b = writeBatch). */
+export function skasujKarty(b, idK, oprocz = ""){
+  for(const l of LIGI) if(l.id !== oprocz) b.delete(kartaLigiRef(l.id, idK));
+}
 /** Uczestnicy od najwyższego ratingu; przy remisie wcześniej zapisani wyżej. Remis = to samo miejsce. */
 export function ranking(docs){
   const k = docs.map(d => czystaKarta(d.id, d.data())).sort((a, b) => b.rating - a.rating || a.t - b.t);
@@ -222,13 +242,16 @@ export function banerHTML(k, { puste = false } = {}){
   </div>${ramkaHTML(k.ramka, kolor)}</article>`;
 }
 
-/* ─ pokaz banerów: uczestnicy po trzech, od najwyższego ratingu ─ */
+/* trójka banerów — w podglądzie poniżej i w prezentacji na starcie konkursu (liga/prezentacja.js) */
+export const trojkaHTML = (karty, ja = "") => `<ol class="pb-trojka" data-n="${karty.length}">${karty.map((k, j) => `<li class="${k.id === ja ? "ja" : ""}" style="--i:${j}">
+          <div class="pb-kto">${k.miejsce ? `<b>#${k.miejsce}</b>` : ""}${k.id === ja ? "<span>Ty</span>" : ""}</div>${banerHTML(k)}</li>`).join("")}</ol>`;
+
+/* ─ podgląd pokazu banerów w edytorze (profil.js); prawdziwa prezentacja jest w liga/prezentacja.js ─ */
 
 const GRUPA_MS = 6000;
-export const pokazTrwa = () => !!document.querySelector("dialog.pb[open]");
 
-/** karty: wynik ranking(); ja = id karty ucznia; url = adres zadań (przycisk na końcu i przy „Pomiń”). */
-export function pokazBanery({ tytul, opis = "", karty, ja = "", url = "" }){
+/** karty: od najwyższego ratingu; ja = id karty ucznia. */
+export function pokazBanery({ tytul, opis = "", karty, ja = "" }){
   const grupy = [];
   for(let i = 0; i < karty.length; i += 3) grupy.push(karty.slice(i, i + 3));
   const d = document.createElement("dialog");
@@ -248,24 +271,22 @@ export function pokazBanery({ tytul, opis = "", karty, ja = "", url = "" }){
     clearTimeout(zegar);
     const ostatnia = nr >= grupy.length - 1;
     scena.innerHTML = grupy.length
-      ? `<ol class="pb-trojka" data-n="${grupy[nr].length}">${grupy[nr].map((k, j) => `<li class="${k.id === ja ? "ja" : ""}" style="--i:${j}">
-          <div class="pb-kto">${k.miejsce ? `<b>#${k.miejsce}</b>` : ""}${k.id === ja ? "<span>Ty</span>" : ""}</div>${banerHTML(k)}</li>`).join("")}</ol>`
-      : `<p class="pb-pusto">Nikt się jeszcze nie zapisał.</p>`;
+      ? trojkaHTML(grupy[nr], ja)
+      : "";
     kropki.forEach((x, j) => { x.className = j < nr ? "byla" : j === nr && !ostatnia ? "teraz" : j === nr ? "byla" : ""; });
     bWstecz.hidden = nr === 0;
     bKoniec.hidden = ostatnia;
-    bKoniec.textContent = url ? "Pomiń i przejdź do zadań" : "Pomiń";
-    bDalej.textContent = !ostatnia ? "Dalej" : url ? "Przejdź do zadań" : "Zamknij";
+    bKoniec.textContent = "Pomiń";
+    bDalej.textContent = ostatnia ? "Zamknij" : "Dalej";
     if(!ostatnia) zegar = setTimeout(() => pokaz(nr + 1), GRUPA_MS);
   }
-  const koniec = () => { d.close(); if(url) location.href = url; };
   d.style.setProperty("--ms", GRUPA_MS + "ms");
   d.addEventListener("click", e => {
     const b = e.target.closest("[data-pb]");
     if(!b) return;
     if(b.dataset.pb === "wstecz") pokaz(nr - 1);
     else if(b.dataset.pb === "dalej" && nr < grupy.length - 1) pokaz(nr + 1);
-    else koniec();
+    else d.close();
   });
   d.addEventListener("close", () => { clearTimeout(zegar); d.remove(); });
   document.body.appendChild(d);

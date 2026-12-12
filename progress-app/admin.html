@@ -134,6 +134,8 @@
   /* ═══ panel ═══ */
   .adm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
   .adm-head h1{font-size:32px;line-height:1.1;}
+  .head-btns{display:flex;gap:14px;flex-wrap:wrap;}
+  .head-btns a{text-decoration:none;}
   .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:22px;}
   .stat{background:var(--panel-2);border:1px solid var(--border);border-radius:12px;padding:13px 16px; box-shadow: var(--k-card-sh);}
   .stat b{display:block;font-family:var(--display);font-size:26px;font-weight:800;line-height:1.15;}
@@ -319,7 +321,8 @@
   <div id="app" hidden>
     <header class="adm-head">
       <div><div class="kicker">Panel admina</div><h1>Postępy uczniów</h1></div>
-      <button type="button" class="btn-ghost" id="logoutBtn">Wyloguj</button>
+      <div class="head-btns"><a class="btn-ghost" href="/liga/admin.html">Konkursy ligi</a>
+      <button type="button" class="btn-ghost" id="logoutBtn">Wyloguj</button></div>
     </header>
 
     <div class="summary" id="summary"></div>
@@ -404,7 +407,7 @@ import {
   panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
 import { KIND_CAT, KIND_LABEL, CPP_URL, completionEvents, courseProgress } from "/progress-app/postep.js";
-import { idKarty, kartaRef } from "/progress-app/baner.js";
+import { idKarty, skasujKarty } from "/progress-app/baner.js";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Panel admina listy postępów.
@@ -994,6 +997,7 @@ async function removeStudent(hash){
   const b = writeBatch(db);
   b.delete(profileRef(hash));
   b.update(rosterRef(hash), { removedAt: Date.now() });
+  skasujKarty(b, await idKarty(hash));             // znika z listy uczestników ligi; po przywróceniu karta wróci przy wejściu ucznia
   await b.commit();
 }
 
@@ -1068,13 +1072,6 @@ async function purgePlan(hash){
   return { counts, shared, liga };
 }
 async function purgeStudent(hash, plan){
-  // karty w zawodach najpierw: ich lista jest w danych ligi, które zaraz skasujemy
-  const zapisy = Object.keys((plan.liga.find(d => d.id === "liga")?.data() || {}).zapisy || {});
-  if(zapisy.length){
-    const b = writeBatch(db), karta = await idKarty(hash);
-    zapisy.forEach(id => b.delete(kartaRef(id, karta)));
-    await b.commit();
-  }
   for(const docs of [...plan.counts.map(c => c.docs), plan.liga]){
     for(let i = 0; i < docs.length; i += BATCH){
       const b = writeBatch(db);
@@ -1085,6 +1082,7 @@ async function purgeStudent(hash, plan){
   const b = writeBatch(db);
   b.delete(profileRef(hash));
   b.delete(rosterRef(hash));
+  skasujKarty(b, await idKarty(hash));
   await b.commit();
 }
 

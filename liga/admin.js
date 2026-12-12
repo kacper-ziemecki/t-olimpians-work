@@ -8,7 +8,7 @@
      #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
-   Przy zadaniach ze Szkopuła widać, kto z ligi już je robił — panel czyta listy zrobionych zadań uczniów.
+   Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy.
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -17,6 +17,7 @@ import {
 } from "/progress-app/uczniowie.js";
 import { LIGI, ligaOf, esc, dopiszKarte, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
 import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
+import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
 import {
   teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
   faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
@@ -27,11 +28,12 @@ const tresc = $("#tresc");
 
 let panel = null;            // ID panelu (skrót klucza)
 let konkursy = null;         // [konkurs]; null = wczytuje się
-let uczniowie = new Map();   // hasz → { imie, liga, zrobione: Set, proby: Set, dokumenty }
+let uczniowie = new Map();   // hasz → { imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
 let uczniowieSa = false, uczniowieBlad = false;
+let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz → zrobione?), gdy otwarty jest edytor; null = wczytuje się
 let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
-let szukaj = { z: "oij", tekst: "", od: "", do: "", ukryj: true, ile: 30 };
+let szukaj = { z: "oij", tekst: "", od: "", do: "", ukryj: false, ile: 30 };
 const zrodla = {};           // oij | oi | tol | cf → [zadanie] (wczytywane przy pierwszym użyciu)
 
 let dymekZegar = 0;
@@ -83,11 +85,19 @@ async function wczytajUczniow(){
     const nowi = new Map(await Promise.all(l.map(async d => {
       const x = Object.fromEntries((await getDocs(collection(db, ligaCollection(d.id)))).docs.map(y => [y.id, y.data()]));
       const z = x.szkopul || {}, zbior = v => new Set(Array.isArray(v) ? v : []);
-      return [d.id, { imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
+      return [d.id, { imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", wpis: d.data(), szkopul: !!z.login, zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
     })));
     uczniowie = nowi; uczniowieSa = true; uczniowieBlad = false;
   }catch(e){ console.error("Uczniowie:", e); uczniowieBlad = true; }
-  if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); }
+  if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); wczytajZrobione(ed); }
+}
+/* listy postępów i wyniki konkursów czytamy dopiero w edytorze, bo tylko tam są potrzebne */
+async function wczytajZrobione(moj){
+  if(!uczniowieSa) return;             // wczytajUczniow() zawoła nas, gdy skończy
+  const w = await ktoCoRobil(uczniowie, konkursy.filter(k => k.id !== moj.id));
+  if(ed !== moj) return;
+  robili = w.robili; robiliBlad = w.blad;
+  rysujWybrane(); rysujWyniki();
 }
 const zLigi = id => [...uczniowie.values()].filter(u => u.liga === id);
 /* uczniowie, którzy wybrali ligę, zanim powstały karty, i od tego czasu nie weszli na listę postępów */
@@ -249,6 +259,7 @@ async function edytor(k, kopia = false){
     if(ed !== moj) return;
   }
   ed.zadania = zad;
+  robili = null; robiliBlad = false;
   const po = ed.stary && faza(ed.stary) !== "przed";
   const d = k && !kopia ? new Date(k.start) : new Date(new Date(teraz() + 86400000).setHours(17, 0, 0, 0));
   const liga = k ? k.liga : "", pkt = k ? k.punktacja : "oi";
@@ -273,9 +284,11 @@ async function edytor(k, kopia = false){
         <div class="waskie" data-rating><label for="sOd">Trudność od</label><input type="number" id="sOd" step="100" min="0" value="${esc(szukaj.od)}"></div>
         <div class="waskie" data-rating><label for="sDo">do</label><input type="number" id="sDo" step="100" min="0" value="${esc(szukaj.do)}"></div></div>
       <label class="ptaszek" id="ukryjL"><input type="checkbox" id="sUkryj" ${szukaj.ukryj ? "checked" : ""}> Ukryj zadania, które ktoś z tej ligi już robił</label>
+      <p class="nota" id="skadWiem"></p>
       <div id="wyniki"></div></section>
     <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz konkurs"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
   rysujLigi(); rysujWybrane(); rysujWyniki();
+  wczytajZrobione(moj);
 }
 const wybranaLiga = () => { const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
 
@@ -293,16 +306,29 @@ function rysujLigi(){
     : !kto.length ? "Nikt nie jest jeszcze w tej lidze."
     : `Startują: ${kto.map(u => u.imie).join(", ")}. Prezentacja banerów potrwa ok. ${Math.round(dlugoscPrezentacji(kto.length) / 1000)} s, a czas na zadania liczy się dopiero po niej.`;
 }
-/** Kto z wybranej ligi robił to zadanie: { zrobione: [imię], proby: [imię] }; wiemy to tylko o Szkopule. */
+/** Kto robił to zadanie: { zrobione, proby, spoza } (imiona). Dwa pierwsze to wybrana liga, a bez wybranej ligi wszyscy. */
 function ktoRobil(z){
-  if(z.z !== "szkopul") return { zrobione: [], proby: [] };
-  const l = zLigi(wybranaLiga());
-  return { zrobione: l.filter(u => u.zrobione.has(z.id)).map(u => u.imie), proby: l.filter(u => u.proby.has(z.id)).map(u => u.imie) };
+  const r = { zrobione: [], proby: [], spoza: [] }, liga = wybranaLiga();
+  for(const [hash, ok] of (robili && robili.get(kluczZadania(z))) || []){
+    const u = uczniowie.get(hash);
+    if(u) (liga && u.liga !== liga ? r.spoza : ok ? r.zrobione : r.proby).push(u.imie + (liga && u.liga !== liga && !ok ? " (próba)" : ""));
+  }
+  return r;
 }
 const robilHTML = z => {
-  const r = ktoRobil(z);
-  return [r.zrobione.length && "Zrobione: " + r.zrobione.join(", "), r.proby.length && "Próbowane: " + r.proby.join(", ")].filter(Boolean).map(x => `<em>${esc(x)}</em>`).join("");
+  const r = ktoRobil(z), t = (klasa, opis, l) => l.length ? `<em class="${klasa}">${opis}: ${esc(l.join(", "))}</em>` : "";
+  const h = t("robione", "Zrobione", r.zrobione) + t("probowane", "Próbowane", r.proby) + t("spoza", "Spoza ligi", r.spoza);
+  return h && `<span class="kto-robil">${h}</span>`;
 };
+/** Zdanie nad listą zadań: skąd bierzemy te imiona i o kim wiadomo mniej. */
+function skadWiem(){
+  if(uczniowieBlad) return "Nie udało się wczytać uczniów, więc nie wiem, kto które zadanie robił. Odśwież stronę.";
+  if(!robili) return "Sprawdzam, kto które zadanie już robił…";
+  const liga = wybranaLiga(), bez = [...uczniowie.values()].filter(u => (!liga || u.liga === liga) && !u.szkopul).map(u => u.imie);
+  return (robiliBlad ? "Nie udało się wczytać części danych, więc przy niektórych zadaniach może brakować imion. " : "")
+    + "Przy zadaniach widać, kto już je robił: według Szkopuła, odhaczonych zadań na listach postępów i wcześniejszych konkursów."
+    + (bez.length ? " Bez połączonego Szkopuła: " + bez.join(", ") + "." : "");
+}
 
 function rysujWybrane(){
   const el = $("#wybrane");
@@ -347,16 +373,16 @@ function doBazy(z){
 }
 /** Link → zadanie. Szkopuł spoza list OI/OIJ też działa, tylko nazwę trzeba dopisać samemu. */
 async function zLinku(t){
-  let m;
-  if((m = /szkopul\.edu\.pl\/problemset\/problem\/([\w=-]+)/.exec(t))){
+  const klucz = kluczZLinku(t), z = klucz.slice(0, klucz.indexOf(":")), id = klucz.slice(z.length + 1);
+  if(z === "szkopul"){
     const [a, b] = await Promise.all([zrodlo("oij"), zrodlo("oi")]);
-    return [...a, ...b].find(x => x.id === m[1]) || { z: "szkopul", id: m[1], nazwa: "Zadanie ze Szkopuła", skad: "Szkopuł", tagi: [] };
+    return [...a, ...b].find(x => x.id === id) || { z, id, nazwa: "Zadanie ze Szkopuła", skad: "Szkopuł", tagi: [] };
   }
-  if((m = /codeforces\.com\/(?:contest\/(\d+)\/problem|problemset\/problem\/(\d+))\/([A-Z]\d?)/i.exec(t))){
-    const id = (m[1] || m[2]) + "/" + m[3].toUpperCase(), l = await zrodlo("cf").catch(() => []);
-    return l.find(x => x.id === id) || { z: "cf", id, nazwa: "Zadanie z Codeforces", skad: "Codeforces " + id.replace("/", ""), tagi: [] };
+  if(z === "cf"){
+    const l = await zrodlo("cf").catch(() => []);
+    return l.find(x => x.id === id) || { z, id, nazwa: "Zadanie z Codeforces", skad: "Codeforces " + id.replace("/", ""), tagi: [] };
   }
-  if((m = /zadania\.html[^#]*#([\w-]+)$/.exec(t))) return (await zrodlo("tol")).find(x => x.id === m[1]) || null;
+  if(z === "tol") return (await zrodlo("tol")).find(x => x.id === id) || null;
   return null;
 }
 
@@ -365,9 +391,9 @@ let rysowanie = 0;
 async function rysujWyniki(){
   const el = $("#wyniki"), nr = ++rysowanie;
   if(!el) return;
+  $("#skadWiem").textContent = skadWiem();
   const s = szukaj, link = /^https?:\/\//.test(s.tekst.trim());
   for(const x of tresc.querySelectorAll("[data-rating]")) x.hidden = s.z === "tol";
-  $("#ukryjL").hidden = s.z === "tol" || s.z === "cf";
   for(const b of tresc.querySelectorAll("[data-zrodlo]")) b.setAttribute("aria-selected", b.dataset.zrodlo === s.z);
   let l;
   if(!Array.isArray(zrodla[s.z]) || link) el.innerHTML = `<div class="pusto">Ładowanie…</div>`;

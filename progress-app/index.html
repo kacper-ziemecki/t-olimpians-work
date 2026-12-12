@@ -1059,6 +1059,7 @@
   }
   @media (prefers-reduced-motion:reduce){ .card *,.pasek *,.gate *{transition:none !important;} }
 </style>
+<link rel="stylesheet" href="/progress-app/liga.css">
 </head>
 <body>
 <div class="wrap">
@@ -1107,6 +1108,12 @@
       <div class="hm" id="hm" role="img" aria-label="Mapa aktywności z ostatniego roku"></div>
     </div>
     <div class="hm-day" id="hmDay" hidden></div>
+  </section>
+
+  <!-- liga i zawody: logowanie do Szkopuła, wybór ligi, rating i nadchodzące zawody (liga.js, liga.css) -->
+  <section class="card" id="liga">
+    <div class="lg-head"><h2>Liga i zawody</h2><div id="ligaMeta"></div></div>
+    <div id="ligaBody"></div>
   </section>
 
   <section class="card">
@@ -1226,6 +1233,7 @@ import {
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats
 } from "/progress-app/postep.js";
+import { openLiga, closeLiga, zapomnijSzkopul } from "/progress-app/liga.js";
 
 /* Jedna strona dla wszystkich uczniów (zamiast kopii gryglo.html, pankubix_79997.html…):
    uczeń wpisuje swój hasz, a itemsCol wskazuje kolekcję z jego listą (patrz uczniowie.js).
@@ -3352,6 +3360,7 @@ async function signIn(hash, { remember = null, preview = false } = {}){
   previewBar.hidden = !preview;
   logoutBtn.textContent = preview ? "Zamknij podgląd" : "Wyloguj";
   applyProfile(profile);
+  openLiga(session);
   // profil na żywo: zmiana imienia, przeniesienie danych przez admina albo usunięcie ucznia
   unsubProfile = onSnapshot(profileRef(hash), (snap) => {
     if(!session || session.hash !== hash) return;
@@ -3370,9 +3379,10 @@ function signOut(text, isErr){
   if(unsubProfile) unsubProfile();
   unsubProfile = null;
   closeItems();
+  closeLiga();
   if(session){
     if(session.preview) endPreview();
-    else forgetStudentHash();
+    else{ forgetStudentHash(); zapomnijSzkopul(); }
   }
   session = null;
   [mkOpen, mkHints, pkOpen, cpOpen].forEach(s => s.clear());

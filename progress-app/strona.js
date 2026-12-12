@@ -5,7 +5,7 @@
    Dane: element „strona” z dolaczStrone (postep.js); zapisuje je konto/konto.js z każdego zalogowanego urządzenia.
    ══════════════════════════════════════════════════════════════════ */
 
-import { cpTasks, cpKey, markTime, opisZadania, ileBezDaty } from "/progress-app/postep.js";
+import { cpTasks, cpKey, markTime, opisZadania, ileDopisanych } from "/progress-app/postep.js";
 import { esc } from "/progress-app/baner.js";
 
 const odmien = n => n === 1 ? "zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "zadania" : "zadań";
@@ -39,14 +39,14 @@ export function rysujStrone(box, el, { komp, cpp, otwarte }){
     return;
   }
   if(cpp === null){ box.innerHTML = `<div class="empty">Ładowanie…</div>`; return; }
-  const bez = ileBezDaty(el);
+  const bez = ileDopisanych(el);
   box.innerHTML = `<p class="zs-lead"><b>${n}</b> ${odmien(n)} ze sprawdzarki i ze sprawdzianów OIJ. Są też odhaczone w Twoich kursach z listy.</p>
-    ${bez ? `<p class="zs-nota">${bez} ${odmien(bez)} bez daty, bo powstały, zanim strona zaczęła ją zapisywać. Liczą się do zrobionych, ale nie do serii i wykresów.</p>` : ""}
+    ${bez ? `<p class="zs-nota">${bez} ${odmien(bez)} z czasu, gdy strona nie zapisywała jeszcze dat. W aktywności i na wykresach liczą się w dniu dopisania do konta.</p>` : ""}
     <div class="zs-grupy">${grupy(el.kp, cpp, el.oij).map(g => `<details data-g="${esc(g.id)}" ${otwarte.has(g.id) ? "open" : ""}>
       <summary><b>${esc(g.nazwa)}</b><span>${g.klucze.length}${g.all ? "/" + g.all : ""}</span>${g.all ? `<i class="komp-bar"><i class="komp-bar-fill" style="width:${Math.round(g.klucze.length / g.all * 100)}%"></i></i>` : ""}</summary>
       <ul>${g.klucze.sort((a, b) => (markTime(el.kp[b]) || 0) - (markTime(el.kp[a]) || 0)).map(k => {
         const o = opisZadania(k, komp, cpp, el.oij), t = markTime(el.kp[k]);
-        return `<li><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a><span>${t ? kiedy(t) : "bez daty"}</span></li>`;
+        return `<li><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title)}</a><span>${el.dopisane.has(k) ? "dopisane " : ""}${kiedy(t)}</span></li>`;
       }).join("")}</ul></details>`).join("")}</div>`;
   for(const d of box.querySelectorAll("details")) d.addEventListener("toggle", () => { if(d.open) otwarte.add(d.dataset.g); else otwarte.delete(d.dataset.g); });
 }

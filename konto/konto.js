@@ -8,7 +8,9 @@
    i widać je w progress-app (seria, mapa aktywności, kursy). Bez konta nic nie jest nigdzie wysyłane.
 
    DANE — Firestore, dokument training_items_<hasz>_liga/strona (stronaRef w uczniowie.js):
-       { zad: { <id>: ms | true }, oij: { <id>: ms | true }, t }      true = zrobione, zanim zapisywaliśmy daty
+       { zad: { <id>: ms }, oij: { <id>: ms }, t }
+       ms ujemne = zrobione, zanim zapisywaliśmy daty; |ms| to chwila dopisania do konta i pod tym dniem są w aktywności.
+       true = to samo w zapisach z pierwszego dnia kont (grudzień 2026); przy wejściu na stronę zamieniamy je na ms ujemne.
    Jak z tego powstają odhaczenia w kursach i statystyki: dolaczStrone() w progress-app/postep.js.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -23,7 +25,7 @@ const zCzasem = p => Promise.race([p, new Promise((_, zle) => setTimeout(() => z
 function splaszcz(d){
   const z = {};
   for(const [pole, p] of [["zad", "cz|"], ["oij", "oij|"]])
-    for(const [id, t] of Object.entries(d && d[pole] && typeof d[pole] === "object" ? d[pole] : {})) if(t) z[p + id] = typeof t === "number" ? t : 0;
+    for(const [id, t] of Object.entries(d && d[pole] && typeof d[pole] === "object" ? d[pole] : {})) if(t) z[p + id] = typeof t === "number" && t > 0 ? t : 0;
   return z;
 }
 
@@ -42,16 +44,17 @@ async function wymien(){
     imie = typeof p.name === "string" && p.name.trim() || "Olimpijczyk";
     imieHasza = hash;
   }
-  const ref = u.stronaRef(hash), zdalne = splaszcz((await zCzasem(fs.getDoc(ref))).data());
+  const ref = u.stronaRef(hash), dok = (await zCzasem(fs.getDoc(ref))).data(), zdalne = splaszcz(dok);
   const teraz = konto();
   if(haszKomputera() !== hash || !teraz || teraz.tag !== k.tag) return;      // w międzyczasie ktoś się wylogował
   const czeka = teraz.czeka, zmiany = { zad: {}, oij: {} };
   let ile = 0;
+  for(const pole of ["zad", "oij"]) for(const [id, t] of Object.entries(dok && dok[pole] || {})) if(t === true){ zmiany[pole][id] = -(dok.t || Date.now()); ile++; }
   for(const [klucz, t] of Object.entries(czeka)){
     const jest = klucz in zdalne;
     if(t === null ? !jest : jest && (zdalne[klucz] || !t)) continue;         // baza już to wie; data z bazy jest ważniejsza
     const [pole, id] = klucz.startsWith("cz|") ? ["zad", klucz.slice(3)] : ["oij", klucz.slice(4)];
-    zmiany[pole][id] = t === null ? fs.deleteField() : t || true;
+    zmiany[pole][id] = t === null ? fs.deleteField() : t || -Date.now();
     if(t === null) delete zdalne[klucz]; else zdalne[klucz] = t;
     ile++;
   }

@@ -391,7 +391,7 @@ import {
   studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, panelIdFromKey, panelCollection,
   panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
-import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, katalogOij, ileBezDaty } from "/progress-app/postep.js";
+import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, katalogOij, ileDopisanych } from "/progress-app/postep.js";
 import { idKarty, skasujKarty } from "/progress-app/baner.js";
 import { filmRef } from "/progress-app/film.js";
 
@@ -551,7 +551,7 @@ function studentStats(surowe, dok){
   const st = { total: items.length, done: 0, z: [0, 0], t: [0, 0], k: [0, 0], steps: [0, 0],
                last: 0, week: 0, days: new Array(14).fill(0), events: completionEvents([...items, strona], komp, cpp), open: [], courses: [] };
   st.strona = Object.keys(strona.kp).length;
-  st.bezDaty = ileBezDaty(strona);
+  st.dopisane = ileDopisanych(strona);
   for(const t of Object.values(strona.kp)) st.last = Math.max(st.last, num(t));
   const now = Date.now();
   for(const i of items){
@@ -854,7 +854,7 @@ function studentHTML({ hash, e, sub, st }){
             <button type="button" class="link" data-act="copy">kopiuj</button>
             <button type="button" class="link" data-act="msg">kopiuj wiadomość dla ucznia</button></span></div>
           <div><span class="k">Dodany</span><span class="v">${esc(fmtDate(e.createdAt))}</span></div>
-          ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.bezDaty ? ` (${st.bezDaty} bez daty, nie ma ich w statystykach)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
+          ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.dopisane ? ` (w tym ${st.dopisane} zrobione wcześniej, liczone w dniu dopisania do konta)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
           <div><span class="k">Dane</span><span class="v">${whereText(e)}</span></div>
         </div>
         <div class="det-actions">

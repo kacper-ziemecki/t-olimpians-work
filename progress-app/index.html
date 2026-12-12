@@ -1271,7 +1271,7 @@ import {
   KIND_CAT, KIND_LABEL, kParseLink, itemKompRef, kResolve, kVideoKey, kTaskKey, kLinkKey, kSecStats, kStats,
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats,
-  dolaczStrone, kluczeNaStronie, kluczZLinku, ileBezDaty
+  dolaczStrone, kluczeNaStronie, kluczZLinku
 } from "/progress-app/postep.js";
 import { rysujStrone } from "/progress-app/strona.js";
 import "/konto/konto.js";
@@ -2170,7 +2170,7 @@ function pkRefresh(item){
 /* Zadanie zrobione na stronie jest w dokumencie „strona”, więc odznaczenie na liście kasuje je także tam (konto/konto.js). */
 function zapiszStrone(klucze, value){
   if(!klucze.length) return null;
-  const d = { t: Date.now() };
+  const d = {};          // bez „t”: od niego zależy dzień zadań dopisanych jako true (dolaczStrone)
   for(const k of klucze){
     const [pole, id] = k.startsWith("oij|") ? ["oij", k.slice(4)] : ["zad", k.slice(3)];
     (d[pole] ||= {})[id] = value === null ? deleteField() : value;
@@ -3241,8 +3241,8 @@ function renderHeatmap(items){
   let best = 0, run = 0, prev = null;
   for(const x of nums){ run = (prev !== null && x === prev + 1) ? run + 1 : 1; best = Math.max(best, run); prev = x; }
   const ile = kind => [...hmByDay.values()].flat().filter(e => e.kind === kind).length;
-  // na baner ucznia; zadania ze strony bez daty liczą się do zrobionych, choć nie ma ich na mapie
-  aktywnosc = dokStrony ? { zadania: ile("zadanie") + ileBezDaty(elStrony), tematy: ile("temat"), seria: best } : null;
+  // na baner ucznia
+  aktywnosc = dokStrony ? { zadania: ile("zadanie"), tematy: ile("temat"), seria: best } : null;
   odswiezKarte();
   const active = new Set(nums);
   let cur = 0, k = active.has(todayNo) ? todayNo : active.has(todayNo - 1) ? todayNo - 1 : null;
@@ -3286,7 +3286,7 @@ function renderHmDay(){
     <div class="hm-day-head"><span><b>${esc(label)}</b> · ${evs.length ? "ukończone: " + evs.length : "nic nie ukończono"}</span>
       <button type="button" class="hm-day-x" data-hm="close">✕ Zamknij</button></div>
     ${evs.length ? `<ul>${evs.map(e => `<li><span class="tag ${e.kind}">${KIND_LABEL[e.kind] || e.kind}</span>
-      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}</span></li>`).join("")}</ul>`
+      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && elStrony && elStrony.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}</span></li>`).join("")}</ul>`
       : `<div class="none">Tego dnia nie ma odhaczonych zadań, materiałów ani tematów.</div>`}`;
 }
 function hmSelect(key){

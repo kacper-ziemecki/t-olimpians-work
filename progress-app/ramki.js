@@ -6,6 +6,7 @@
    Rysunek jest w całości tutaj; w profilu i na karcie uczestnika zapisujemy tylko id ramki.
 
    Nowa ramka = wpis w RAMKI + funkcja w MOTYW o tym samym id (z „-ruch” = ta sama funkcja, tylko z ruchem).
+   Grupa z duza: true to ramki z ozdobami poza banerem; ich rysunki są w ramki-duze.js, dogrywanym, gdy są potrzebne.
    Funkcja dostaje g (geometria i pędzle niżej) i t (sekundy); bez ruchu t jest stałe.
    Czas jest wspólny dla wszystkich ramek, więc przerysowanie banera nie zaczyna animacji od nowa.
    ══════════════════════════════════════════════════════════════════ */
@@ -26,9 +27,22 @@ export const RAMKI = [
     { id: "graf-ruch", nazwa: "Rosnący graf" },
     { id: "dfs-ruch", nazwa: "DFS po drzewie" },
     { id: "kod-ruch", nazwa: "Płynący kod", kolor: "#55c878" }
+  ] },
+  { grupa: "Duże animowane", duza: true, lista: [
+    { id: "smok-ruch", nazwa: "Czerwony smok", kolor: "#e2b04a" },
+    { id: "burza-ruch", nazwa: "Burza", kolor: "#4cc9c0" },
+    { id: "sztorm-ruch", nazwa: "Sztorm", kolor: "#d8b377" },
+    { id: "orbita-ruch", nazwa: "Kosmos", kolor: "#a48be6" },
+    { id: "oczy-ruch", nazwa: "Strażnicy", kolor: "#a874c9" },
+    { id: "wisnia-ruch", nazwa: "Kwitnąca wiśnia", kolor: "#ee8db0" },
+    { id: "miasto-ruch", nazwa: "Neonowe miasto", kolor: "#3fd8e8" },
+    { id: "skarbiec-ruch", nazwa: "Skarbiec", kolor: "#e8b83e" },
+    { id: "waz-ruch", nazwa: "Wąż", kolor: "#7be04f" },
+    { id: "kot-ruch", nazwa: "Koty", kolor: "#ff8fa8" },
+    { id: "equalizer-ruch", nazwa: "Equalizer", kolor: "#57c7ff" }
   ] }
 ];
-const RAMKA = new Map(RAMKI.flatMap(g => g.lista).map(r => [r.id, r]));
+const RAMKA = new Map(RAMKI.flatMap(g => g.lista.map(r => [r.id, { ...r, duza: !!g.duza }])));
 export const ramkaOf = id => RAMKA.get(id) || null;
 
 /* ─ kolory i drobne pomoce ─ */
@@ -312,11 +326,17 @@ const FPS = 30, T0 = 4.1;      // T0 = chwila, którą pokazuje ramka bez ruchu
 const bezRuchu = matchMedia("(prefers-reduced-motion: reduce)");
 const zywe = new Set();
 let petla = 0;
-/* w jednej klatce ekranu rysujemy najwyżej dwie ramki (najdłużej czekające), żeby okno z wieloma ramkami nie szarpało */
+/* duże ramki: moduł dogrywamy przy pierwszej takiej ramce na stronie */
+let duze = null, duzeObietnica = null;
+const wczytajDuze = () => duzeObietnica ||= import("/progress-app/ramki-duze.js").then(m => { duze = m; }, () => { duzeObietnica = null; });
+/* w jednej klatce ekranu rysujemy tyle ramek (najdłużej czekające pierwsze), ile zmieści się w 4 ms, żeby okno z wieloma ramkami nie szarpało */
 function tik(teraz){
   petla = zywe.size ? requestAnimationFrame(tik) : 0;
-  [...zywe].filter(r => teraz - (r.kiedy || 0) >= 1000 / FPS - 2).sort((x, y) => (x.kiedy || 0) - (y.kiedy || 0)).slice(0, 2)
-    .forEach(r => { r.kiedy = teraz; r.rysuj(teraz / 1000); });
+  const od = performance.now();
+  for(const r of [...zywe].filter(r => teraz - (r.kiedy || 0) >= 1000 / FPS - 2).sort((x, y) => (x.kiedy || 0) - (y.kiedy || 0))){
+    r.kiedy = teraz; r.rysuj(teraz / 1000);
+    if(performance.now() - od > 4) break;
+  }
 }
 
 class TolRamka extends HTMLElement {
@@ -324,6 +344,7 @@ class TolRamka extends HTMLElement {
   attributeChangedCallback(){ if(this.canvas) this.rysuj(); }
   connectedCallback(){
     this.canvas = this.canvas || this.appendChild(document.createElement("canvas"));
+    if((ramkaOf(this.getAttribute("ramka")) || {}).duza && !duze) wczytajDuze().then(() => { if(this.isConnected) this.rysuj(); });
     this.setAttribute("aria-hidden", "true");
     this.ro = new ResizeObserver(() => this.rysuj());
     this.ro.observe(this);
@@ -338,17 +359,19 @@ class TolRamka extends HTMLElement {
   }
   disconnectedCallback(){ zywe.delete(this); this.ro.disconnect(); if(this.io) this.io.disconnect(); this.io = null; }
   rysuj(t = performance.now() / 1000){
-    const o = this.parentElement, id = this.getAttribute("ramka") || "", motyw = MOTYW[id.replace(/-ruch$/, "")];
+    const o = this.parentElement, id = this.getAttribute("ramka") || "", nazwa = id.replace(/-ruch$/, ""), duza = (ramkaOf(id) || {}).duza;
+    const motyw = duza ? duze && duze.DUZE[nazwa] : MOTYW[nazwa];
     if(!o || !this.isConnected || !motyw) return;
     const W = o.offsetWidth, H = o.offsetHeight, T = parseFloat(getComputedStyle(o).paddingLeft);
     if(!W || !H || !T) return;
-    const z = Math.ceil(T * .6), d = Math.min(2, devicePixelRatio || 1), k = this.canvas, w = Math.round((W + 2 * z) * d), h = Math.round((H + 2 * z) * d);
-    if(k.width !== w || k.height !== h){ k.width = w; k.height = h; k.style.cssText = `left:${-z}px;top:${-z}px;width:${W + 2 * z}px;height:${H + 2 * z}px`; }
+    const z = Math.ceil(T * (duza ? duze.ZAPAS : .6)), d = Math.min(2, devicePixelRatio || 1), k = this.canvas, w = Math.round((W + 2 * z) * d), h = Math.round((H + 2 * z) * d);
+    if(k.width !== w || k.height !== h){ this.warstwy = new Map(); k.width = w; k.height = h; k.style.cssText = `left:${-z}px;top:${-z}px;width:${W + 2 * z}px;height:${H + 2 * z}px`; }
     const c = k.getContext("2d"), ruch = id.endsWith("-ruch") && !bezRuchu.matches;
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, W + 2 * z, H + 2 * z);
     c.translate(z, z);
     const a = this.getAttribute("kolor");
+    if(duza) return motyw(duze.geometria(c, W, H, T, d, this.warstwy), ruch ? t : T0);
     motyw(geometria(c, W, H, T, /^#[0-9a-f]{6}$/i.test(a) ? a : "#5a9e6c", this), ruch ? t : T0, ruch);
   }
 }

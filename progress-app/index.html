@@ -1234,8 +1234,9 @@ import {
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats
 } from "/progress-app/postep.js";
-import { openLiga, closeLiga, zapomnijSzkopul, profil, odswiezKarte } from "/progress-app/liga.js";
-import { otworzProfil, zamknijProfil } from "/progress-app/profil.js";
+import { openLiga, closeLiga, zapomnijSzkopul, profil, fakty, zapiszProfil, odswiezKarte } from "/progress-app/liga.js";
+import { otworzProfil, zamknijProfil, zrodloProfilu } from "/progress-app/profil.js";
+zrodloProfilu({ profil, fakty, zapiszProfil });
 
 /* Jedna strona dla wszystkich uczniów (zamiast kopii gryglo.html, pankubix_79997.html…):
    uczeń wpisuje swój hasz, a itemsCol wskazuje kolekcję z jego listą (patrz uczniowie.js).
@@ -3374,6 +3375,11 @@ function applyProfile(profile){
 async function signIn(hash, { remember = null, preview = false } = {}){
   const profile = await fetchProfile(hash);
   if(!profile) return false;
+  if(profile.zrodlo === "liga" && !preview){      // konto otwarte z T-Olimpians League (liga/konto.js) nie ma listy postępów
+    if(remember !== null) saveStudentHash(hash, remember);
+    location.replace("/liga/");
+    return true;
+  }
   if(session) signOut();
   session = { hash, preview };
   if(!preview && remember !== null) saveStudentHash(hash, remember);

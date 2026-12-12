@@ -49,6 +49,7 @@ async function wyslaneW(k){
 }
 
 /** Zbiera wszystko naraz: { robili: Map(klucz zadania → Map(hasz → true = zrobione | false = tylko próba)), blad }.
+    Kogoś spoza listy uczniów (konto otwarte z konto.js) znamy tylko z konkursów i zamiast hasza jest tam id jego karty.
     uczniowie = Map(hasz → { wpis, zrobione, proby }), konkursy = te, z których bierzemy wysłane rozwiązania.
     Gdy czegoś nie da się wczytać, blad = true, a reszta i tak wraca. */
 export async function ktoCoRobil(uczniowie, konkursy){
@@ -71,6 +72,6 @@ export async function ktoCoRobil(uczniowie, konkursy){
     for(const klucz of listy[i] || []) dopisz(klucz, hash, true);
   });
   const hasze = new Map(karty);
-  for(const s of wyslane.flat()) if(s && hasze.has(s.osoba)) dopisz(s.k, hasze.get(s.osoba), s.ok);
+  for(const s of wyslane.flat()) if(s) dopisz(s.k, hasze.get(s.osoba) || s.osoba, s.ok);
   return { robili, blad };
 }

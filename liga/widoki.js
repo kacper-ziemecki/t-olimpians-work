@@ -6,7 +6,7 @@
 
 import { esc, ligaOf, odznakaOf, odznakaUrl, nazwaHTML, trojkaHTML } from "/progress-app/baner.js";
 import {
-  faza, poczatek, koniec, adresKonkursu, PUNKTACJE, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, zaIle, kiedy
+  MAX_PREZ, poczatek, koniec, PUNKTACJE, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy
 } from "/liga/konkursy.js";
 
 const ranga = (l, alt = "") => `<img src="/img/rangi/klawisz-${esc(l)}.svg" alt="${alt}">`;
@@ -16,31 +16,19 @@ const pusto = t => `<div class="pusto">${t}</div>`;
 
 export const komunikat = (tytul, opis, url, napis) => `<section class="obudowa komunikat"><h1>${tytul}</h1><p>${opis}</p>${url ? `<a class="btn-primary" href="${url}">${napis}</a>` : ""}</section>`;
 
-export const logowanie = (blad = "") => `<section class="obudowa komunikat"><h1>Wpisz swój hasz</h1>
-  <p>Ten sam, którym wchodzisz na <a href="/progress-app/">listę postępów</a>.</p>
-  <form id="hasz" novalidate><input type="text" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hasz ucznia">
+/** k = id konkursu, na który ktoś chce wejść; po założeniu konta wraca właśnie tam. */
+export const logowanie = (k, blad = "") => `<section class="obudowa komunikat"><h1>Wejdź na rundę</h1>
+  <p>Wpisz swój hasz. Nie masz go? <a href="/liga/?dalej=${encodeURIComponent(k)}#konto">Załóż konto w T-Olimpians League</a>, wystarczy nick.</p>
+  <form id="hasz" novalidate><input type="text" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Twój hasz">
     <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj mnie na tym urządzeniu</label>
     <button class="btn-primary">Wejdź</button>${blad ? `<p class="blad" role="alert">${esc(blad)}</p>` : ""}</form></section>`;
-
-export function lista(liga, konkursy, t){
-  const l = ligaOf(liga), jest = f => konkursy.filter(k => f(faza(k, t))).sort((a, b) => a.start - b.start);
-  const grupa = (tytul, x) => x.length ? `<h2>${tytul}</h2><ul class="lista">${x.map(k => {
-    const f = faza(k, t);
-    return `<li><a href="${adresKonkursu(k.id)}" class="${f === "przed" || f === "koniec" ? f : "trwa"}"><div><b>${esc(k.nazwa)}</b>
-      <small>${esc([kiedy(k.start), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join(" · "))}</small></div>
-      <span>${f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "Wyniki" : "Trwa"}</span></a></li>`;
-  }).join("")}</ul>` : "";
-  return `<section class="obudowa"><div class="naglowek">${ranga(l.id)}<div><h1>Konkursy ligi ${l.nazwa}</h1><p>Startuje cała liga, bez zapisów.</p></div></div>
-    ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
-      : pusto("Nie ma jeszcze żadnego konkursu tej ligi.")}</section>`;
-}
 
 /* ─ konkurs ─ */
 
 const szczegoly = k => esc(["Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–100 punktów za zadanie"].filter(Boolean).join(" · "));
 const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.liga).nazwa)}<div><h1>${esc(k.nazwa)}</h1><p>${szczegoly(k)}</p></div></div>`;
 const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ? ""
-  : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz.</p>`;
+  : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz. <a href="/liga/#ligi">Zmień ligę</a></p>`;
 
 export function konkurs(s, zakladki, r){
   const { k, f } = s;
@@ -48,8 +36,8 @@ export function konkurs(s, zakladki, r){
       <div class="odliczanie" id="odliczanie" role="timer"></div>
       <p class="kiedy">Start: <b>${esc(kiedy(k.start))}</b></p>${gosc(s)}
       ${k.opis ? `<p class="opis">${esc(k.opis)}</p>` : ""}
-      <ul class="zasady"><li>Zaczynamy od prezentacji wszystkich uczestników, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li></ul></section>
-    <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<a class="btn-ghost" href="/progress-app/">Edytuj swój baner</a>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
+      <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li></ul></section>
+    <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<a class="btn-ghost" href="${s.ja.otwarte ? "/liga/#baner" : "/progress-app/"}">Edytuj swój baner</a>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
   if(f === "sklad" || f === "prezentacja") return `<section class="obudowa">${glowka(k)}${gosc(s)}
       ${pusto(f === "prezentacja" ? `Trwa prezentacja uczestników. Zadania za <b data-zegar></b>` : s.moge ? "Zaczynamy…" : "Konkurs ruszy, gdy wejdzie pierwszy uczestnik.")}</section>`;
 

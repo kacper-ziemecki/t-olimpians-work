@@ -168,7 +168,7 @@ function fotoHTML(){
 
 function ramkaZakladkaHTML(){
   return `<fieldset class="pf-kolory"><legend class="field-label">Kolor</legend>${KOLORY.map(k => `<label title="${k.nazwa}"><input type="radio" name="pfKolor" value="${k.id}" ${rob.kolor === k.id ? "checked" : ""}><i style="--a:${kolorRamki(k.id, rob.ramka, f.liga)}"></i><span>${k.nazwa}</span></label>`).join("")}</fieldset>`
-    + RAMKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3><div class="pf-ramki">${g.lista.map(r => { const kolor = kolorRamki(rob.kolor, r.id, f.liga);
+    + RAMKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3><div class="pf-ramki${g.duza ? " duze" : ""}">${g.lista.map(r => { const kolor = kolorRamki(rob.kolor, r.id, f.liga);
       return `<button type="button" class="pf-ramka" data-ramka="${r.id}" aria-pressed="${rob.ramka === r.id}">
         <span class="rm-prob${r.id ? "" : " cienka"}" style="--a:${kolor}"><i></i>${ramkaHTML(r.id, kolor)}</span><b>${r.nazwa}</b></button>`;
     }).join("")}</div></section>`).join("");

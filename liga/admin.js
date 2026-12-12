@@ -9,6 +9,7 @@
      #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), blokowanie
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
+   Zadania z OI i OIJ filtruje się po etapie, trudności i edycji, a wszystkie listy z trudnością sortuje po niej albo po dacie.
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -37,7 +38,7 @@ let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
 let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
-let szukaj = { z: "oij", tekst: "", od: "", do: "", ukryj: false, ile: 30 };
+let szukaj = { z: "oij", tekst: "", etapy: [], od: "", do: "", edOd: "", edDo: "", sort: "nowe", ukryj: false, ile: 30 };
 const zrodla = {};           // oij | oi | tol | cf → [zadanie] (wczytywane przy pierwszym użyciu)
 
 let dymekZegar = 0;
@@ -374,6 +375,13 @@ async function edytor(k, kopia = false){
     <section class="obudowa szukanie"><h2>Dodaj zadania</h2>
       <div class="zakladki" role="tablist">${[["oij", "OIJ"], ["oi", "OI"], ["tol", "T-Olimpians"], ["cf", "Codeforces"]].map(([z, n]) => `<button type="button" role="tab" data-zrodlo="${z}" aria-selected="${z === szukaj.z}">${n}</button>`).join("")}</div>
       <div class="pola filtry"><div class="szeroko"><label for="sTekst">Szukaj albo wklej link do zadania</label><input type="search" id="sTekst" autocomplete="off" spellcheck="false" value="${esc(szukaj.tekst)}"></div>
+        <div data-rating><label for="sSort">Kolejność</label><select id="sSort">${Object.entries(KOLEJNOSC).map(([id, n]) => `<option value="${id}" ${id === szukaj.sort ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>
+      <div class="pola filtry">
+        <div class="klawisze" role="group" aria-labelledby="etapN" data-olimpiada><b id="etapN">Etap</b><div>${[[1, "I etap"], [2, "II etap"], [3, "III etap"], [0, "Inne"]].map(([e, n]) => `<button type="button" class="kl" data-etap="${e}">${n}</button>`).join("")}</div></div>
+        <div class="waskie" data-olimpiada><label for="sEdOd">Od edycji</label><select id="sEdOd"></select></div>
+        <div class="waskie" data-olimpiada><label for="sEdDo">Do edycji</label><select id="sEdDo"></select></div></div>
+      <div class="pola filtry">
+        <div class="klawisze" role="group" aria-labelledby="poziomN" data-olimpiada><b id="poziomN">Trudność</b><div>${POZIOMY.map((n, i) => `<button type="button" class="kl" data-poziom="${i}">${n}</button>`).join("")}</div></div>
         <div class="waskie" data-rating><label for="sOd">Trudność od</label><input type="number" id="sOd" step="100" min="0" value="${esc(szukaj.od)}"></div>
         <div class="waskie" data-rating><label for="sDo">do</label><input type="number" id="sDo" step="100" min="0" value="${esc(szukaj.do)}"></div></div>
       <label class="ptaszek" id="ukryjL"><input type="checkbox" id="sUkryj" ${szukaj.ukryj ? "checked" : ""}> Ukryj zadania, które ktoś z tej ligi już robił</label>
@@ -435,8 +443,11 @@ function rysujWybrane(){
 
 const rzymska = n => { let s = ""; for(const [v, r] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while(n >= v){ s += r; n -= v; } return s; };
 const pobierz = async url => { const r = await fetch(url); if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
+/* edycja I OI to 1993/1994, a I OIJ (wtedy OIG) to 2006/2007 */
+const rokSzkolny = (z, n) => { const r = n + (z === "oi" ? 1992 : 2005); return r + "/" + (r + 1); };
+/* data służy tylko do sortowania: nowsza edycja później, a w edycji kolejne etapy po sobie */
 const olimpiada = (nazwa, l) => l.map(x => ({
-  z: "szkopul", id: (/\/problem\/([^/]+)/.exec(x.url) || [])[1], nazwa: x.name.replace(/^Zadanie /, ""), rating: x.rating, tagi: x.tags || [],
+  z: "szkopul", etap: x.stage || 0, edycja: x.year, lata: rokSzkolny(nazwa.toLowerCase(), x.year), data: x.year * 10 + (x.stage || 0), id: (/\/problem\/([^/]+)/.exec(x.url) || [])[1], nazwa: x.name.replace(/^Zadanie /, ""), rating: x.rating, tagi: x.tags || [],
   skad: rzymska(x.year) + " " + nazwa + (x.stage ? ", etap " + x.stage : "")
 })).filter(x => x.id);
 const WCZYTAJ = {
@@ -447,7 +458,7 @@ const WCZYTAJ = {
   })),
   cf: async () => {
     const d = await pobierz("https://codeforces.com/api/problemset.problems");
-    return d.result.problems.filter(p => p.contestId && /^[A-Z]\d?$/.test(p.index)).map(p => ({ z: "cf", id: p.contestId + "/" + p.index, nazwa: p.name, rating: p.rating || 0, tagi: p.tags || [], skad: "Codeforces " + p.contestId + p.index }));
+    return d.result.problems.filter(p => p.contestId && /^[A-Z]\d?$/.test(p.index)).map(p => ({ z: "cf", id: p.contestId + "/" + p.index, nazwa: p.name, data: p.contestId, rating: p.rating || 0, tagi: p.tags || [], skad: "Codeforces " + p.contestId + p.index }));
   }
 };
 async function zrodlo(z){
@@ -479,25 +490,78 @@ async function zLinku(t){
 }
 
 const norma = s => String(s).toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+/* ─ filtry i kolejność ─ */
+
+const KOLEJNOSC = { nowe: "Od najnowszych", stare: "Od najstarszych", latwe: "Od najłatwiejszych", trudne: "Od najtrudniejszych" };
+const POZIOMY = ["Łatwe", "Średnie", "Trudne", "Bardzo trudne"];
+const PROGI = { oi: [3800, 4500, 5200], oij: [1900, 2500, 3100] };      // ostatnia trudność poziomu; te same progi co w zadania-oi-oij.html
+const zakresPoziomu = (z, i) => ({ od: i ? String(PROGI[z][i - 1] + 1) : "", do: i < 3 ? String(PROGI[z][i]) : "" });
+/** Numer poziomu, który dokładnie odpowiada wpisanym „od” i „do”, albo -1. */
+const wybranyPoziom = () => PROGI[szukaj.z] ? POZIOMY.findIndex((_, i) => { const p = zakresPoziomu(szukaj.z, i); return p.od === szukaj.od && p.do === szukaj.do; }) : -1;
+const poziomZadania = z => { const i = PROGI[szukaj.z].findIndex(x => z.rating <= x); return POZIOMY[i < 0 ? 3 : i].toLowerCase(); };
+const saFiltry = () => { const s = szukaj; return !!(s.tekst.trim() || s.z !== "tol" && (s.od || s.do) || PROGI[s.z] && (s.etapy.length || s.edOd || s.edDo)); };
+function ustawZakres(p){ szukaj.od = $("#sOd").value = p.od; szukaj.do = $("#sDo").value = p.do; }
+function zmienZrodlo(z){
+  const poziom = wybranyPoziom();
+  if(z === szukaj.z) return;
+  // „Trudne” w OI i w OIJ to inne liczby, a edycje mają inną numerację
+  Object.assign(szukaj, { z, ile: 30, edOd: "", edDo: "" });
+  if(z !== "oij") szukaj.etapy = szukaj.etapy.filter(Boolean);
+  if(poziom >= 0) ustawZakres(PROGI[z] ? zakresPoziomu(z, poziom) : { od: "", do: "" });
+  rysujWyniki();
+}
+function wyczyscFiltry(){
+  Object.assign(szukaj, { tekst: "", etapy: [], edOd: "", edDo: "", ile: 30 });
+  $("#sTekst").value = "";
+  ustawZakres({ od: "", do: "" });
+  rysujWyniki();
+}
+function rysujFiltry(){
+  const s = szukaj, poziom = wybranyPoziom();
+  for(const x of tresc.querySelectorAll("[data-rating]")) x.hidden = s.z === "tol";
+  for(const x of tresc.querySelectorAll("[data-olimpiada]")) x.hidden = !PROGI[s.z];
+  for(const b of tresc.querySelectorAll("[data-zrodlo]")) b.setAttribute("aria-selected", b.dataset.zrodlo === s.z);
+  for(const b of tresc.querySelectorAll("[data-etap]")){ b.setAttribute("aria-pressed", s.etapy.includes(+b.dataset.etap)); if(b.dataset.etap === "0") b.hidden = s.z !== "oij"; }
+  for(const b of tresc.querySelectorAll("[data-poziom]")) b.setAttribute("aria-pressed", +b.dataset.poziom === poziom);
+  if(!PROGI[s.z] || !Array.isArray(zrodla[s.z])) return;
+  const edycje = [...new Set(zrodla[s.z].map(z => z.edycja))].sort((a, b) => b - a);
+  for(const [id, pole, brak] of [["#sEdOd", "edOd", "najstarszej"], ["#sEdDo", "edDo", "najnowszej"]]){
+    const el = $(id);
+    if(el.dataset.z !== s.z){
+      el.dataset.z = s.z;
+      el.innerHTML = `<option value="">${brak}</option>` + edycje.map(n => `<option value="${n}">${rzymska(n)} (${rokSzkolny(s.z, n)})</option>`).join("");
+    }
+    el.value = s[pole];
+  }
+}
+function posortuj(l){
+  const s = szukaj.sort, znak = s === "nowe" || s === "trudne" ? -1 : 1, wgDaty = s === "nowe" || s === "stare";
+  return l.sort((a, b) => wgDaty ? znak * (a.data - b.data) || a.rating - b.rating
+    : !a.rating - !b.rating || znak * (a.rating - b.rating) || b.data - a.data);      // bez podanej trudności zawsze na końcu
+}
+
 let rysowanie = 0;
 async function rysujWyniki(){
   const el = $("#wyniki"), nr = ++rysowanie;
   if(!el) return;
   $("#skadWiem").textContent = skadWiem();
   const s = szukaj, link = /^https?:\/\//.test(s.tekst.trim());
-  for(const x of tresc.querySelectorAll("[data-rating]")) x.hidden = s.z === "tol";
-  for(const b of tresc.querySelectorAll("[data-zrodlo]")) b.setAttribute("aria-selected", b.dataset.zrodlo === s.z);
+  rysujFiltry();
   let l;
   if(!Array.isArray(zrodla[s.z]) || link) el.innerHTML = `<div class="pusto">Ładowanie…</div>`;
   try{
     if(link){ const z = await zLinku(s.tekst.trim()); l = z ? [z] : []; }
     else{
-      const slowa = norma(s.tekst).split(/\s+/).filter(Boolean), od = +s.od || 0, po = +s.do || Infinity;
+      const slowa = norma(s.tekst).split(/\s+/).filter(Boolean), od = +s.od || 0, po = +s.do || Infinity, olimp = !!PROGI[s.z];
+      const edycje = [+s.edOd || 0, +s.edDo || Infinity].sort((a, b) => a - b);      // odwrotnie wybrane „od” i „do” też działają
       l = (await zrodlo(s.z)).filter(z => {
         if(s.z !== "tol" && (z.rating < od || z.rating > po)) return false;
-        const opis = z.opis ||= norma([z.nazwa, z.skad, z.tagi.join(" "), z.id].join(" "));
+        if(olimp && (s.etapy.length && !s.etapy.includes(z.etap) || z.edycja < edycje[0] || z.edycja > edycje[1])) return false;
+        const opis = z.opis ||= norma([z.nazwa, z.skad, z.lata || "", z.tagi.join(" "), z.id].join(" "));
         return slowa.every(x => opis.includes(x));
       });
+      if(s.z !== "tol") posortuj(l);
     }
   }catch(e){
     console.error("Zadania:", e);
@@ -505,12 +569,14 @@ async function rysujWyniki(){
     return;
   }
   if(nr !== rysowanie) return;
+  rysujFiltry();                       // lista edycji jest znana dopiero po wczytaniu zadań
   const przed = l.length;
   if(s.ukryj && !link) l = l.filter(z => { const r = ktoRobil(z); return !r.zrobione.length && !r.proby.length; });
   const jest = new Set(ed.zadania.map(kluczZadania)), ukryte = przed - l.length;
-  el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}</div>`
-    : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}</p>
-      <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b><small>${esc([z.skad, z.rating ? "trudność " + z.rating : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${robilHTML(z)}</small></div>
+  const czysc = !link && saFiltry() ? ` <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "";
+  el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}${czysc}</div>`
+    : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}${czysc && " ·" + czysc}</p>
+      <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b><small>${esc([z.skad, z.lata, z.rating ? "trudność " + z.rating + (z.lata && PROGI[s.z] ? " (" + poziomZadania(z) + ")" : "") : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${robilHTML(z)}</small></div>
         <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}">Dodaj</button>`}</li>`).join("")}</ul>
       ${l.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : ""}`;
   znalezione = new Map(l.slice(0, s.ile).map(z => [kluczZadania(z), z]));
@@ -604,7 +670,10 @@ tresc.addEventListener("click", async e => {
     if(await zapytaj("Cofnąć rating?", "Uczniowie wrócą do ratingu sprzed tego konkursu. Możesz go potem naliczyć od nowa.", "Cofnij rating")) zmienRating(b, cofnijRating, "Rating cofnięty");
   }
   else if(d.min){ $("#eMin").value = d.min; zmieniono(); }
-  else if(d.zrodlo){ szukaj.z = d.zrodlo; szukaj.ile = 30; rysujWyniki(); }
+  else if(d.zrodlo) zmienZrodlo(d.zrodlo);
+  else if(d.etap){ const e = +d.etap, l = szukaj.etapy; szukaj.etapy = l.includes(e) ? l.filter(x => x !== e) : [...l, e]; szukaj.ile = 30; rysujWyniki(); }
+  else if(d.poziom){ ustawZakres(+d.poziom === wybranyPoziom() ? { od: "", do: "" } : zakresPoziomu(szukaj.z, +d.poziom)); szukaj.ile = 30; rysujWyniki(); }
+  else if("czysc" in d) wyczyscFiltry();
   else if("wiecej" in d){ szukaj.ile += 60; rysujWyniki(); }
   else if("ponow" in d) rysujWyniki();
   else if(d.dodaj){
@@ -624,6 +693,7 @@ tresc.addEventListener("input", e => {
   if(t.id === "szukajKonta"){ filtrKont.tekst = t.value; filtrujKonta(); return; }
   const pole = { sTekst: "tekst", sOd: "od", sDo: "do" }[t.id];
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
+  else if(t.tagName === "SELECT" && t.closest(".szukanie")){ szukaj[{ sSort: "sort", sEdOd: "edOd", sEdDo: "edDo" }[t.id]] = t.value; szukaj.ile = 30; rysujWyniki(); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }
   else if(t.closest("#edytor")){ zmieniono(); if(t.name === "liga"){ rysujLigi(); rysujWybrane(); rysujWyniki(); } }
 });

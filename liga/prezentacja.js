@@ -1,27 +1,28 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — wielka prezentacja uczestników na starcie konkursu
 
-   Wstęp → banery całej ligi po trzy, od najwyższego ratingu → odliczanie 5, 4, 3, 2, 1.
+   Wstęp → banery całej ligi po kolei, jeden na raz, od najwyższego ratingu → odliczanie 5, 4, 3, 2, 1.
    Scena wynika tylko z czasu serwera, więc wszyscy widzą to samo w tej samej chwili, a kto się spóźni, dołącza w połowie.
-   Wygląd trójek: .pb-trojka w progress-app/baner.css, reszta w liga/strona.css.
+   W tle gra muzyka z YouTube (muzyka.js), też od miejsca, które wynika z czasu.
+   Wygląd banerów: banerHTML w progress-app/baner.js, reszta w liga/strona.css.
    ══════════════════════════════════════════════════════════════════ */
 
 import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
-import { INTRO_MS, GRUPA_MS, poczatek, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
+import { INTRO_MS, OSOBA_MS, teraz as zegar, poczatek, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
+import { graj } from "/liga/muzyka.js";
 
 /** karty: skład z miejscami (ranking() w baner.js); ja = id karty ucznia. Zwraca { tik(t), zamknij() }. */
 export function prezentacja(k, karty, ja){
-  const grupy = [], l = ligaOf(k.liga);
-  for(let i = 0; i < karty.length; i += 3) grupy.push(karty.slice(i, i + 3));
+  const l = ligaOf(k.liga), minelo = () => zegar() - k.start;
   const d = document.createElement("dialog");
   d.className = "pb pr";
   d.setAttribute("aria-label", "Prezentacja uczestników: " + k.nazwa);
   d.innerHTML = `
-    <header class="pr-gora"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><div><b>${esc(k.nazwa)}</b><span>Liga ${l.nazwa}</span></div><output></output></header>
+    <header class="pr-gora"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><div><b>${esc(k.nazwa)}</b><span>Liga ${l.nazwa}</span></div><output></output><button type="button" class="btn-ghost" hidden></button></header>
     <div class="pr-scena" aria-live="polite"></div>
-    <footer class="pr-dol" aria-hidden="true">${grupy.map(() => "<i><s></s></i>").join("")}</footer>`;
-  const scena = d.querySelector(".pr-scena"), licznik = d.querySelector("output"), paski = [...d.querySelectorAll(".pr-dol i")];
+    <footer class="pr-dol" aria-hidden="true">${karty.map(() => "<i><s></s></i>").join("")}</footer>`;
+  const scena = d.querySelector(".pr-scena"), licznik = d.querySelector("output");
   d.style.setProperty("--lk", l.kolor);
   let teraz = "", pobrane = null;
 
@@ -31,26 +32,33 @@ export function prezentacja(k, karty, ja){
     d.dataset.scena = klasa;
     scena.innerHTML = html;
   }
-  /* filmiki z tej trójki i dwóch następnych */
-  const zawczasu = g => przygotujFilmy(grupy.slice(g, g + 3).flat());
   function tik(t){
-    const m = t - k.start, g = Math.floor((m - INTRO_MS) / GRUPA_MS);
-    if(g < grupy.length && g !== pobrane) zawczasu(Math.max(0, pobrane = g));
+    const m = t - k.start, i = Math.floor((m - INTRO_MS) / OSOBA_MS);
+    if(i < karty.length && i !== pobrane){ pobrane = i; przygotujFilmy(karty.slice(Math.max(0, i), Math.max(0, i) + 4)); }      // filmik tej osoby i trzech następnych
     if(m < INTRO_MS) pokaz("wstep", `<div class="pr-wstep"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><h2>${esc(k.nazwa)}</h2>
       <p>${[ileOsob(karty.length), k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty)].filter(Boolean).join(" · ")}</p></div>`, "wstep");
-    else if(g < grupy.length) pokaz("g" + g, trojkaHTML(grupy[g], ja), "grupa");
+    else if(i < karty.length) pokaz("o" + i, trojkaHTML([karty[i]], ja), "osoba");
     else{
       const s = Math.max(1, Math.ceil((poczatek(k) - t) / 1000));
       pokaz("f" + s, `<div class="pr-final"><p>Zaczynamy za</p><b>${s}</b></div>`, "final");
     }
-    licznik.textContent = g >= 0 && g < grupy.length ? (g + 1) + " / " + grupy.length : "";
-    paski.forEach((x, i) => {
-      const cz = Math.max(0, Math.min(1, (m - INTRO_MS - i * GRUPA_MS) / GRUPA_MS));
-      x.firstChild.style.transform = `scaleX(${cz})`;
-    });
+    licznik.textContent = i >= 0 && i < karty.length ? (i + 1) + " / " + karty.length : "";
+    if(paski.length && Math.abs(paski[0].currentTime - m) > 400) ustawPaski(m);
   }
-  d.addEventListener("close", () => d.remove());
   document.body.appendChild(d);
   d.showModal();
+
+  /* paski na dole to jedna ciągła animacja przeglądarki, a nie skoki co tik; tik tylko pilnuje, żeby zgadzała się z zegarem */
+  const paski = [...d.querySelectorAll(".pr-dol s")].map((s, i) =>
+    s.animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: OSOBA_MS, delay: INTRO_MS + i * OSOBA_MS, fill: "both" }));
+  const ustawPaski = m => paski.forEach(a => { a.currentTime = m; });
+  ustawPaski(minelo());
+
+  const guzik = d.querySelector("button"), muzyka = graj(() => minelo() / 1000, s => {
+    guzik.hidden = s === "brak";
+    guzik.textContent = s === "gra" ? "Wycisz" : "Włącz muzykę";
+  });
+  guzik.addEventListener("click", muzyka.przelacz);
+  d.addEventListener("close", () => { muzyka.wycisz(); d.remove(); });
   return { tik, zamknij(){ if(d.open) d.close(); } };
 }

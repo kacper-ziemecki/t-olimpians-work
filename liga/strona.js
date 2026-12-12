@@ -4,7 +4,7 @@
      /liga/           konkursy ligi zalogowanego ucznia
      /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → wyniki
 
-   Uczeń loguje się tym samym haszem co na liście postępów. Dane i fazy konkursu: konkursy.js. Wygląd: widoki.js i strona.css.
+   Uczeń loguje się tym samym haszem co na liście postępów. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
    Skąd są wyniki:
      T-Olimpians   kod wkleja się tutaj, sprawdza go sedzia.js
      Szkopuł       kod wysyłamy przez proxy albo uczeń wysyła sam na Szkopule; wynik bierzemy z listy jego zgłoszeń
@@ -22,8 +22,10 @@ import {
   faza, poczatek, koniec, WERDYKTY, zgloszenia, plural, zegarek, zaIle
 } from "/liga/konkursy.js";
 import { prezentacja } from "/liga/prezentacja.js";
+import { wczytajMuzyke } from "/liga/muzyka.js";
 import { ocen } from "/liga/sedzia.js";
 import { zeSzkopula, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
+import { trescSzkopula } from "/liga/tresc.js";
 import * as W from "/liga/widoki.js";
 
 const $ = s => document.querySelector(s);
@@ -173,11 +175,14 @@ function tik(){
     if(!pokaz) pokaz = prezentacja(k, uczestnicy(sklad, karty), ja ? ja.idK : "");
     pokaz.tik(t);
   }else if(pokaz) zamknijPokaz();
-  if(f === "przed" && kartySa && k.start - t < filmyOd){      // filmiki z pierwszych trójek; każdy zaczyna pobieranie w innej chwili
-    filmyOd = 0;
-    przygotujFilmy(karty.slice(0, 6));
+  if(f === "przed"){
+    W.odliczaj($("#odliczanie"), k.start - t);
+    if(k.start - t < 30000) wczytajMuzyke().catch(() => {});
   }
-  if(f === "przed") W.odliczaj($("#odliczanie"), k.start - t);
+  if(f === "przed" && kartySa && k.start - t < filmyOd){      // filmiki pierwszych osób; każdy zaczyna pobieranie w innej chwili
+    filmyOd = 0;
+    przygotujFilmy(karty.slice(0, 4));
+  }
   for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
   const p = tresc.querySelector("[data-postep]");
   if(p) p.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000)))})`;
@@ -222,6 +227,8 @@ function odswiez(calosc){
     const kod = $("#kod"), kursor = kod && document.activeElement === kod ? [kod.selectionStart, kod.selectionEnd, kod.dataset.k, kod.scrollTop] : null;
     narysowane = W.ruchome(s);
     tresc.innerHTML = W.konkurs(s, zakladki(f), narysowane);
+    const t = tresc.querySelector("[data-szkopul]");
+    if(t) t.replaceWith(trescSzkopula(t.dataset.szkopul));
     const n = $("#kod");
     if(n && kursor && n.dataset.k === kursor[2]){ n.focus(); n.setSelectionRange(kursor[0], kursor[1]); n.scrollTop = kursor[3]; }
     return tik();

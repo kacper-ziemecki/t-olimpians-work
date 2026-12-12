@@ -245,55 +245,21 @@ export function banerHTML(k, { puste = false } = {}){
   </div>${ramkaHTML(k.ramka, kolor)}</article>`;
 }
 
-/* trójka banerów — w podglądzie poniżej i w prezentacji na starcie konkursu (liga/prezentacja.js) */
+/* banery w rzędzie: jeden w podglądzie poniżej i w prezentacji na starcie konkursu (liga/prezentacja.js), trzy na podium (liga/widoki.js) */
 export const trojkaHTML = (karty, ja = "") => `<ol class="pb-trojka" data-n="${karty.length}">${karty.map((k, j) => `<li class="${k.id === ja ? "ja" : ""}" style="--i:${j}">
           <div class="pb-kto">${k.miejsce ? `<b>#${k.miejsce}</b>` : ""}${k.id === ja ? "<span>Ty</span>" : ""}</div>${banerHTML(k)}</li>`).join("")}</ol>`;
 
-/* ─ podgląd pokazu banerów w edytorze (profil.js); prawdziwa prezentacja jest w liga/prezentacja.js ─ */
+/* ─ podgląd w edytorze (profil.js): baner ucznia tak, jak na starcie konkursu; prawdziwa prezentacja jest w liga/prezentacja.js ─ */
 
-const GRUPA_MS = 6000;
-
-/** karty: od najwyższego ratingu; ja = id karty ucznia. */
-export function pokazBanery({ tytul, opis = "", karty, ja = "" }){
-  const grupy = [];
-  for(let i = 0; i < karty.length; i += 3) grupy.push(karty.slice(i, i + 3));
+export function pokazBaner({ tytul, opis = "", karta, ja = "" }){
   const d = document.createElement("dialog");
   d.className = "pb";
-  d.setAttribute("aria-label", "Banery uczestników: " + tytul);
+  d.setAttribute("aria-label", tytul);
   d.innerHTML = `
-    <header class="pb-gora"><div><h2>${esc(tytul)}</h2><p>${esc(opis)}</p></div>
-      <button type="button" class="btn-ghost" data-pb="koniec"></button></header>
-    <div class="pb-scena" aria-live="polite"></div>
-    <footer class="pb-dol"><div class="pb-kropki" aria-hidden="true">${grupy.map(() => "<i><s></s></i>").join("")}</div>
-      <button type="button" class="btn-ghost" data-pb="wstecz">Wstecz</button><button type="button" class="btn-primary" data-pb="dalej">Dalej</button></footer>`;
-  const scena = d.querySelector(".pb-scena"), kropki = [...d.querySelectorAll(".pb-kropki i")];
-  const bKoniec = d.querySelector('[data-pb="koniec"]'), bWstecz = d.querySelector('[data-pb="wstecz"]'), bDalej = d.querySelector('[data-pb="dalej"]');
-  let nr = 0, zegar = 0;
-  function pokaz(i){
-    nr = i;
-    clearTimeout(zegar);
-    const ostatnia = nr >= grupy.length - 1;
-    scena.innerHTML = grupy.length
-      ? trojkaHTML(grupy[nr], ja)
-      : "";
-    kropki.forEach((x, j) => { x.className = j < nr ? "byla" : j === nr && !ostatnia ? "teraz" : j === nr ? "byla" : ""; });
-    bWstecz.hidden = nr === 0;
-    bKoniec.hidden = ostatnia;
-    bKoniec.textContent = "Pomiń";
-    bDalej.textContent = ostatnia ? "Zamknij" : "Dalej";
-    if(!ostatnia) zegar = setTimeout(() => pokaz(nr + 1), GRUPA_MS);
-  }
-  d.style.setProperty("--ms", GRUPA_MS + "ms");
-  d.addEventListener("click", e => {
-    const b = e.target.closest("[data-pb]");
-    if(!b) return;
-    if(b.dataset.pb === "wstecz") pokaz(nr - 1);
-    else if(b.dataset.pb === "dalej" && nr < grupy.length - 1) pokaz(nr + 1);
-    else d.close();
-  });
-  d.addEventListener("close", () => { clearTimeout(zegar); d.remove(); });
+    <header class="pb-gora"><div><h2>${esc(tytul)}</h2><p>${esc(opis)}</p></div><button type="button" class="btn-primary">Zamknij</button></header>
+    <div class="pb-scena">${trojkaHTML([karta], ja)}</div>`;
+  d.querySelector(".pb-gora button").addEventListener("click", () => d.close());
+  d.addEventListener("close", () => d.remove());
   document.body.appendChild(d);
   d.showModal();
-  pokaz(0);
-  bDalej.focus();
 }

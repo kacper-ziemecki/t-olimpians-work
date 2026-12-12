@@ -9,7 +9,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { profil, fakty, zapiszProfil } from "/progress-app/liga.js";
-import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBanery, kolorRamki, esc } from "/progress-app/baner.js";
+import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBaner, kolorRamki, esc } from "/progress-app/baner.js";
 import { RAMKI, ramkaHTML } from "/progress-app/ramki.js";
 import { FILM_S, filmHTML, umieNagrac, rozgrzej, otworzFilm, zamknijFilm, naKlatke, nagraj } from "/progress-app/film.js";
 
@@ -245,8 +245,7 @@ function klik(e){
   else if(pf === "odrzuc") d.close();
   else if(pf === "zapisz") zapisz();
   else if(pf === "pokaz"){
-    const rywal = { nick: "Rywal", kolor: "kosc", baner: "", liga: "", rating: 0, odznaki: [], staty: [], miejsce: 0 };
-    pokazBanery({ tytul: "Tak zobaczą Cię inni", opis: "Na starcie rundy banery pokazują się po trzy, od najwyższego ratingu.", ja: "ja", karty: [{ ...naBanerze(), id: "ja", miejsce: 1 }, { ...rywal, id: "r1", miejsce: 2 }, { ...rywal, id: "r2", miejsce: 3 }] });
+    pokazBaner({ tytul: "Tak zobaczą Cię inni", opis: "Na starcie rundy każdy baner pokazuje się osobno na całym ekranie.", ja: "ja", karta: { ...naBanerze(), id: "ja", miejsce: 0 } });
   }
   else if(zakl){ zakladka = zakl; $(".pf-opcje").scrollTop = 0; rysujZakladke(); }
   else if(s !== undefined){ slot[co] = +s; odswiez(); }

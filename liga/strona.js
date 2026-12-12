@@ -26,6 +26,7 @@ import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
 import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
+import { wczytajTlo } from "/liga/tlo.js";
 import { ocen } from "/liga/sedzia.js";
 import { zeSzkopula, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
 import { trescSzkopula } from "/liga/tresc.js";
@@ -159,13 +160,13 @@ function tik(){
   }else if(pokaz) zamknijPokaz();
   if(f === "przed"){
     W.odliczaj($("#odliczanie"), k.start - t);
-    if(k.start - t < 30000) wczytajMuzyke().catch(() => {});
+    if(k.start - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
   }
   if(f === "przed" && kartySa && k.start - t < filmyOd){      // filmiki pierwszych osób; każdy zaczyna pobieranie w innej chwili
     filmyOd = 0;
     przygotujFilmy(karty.slice(0, 4));
   }
-  if(f === "trwa" && koniec(k) - t < 30000) wczytajMuzyke().catch(() => {});
+  if(f === "trwa" && koniec(k) - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
   if(final) final.tik();
   else if(f === "koniec" && !finalBylo && zadania && wynikiSa && kartySa){
     const p = przebieg(daneFinalu());

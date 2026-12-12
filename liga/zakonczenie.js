@@ -2,7 +2,7 @@
    T-Olimpians — prezentacja zakończenia konkursu
 
    „Runda została zakończona” → powtórka konkursu: tabela, w której po kolei wpadają punkty i zmieniają się miejsca
-   → podium z trzema banerami. Cały czas gra muzyka (muzyka.js).
+   → podium z trzema banerami. Cały czas w tle leci filmik (tlo.js) i gra muzyka (muzyka.js).
    Kto wejdzie na konkurs później, widzi od razu podium (tryb „podium”), a całość włącza sobie guzikiem „Podsumowanie rundy”.
    Tuż po konkursie, tak jak prezentacja startowa, wszystko wynika tylko z czasu serwera, więc wszyscy widzą to samo. Dane mogą się zmienić w trakcie
    (Szkopuł ocenia jeszcze zgłoszenia z ostatniej chwili) — wtedy przebieg liczy się od nowa, a obraz dalej zgadza się z zegarem.
@@ -12,6 +12,7 @@ import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
 import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZadan, zegarek } from "/liga/konkursy.js";
 import { graj } from "/liga/muzyka.js";
+import { tlo } from "/liga/tlo.js";
 
 const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000;
 const KROK_MS = 1400, WYSCIG_MAX_MS = 80000;        // przy wielu zgłoszeniach kroki są krótsze, żeby całość się nie ciągnęła
@@ -170,6 +171,7 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
   const klatka = () => { rysuj(); if(d.open) petla = requestAnimationFrame(klatka); };
 
   nowe(dane);
+  tlo(d, () => (zegar() - od) / 1000);
   document.body.appendChild(d);
   d.showModal();
   d.focus();                                                            // inaczej obwódka wskazywałaby od razu „Pomiń”

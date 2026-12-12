@@ -20,12 +20,13 @@
                 Zadania na zawody dobieramy spoza zrobionych (i prób) wszystkich uczestników.
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
-     profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js)
+     profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js, filmik na banerze w film.js)
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, setDoc, getDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, ligaCollection } from "/progress-app/uczniowie.js";
 import { LIGI, ligaOf, esc, czystyProfil, karta, faktyZ, idKarty, kartaLigiRef, skasujKarty } from "/progress-app/baner.js";
+import { film, filmRef, dokumentFilmu } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import { konkursyCol, czystyKonkurs, faza, koniec, teraz, ustawZegar, adresKonkursu, plural, ileZadan, ileTrwa, zaIle, zegarek } from "/liga/konkursy.js";
 export { zapomnijSzkopul };
@@ -204,16 +205,24 @@ export const fakty = () => faktyZ(dane || {}, ucz && ucz.aktywnosc ? ucz.aktywno
 /** Ustawienia banera z bazy albo null, póki się nie wczytają (wtedy nie wolno ich nadpisywać). */
 export const profil = () => dane && ucz ? czystyProfil(dane.profil, ucz.imie()) : null;
 
-export async function zapiszProfil(p){
+/** plik = nowy filmik na baner (Blob z film.js); bez niego zostaje ten z p.film, a puste p.film kasuje stary z bazy. */
+export async function zapiszProfil(p, plik){
   const u = ucz;
   if(!u || !dane) throw new Error("Dane jeszcze się wczytują — spróbuj za chwilę.");
-  await setDoc(doc(db, ligaCollection(u.hash), "profil"), { ...p, t: Date.now() });
+  const b = writeBatch(db), idK = await idKarty(u.hash), stary = film((dane.profil || {}).film);
+  if(plik){
+    const f = await dokumentFilmu(plik, idK);
+    p.film = f.id;
+    b.set(filmRef(idK), f.dane);
+  }else if(!p.film && stary) b.delete(filmRef(idK));
+  b.set(doc(db, ligaCollection(u.hash), "profil"), { ...p, t: Date.now() });
+  await b.commit();
   if(ucz !== u) return;
   dane.profil = p;
   await zapiszKarte(u);
 }
 /* Karta w lidze: tyle widzą o uczniu inni. Zapisujemy ją tylko, gdy coś się zmieniło. */
-const podpis = k => JSON.stringify([k.nick, k.kolor, k.ramka, k.baner, k.liga, k.rating, k.odznaki, (k.staty || []).map(s => [s.n, s.w])]);
+const podpis = k => JSON.stringify([k.nick, k.kolor, k.ramka, k.baner, k.film || "", k.liga, k.rating, k.odznaki, (k.staty || []).map(s => [s.n, s.w])]);
 /** Przyszły nowe dane (z bazy ligi albo z listy postępów) — sprawdź, czy karta jest aktualna. */
 export function odswiezKarte(){
   clearTimeout(kartaZegar);
@@ -300,7 +309,7 @@ const odznakaHTML = l => `<span class="lg-odznaka" aria-hidden="true"><img src="
 function wyborHTML(){
   const teraz = dane.liga && dane.liga.liga;
   return `
-    <p class="lg-lead">${wybor ? "Wybierz nową ligę albo kliknij swoją, żeby wrócić. Twój rating i historia zawodów zostają." : "Dane zsynchronizowane. Wybierz ligę, w której chcesz startować."} Inni z tej ligi zobaczą Twój baner: nick, rating, odznaki, statystyki i zdjęcie, jeśli je w nim ustawisz.</p>
+    <p class="lg-lead">${wybor ? "Wybierz nową ligę albo kliknij swoją, żeby wrócić. Twój rating i historia zawodów zostają." : "Dane zsynchronizowane. Wybierz ligę, w której chcesz startować."} Inni z tej ligi zobaczą Twój baner: nick, rating, odznaki, statystyki i zdjęcie albo filmik, jeśli go w nim ustawisz.</p>
     <div class="lg-ligi" role="group" aria-label="Wybór ligi">
       ${LIGI.map(l => `<button type="button" class="lg-liga" data-liga="${l.id}" style="--lk:${l.kolor}" ${zajete ? "disabled" : ""} ${teraz === l.id ? 'aria-current="true"' : ""}>
         ${odznakaHTML(l)}<b>${l.nazwa}</b><small>${teraz === l.id ? "Twoja liga" : l.opis}</small></button>`).join("")}

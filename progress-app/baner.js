@@ -6,8 +6,9 @@
 
    DANE
      training_items_<hasz>_liga/profil    to, co uczeń ustawił w oknie edycji:
-       { nick, kolor, ramka, avatar, baner, odznaki: [id|""×3], staty: [id|""×3], wart: { id: "812" }, wlasna: { n, w }, t }
+       { nick, kolor, ramka, avatar, baner, film, odznaki: [id|""×3], staty: [id|""×3], wart: { id: "812" }, wlasna: { n, w }, t }
        avatar i baner = data:image/… (obrazki przycięte i zmniejszone w przeglądarce: 256×256 i 480×640)
+       film = "" albo odsyłacz do filmiku (film.js); baner jest wtedy jego pierwszą klatką
      training_items_liga_<liga>/<id karty>    karta ucznia, którą widzą inni z tej ligi (karta() niżej): uczestnicy konkursów ligi.
        Powstaje, gdy uczeń wybierze ligę, odświeża się przy wejściu na listę postępów, a po zmianie ligi przechodzi do nowej.
        ID karty = skrót SHA-256 hasza — z karty nie da się odczytać hasza ucznia.
@@ -17,6 +18,7 @@
 import { doc, collection, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX } from "/progress-app/uczniowie.js";
 import { ramkaOf, ramkaHTML } from "/progress-app/ramki.js";
+import { film, filmHTML } from "/progress-app/film.js";
 
 /* od = rating, od którego zaczyna się liga (pasy na wykresie); opis = zakres zadań, url = materiały do tego zakresu */
 export const LIGI = [
@@ -152,7 +154,7 @@ export function czystyProfil(p, imie){
   return {
     nick: tekst(p.nick, MAX.nick) || tekst(String(imie || "").trim().split(/\s+/)[0], MAX.nick) || "Uczeń",
     kolor: KOLORY.some(k => k.id === p.kolor) ? p.kolor : "", ramka: ramkaOf(p.ramka) ? p.ramka : "",
-    avatar: obraz(p.avatar), baner: obraz(p.baner),
+    avatar: obraz(p.avatar), baner: obraz(p.baner), film: film(p.film),
     odznaki: trzy(p.odznaki, odznakaOf), staty: trzy(p.staty, statOf),
     wart: Object.fromEntries(STATY.map(s => [s.id, tekst(w[s.id], s.tekst ? MAX.tekst : MAX.wart)]).filter(x => x[1])),
     wlasna: { n: tekst(wl.n, MAX.nazwa), w: tekst(wl.w, MAX.tekst) }
@@ -162,14 +164,14 @@ export function czystyProfil(p, imie){
 /** Karta = to, co widać na banerze; tylko to trafia do innych uczestników (bez listy zadań, loginu i hasza). */
 export function karta(p, f){
   return {
-    nick: p.nick, kolor: p.kolor, ramka: p.ramka, baner: p.baner, liga: f.liga || "", rating: f.liga ? f.rating : 0,
+    nick: p.nick, kolor: p.kolor, ramka: p.ramka, baner: p.baner, film: p.film, liga: f.liga || "", rating: f.liga ? f.rating : 0,
     odznaki: p.odznaki.filter(id => id && odblokowana(odznakaOf(id), f)).map(id => stopien(odznakaOf(id), f).id),
     staty: p.staty.map(statOf).filter(Boolean).map(s => ({ n: statNazwa(s, p), w: statWartosc(s, p, f) })).filter(s => s.n && s.w)
   };
 }
 export function czystaKarta(id, k){
   return {
-    id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", ramka: ramkaOf(k.ramka) ? k.ramka : "", baner: obraz(k.baner),
+    id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", ramka: ramkaOf(k.ramka) ? k.ramka : "", baner: obraz(k.baner), film: film(k.film),
     liga: ligaOf(k.liga) ? k.liga : "", rating: Math.round(liczba(k.rating)), t: liczba(k.t),
     odznaki: (Array.isArray(k.odznaki) ? k.odznaki : []).filter(odznakaOf).slice(0, 3),
     staty: (Array.isArray(k.staty) ? k.staty : []).filter(s => s && typeof s === "object").map(s => ({ n: tekst(s.n, 40), w: tekst(s.w, MAX.tekst) })).filter(s => s.n && s.w).slice(0, 3)
@@ -227,9 +229,10 @@ export function esc(s){
 export const nazwaHTML = n => esc(n).replace(/T-Olimpians/g, "<nobr>$&</nobr>");
 const ladna = w => /^\d{5,}$/.test(w) ? w.replace(/\B(?=(\d{3})+$)/g, " ") : w;
 
+/* k.zywy = wgrywany właśnie filmik: zamiast obrazka jest płótno, po którym rysuje edytor (profil.js) */
 export function banerHTML(k, { puste = false } = {}){
   const l = ligaOf(k.liga), kolor = kolorRamki(k.kolor, k.ramka, k.liga);
-  const tlo = k.baner ? `<img class="bn-foto" src="${k.baner}" alt="">`
+  const tlo = k.zywy ? `<canvas class="bn-foto" data-zywy width="480" height="640"></canvas>` : k.baner ? `<img class="bn-foto" src="${k.baner}" alt="">${filmHTML(k.film)}`
     : `<span class="bn-foto bn-brak"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><path d="M150 40 250 110 180 180 280 250 170 330 240 400M150 40 120 120 180 180 130 260 170 330M250 110 300 60M280 250 300 190M130 260 90 330 170 330"/><g>${[[150, 40], [250, 110], [180, 180], [280, 250], [170, 330], [120, 120], [130, 260], [90, 330]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join("")}</g></svg>${l ? `<img src="/img/rangi/klawisz-${l.id}.svg" alt="">` : `<img src="/img/logo/t-olimpians-znak.svg" alt="">`}</span>`;
   const odz = puste ? [0, 1, 2].map(i => k.odznaki[i] || "") : k.odznaki;
   const st = puste ? [0, 1, 2].map(i => k.staty[i] || null) : k.staty;

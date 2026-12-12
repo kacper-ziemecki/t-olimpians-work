@@ -393,6 +393,7 @@ import {
 } from "/progress-app/uczniowie.js";
 import { KIND_CAT, KIND_LABEL, CPP_URL, completionEvents, courseProgress } from "/progress-app/postep.js";
 import { idKarty, skasujKarty } from "/progress-app/baner.js";
+import { filmRef } from "/progress-app/film.js";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Panel admina listy postępów.
@@ -1038,7 +1039,7 @@ async function migrateStudent(hash, onProgress){
 }
 
 /* Usunięcie na zawsze: elementy listy (także stara kolekcja, jeśli należy tylko do tego ucznia),
-   dane ligi (konto Szkopuł, rating, zdjęcie i baner), karty z banerem w zawodach, profil i wpis w panelu. */
+   dane ligi (konto Szkopuł, rating, zdjęcie i baner z filmikiem), karty z banerem w zawodach, profil i wpis w panelu. */
 async function purgePlan(hash){
   const e = roster.get(hash);
   const paths = [studentCollection(hash)];
@@ -1067,7 +1068,9 @@ async function purgeStudent(hash, plan){
   const b = writeBatch(db);
   b.delete(profileRef(hash));
   b.delete(rosterRef(hash));
-  skasujKarty(b, await idKarty(hash));
+  const idK = await idKarty(hash);
+  skasujKarty(b, idK);
+  b.delete(filmRef(idK));
   await b.commit();
 }
 

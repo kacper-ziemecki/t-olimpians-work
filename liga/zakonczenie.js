@@ -1,0 +1,174 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians — prezentacja zakończenia konkursu
+
+   „Runda została zakończona” → powtórka konkursu: tabela, w której po kolei wpadają punkty i zmieniają się miejsca
+   → podium z trzema banerami. Cały czas gra muzyka (muzyka.js).
+   Tak jak prezentacja startowa wynika tylko z czasu serwera, więc wszyscy widzą to samo. Dane mogą się zmienić w trakcie
+   (Szkopuł ocenia jeszcze zgłoszenia z ostatniej chwili) — wtedy przebieg liczy się od nowa, a obraz dalej zgadza się z zegarem.
+   ══════════════════════════════════════════════════════════════════ */
+
+import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
+import { przygotujFilmy } from "/progress-app/film.js";
+import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZadan, zegarek } from "/liga/konkursy.js";
+import { graj } from "/liga/muzyka.js";
+
+const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000;
+const KROK_MS = 1400, WYSCIG_MAX_MS = 80000;        // przy wielu zgłoszeniach kroki są krótsze, żeby całość się nie ciągnęła
+const WIERSZ_MIN = 34, WIERSZ_MAX = 84;
+
+/** Powtórka konkursu: lista kroków, w każdym jedna osoba zmienia wynik za jedno zadanie. ludzie = wiersze z tablicaKonkursu(). */
+export function przebieg({ k, zadania, ludzie, wyniki }){
+  const icpc = k.punktacja === "icpc", stan = new Map(ludzie.map(u => [u.id, { u, zgl: [], w: wierszTablicy(k, zadania, []) }]));
+  const migawka = () => {
+    const l = ustawMiejsca(k, [...stan.values()].map(x => ({ id: x.u.id, nick: x.u.nick, ...x.w })));
+    return new Map(l.map((x, lp) => [x.id, { ...x, lp }]));
+  };
+  const zgl = ludzie.flatMap(u => zgloszenia(k, wyniki.get(u.id)).filter(s => s.w !== "CE" && zadania.some(z => z.k === s.k)).map(s => ({ id: u.id, s })))
+    .sort((a, b) => a.s.t - b.s.t || (a.s.nr < b.s.nr ? -1 : 1));
+  const tablice = [migawka()], kroki = [];
+  for(const { id, s } of zgl){
+    const x = stan.get(id), nr = zadania.findIndex(z => z.k === s.k), bylo = x.w.pola[nr];
+    x.zgl.push(s);
+    x.w = wierszTablicy(k, zadania, x.zgl);
+    const jest = x.w.pola[nr];
+    if(bylo && (icpc ? bylo.ok : bylo.p === jest.p)) continue;        // nic się nie zmieniło na tablicy
+    kroki.push({ id, nr, t: s.t - poczatek(k), p: jest.p, ok: jest.ok });
+    tablice.push(migawka());
+  }
+  const krok = Math.min(KROK_MS, WYSCIG_MAX_MS / Math.max(1, kroki.length));
+  const wyscig = NAPIS_MS + WJAZD_MS, stop = wyscig + kroki.length * krok, podium = [...tablice.at(-1).values()].filter(x => x.suma > 0).slice(0, 3);
+  const odPodium = kroki.length ? stop + STOP_MS : NAPIS_MS * 2;
+  return { kroki, tablice, krok, wyscig, stop, odPodium, podium: podium.map(x => ({ ...stan.get(x.id).u, miejsce: x.miejsce, suma: x.suma })), razem: odPodium + (podium.length ? PODIUM_MS : 0) };
+}
+
+const ogranicz = x => Math.max(0, Math.min(1, x)), plynnie = x => { x = ogranicz(x); return x * x * (3 - 2 * x); };
+const miedzy = (a, b, u) => a + (b - a) * u;
+
+/** Otwiera prezentację. dane = { k, zadania, ludzie, wyniki }; od = chwila (czas serwera), od której ją liczymy.
+    Zwraca { dane(nowe), tik(), zamknij() }; poZamknieciu() woła się raz, gdy się skończy albo ktoś ją zamknie. */
+export function zakonczenie(dane, ja, od, poZamknieciu){
+  const k = dane.k, l = ligaOf(k.liga), icpc = k.punktacja === "icpc", dlugosc = k.minuty * 60000;
+  const d = document.createElement("dialog");
+  d.className = "pb pr fin";
+  d.tabIndex = -1;
+  d.setAttribute("aria-label", "Zakończenie: " + k.nazwa);
+  d.style.setProperty("--lk", l.kolor);
+  d.innerHTML = `
+    <header class="pr-gora"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><div><b>${esc(k.nazwa)}</b><span>Liga ${l.nazwa}</span></div>
+      <button type="button" class="btn-ghost" data-fin="dzwiek" hidden></button><button type="button" class="btn-ghost" data-fin="koniec">Pomiń</button></header>
+    <div class="pr-scena" aria-live="polite"></div>`;
+  const scena = d.querySelector(".pr-scena"), dzwiek = d.querySelector('[data-fin="dzwiek"]'), pomin = d.querySelector('[data-fin="koniec"]');
+  let P = null, slad = "", widac = "", tab = null, petla = 0, ostatniKrok = -1;
+
+  function nowe(x){
+    const p = przebieg(x), s = JSON.stringify([p.kroki, p.podium, x.zadania, x.ludzie.map(u => [u.id, u.nick])]);
+    if(s === slad) return;                                              // odświeżenie strony bez nowych wyników niczego nie przerysowuje
+    dane = x; P = p; slad = s;
+    tab = null; ostatniKrok = -1;
+    if(widac === "wyscig") widac = "";                                  // tabela rysuje się od nowa w tym samym miejscu powtórki
+    przygotujFilmy(P.podium);
+  }
+  function pokaz(co, klasa, html){
+    if(co === widac) return false;
+    widac = co;
+    d.dataset.scena = klasa;
+    scena.innerHTML = html();
+    return true;
+  }
+
+  /* ─ tabela ─ */
+
+  const tabelaHTML = () => `<div class="fin-tabela${dane.zadania.length > 4 ? " duzo" : ""}${zegar() - od > P.wyscig ? " stoi" : ""}" style="--z:${dane.zadania.length}" aria-hidden="true">
+      <div class="fin-czas"><i><s></s></i><b></b></div>
+      <div class="fin-glowa"><span>Uczestnik</span>${dane.zadania.map(z => `<span title="${esc(z.nazwa)}">${z.lit}</span>`).join("")}<span>${icpc ? "Zadania" : "Suma"}</span></div>
+      <div class="fin-okno"><div class="fin-lista">${dane.ludzie.map(u => `<div class="fin-wiersz" data-id="${esc(u.id)}"><b>${esc(u.nick)}${u.id === ja ? "<em>Ty</em>" : ""}</b>${
+        dane.zadania.map(() => "<span></span>").join("")}<output></output></div>`).join("")}</div></div></div>`;
+  function zbuduj(){
+    const okno = scena.querySelector(".fin-okno");
+    tab = { okno, lista: okno.firstChild, pasek: scena.querySelector(".fin-czas s"), czas: scena.querySelector(".fin-czas b"), glowa: [...scena.querySelectorAll(".fin-glowa span")],
+      w: new Map([...okno.querySelectorAll(".fin-wiersz")].map(el => [el.dataset.id, { el, pola: [...el.querySelectorAll("span")], suma: el.querySelector("output") }])) };
+    ostatniKrok = -1;
+  }
+  const napis = (el, t) => { if(el.textContent !== t) el.textContent = t; };
+  function pole(el, p, pkt){
+    if(!p){ napis(el, ""); el.removeAttribute("style"); return; }
+    napis(el, icpc ? (p.ok ? "+" + (p.proby || "") : "−" + p.proby) : String(pkt));
+    const h = icpc ? (p.ok ? 138 : 4) : 4 + pkt * 1.34;                 // od czerwieni przez żółć do zieleni
+    el.style.cssText = `background:hsl(${h} 34% 25%);color:hsl(${h} 62% 76%)`;
+  }
+
+  function wyscig(m){
+    if(!tab) zbuduj();
+    const n = P.kroki.length, x = (m - P.wyscig) / P.krok, i = Math.max(-1, Math.min(n, Math.floor(x))), u = i < 0 || i >= n ? 0 : x - i;
+    const A = P.tablice[Math.max(0, i)], B = P.tablice[Math.min(n, Math.max(0, i) + 1)], k1 = i >= 0 && i < n ? P.kroki[i] : null;
+    if(i !== ostatniKrok){                                              // stan tablicy przed tym krokiem
+      ostatniKrok = i;
+      for(const [id, w] of tab.w){
+        const a = A.get(id);
+        a.pola.forEach((p, j) => { pole(w.pola[j], p, p && p.p); w.pola[j].classList.toggle("teraz", !!k1 && k1.id === id && k1.nr === j); });
+        napis(w.suma, String(a.suma));
+        w.el.classList.remove("teraz");
+      }
+      tab.glowa.forEach((g, j) => g.classList.toggle("teraz", !!k1 && j === k1.nr + 1));
+    }
+    if(k1){
+      const w = tab.w.get(k1.id), a = A.get(k1.id), b = B.get(k1.id), c = plynnie((u - .28) / .3), pa = a.pola[k1.nr], pb = b.pola[k1.nr];
+      w.el.classList.toggle("teraz", u > .08);
+      if(c > 0){
+        if(icpc){ pole(w.pola[k1.nr], pb); napis(w.suma, String(b.suma)); }
+        else{ pole(w.pola[k1.nr], pb, Math.round(miedzy(pa ? pa.p : 0, pb.p, c))); napis(w.suma, String(Math.round(miedzy(a.suma, b.suma, c)))); }
+      }
+    }
+    // miejsca; gdy osób jest więcej, niż się mieści, okno jedzie za tą, która właśnie zdobywa punkty
+    const ile = tab.w.size, H = tab.okno.clientHeight, h = Math.max(WIERSZ_MIN, Math.min(WIERSZ_MAX, H / ile)), mies = H / h, r = plynnie((u - .62) / .32);
+    const kamera = (t, kto) => kto ? Math.max(0, Math.min(ile - mies, t.get(kto).lp - mies / 2 + .5)) : 0;
+    const poprz = i > 0 ? P.kroki[Math.min(i, n) - 1].id : null;
+    const kam = ile <= mies ? 0 : k1 ? miedzy(miedzy(kamera(A, poprz), kamera(A, k1.id), plynnie(u / .25)), kamera(B, k1.id), r) : miedzy(kamera(A, poprz), 0, plynnie((m - P.stop) / 900));
+    tab.lista.style.transform = `translateY(${-kam * h}px)`;
+    tab.lista.style.setProperty("--h", h + "px");
+    for(const [id, w] of tab.w) w.el.style.transform = `translateY(${miedzy(A.get(id).lp, k1 ? B.get(id).lp : A.get(id).lp, r) * h}px)`;
+    // zegar konkursu
+    const t0 = i > 0 ? P.kroki[Math.min(i, n) - 1].t : 0, czas = k1 ? miedzy(t0, k1.t, plynnie(u / .3)) : i < 0 ? 0 : miedzy(t0, dlugosc, plynnie((m - P.stop) / 1200));
+    napis(tab.czas, zegarek(czas));
+    tab.pasek.style.transform = `scaleX(${ogranicz(czas / dlugosc)})`;
+  }
+
+  /* ─ podium: najpierw trzecie miejsce, na końcu pierwsze ─ */
+
+  const podiumHTML = m => {
+    const n = P.podium.length, li = trojkaHTML(P.podium, ja);
+    const t = document.createElement("template");
+    t.innerHTML = li;
+    [...t.content.querySelectorAll("li")].forEach((x, i) => {
+      x.style.setProperty("--od", (n - 1 - i) * 2600 - (m - P.odPodium) + "ms");
+      x.classList.add("m" + (i + 1));
+      x.insertAdjacentHTML("beforeend", `<div class="fin-stopien"><b>${P.podium[i].miejsce}</b><span>${icpc ? ileZadan(P.podium[i].suma) : P.podium[i].suma + " pkt"}</span></div>`);
+    });
+    return `<div class="fin-podium">${t.innerHTML}</div>`;
+  };
+
+  function rysuj(){
+    const m = zegar() - od;
+    if(m >= P.razem) return d.close();
+    if(m < NAPIS_MS || !P.kroki.length) pokaz("napis", "napis", () => `<div class="fin-napis"><h2>Runda została zakończona</h2>${P.kroki.length ? "" : "<p>Nikt nie wysłał rozwiązania.</p>"}</div>`);
+    else if(m < P.odPodium){
+      if(pokaz("wyscig", "wyscig", tabelaHTML)) tab = null;
+      wyscig(m);
+    }else if(pokaz("podium" + P.podium.map(x => x.id + x.suma).join(), "podium", () => podiumHTML(m))) pomin.textContent = "Zobacz wyniki";
+  }
+  const klatka = () => { rysuj(); if(d.open) petla = requestAnimationFrame(klatka); };
+
+  nowe(dane);
+  document.body.appendChild(d);
+  d.showModal();
+  d.focus();                                                            // inaczej obwódka wskazywałaby od razu „Pomiń”
+  const muzyka = graj(() => Math.max(0, zegar() - od) / 1000, s => {
+    dzwiek.hidden = s === "brak";
+    dzwiek.textContent = s === "gra" ? "Wycisz" : "Włącz muzykę";
+  });
+  dzwiek.addEventListener("click", muzyka.przelacz);
+  pomin.addEventListener("click", () => d.close());
+  d.addEventListener("close", () => { cancelAnimationFrame(petla); muzyka.wycisz(); d.remove(); poZamknieciu(); }, { once: true });
+  klatka();
+  return { dane: nowe, tik: () => { if(d.open) rysuj(); }, zamknij: () => { if(d.open) d.close(); } };
+}

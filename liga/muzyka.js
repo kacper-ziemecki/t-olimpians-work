@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians — muzyka do prezentacji uczestników
+   T-Olimpians — muzyka do prezentacji uczestników i do zakończenia konkursu
 
    Gra odtwarzacz YouTube, bez kopii pliku na naszym serwerze. Na życzenie właściciela strony jest niewidoczny (.pr-muzyka w strona.css),
    choć zasady YouTube każą go pokazywać; gdyby YouTube go zablokował, prezentacja idzie dalej bez muzyki.

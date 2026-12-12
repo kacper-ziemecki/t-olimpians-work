@@ -179,17 +179,17 @@ export function tablicaKonkursu(k, zadania, sklad, karty, wyniki){
   return tablica(k, zadania, [...l, ...spoza], wyniki);
 }
 /** Tablica wyników. ludzie = [{ id, nick, liga… }], wyniki = Map(id → dokument). */
-export function tablica(k, zadania, ludzie, wyniki){
-  const icpc = k.punktacja === "icpc";
-  const w = ludzie.map(u => {
-    const zgl = zgloszenia(k, wyniki.get(u.id)), pola = zadania.map(z => zaZadanie(k, zgl.filter(s => s.k === z.k)));
-    const ma = pola.filter(x => x && (icpc ? x.ok : x.p > 0));
-    return {
-      ...u, pola, suma: icpc ? ma.length : ma.reduce((s, x) => s + x.p, 0),
-      czas: icpc ? ma.reduce((s, x) => s + Math.floor(x.t / 60000) + x.proby * KARA_MIN, 0) * 60000 : Math.max(0, ...ma.map(x => x.t))
-    };
-  });
-  // w ICPC czas to suma minut, w punktach chwila ostatniej poprawy wyniku
+export const tablica = (k, zadania, ludzie, wyniki) => ustawMiejsca(k, ludzie.map(u => ({ ...u, ...wierszTablicy(k, zadania, zgloszenia(k, wyniki.get(u.id))) })));
+/** Wynik jednej osoby z jej zgłoszeń: { pola, suma, czas }. W ICPC czas to suma minut, w punktach chwila ostatniej poprawy wyniku. */
+export function wierszTablicy(k, zadania, zgl){
+  const icpc = k.punktacja === "icpc", pola = zadania.map(z => zaZadanie(k, zgl.filter(s => s.k === z.k))), ma = pola.filter(x => x && (icpc ? x.ok : x.p > 0));
+  return {
+    pola, suma: icpc ? ma.length : ma.reduce((s, x) => s + x.p, 0),
+    czas: icpc ? ma.reduce((s, x) => s + Math.floor(x.t / 60000) + x.proby * KARA_MIN, 0) * 60000 : Math.max(0, ...ma.map(x => x.t))
+  };
+}
+/** Sortuje wiersze (w miejscu) i dopisuje im miejsca. */
+export function ustawMiejsca(k, w){
   w.sort((a, b) => b.suma - a.suma || a.czas - b.czas || a.nick.localeCompare(b.nick, "pl"));
   w.forEach((x, i) => { const p = w[i - 1]; x.miejsce = p && p.suma === x.suma && p.czas === x.czas ? p.miejsce : i + 1; });
   return w;

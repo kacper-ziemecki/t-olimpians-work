@@ -18,6 +18,7 @@
        └─ _profil                       { name, createdAt, itemsCollection, … }
      training_items_<hasz>_liga         liga i zawody: zadania ze Szkopuła, liga, rating (opis w liga.js),
                                         zdjęcie profilowe i baner (opis w baner.js)
+       └─ strona                        zadania zrobione na stronie: sprawdzarka i odhaczone OIJ (opis w konto/konto.js)
      training_items_liga_<liga>         karty (banery) uczniów tej ligi — widzą je wszyscy uczestnicy konkursów,
                                         więc nie ma w nich hasza, loginu ani listy zadań (baner.js)
      training_items_filmy               filmiki z banerów, po jednym na ucznia; dokument = ID karty (film.js)
@@ -37,6 +38,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { uzgodnij } from "/konto/pamiec.js";
 
 export const firebaseConfig = {
   apiKey: "AIzaSyCCq6q-GqkILS9E7xXSl65bn856IkiUaGc",
@@ -85,6 +87,7 @@ export const newHash = () => randomHex(8);
 export const studentCollection = hash => PREFIX + hash;
 export const legacyCollection = id => PREFIX + id;
 export const ligaCollection = hash => PREFIX + hash + "_liga";      // konto Szkopuł, liga i rating (liga.js)
+export const stronaRef = hash => doc(db, ligaCollection(hash), "strona");      // zadania zrobione na stronie (konto/konto.js)
 export const profileRef = hash => doc(db, studentCollection(hash), PROFILE_ID);
 
 /** Kolekcja z elementami listy ucznia: jego własna albo (uczeń ze starej strony) ta wskazana w profilu. */
@@ -130,11 +133,14 @@ function del(kind, k){ try { store(kind)?.removeItem(k); } catch(e){} }
 export function savedStudentHash(){
   return parseHash(get("local", KEYS.student)) || parseHash(get("session", KEYS.student));
 }
+/* uzgodnij(): zrobione zadania na tym komputerze przechodzą na konto albo wracają do stanu sprzed logowania (konto/pamiec.js) */
+const usunHasz = () => { del("local", KEYS.student); del("session", KEYS.student); };
 export function saveStudentHash(hash, remember){
-  forgetStudentHash();
+  usunHasz();
   set(remember ? "local" : "session", KEYS.student, hash);
+  uzgodnij();
 }
-export function forgetStudentHash(){ del("local", KEYS.student); del("session", KEYS.student); }
+export function forgetStudentHash(){ usunHasz(); uzgodnij(); }
 
 export function savedPanelId(){
   for(const kind of ["local", "session"]){

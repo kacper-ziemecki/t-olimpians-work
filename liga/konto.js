@@ -3,7 +3,8 @@
 
    Są dwa rodzaje kont, oba loguje ten sam rodzaj hasza (progress-app/uczniowie.js):
      uczeń T-Olimpians   konto zakłada admin w panelu uczniów; ma też listę postępów
-     konto otwarte       zakłada je sobie każdy na /liga/ (zalozKonto). W profilu ma zrodlo: "liga". Nie zna go panel uczniów,
+     konto otwarte       zakłada je sobie każdy na /liga/ albo na stronie Materiały, tam jeszcze bez ligi (zalozKonto). Też ma listę
+                         postępów (progress-app). W profilu ma zrodlo: "liga". Nie zna go panel uczniów,
                          więc admin nie widzi jego hasza. Wszystko, co admin musi zapisać, leży pod ID karty:
 
      training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada }
@@ -37,15 +38,15 @@ async function sprawdzNick(nick, idK = ""){
   return n;
 }
 
-/** Zakłada konto otwarte i od razu dopisuje je do ligi. Zwraca hasz. */
-export async function zalozKonto(nick, liga){
-  if(!ligaOf(liga)) throw doOsoby("Wybierz ligę.");
+/** Zakłada konto otwarte i od razu dopisuje je do ligi. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. Zwraca hasz. */
+export async function zalozKonto(nick, liga = ""){
+  if(liga && !ligaOf(liga)) throw doOsoby("Wybierz ligę.");
   const n = await sprawdzNick(nick), hash = newHash(), idK = await idKarty(hash), t = teraz(), p = czystyProfil({ nick: n }, n), b = writeBatch(db);
   b.set(profileRef(hash), { name: n, createdAt: t, itemsCollection: null, zrodlo: "liga" });
-  b.set(doc(db, ligaCollection(hash), "liga"), { liga, wybrano: t });
+  if(liga) b.set(doc(db, ligaCollection(hash), "liga"), { liga, wybrano: t });
   b.set(doc(db, ligaCollection(hash), "profil"), { ...p, t });
   b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [] });
-  b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga } }, null)), t });
+  if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga } }, null)), t });
   await b.commit();
   return hash;
 }
@@ -72,7 +73,10 @@ export async function wejdz(hash, zmiana = () => {}){
       if(!u.blokada) dopiszKarte(hash, u.imie, u.dokumenty).catch(e => console.error("Karta:", e));
       ok();
     };
-    onSnapshot(collection(db, ligaCollection(hash)), s => { d = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); przelicz(); }, zle);
+    onSnapshot(collection(db, ligaCollection(hash)), s => {
+      if(d && s.docChanges().every(z => z.doc.id === "strona")) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
+      d = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); przelicz();
+    }, zle);
     if(u.otwarte) onSnapshot(kontoRef(u.idK), s => { konto = s.data() || {}; przelicz(); }, zle);
   });
   return u;
@@ -95,6 +99,7 @@ export async function zapiszBaner(u, p){
   bez.nick = await sprawdzNick(p.nick, u.idK);
   b.set(doc(db, ligaCollection(u.hash), "profil"), { ...bez, t: teraz() });
   b.set(kontoRef(u.idK), { nick: bez.nick, nickMaly: maly(bez.nick) }, { merge: true });
+  b.set(profileRef(u.hash), { name: bez.nick }, { merge: true });      // imię na liście postępów
   if(u.liga) b.set(kartaLigiRef(u.liga, u.idK), karta(bez, faktyZ(u.dokumenty, null)), { merge: true });
   await b.commit();
 }

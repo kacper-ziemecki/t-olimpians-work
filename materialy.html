@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#1D1E20">
     <title>C++ od podstaw — kurs dla przyszłych olimpijczyków | T-Olimpians</title>
     <!-- Tryb focus ustawiany przed pierwszym renderem, żeby strona nie mignęła w zwykłym trybie -->
-    <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); if (localStorage.getItem('tolimpians:zestawy-ukryte') === '1') document.documentElement.classList.add('zs-ukryty', 'zs-pelna'); } catch (e) {}</script>
+    <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); if (localStorage.getItem('tolimpians:zestawy-ukryte') === '1') document.documentElement.classList.add('zs-ukryty', 'zs-pelna'); if (localStorage.getItem('tol_uczen_hasz')) document.documentElement.classList.add('konto-jest'); } catch (e) {}</script>
     <meta name="description" content="Darmowy kurs C++ i logiki od zera: zmienne, pętle, tablice, funkcje, STL i pierwsze zadania olimpijskie. Pierwszy krok w przygotowaniu do Olimpiady Informatycznej i OIJ.">
     <link rel="canonical" href="https://t-olimpians.com/materialy.html">
     <meta property="og:type" content="website">
@@ -65,14 +65,14 @@ h2{font-size:clamp(28px,3.1vw,42px)}
 
 /* ── Klawisz 3D (jak na stronie głównej): góra --t, ścianki --w, spód --b, światło --l, grubość --kb ── */
 .btn,.chip,.stats li,.hw-et,.lk-a,.lk-nr,.spr-card,.spr-ico,.etap-chip,.nz,.nz-ico,.tor,.sciaga-btn,.zs,.zs-nr,.dl,.dl-ico,.net,.net-ico,.meta-karta,.meta-ico,
-.rk,.rk-m,.rk-staty li,.spr-filter,.spr-btn,.spr-zrob,.legenda a,.tu,.okno-x,.zb a,.zb-ico,.postep-calosc,.start a,.zs-schowaj,.zs-pokaz{
+.rk,.rk-m,.rk-staty li,.spr-filter,.spr-btn,.spr-zrob,.legenda a,.tu,.okno-x,.zb a,.zb-ico,.postep-calosc,.start a,.zs-schowaj,.zs-pokaz,.konto-av,.konto-karty button[aria-selected=true]{
  --t:var(--g1);--w:var(--g2);--b:var(--g3);--l:var(--g4);--kb:10px;--ks:6px;--kt:3px;
  background:var(--t);
  box-shadow:inset 0 calc(-1*var(--kb)) 0 var(--b),inset var(--ks) 0 0 var(--w),inset calc(-1*var(--ks)) 0 0 var(--w),inset 0 var(--kt) 0 var(--l),var(--drop);
  transition:--kb .1s,transform .1s,background-color .15s}
 .k-bone,.chip,.lk-nr,.zs-nr,.net,.meta-karta,.tu,.spr-filter.is-active,.nz-1{--t:var(--b1);--w:var(--b2);--b:var(--b3);--l:var(--b4);color:var(--bi)}
 .k-sage,.spr-card,.sciaga-btn,.dl-ico,.nz-2{--t:var(--s1);--w:var(--s2);--b:var(--s3);--l:var(--s4);color:var(--si)}
-.k-green,.btn-main,.spr-ico,.meta-ico,.net-ico,.spr-btn-main,.tor[aria-pressed="true"],.start a,.lk.zrob .lk-nr,.lk.teraz .lk-nr,.zs.zrob .zs-nr,.spr-zrob[aria-pressed="true"],.spr-btn[aria-pressed="true"]{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
+.k-green,.btn-main,.konto-av,.konto-karty button[aria-selected=true],.spr-ico,.meta-ico,.net-ico,.spr-btn-main,.tor[aria-pressed="true"],.start a,.lk.zrob .lk-nr,.lk.teraz .lk-nr,.zs.zrob .zs-nr,.spr-zrob[aria-pressed="true"],.spr-btn[aria-pressed="true"]{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
 /* najechanie: góra klawisza odrobinę jaśniejsza; wciśnięcie: niższa ścianka i zjazd w dół */
 :is(.btn,.lk-a,.spr-card,.nz,.tor,.sciaga-btn,.zs,.net,.meta-karta,.spr-filter,.spr-btn,.spr-zrob,.legenda a,.okno-x,.zb a,.start a,.zs-schowaj,.zs-pokaz):hover{background:color-mix(in srgb,var(--t) 91%,#fff)}
 :is(.btn,.lk-a,.nz,.zs,.net,.meta-karta,.zb a):active{--kb:4px;--drop:var(--drop-in);transform:translateY(5px)}
@@ -101,6 +101,18 @@ main>section,.zestawy{container-type:inline-size}
 .hero h1 .zielony{color:var(--c4)}
 .hero .lead{margin:24px 0 36px}
 .actions{display:flex;flex-wrap:wrap;gap:16px}
+/* konto olimpijczyka pod guzikami; klasa konto-jest na <html> = ktoś jest zalogowany na tym komputerze */
+.konto{margin-top:20px}
+.konto-ja{display:none;flex-wrap:wrap;align-items:center;gap:12px 10px;width:fit-content;max-width:100%;padding:12px 14px 14px;border-radius:20px;background:var(--plate);box-shadow:var(--plateSh)}
+.konto-jest .konto-ja{display:flex}
+.konto-jest .konto-wejdz{display:none}
+.konto-kto{display:flex;align-items:center;gap:12px;min-width:0;margin-right:8px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.konto-kto:hover b{text-decoration:underline}
+.konto-av{display:grid;place-items:center;flex:none;width:46px;height:46px;padding-bottom:5px;border-radius:12px;font:700 20px/1 Syne,sans-serif;text-transform:uppercase}
+.konto-t{min-width:0}
+.konto-t b{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}
+.konto-t small{display:block;font-size:13px;line-height:1.35;color:var(--ink2)}
+.konto-btn{min-height:48px;padding:2px 16px 8px;border-radius:12px;font-size:15px;--kb:7px;--ks:4px}
 .stats{display:flex;flex-wrap:wrap;gap:16px;margin-top:44px}
 .stats li{display:flex;flex-direction:column;gap:4px;min-width:118px;padding:13px 18px 21px;border-radius:16px}
 .stats b{font:700 30px/1 'JetBrains Mono',monospace;letter-spacing:-.04em}
@@ -627,6 +639,29 @@ html:has(.okno.active){background:color-mix(in srgb,rgb(12 13 14) 74%,var(--bg))
 .rozw-tags{display:flex;flex-wrap:wrap;gap:6px;padding:14px 26px 4px}
 .rozw-code-h{padding:12px 28px 0}
 .rozw-body .kod{margin-top:2px}
+.konto-okno{width:min(500px,100%)}
+.konto-tresc{overflow-y:auto;overscroll-behavior:contain;padding:4px 24px 28px}
+.konto-tresc>*+*{margin-top:16px}
+.konto-tresc p{font-size:15px;line-height:1.55;color:var(--ink2)}
+.konto-tresc p b{color:var(--ink)}
+.konto-tresc form>*+*{margin-top:12px}
+.konto-tresc label{display:block;font-size:15px;font-weight:700}
+.konto-tresc input{width:100%;min-height:54px;padding:10px 16px;border:0;border-radius:14px;background:var(--plate);box-shadow:var(--plateSh);color:var(--ink);font:500 16px/1.3 'DM Sans',sans-serif}
+.konto-tresc input[name=hasz]{font-family:'JetBrains Mono',monospace}
+.konto-tresc input::placeholder{color:#8A867D}
+.konto-tresc :is(input,button,a):focus-visible{outline:2px solid var(--c4);outline-offset:2px}
+.konto-tresc .blad{min-height:0;color:#E0A39D}
+.konto-tresc .blad:empty{display:none}
+.konto-tresc .btn:disabled{opacity:.6;cursor:default}
+.konto-karty{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:16px;background:var(--plate);box-shadow:var(--plateSh)}
+.konto-karty button{min-height:46px;padding:2px 12px 7px;border:0;border-radius:12px;background:none;color:var(--ink2);font:700 15px/1.3 'DM Sans',sans-serif;cursor:pointer}
+.konto-karty button[aria-selected=true]{--kb:6px;--ks:4px;--kt:2px}
+.konto-uwaga{padding:12px 16px;border-radius:14px;background:var(--plate);box-shadow:var(--plateSh)}
+.konto-uwaga .btn{margin:10px 0 4px}
+.konto-hasz{display:flex;flex-wrap:wrap;gap:8px;user-select:all}
+.konto-hasz b{flex:1 1 84px;padding:12px 6px 14px;border-radius:12px;background:var(--plate);box-shadow:var(--plateSh);font:700 20px/1 'JetBrains Mono',monospace;text-align:center;color:var(--c4)}
+.konto-guziki{display:flex;flex-wrap:wrap;gap:12px}
+.konto-guziki .btn{flex:1 1 160px}
 .wip-in{width:min(420px,100%);padding:26px 26px 30px;text-align:center}
 .wip-in .okno-x{margin-left:auto}
 .wip-in b{display:block;margin-top:4px;font:700 22px/1.2 Syne,sans-serif}
@@ -652,6 +687,13 @@ html:has(.okno.active){background:color-mix(in srgb,rgb(12 13 14) 74%,var(--bg))
  .lead{font-size:17px;line-height:1.58}
  .actions{gap:12px}
  .actions .btn{flex:1 1 200px}
+ .konto{margin-top:12px}
+ .konto-wejdz{width:100%;padding-inline:12px}
+ .konto-ja{width:100%}
+ .konto-kto{flex:1 1 100%;margin-right:0}
+ .konto-btn{flex:1 1 130px}
+ .konto-hasz b{flex-basis:40%}
+ .konto-tresc{padding:4px 16px 24px}
  .stats{gap:10px;margin-top:32px}
  .stats li{min-width:0;flex:1 1 40%;padding:12px 12px 20px}
  .zs-lista{gap:12px 10px}
@@ -1144,6 +1186,13 @@ html:has(.okno.active){background:color-mix(in srgb,rgb(12 13 14) 74%,var(--bg))
    <h1>Materiały <span class="zielony">C++</span></h1>
    <p class="lead">Pełna lista tematów C++ oraz STL — od podstaw po wbudowane struktury danych. <strong>Trzy wyspy, trzy etapy</strong>, a na końcu każdego sprawdzian z zadaniami z OIJ.</p>
    <div class="actions"><a class="btn btn-main" href="c++_logika/setup.html">Zacznij od Setup <svg class="ico" aria-hidden="true"><use href="#i-strzalka"/></svg></a><a class="btn" href="#mapa"><svg class="ico" aria-hidden="true"><use href="#i-mapa"/></svg>Mapa wysp</a></div>
+   <!-- konto olimpijczyka: logowanie haszem, zakładanie konta, zapis zrobionych zadań w progress-app (konto/) -->
+   <div class="konto" id="konto">
+    <button type="button" class="btn k-sage konto-wejdz" data-konto aria-haspopup="dialog" aria-controls="kontoOkno"><svg class="ico" aria-hidden="true"><use href="#i-ludzie"/></svg>Zaloguj się lub stwórz nowe konto</button>
+    <div class="konto-ja"><button type="button" class="konto-kto" data-konto aria-haspopup="dialog" aria-controls="kontoOkno"><span class="konto-av" id="kontoAv" aria-hidden="true"></span><span class="konto-t"><b id="kontoImie">Twoje konto</b><small id="kontoStan" aria-live="polite"></small></span></button>
+     <a class="btn konto-btn" href="/progress-app/">Moje postępy</a><button type="button" class="btn konto-btn" data-konto-wyloguj>Wyloguj się</button></div>
+    <script>try { const k = JSON.parse(localStorage.getItem('tolimpians:konto') || 'null'); if (k && k.imie) { document.getElementById('kontoImie').textContent = k.imie; document.getElementById('kontoAv').textContent = k.imie.charAt(0); } } catch (e) {}</script>
+   </div>
    <ul class="stats"><li><b data-ile-lekcji>30</b><span>lekcji</span></li><li><b>3</b><span>wyspy</span></li><li><b>3</b><span>sprawdziany</span></li><li><b>51</b><span>zestawów</span></li></ul>
   </div>
   <nav class="archi" aria-label="Wyspy kursu" data-niebo>
@@ -1926,6 +1975,16 @@ html:has(.okno.active){background:color-mix(in srgb,rgb(12 13 14) 74%,var(--bg))
 <footer class="foot"><div class="wrap foot-in"><img class="foot-logo" src="./img/logo/t-olimpians-logo-poziom.svg" alt="T-Olimpians Team Poland" width="208" height="40" loading="lazy"><span class="foot-txt"><span>© 2025 <span class="nw">T-Olimpians</span> Team Poland</span><span>Built for champions</span></span></div></footer>
 
 <!-- Ściąga C++ -->
+<div class="okno" id="kontoOkno" role="dialog" aria-modal="true" aria-labelledby="kontoTytul">
+    <div class="okno-in konto-okno">
+        <div class="okno-gora">
+            <div><b id="kontoTytul">Konto olimpijczyka</b></div>
+            <button type="button" class="okno-x" data-zamknij aria-label="Zamknij"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="konto-tresc" id="kontoTresc"></div>
+    </div>
+</div>
+
 <div class="okno" id="sciagaPopup" role="dialog" aria-modal="true" aria-labelledby="sciagaTytul">
     <div class="okno-in">
         <div class="okno-gora">
@@ -2069,6 +2128,11 @@ html:has(.okno.active){background:color-mix(in srgb,rgb(12 13 14) 74%,var(--bg))
     });
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') document.querySelectorAll('.okno.active:not(#rozwPopup)').forEach(zamknijOkno);
+    });
+    // treść okna konta rysuje konto/okno.js
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-konto]');
+        if (b) otworzOkno($('kontoOkno'), b);
     });
 
     /* Kolorowanie kodu (Prism) dociągamy dopiero przy pierwszym otwarciu ściągi albo rozwiązania. */
@@ -2942,6 +3006,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     }
     postep();
     window.addEventListener('storage', (e) => { if (e.key === SOLVED_KEY) postep(); });
+    window.addEventListener('tol:widok', postep); // zalogowanie, wylogowanie albo zadania z innego urządzenia (konto/pamiec.js)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) postep(); });
 
     /* ─── SPRAWDZIANY WIEDZY ─────────────────────────────────────────────
@@ -3046,6 +3111,8 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
             if (on) zrob.add(id); else zrob.delete(id);
             try { localStorage.setItem(OIJ_KEY, JSON.stringify([...zrob])); } catch (e) { /* tryb prywatny — zostaje do odświeżenia */ }
             pokazZrob();
+            // data i zapis na koncie olimpijczyka: konto/konto.js
+            window.dispatchEvent(new CustomEvent('tol:zrobione', { detail: { id, typ: 'oij', on } }));
         }
         function pokazZrob() {
             document.querySelectorAll('.spr-task').forEach((li) => {
@@ -3448,6 +3515,7 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
         window.addEventListener('storage', (e) => {
             if (e.key === OIJ_KEY || e.key === null) { zrob = wczytajZrob(); pokazZrob(); }
         });
+        window.addEventListener('tol:widok', () => { zrob = wczytajZrob(); pokazZrob(); });
         // Katalog jest potrzebny już do postępu w nagłówku mapy — wczytujemy go, gdy mapa zbliża się do ekranu.
         const naMapie = () => wczytaj().catch((err) => console.warn('Sprawdziany:', err));
         const glowaMapy = document.querySelector('.mapa-head');
@@ -3609,6 +3677,8 @@ sort(edges.begin(), edges.end());   // sortuje po wadze`;
     boot();
 })();
 </script>
+<!-- konto olimpijczyka: guzik i okno logowania, zrobione zadania → progress-app -->
+<script type="module" src="/konto/okno.js"></script>
 <!-- licznik odwiedzin -> panel kacperos.html -->
 <script type="module" src="/track.js"></script>
 </body>

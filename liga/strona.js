@@ -13,6 +13,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import "/konto/konto.js";
 import { db, parseHash, savedStudentHash, saveStudentHash, savedPanelId, ligaCollection } from "/progress-app/uczniowie.js";
 import { kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
@@ -92,7 +93,7 @@ const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. S
 async function zaloguj(hash){
   const u = await wejdz(hash, (u, przed) => { if(u.liga !== przed || u.blokada) location.reload(); });      // zmiana ligi w innej karcie przeglądarki
   if(!u) return false;
-  document.querySelector("[data-lista]").hidden = u.otwarte;
+  document.querySelector("[data-lista]").hidden = false;
   if(u.blokada) komunikat("Konto zablokowane", "Administrator zablokował to konto.", "/liga/", "Wróć do ligi");
   else{ ja = u; otworz(); }
   return true;
@@ -280,6 +281,7 @@ async function wyslijTol(z, kod){
       ustawStatus(z, "ok", `Zaliczone, ${r.razem} ${plural(r.razem, "test", "testy", "testów")}${r.ms ? ", najwolniejszy " + r.ms + " ms" : ""}`);
       const s = czytaj("tolimpians:solved", []);                         // ta sama lista co w zadaniach tematycznych
       if(Array.isArray(s) && !s.includes(z.id)) zapisz("tolimpians:solved", [...s, z.id]);
+      dispatchEvent(new CustomEvent("tol:zrobione", { detail: { id: z.id } }));      // zapis na koncie: konto/konto.js
     }else if(r.w === "CE") ustawStatus(z, "zle", "Błąd kompilacji. Nie liczy się jako próba.", r.log.slice(0, 4000));
     else ustawStatus(z, r.p ? "cz" : "zle", `${ILE(r)}. Test ${r.test} z ${r.razem}: ${WERDYKTY[r.w].toLowerCase()}`);
   }catch(e){

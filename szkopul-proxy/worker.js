@@ -19,7 +19,7 @@
  *   GET  /submissions/<klucz>  -> lista zgłoszeń do jednego zadania
  *   POST /submit/<klucz>       -> wysłanie pliku z rozwiązaniem (multipart, pole "file")
  *   GET  /history               -> { solved: { klucz: "RRRR-MM-DD" } } — kiedy padło 100 pkt
- *   GET  /codechef/<login>     -> { user, solved, rating, stars } z profilu na CodeChefie
+ *   GET  /codechef/<login>     -> { user, solved, rating, max, stars } z profilu na CodeChefie
  *   GET  /codechef/<login>/submissions?from=&pages=  -> zaakceptowane zgłoszenia z datami
  *   POST /cses/login           -> { nick, password } => { session, user }
  *   GET  /cses/solved         -> { solved: [id...], count, total } z listy zadań CSES
@@ -646,6 +646,7 @@ async function handleCodechef(user, origin, env) {
         return json({ error: 'Profil istnieje, ale nie ma na nim licznika rozwiązanych zadań.' }, 502, origin, env);
     }
     const rating = /class="rating-number"[^>]*>\s*(\d+)/i.exec(html);
+    const max = /Highest\s+Rating\s+(\d+)/i.exec(html);      // najwyższy w historii; od niego zależą odznaki na banerze
     // Gwiazdki to tyle powtorzen encji &#9733; w bloku .rating-star
     const blokGwiazd = /class="rating-star"[\s\S]{0,600}?<\/div>/i.exec(html);
     const ileGwiazd = blokGwiazd ? (blokGwiazd[0].match(/&#9733;/g) || []).length : 0;
@@ -653,6 +654,7 @@ async function handleCodechef(user, origin, env) {
         user: user,
         solved: Number(solved[1]),
         rating: rating ? Number(rating[1]) : null,
+        max: max ? Number(max[1]) : null,
         stars: ileGwiazd ? '★'.repeat(ileGwiazd) : ''
     }, 200, origin, env);
 }

@@ -52,7 +52,7 @@ export async function zalozKonto(nick, liga = ""){
 }
 
 /** Wejście haszem: { hash, idK, imie, otwarte, blokada, liga, cf, dokumenty } na żywo albo null, gdy nie ma takiego konta.
-    dokumenty = { szkopul, liga, profil, cf } ucznia; w koncie otwartym historia ratingu jest już dołączona do „liga”.
+    dokumenty = { szkopul, liga, profil, cf, cc } ucznia; w koncie otwartym historia ratingu jest już dołączona do „liga”.
     zmiana(u, poprzednia liga) woła się po każdej późniejszej zmianie w bazie. */
 export async function wejdz(hash, zmiana = () => {}){
   const p = await fetchProfile(hash);

@@ -32,7 +32,8 @@ export const LIGI = [
 export const ligaOf = id => LIGI.find(l => l.id === id) || null;
 
 /* ─ odznaki ─
-   Z polem „ile” odblokowują się same (fakty w liga.js). Pozostałe uczeń zakłada na słowo. */
+   Z polem „ile” odblokowują się same (faktyZ() niżej). Pozostałe uczeń zakłada na słowo.
+   konto = serwis, z którym trzeba się połączyć, żeby było wiadomo, ile się ma (konta.js); odznaki za rating liczą się od najwyższego. */
 export const ODZNAKI = [
   { grupa: "Olimpiady", lista: [
     { id: "oij-etap1", nazwa: "Przejście 1 etapu OIJ" },
@@ -58,25 +59,35 @@ export const ODZNAKI = [
     { id: "slazak-finalista", nazwa: "Finalista Zdolnego Ślązaka" },
     { id: "logia-laureat", nazwa: "Laureat LOGII" }
   ] },
-  { grupa: "Codeforces i CodeChef", lista: [
-    { id: "cf-1000", nazwa: "Codeforces 1000+" },
-    { id: "cf-1400", nazwa: "Codeforces 1400+" },
-    { id: "cf-1600", nazwa: "Codeforces 1600+" },
-    { id: "cf-1900", nazwa: "Codeforces 1900+" },
-    { id: "cf-2100", nazwa: "Codeforces 2100+" },
-    { id: "cc-1000", nazwa: "CodeChef 1000+" },
-    { id: "cc-1400", nazwa: "CodeChef 1400+" },
-    { id: "cc-1600", nazwa: "CodeChef 1600+" },
-    { id: "cc-1800", nazwa: "CodeChef 1800+" },
-    { id: "cc-2000", nazwa: "CodeChef 2000+" },
-    { id: "cc-2200", nazwa: "CodeChef 2200+" },
-    { id: "cc-2500", nazwa: "CodeChef 2500+" }
+  { grupa: "Codeforces i CodeChef", konta: true, lista: [
+    { id: "cf-1000", nazwa: "Codeforces 1000+", ile: 1000, z: "cfMax", konto: "Codeforces" },
+    { id: "cf-1400", nazwa: "Codeforces 1400+", ile: 1400, z: "cfMax", konto: "Codeforces" },
+    { id: "cf-1600", nazwa: "Codeforces 1600+", ile: 1600, z: "cfMax", konto: "Codeforces" },
+    { id: "cf-1900", nazwa: "Codeforces 1900+", ile: 1900, z: "cfMax", konto: "Codeforces" },
+    { id: "cf-2100", nazwa: "Codeforces 2100+", ile: 2100, z: "cfMax", konto: "Codeforces" },
+    { id: "cf-zad-50", nazwa: "50 zadań na Codeforces", ile: 50, z: "cf", konto: "Codeforces", ewolucje: [
+      { id: "cf-zad-100", nazwa: "100 zadań na Codeforces", ile: 100, z: "cf" },
+      { id: "cf-zad-500", nazwa: "500 zadań na Codeforces", ile: 500, z: "cf" },
+      { id: "cf-zad-1000", nazwa: "1000 zadań na Codeforces", ile: 1000, z: "cf" }
+    ] },
+    { id: "cc-1000", nazwa: "CodeChef 1000+", ile: 1000, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-1400", nazwa: "CodeChef 1400+", ile: 1400, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-1600", nazwa: "CodeChef 1600+", ile: 1600, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-1800", nazwa: "CodeChef 1800+", ile: 1800, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-2000", nazwa: "CodeChef 2000+", ile: 2000, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-2200", nazwa: "CodeChef 2200+", ile: 2200, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-2500", nazwa: "CodeChef 2500+", ile: 2500, z: "ccMax", konto: "CodeChef" },
+    { id: "cc-zad-50", nazwa: "50 zadań na CodeChefie", ile: 50, z: "cc", konto: "CodeChef", ewolucje: [
+      { id: "cc-zad-100", nazwa: "100 zadań na CodeChefie", ile: 100, z: "cc" },
+      { id: "cc-zad-500", nazwa: "500 zadań na CodeChefie", ile: 500, z: "cc" },
+      { id: "cc-zad-1000", nazwa: "1000 zadań na CodeChefie", ile: 1000, z: "cc" }
+    ] }
   ] },
   { grupa: "Odblokowywane na T-Olimpians", auto: true, lista: [
-    { id: "szkopul-10", nazwa: "10 zadań na Szkopule", ile: 10, z: "szkopul" },
-    { id: "szkopul-50", nazwa: "50 zadań na Szkopule", ile: 50, z: "szkopul" },
-    { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul" },
-    { id: "szkopul-200", nazwa: "200 zadań na Szkopule", ile: 200, z: "szkopul" },
+    { id: "szkopul-10", nazwa: "10 zadań na Szkopule", ile: 10, z: "szkopul", konto: "Szkopuł" },
+    { id: "szkopul-50", nazwa: "50 zadań na Szkopule", ile: 50, z: "szkopul", konto: "Szkopuł" },
+    { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul", konto: "Szkopuł" },
+    { id: "szkopul-200", nazwa: "200 zadań na Szkopule", ile: 200, z: "szkopul", konto: "Szkopuł" },
     { id: "seria-7", nazwa: "7 dni z rzędu", ile: 7, z: "seria" },
     { id: "seria-30", nazwa: "30 dni z rzędu", ile: 30, z: "seria" },
     { id: "seria-100", nazwa: "100 dni z rzędu", ile: 100, z: "seria" },
@@ -97,11 +108,13 @@ export const odblokowana = (o, f) => !o.ile || (f[o.z] || 0) >= o.ile;
 export const stopien = (o, f) => (o.ewolucje || []).filter(e => odblokowana(e, f)).pop() || o;
 
 /* ─ statystyki ─
-   auto = wartość z faktów (null = jeszcze jej nie znamy); reszta = to, co uczeń wpisał. */
+   auto = wartość z faktów (null = jeszcze jej nie znamy); reszta = to, co uczeń wpisał. konto = jak przy odznakach. */
 export const STATY = [
   { id: "szkopul", nazwa: "Zadania na Szkopule", auto: "szkopul", reczna: true },
-  { id: "cf", nazwa: "Zadania na Codeforces" },
-  { id: "cf-rating", nazwa: "Rating na Codeforces" },
+  { id: "cf", nazwa: "Zadania na Codeforces", auto: "cf", konto: "Codeforces" },
+  { id: "cf-rating", nazwa: "Rating na Codeforces", auto: "cfRating", konto: "Codeforces" },
+  { id: "cc", nazwa: "Zadania na CodeChefie", auto: "cc", konto: "CodeChef" },
+  { id: "cc-rating", nazwa: "Rating na CodeChefie", auto: "ccRating", konto: "CodeChef" },
   { id: "lata", nazwa: "Lata nauki" },
   { id: "tol", nazwa: "Ukończone zadania T-Olimpians", auto: "zadania" },
   { id: "tol-tematy", nazwa: "Ukończone tematy T-Olimpians", auto: "tematy" },
@@ -180,13 +193,16 @@ export function czystaKarta(id, k){
 
 /* ─ karta w bazie ─ */
 
-/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga } z kolekcji ligi ucznia,
-    a = { zadania, tematy, seria } z listy postępów; null = jeszcze nieznane. */
+/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga, cf, cc } z kolekcji ligi ucznia,
+    a = { zadania, tematy, seria } z listy postępów; null = jeszcze nieznane albo konto niepołączone. */
 export function faktyZ(dokumenty, a){
   const l = dokumenty.liga, h = (l && Array.isArray(l.historia) ? l.historia : []).filter(x => x && Number.isFinite(x.po)), s = dokumenty.szkopul;
+  const konto = (id, pole) => { const k = dokumenty[id]; return k && k.login && k.sync ? liczba(k[pole]) : null; };
   return {
     liga: l && ligaOf(l.liga) ? l.liga : "", rating: h.length ? h[h.length - 1].po : 0,
     szkopul: s && s.login ? (Array.isArray(s.zrobione) ? s.zrobione.length : 0) : null,
+    cf: konto("cf", "zadania"), cfRating: konto("cf", "rating"), cfMax: konto("cf", "max"),
+    cc: konto("cc", "zadania"), ccRating: konto("cc", "rating"), ccMax: konto("cc", "max"),
     zadania: a ? a.zadania : null, tematy: a ? a.tematy : null, seria: a ? a.seria : null,
     zawody: h.length, wygrane: h.filter(x => x.miejsce === 1).length,
     passa: h.reduce((p, x) => { const n = x.miejsce === 1 ? p.n + 1 : 0; return { n, max: Math.max(p.max, n) }; }, { n: 0, max: 0 }).max      // najwięcej wygranych pod rząd

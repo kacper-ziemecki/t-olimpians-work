@@ -10,6 +10,7 @@
 import { getCountFromServer, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { formatHash, parseHash, saveStudentHash, forgetStudentHash } from "/progress-app/uczniowie.js";
 import { LIGI, MAX, ligaOf, esc, banerHTML, karta, czystyProfil, faktyZ, kartyLigiCol, ranking } from "/progress-app/baner.js";
+import { zapiszKonto } from "/progress-app/konta.js";
 import { zapomnijSzkopul } from "/progress-app/szkopul.js";
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
@@ -48,6 +49,7 @@ export async function otworzLeague(hash){
   if(ja && dobreId(DALEJ)) return location.replace(adresKonkursu(DALEJ));
   zrodloProfilu({
     bezZdjec: true, profil: () => ja && czystyProfil(ja.dokumenty.profil, ja.imie), fakty: () => faktyZ(ja.dokumenty, null),
+    konta: () => ja.dokumenty, zapiszKonto: async (id, k) => { const u = ja; await zapiszKonto(u.hash, id, k); u.dokumenty = { ...u.dokumenty, [id]: k }; },
     zapiszProfil: async p => { await zapiszBaner(ja, p); dymek("Baner zapisany"); }
   });
   rysuj();

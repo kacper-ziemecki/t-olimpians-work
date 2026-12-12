@@ -15,7 +15,10 @@
 
      training_items_<hasz>              lista ucznia (dokument = jeden element listy)
        └─ _profil                       { name, createdAt, itemsCollection, … }
-     training_items_<hasz>_liga         liga i zawody: zadania ze Szkopuła, liga, rating (opis w liga.js)
+     training_items_<hasz>_liga         liga i zawody: zadania ze Szkopuła, liga, rating (opis w liga.js),
+                                        zdjęcie profilowe i baner (opis w baner.js)
+     training_items_zawody_<id>         karty (banery) uczniów zapisanych na te zawody — widzą je wszyscy
+                                        uczestnicy, więc nie ma w nich hasza, loginu ani listy zadań (baner.js)
      training_items_gryglo              listy ze starych stron progress-app/<id>.html.
      training_items_pankubix_79997      Uczeń z takiej strony ma w profilu
                                         itemsCollection: "training_items_gryglo" — jego dane

@@ -8,6 +8,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
+import { przygotujFilmy } from "/progress-app/film.js";
 import { INTRO_MS, OSOBA_MS, teraz as zegar, poczatek, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
 import { graj } from "/liga/muzyka.js";
 
@@ -23,7 +24,7 @@ export function prezentacja(k, karty, ja){
     <footer class="pr-dol" aria-hidden="true">${karty.map(() => "<i><s></s></i>").join("")}</footer>`;
   const scena = d.querySelector(".pr-scena"), licznik = d.querySelector("output");
   d.style.setProperty("--lk", l.kolor);
-  let teraz = "";
+  let teraz = "", pobrane = null;
 
   function pokaz(nr, html, klasa){
     if(nr === teraz) return;
@@ -33,6 +34,7 @@ export function prezentacja(k, karty, ja){
   }
   function tik(t){
     const m = t - k.start, i = Math.floor((m - INTRO_MS) / OSOBA_MS);
+    if(i < karty.length && i !== pobrane){ pobrane = i; przygotujFilmy(karty.slice(Math.max(0, i), Math.max(0, i) + 4)); }      // filmik tej osoby i trzech następnych
     if(m < INTRO_MS) pokaz("wstep", `<div class="pr-wstep"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><h2>${esc(k.nazwa)}</h2>
       <p>${[ileOsob(karty.length), k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty)].filter(Boolean).join(" · ")}</p></div>`, "wstep");
     else if(i < karty.length) pokaz("o" + i, trojkaHTML([karty[i]], ja), "osoba");

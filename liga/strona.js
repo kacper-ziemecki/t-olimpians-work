@@ -15,6 +15,7 @@
 import { collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, parseHash, savedStudentHash, saveStudentHash, forgetStudentHash, fetchProfile, savedPanelId, ligaCollection } from "/progress-app/uczniowie.js";
 import { ligaOf, idKarty, kartyLigiCol, dopiszKarte, ranking } from "/progress-app/baner.js";
+import { przygotujFilmy } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursyCol, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu,
@@ -151,7 +152,7 @@ function moje(){
   return zgloszenia(k, { zgl: { ...czytaj(zglKey(), {}), ...(d && d.zgl) } });
 }
 
-let bylaFaza = "";
+let bylaFaza = "", filmyOd = 30000 + Math.random() * 60000;
 function tik(){
   if(!k) return;
   const t = teraz(), f = faza(k, t);
@@ -177,6 +178,10 @@ function tik(){
   if(f === "przed"){
     W.odliczaj($("#odliczanie"), k.start - t);
     if(k.start - t < 30000) wczytajMuzyke().catch(() => {});
+  }
+  if(f === "przed" && kartySa && k.start - t < filmyOd){      // filmiki pierwszych osób; każdy zaczyna pobieranie w innej chwili
+    filmyOd = 0;
+    przygotujFilmy(karty.slice(0, 4));
   }
   for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
   const p = tresc.querySelector("[data-postep]");

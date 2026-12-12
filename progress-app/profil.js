@@ -4,16 +4,18 @@
    Po lewej baner na żywo, po prawej cztery zakładki: zdjęcia i nick, ramka, odznaki, statystyki.
    Zmiany są w kopii (rob) i trafiają do bazy dopiero po „Zapisz” (zapiszProfil w liga.js).
    Zdjęcia kadrujemy i zmniejszamy tutaj, w przeglądarce — oryginał nigdzie nie jest wysyłany.
+   Na banerze zamiast zdjęcia może być filmik: kadruje się go tak samo, a nagrywa dopiero po „Zapisz” (film.js).
    Odznaki, statystyki i rysowanie banera: baner.js, ramki: ramki.js, wygląd: baner.css.
    ══════════════════════════════════════════════════════════════════ */
 
 import { profil, fakty, zapiszProfil } from "/progress-app/liga.js";
 import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBaner, kolorRamki, esc } from "/progress-app/baner.js";
 import { RAMKI, ramkaHTML } from "/progress-app/ramki.js";
+import { FILM_S, filmHTML, umieNagrac, rozgrzej, otworzFilm, zamknijFilm, naKlatke, nagraj } from "/progress-app/film.js";
 
 const FOTO = {
   avatar: { nazwa: "Zdjęcie profilowe", opis: "Kwadrat. Widać je na Twojej liście postępów.", w: 256, h: 256, max: 60000 },
-  baner:  { nazwa: "Zdjęcie na banerze", opis: "Pionowe. Lewą stronę zasłonią odznaki i statystyki, więc postać ustaw po prawej.", w: 480, h: 640, max: 200000 }
+  baner:  { nazwa: "Zdjęcie albo filmik na banerze", opis: `Pionowe. Lewą stronę zasłonią odznaki i statystyki, więc postać ustaw po prawej. Filmik gra bez dźwięku, do ${FILM_S} sekund w kółko.`, w: 480, h: 640, max: 200000 }
 };
 const ZOOM_MAX = 4;
 
@@ -22,8 +24,10 @@ let rob = null, start = "";  // edytowana kopia i jej stan po otwarciu (JSON)
 let f = null;                // fakty() z chwili otwarcia
 let zakladka = "foto";
 let slot = { odznaki: 0, staty: 0 };
-let kadr = {};               // { avatar, baner }: { src, x, y, k } — wgrane zdjęcie, środek kadru i powiększenie
-let zajete = false;
+let kadr = {};               // { avatar, baner }: { src, sw, sh, x, y, k } — wgrane zdjęcie i jego wymiary, środek kadru i powiększenie
+                             // filmik ma jeszcze: film (<video>, to samo co src), od (początek fragmentu), dl (długość), plik (gotowe nagranie)
+let zajete = "";             // napis na przycisku w trakcie zapisu
+const NOWY = "nowy";         // rob.film, póki filmik nie jest nagrany i zapisany
 
 const $ = s => d.querySelector(s);
 const zmienione = () => JSON.stringify(rob) !== start;
@@ -37,7 +41,7 @@ export function otworzProfil(naZakladce){
   f = fakty();
   zakladka = naZakladce || "foto";
   slot = { odznaki: wolny(rob.odznaki), staty: wolny(rob.staty) };
-  kadr = {}; zajete = false;
+  kadr = {}; zajete = "";
   d = document.createElement("dialog");
   d.className = "pf";
   d.setAttribute("aria-labelledby", "pfTytul");
@@ -60,7 +64,7 @@ export function otworzProfil(naZakladce){
   d.addEventListener("input", wpis);
   d.addEventListener("change", plik);
   d.addEventListener("cancel", e => { if(e.target !== d) return; e.preventDefault(); sprobujZamknac(); });
-  d.addEventListener("close", e => { if(e.target !== d) return; d.remove(); d = null; kadr = {}; });
+  d.addEventListener("close", e => { if(e.target !== d) return; Object.keys(kadr).forEach(zwolnij); d.remove(); d = null; });
   d.showModal();
   rysujZakladke(); rysujBaner(); guziki();
 }
@@ -74,7 +78,7 @@ function msg(t, zle){ const m = $("#pfMsg"); m.textContent = t || ""; m.classLis
 function guziki(pytanie){
   $("#pfGuziki").innerHTML = pytanie
     ? `<button type="button" class="btn-ghost" data-pf="odrzuc">Nie zapisuj</button><button type="button" class="btn-primary" data-pf="zapisz">Zapisz</button>`
-    : `<button type="button" class="btn-primary" data-pf="zapisz" ${zajete || !zmienione() ? "disabled" : ""}>${zajete ? "Zapisywanie…" : "Zapisz"}</button>`;
+    : `<button type="button" class="btn-primary" data-pf="zapisz" ${zajete || !zmienione() ? "disabled" : ""}>${zajete || "Zapisz"}</button>`;
 }
 function sprobujZamknac(){
   if(zajete) return;
@@ -84,20 +88,55 @@ function sprobujZamknac(){
 }
 async function zapisz(){
   const okno = d;
-  Object.keys(kadr).forEach(eksport);        // kadr przesunięty przed chwilą też ma się zapisać
-  zajete = true; msg(""); guziki();
+  Object.keys(kadr).filter(id => !kadr[id].film).forEach(eksport);        // kadr przesunięty przed chwilą też ma się zapisać
+  const q = kadr.baner && kadr.baner.film ? kadr.baner : null;
+  zajete = "Zapisywanie…"; msg("");
   try{
-    await zapiszProfil(rob);
+    if(q && !q.plik) await nagrajFilmik(q, okno);
+    if(d !== okno) return;
+    guziki();
+    await zapiszProfil(rob, q && q.plik);
     if(d === okno) d.close();
   }catch(e){
     console.error("Profil:", e);
     if(d !== okno) return;
-    zajete = false; guziki();
-    msg("Nie udało się zapisać — sprawdź internet i spróbuj ponownie.", true);
+    zajete = ""; guziki();
+    if(q) graj("baner");
+    if(q && !q.plik) msg(e.zaDuzy ? "W tym filmiku jest za dużo drobnego ruchu i plik wychodzi za duży. Wybierz spokojniejszy fragment." : "Nie udało się przygotować filmiku — spróbuj ponownie albo wgraj inny plik.", true);
+    else msg("Nie udało się zapisać — sprawdź internet i spróbuj ponownie.", true);
   }
 }
+/* fragment w wybranym kadrze → mały plik; pierwsza klatka zostaje zdjęciem na wypadek, gdyby filmik nie mógł zagrać */
+async function nagrajFilmik(q, okno){
+  const o = FOTO.baner, napis = p => {
+    zajete = `Przygotowuję filmik… ${Math.round(p * 100)}%`;
+    const b = $('[data-pf="zapisz"]');
+    if(b) b.textContent = zajete;
+  };
+  napis(0); guziki();
+  q.stop();
+  const n = await nagraj({ v: q.film, od: q.od, doo: q.od + q.dl, w: o.w, h: o.h, przerwane: () => d !== okno, postep: napis,
+    rysuj: c => { narysuj(c, "baner"); rysujZywe(); } });
+  if(d !== okno) return;
+  q.plik = n.plik;
+  rob.baner = doUrl(n.klatka, o.max);
+  zajete = "Zapisywanie…";
+}
 function zmiana(){ rysujBaner(); msg(""); guziki(); }
-function rysujBaner(){ $("#pfBaner").innerHTML = banerHTML(karta(rob, f), { puste: true }); }
+const naBanerze = () => ({ ...karta(rob, f), zywy: !!(kadr.baner && kadr.baner.film) });
+function rysujBaner(){
+  const stary = $("#pfBaner tol-film");
+  $("#pfBaner").innerHTML = banerHTML(naBanerze(), { puste: true });
+  const nowy = $("#pfBaner tol-film");
+  if(stary && nowy && stary.getAttribute("film") === nowy.getAttribute("film")) nowy.replaceWith(stary);     // filmik gra dalej, a nie od nowa
+  rysujZywe();
+}
+/* bieżąca klatka wgrywanego filmiku: w kadrze i na każdym narysowanym banerze */
+function rysujZywe(){
+  if(!kadr.baner || !kadr.baner.film) return;
+  rysujKadr("baner");
+  document.querySelectorAll("canvas[data-zywy]").forEach(c => narysuj(c, "baner"));
+}
 
 /* ─ zakładki ─ */
 
@@ -117,10 +156,11 @@ function fotoHTML(){
       <h3>${o.nazwa}</h3><p>${o.opis}</p>
       <div class="pf-kadr" style="aspect-ratio:${o.w}/${o.h}">${kadr[id]
         ? `<canvas id="kadr-${id}" width="${o.w}" height="${o.h}" tabindex="0" aria-label="Kadr zdjęcia: przeciągnij albo użyj strzałek, + i −"></canvas>${id === "baner" ? `<i class="pf-zaslona" aria-hidden="true"></i>` : ""}`
-        : rob[id] ? `<img src="${rob[id]}" alt="">` : `<span>${id === "avatar" ? esc(rob.nick.charAt(0)) : "Brak zdjęcia"}</span>`}</div>
+        : rob[id] ? `<img src="${rob[id]}" alt="">${id === "baner" ? filmHTML(rob.film) : ""}` : `<span>${id === "avatar" ? esc(rob.nick.charAt(0)) : "Brak zdjęcia"}</span>`}</div>
       ${kadr[id] ? `<label class="pf-zoom"><span>Powiększenie</span><input type="range" min="1" max="${ZOOM_MAX}" step="0.01" value="${kadr[id].k}" data-zoom="${id}"></label>` : ""}
-      <div class="pf-rzad"><label class="btn-ghost pf-wgraj">${rob[id] ? "Zmień" : "Wgraj zdjęcie"}<input type="file" accept="image/*" data-plik="${id}"></label>
-        ${rob[id] ? `<button type="button" class="btn-ghost" data-usun="${id}">Usuń</button>` : ""}</div>
+      ${kadr[id] && kadr[id].film && kadr[id].film.duration > FILM_S + .1 ? `<label class="pf-zoom"><span>Fragment</span><input type="range" min="0" max="${kadr[id].film.duration - FILM_S}" step="0.1" value="${kadr[id].od}" data-od="${id}"><output>${fragment(kadr[id])}</output></label>` : ""}
+      <div class="pf-rzad"><label class="btn-ghost pf-wgraj">${rob[id] || kadr[id] ? "Zmień" : id === "baner" ? "Wgraj zdjęcie albo filmik" : "Wgraj zdjęcie"}<input type="file" accept="image/*${id === "baner" ? ",video/*" : ""}" data-plik="${id}"></label>
+        ${rob[id] || kadr[id] ? `<button type="button" class="btn-ghost" data-usun="${id}">Usuń</button>` : ""}</div>
     </section>`).join("")}</div>`;
 }
 
@@ -205,7 +245,7 @@ function klik(e){
   else if(pf === "odrzuc") d.close();
   else if(pf === "zapisz") zapisz();
   else if(pf === "pokaz"){
-    pokazBaner({ tytul: "Tak zobaczą Cię inni", opis: "Na starcie rundy każdy baner pokazuje się osobno na całym ekranie.", ja: "ja", karta: { ...karta(rob, f), id: "ja", miejsce: 0 } });
+    pokazBaner({ tytul: "Tak zobaczą Cię inni", opis: "Na starcie rundy każdy baner pokazuje się osobno na całym ekranie.", ja: "ja", karta: { ...naBanerze(), id: "ja", miejsce: 0 } });
   }
   else if(zakl){ zakladka = zakl; $(".pf-opcje").scrollTop = 0; rysujZakladke(); }
   else if(s !== undefined){ slot[co] = +s; odswiez(); }
@@ -222,11 +262,20 @@ function klik(e){
     }
     przelacz("staty", stat);
   }
-  else if(usun){ delete kadr[usun]; rob[usun] = ""; rysujZakladke(); zmiana(); }
+  else if(usun){ zwolnij(usun); rob[usun] = ""; if(usun === "baner") rob.film = ""; rysujZakladke(); zmiana(); }
 }
 function wpis(e){
   const t = e.target, v = t.value ? t.value.replace(/\s+/g, " ").trim() : "";
+  if(zajete) return;
   if(t.dataset.zoom){ ustawKadr(t.dataset.zoom, { k: +t.value }); return; }
+  if(t.dataset.od){
+    const q = kadr[t.dataset.od];
+    q.od = +t.value;
+    t.nextElementSibling.textContent = fragment(q);
+    q.film.currentTime = q.od;
+    doNagrania(q);
+    return;
+  }
   if(t.name === "pfKolor"){ rob.kolor = t.value; odswiezRamki(); }
   else if(t.dataset.wpis === "nick") rob.nick = v || JSON.parse(start).nick;
   else if(t.dataset.wpis === "wlasna") rob.wlasna.n = v;
@@ -245,38 +294,88 @@ function wpis(e){
   zmiana();
 }
 
-/* ─ zdjęcia: wczytanie, kadr, zapis do małego obrazka ─ */
+/* ─ zdjęcia i filmik: wczytanie, kadr, zapis do małego obrazka ─ */
+
+/* koniec pracy z wgranym plikiem: filmik trzeba zatrzymać i zwolnić */
+function zwolnij(id){
+  const q = kadr[id];
+  if(q && q.film){ q.stop(); zamknijFilm(q.film); }
+  delete kadr[id];
+}
+const czas = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const fragment = q => czas(q.od) + "–" + czas(q.od + q.dl);
+/* kadr albo fragment się zmienił: gotowe nagranie jest nieaktualne */
+function doNagrania(q){ q.plik = null; rob.baner = ""; rob.film = NOWY; msg(""); guziki(); }
+
+async function wgrajFilmik(p, okno){
+  if(!umieNagrac()) return msg("Ta przeglądarka nie potrafi przygotować filmiku. Zaktualizuj ją albo użyj Chrome.", true);
+  msg("Otwieram filmik…");
+  rozgrzej();
+  let v;
+  try{ v = await otworzFilm(p, okno.querySelector(".pf-okno")); }
+  catch(e){
+    console.warn("Filmik:", e);
+    if(d === okno) msg("Ta przeglądarka nie otwiera tego filmiku. Wgraj plik MP4 (H.264) albo WebM.", true);
+    return;
+  }
+  if(d !== okno || zajete) return zamknijFilm(v);
+  if(v.duration < 1){ zamknijFilm(v); msg("Filmik jest za krótki — musi mieć co najmniej sekundę.", true); return; }
+  zwolnij("baner");
+  kadr.baner = { src: v, sw: v.videoWidth, sh: v.videoHeight, x: v.videoWidth / 2, y: v.videoHeight / 2, k: 1, film: v, od: 0, dl: Math.min(FILM_S, v.duration), plik: null, stop(){} };
+  doNagrania(kadr.baner);
+  if(zakladka === "foto") rysujZakladke();
+  rysujBaner();
+  graj("baner");
+}
+/* podgląd: wybrany fragment w kółko */
+function graj(id){
+  const q = kadr[id], v = q.film, odNowa = () => { v.currentTime = q.od; if(v.paused) v.play().catch(() => {}); };
+  q.stop();
+  const koniecKlatek = naKlatke(v, () => {
+    if(v.currentTime >= q.od + q.dl - .02 || v.currentTime < q.od - .3) odNowa();
+    rysujZywe();
+  });
+  v.addEventListener("ended", odNowa);
+  q.stop = () => { koniecKlatek(); v.removeEventListener("ended", odNowa); v.pause(); };
+  odNowa();
+}
 
 async function plik(e){
   const id = e.target.dataset.plik, p = e.target.files && e.target.files[0], okno = d;
   if(!id || !p) return;
   e.target.value = "";
+  if(zajete) return;
   msg("");
+  if(id === "baner" && (p.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(p.name))) return wgrajFilmik(p, okno);
   let bmp;
   try{ bmp = await createImageBitmap(p); }
   catch(err){ if(d === okno) msg("Nie udało się otworzyć tego pliku. Wgraj zdjęcie JPG, PNG albo WebP.", true); return; }
-  if(d !== okno) return;
+  if(d !== okno || zajete) return;
   const m = Math.min(1, 1800 / Math.max(bmp.width, bmp.height)), src = document.createElement("canvas");
   src.width = Math.max(1, Math.round(bmp.width * m)); src.height = Math.max(1, Math.round(bmp.height * m));
   const c = src.getContext("2d");
   c.imageSmoothingQuality = "high";
   c.drawImage(bmp, 0, 0, src.width, src.height);
   bmp.close();
-  kadr[id] = { src, x: src.width / 2, y: src.height / 2, k: 1 };
+  zwolnij(id);
+  if(id === "baner") rob.film = "";
+  kadr[id] = { src, sw: src.width, sh: src.height, x: src.width / 2, y: src.height / 2, k: 1 };
   if(zakladka === "foto") rysujZakladke();
   eksport(id);
 }
 /* wycinek źródła dla kadru; k = 1 → zdjęcie ledwo wypełnia ramkę */
 function wycinek(id){
-  const q = kadr[id], o = FOTO[id], s = Math.max(o.w / q.src.width, o.h / q.src.height) * q.k;
+  const q = kadr[id], o = FOTO[id], s = Math.max(o.w / q.sw, o.h / q.sh) * q.k;
   return { w: o.w / s, h: o.h / s, s };
 }
 function ustawKadr(id, zm){
+  if(zajete) return;
   const q = Object.assign(kadr[id], zm);
   q.k = Math.min(ZOOM_MAX, Math.max(1, q.k));
   const { w, h } = wycinek(id);
-  q.x = Math.min(q.src.width - w / 2, Math.max(w / 2, q.x));
-  q.y = Math.min(q.src.height - h / 2, Math.max(h / 2, q.y));
+  q.x = Math.min(q.sw - w / 2, Math.max(w / 2, q.x));
+  q.y = Math.min(q.sh - h / 2, Math.max(h / 2, q.y));
+  if(q.film){ rysujZywe(); doNagrania(q); return; }
   rysujKadr(id);
   clearTimeout(q.czeka);
   q.czeka = setTimeout(() => { if(d && kadr[id] === q) eksport(id); }, 140);
@@ -297,16 +396,17 @@ function eksport(id){
   clearTimeout(kadr[id].czeka);
   c.width = o.w; c.height = o.h;
   narysuj(c, id);
+  rob[id] = doUrl(c, o.max);
+  zmiana();
+}
+function doUrl(c, max){
   let url = "";
   for(const j of [.86, .74, .6, .45]){
     url = c.toDataURL("image/webp", j);
     if(!url.startsWith("data:image/webp")) url = c.toDataURL("image/jpeg", j);      // Safari nie zapisuje WebP
-    if(url.length < o.max) break;
+    if(url.length < max) break;
   }
-  const pierwsze = !rob[id];
-  rob[id] = url;
-  if(pierwsze && zakladka === "foto") rysujZakladke();                               // pojawia się „Usuń”
-  zmiana();
+  return url;
 }
 function podlaczKadr(id){
   const c = document.getElementById("kadr-" + id), palce = new Map(), zoom = k => {

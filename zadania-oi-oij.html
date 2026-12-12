@@ -3859,6 +3859,7 @@ let szkDatyNazwy = {};   // { "Nazwa (kod)": "RRRR-MM-DD" } — tak podpisuje za
 let szkHistoriaOk = null;// czy proxy oddaje daty (null = jeszcze nie pytaliśmy)
 let szkPending = {};     // zgłoszenia wysłane stąd, które czekają na ocenę
 let szkLastSync = 0;
+let szkUkryteTs = 0;     // kiedy ostatnio sprawdziliśmy zadania spoza listy publicznej Szkopuła
 let szkBusy = false;
 let szkSendTask = null;  // zadanie otwarte w oknie wysyłki
 
@@ -3880,6 +3881,7 @@ function szkLoadState(){
             if (typeof parsed.histOk === 'boolean') szkHistoriaOk = parsed.histOk;
             szkPending = parsed.pending || {};
             szkLastSync = parsed.ts || 0;
+            szkUkryteTs = parsed.ukryteTs || 0;
         }
     }catch(e){ console.warn("Nie udało się wczytać wyników ze Szkopuła", e); }
 }
@@ -3893,7 +3895,7 @@ function szkPersistScores(){
     try{
         localStorage.setItem(SZK_SCORES_KEY, JSON.stringify({
             scores: szkScores, daty: szkDaty, datyNazwy: szkDatyNazwy, histOk: szkHistoriaOk,
-            pending: szkPending, ts: szkLastSync
+            pending: szkPending, ts: szkLastSync, ukryteTs: szkUkryteTs
         }));
     }catch(e){ console.warn(e); }
 }
@@ -4032,6 +4034,25 @@ function szkHandleError(err, silent){
     szkSetMsg(szkConnected() ? "szkMsgIn" : "szkMsg", msg, "is-error");
 }
 
+// Lista „rozwiązane” na Szkopule nie zawiera zadań ukrytych w bazie (np. OIJ VII–XI i XVII),
+// więc o każde z nich pytamy osobno. Przy cichej synchronizacji najwyżej raz w tygodniu.
+async function szkSyncUkryte(silent){
+    const m = await import("/progress-app/szkopul.js");
+    if (silent && Date.now() - szkUkryteTs < m.UKRYTE_CO_MS) return;
+    szkRerender();      // wyniki z listy publicznej widać od razu
+    const { wyniki, komplet } = await m.zbadajUkryte({
+        pytaj: szkApi,
+        pomin: new Set(Object.keys(szkScores).filter(k => szkScores[k].score >= 100)),
+        zyje: szkConnected,
+        postep: (ile, z) => szkSetMsg("szkMsgIn", "Sprawdzam zadania spoza listy publicznej… " + ile + "/" + z, "is-info")
+    });
+    if (!szkConnected()) return;
+    szkApplyScores(wyniki);
+    if (komplet) szkUkryteTs = Date.now();
+    szkPersistScores();
+    if (!komplet) throw new Error("Nie udało się sprawdzić wszystkich zadań — spróbuj ponownie za kilka minut.");
+}
+
 async function szkSync(silent){
     if (!szkConnected() || szkBusy) return;
     szkBusy = true;
@@ -4059,6 +4080,7 @@ async function szkSync(silent){
         }
         szkLastSync = Date.now();
         szkPersistScores();
+        await szkSyncUkryte(silent);
         szkBusy = false;
         szkRerender();
         const n = szkCountMine();
@@ -4254,6 +4276,7 @@ function szkDoLogout(){
     szkScores = {};
     szkPending = {};
     szkLastSync = 0;
+    szkUkryteTs = 0;
     szkPersistConn();
     szkPersistScores();
     szkRerender();

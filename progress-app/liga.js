@@ -13,10 +13,11 @@
    prosto do Szkopuła, a wraca sesja, która zostaje tylko w przeglądarce ucznia (szkopul.js).
 
    DANE — Firestore, kolekcja training_items_<hasz>_liga (ligaCollection w uczniowie.js):
-     szkopul  { login, zrobione: [klucz…], proby: [klucz…], sync }
+     szkopul  { login, zrobione: [klucz…], proby: [klucz…], sync, ukryte }
                 klucz = kawałek adresu https://szkopul.edu.pl/problemset/problem/<klucz>/site/,
                 ten sam co w zadania-oi.json i zadania-oij.json.
                 zrobione = 100 pkt, proby = wysłane, ale bez kompletu punktów.
+                ukryte = kiedy ostatnio sprawdziliśmy zadania spoza listy publicznej Szkopuła (zbadajUkryte w szkopul.js)
                 Zadania na zawody dobieramy spoza zrobionych (i prób) wszystkich uczestników.
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
@@ -27,7 +28,7 @@ import { collection, doc, setDoc, getDoc, onSnapshot, writeBatch } from "https:/
 import { db, ligaCollection } from "/progress-app/uczniowie.js";
 import { LIGI, ligaOf, esc, czystyProfil, karta, faktyZ, idKarty, kartaLigiRef, skasujKarty } from "/progress-app/baner.js";
 import { film, filmRef, dokumentFilmu } from "/progress-app/film.js";
-import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
+import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, zbadajUkryte, kluczeUkrytych, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
 import { konkursyCol, czystyKonkurs, faza, koniec, teraz, ustawZegar, adresKonkursu, plural, ileZadan, ileTrwa, zaIle, zegarek } from "/liga/konkursy.js";
 export { zapomnijSzkopul };
 
@@ -44,6 +45,7 @@ let ucz = null;              // { hash, preview, imie(), aktywnosc(), zmiana() }
 let dane = null;             // { szkopul, liga, profil } z bazy; null = jeszcze się wczytuje
 let blad = "";               // komunikat pod formularzem / przy statusie
 let zajete = "";             // "login" | "sync" | "liga" — trwająca operacja
+let ukryte = null;           // { ile, z } — trwa sprawdzanie zadań spoza listy publicznej; nie blokuje reszty
 let wybor = false;           // „Zmień ligę”
 let ponownie = false;        // formularz logowania mimo zapisanych danych (sesja wygasła)
 let unsub = null;
@@ -64,12 +66,50 @@ async function pobierzZadania(u, s){
   // pusta odpowiedź przy koncie, które miało zadania, to błąd po drodze — nie kasujemy nią listy
   if(!lista.length && stare && stare.login === s.login && stare.zrobione.length + stare.proby.length > 0)
     throw new Error("Szkopuł oddał pustą listę zadań — zostaje poprzednia. Spróbuj później.");
-  await setDoc(doc(db, ligaCollection(u.hash), "szkopul"), {
-    login: s.login,
-    zrobione: lista.filter(ok).map(p => p.key),
-    proby: lista.filter(p => !ok(p)).map(p => p.key),
-    sync: Date.now()
+  // zadań spoza listy publicznej tu nie ma — zostają te, o których już wiemy
+  const ukr = new Set(stare && stare.login === s.login ? await kluczeUkrytych() : []), zost = t => ukr.size ? t.filter(k => ukr.has(k)) : [];
+  if(ucz !== u) return;
+  await zapiszZadania(u, {
+    login: s.login, sync: Date.now(), ukryte: ukr.size ? stare.ukryte : 0,
+    zrobione: [...lista.filter(ok).map(p => p.key), ...zost(stare ? stare.zrobione : [])],
+    proby: [...lista.filter(p => !ok(p)).map(p => p.key), ...zost(stare ? stare.proby : [])]
   });
+}
+async function zapiszZadania(u, z){
+  const zrobione = [...new Set(z.zrobione)], jest = new Set(zrobione);
+  const nowe = { ...z, zrobione, proby: [...new Set(z.proby)].filter(k => !jest.has(k)) };
+  await setDoc(doc(db, ligaCollection(u.hash), "szkopul"), nowe);
+  if(ucz === u && dane) dane.szkopul = nowe;
+}
+
+/* Druga część synchronizacji: zadania spoza listy publicznej, każde osobno. Trwa do minuty, więc idzie w tle. */
+async function pobierzUkryte(u, s, cicho){
+  if(ucz !== u || ukryte || u.preview || !dane || !dane.szkopul) return;
+  const moje = ukryte = { ile: 0, z: 0 };
+  const zyje = () => ucz === u && ukryte === moje;
+  rysujMeta();
+  try{
+    const { wyniki, komplet } = await zbadajUkryte({
+      pytaj: sciezka => szkopul(s, sciezka), pomin: new Set(dane.szkopul.zrobione), zyje,
+      postep: (ile, z) => { moje.ile = ile; moje.z = z; if(zyje()) rysujMeta(); }
+    });
+    if(!zyje() || !dane || !dane.szkopul || dane.szkopul.login !== s.login) return;
+    const z = dane.szkopul;
+    await zapiszZadania(u, {
+      ...z, ukryte: komplet ? Date.now() : z.ukryte,
+      zrobione: [...z.zrobione, ...wyniki.filter(w => w.score >= 100).map(w => w.key)],
+      proby: [...z.proby, ...wyniki.filter(w => w.score < 100).map(w => w.key)]
+    });
+    if(!komplet && !cicho && ucz === u) blad = "Nie udało się sprawdzić wszystkich zadań ze Szkopuła — kliknij „Synchronizuj” za kilka minut.";
+  }catch(e){
+    if(ucz !== u) return;
+    console.error("Szkopuł, zadania spoza listy:", e);
+    if(e.expired) zapomnijSzkopul();
+    if(!cicho) blad = e.expired ? "Sesja Szkopuła wygasła, zanim sprawdziliśmy wszystkie zadania — kliknij „Synchronizuj” i zaloguj się ponownie." : komunikat(e);
+  }finally{
+    if(ukryte === moje) ukryte = null;
+    if(ucz === u && !zajete) rysuj();
+  }
 }
 
 async function zaloguj(login, haslo){
@@ -79,7 +119,9 @@ async function zaloguj(login, haslo){
     const s = await zalogujSzkopul(u.hash, login, haslo);
     if(ucz !== u) return;
     await pobierzZadania(u, s);
-    if(ucz === u) ponownie = false;
+    if(ucz !== u) return;
+    ponownie = false;
+    pobierzUkryte(u, s);
   }catch(e){
     if(ucz !== u) return;
     console.error("Szkopuł:", e);
@@ -91,11 +133,13 @@ async function zaloguj(login, haslo){
 
 async function synchronizuj(cicho){
   const u = ucz, s = sesjaSzkopul(u.hash);
-  if(zajete || u.preview) return;
+  if(zajete || ukryte || u.preview) return;
   if(!s){ ponownie = true; blad = ""; rysuj(); return; }
   blad = ""; zajete = "sync"; rysujMeta();
-  try{ await pobierzZadania(u, s); }
-  catch(e){
+  try{
+    await pobierzZadania(u, s);
+    if(ucz === u && (!cicho || Date.now() - dane.szkopul.ukryte > UKRYTE_CO_MS)) pobierzUkryte(u, s, cicho);
+  }catch(e){
     if(ucz !== u) return;
     console.error("Szkopuł:", e);
     if(e.expired){
@@ -162,7 +206,7 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
     const s = d.szkopul, l = d.liga;
     const tab = v => Array.isArray(v) ? v : [];
     dane = {
-      szkopul: s && s.login ? { login: String(s.login), zrobione: tab(s.zrobione), proby: tab(s.proby), sync: Number(s.sync) || 0 } : null,
+      szkopul: s && s.login ? { login: String(s.login), zrobione: tab(s.zrobione), proby: tab(s.proby), sync: Number(s.sync) || 0, ukryte: Number(s.ukryte) || 0 } : null,
       liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null,
       profil: d.profil || null
     };
@@ -171,7 +215,8 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
     odswiezKarte();
     if(pierwsze){
       pierwsze = false;
-      if(!u.preview && dane.szkopul && sesjaSzkopul(u.hash) && Date.now() - dane.szkopul.sync > AUTO_SYNC_MS) synchronizuj(true);
+      if(!u.preview && dane.szkopul && sesjaSzkopul(u.hash)
+        && (Date.now() - dane.szkopul.sync > AUTO_SYNC_MS || !dane.szkopul.ukryte)) synchronizuj(true);
     }
   }, err => {
     if(ucz !== u) return;
@@ -188,7 +233,7 @@ export function closeLiga(){
   clearInterval(zegar);
   clearTimeout(kartaZegar);
   zegar = null; stanListy = ""; zawody = null; kartaWBazie = null;
-  unsub = null; unsubZawody = null; ucz = null; dane = null; blad = ""; zajete = ""; wybor = false; ponownie = false;
+  unsub = null; unsubZawody = null; ucz = null; dane = null; blad = ""; zajete = ""; ukryte = null; wybor = false; ponownie = false;
   zniszczWykres();
   box.innerHTML = ""; meta.innerHTML = "";
 }
@@ -277,7 +322,7 @@ function rysujMeta(){
   const n = s.zrobione.length;
   const kiedy = s.sync ? new Date(s.sync).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   meta.innerHTML = `<span>Szkopuł: <b>${esc(s.login)}</b> · <b>${n}</b> ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${kiedy ? " · " + esc(kiedy) : ""}</span>`
-    + (ucz.preview ? "" : `<button type="button" class="btn-ghost" data-lg="sync" ${zajete ? "disabled" : ""}>${zajete === "sync" ? "Synchronizowanie…" : "Synchronizuj"}</button>`);
+    + (ucz.preview ? "" : `<button type="button" class="btn-ghost" data-lg="sync" ${zajete || ukryte ? "disabled" : ""}>${ukryte && ukryte.z ? `Sprawdzam zadania… ${ukryte.ile}/${ukryte.z}` : zajete === "sync" || ukryte ? "Synchronizowanie…" : "Synchronizuj"}</button>`);
 }
 
 const bladHTML = () => `<div class="lg-msg" role="alert">${esc(blad)}</div>`;

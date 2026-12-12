@@ -400,7 +400,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PROFILE_ID, PANEL_ID_RE, LEGACY_ID_RE, parseHash, formatHash, maskHash, newHash,
-  studentCollection, legacyCollection, itemsCollectionOf, profileRef, panelIdFromKey, panelCollection,
+  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, panelIdFromKey, panelCollection,
   panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
 import { KIND_CAT, KIND_LABEL, CPP_URL, completionEvents, courseProgress } from "/progress-app/postep.js";
@@ -1048,7 +1048,7 @@ async function migrateStudent(hash, onProgress){
 }
 
 /* Usunięcie na zawsze: elementy listy (także stara kolekcja, jeśli należy tylko do tego ucznia),
-   profil i wpis w panelu. */
+   dane ligi (konto Szkopuł, rating), profil i wpis w panelu. */
 async function purgePlan(hash){
   const e = roster.get(hash);
   const paths = [studentCollection(hash)];
@@ -1063,10 +1063,11 @@ async function purgePlan(hash){
     const docs = (await getDocs(collection(db, p))).docs;
     counts.push({ path: p, docs });
   }
-  return { counts, shared };
+  const liga = (await getDocs(collection(db, ligaCollection(hash)))).docs;
+  return { counts, shared, liga };
 }
 async function purgeStudent(hash, plan){
-  for(const { docs } of plan.counts){
+  for(const docs of [...plan.counts.map(c => c.docs), plan.liga]){
     for(let i = 0; i < docs.length; i += BATCH){
       const b = writeBatch(db);
       docs.slice(i, i + BATCH).forEach(d => b.delete(d.ref));
@@ -1169,7 +1170,7 @@ $("#removed").addEventListener("click", async (ev) => {
     const yes = await ask({
       title: `Usunąć ${e.name || "ucznia"} na zawsze?`,
       html: `<p>${plural(items, "Zostanie usunięty", "Zostaną usunięte", "Zostanie usuniętych")} <b>${items} ${plural(items, "element", "elementy", "elementów")}</b> listy postępów
-             (${plan.counts.map(c => `<code>${esc(c.path === studentCollection(hash) ? "kolekcja z haszem" : c.path)}</code>`).join(", ")}) oraz hasz ucznia.</p>
+             (${plan.counts.map(c => `<code>${esc(c.path === studentCollection(hash) ? "kolekcja z haszem" : c.path)}</code>`).join(", ")})${plan.liga.length ? ", dane ligi (zadania ze Szkopuła i rating)" : ""} oraz hasz ucznia.</p>
              ${plan.shared.length ? `<p>Kolekcja ${plan.shared.map(p => `<code>${esc(p)}</code>`).join(", ")} należy też do innego ucznia — zostanie.</p>` : ""}
              <p><b>Tego nie da się cofnąć.</b></p>`,
       ok: "Usuń na zawsze", danger: true, confirmText: name

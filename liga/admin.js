@@ -6,7 +6,7 @@
      #nowy        nowy konkurs        #kopia=<id>   nowy na wzór starego
      #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
      #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
-     #konta       konta otwarte z T-Olimpians League (liga/konto.js): kto się zapisał, blokowanie
+     #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), blokowanie
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy.
@@ -16,7 +16,7 @@ import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatc
 import {
   db, PANEL_ID_RE, PANEL_META_ID, panelIdFromKey, panelCollection, panelMetaRef, savedPanelId, savePanelId, forgetPanelId, ligaCollection
 } from "/progress-app/uczniowie.js";
-import { LIGI, ligaOf, esc, dopiszKarte, skasujKarty, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
+import { LIGI, ligaOf, esc, karta, czystyProfil, faktyZ, banerHTML, pokazBaner, dopiszKarte, skasujKarty, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
 import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
 import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
 import { kontaCol, kontoRef } from "/liga/konto.js";
@@ -30,9 +30,9 @@ const tresc = $("#tresc");
 
 let panel = null;            // ID panelu (skrót klucza)
 let konkursy = null;         // [konkurs]; null = wczytuje się
-let uczniowie = new Map();   // hasz → { imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
+let uczniowie = new Map();   // hasz → { idK, imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
 let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada } kont otwartych; ich haszy nie znamy
-let widokKont = false, szukajKonta = "";
+let karty = null;            // id karty → karta ligi (baner) ze wszystkich lig; null = wczytuje się, false = błąd
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
 let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
@@ -77,11 +77,11 @@ function otworz(id){
   panel = id;
   onSnapshot(konkursyCol(), s => {
     konkursy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
-    if(!ed && !widokRatingu && !widokKont) trasa();
+    if(!ed && !widokRatingu) trasa();
   }, e => { console.error(e); tresc.innerHTML = `<div class="pusto">Nie udało się wczytać konkursów. Odśwież stronę.</div>`; });
-  wczytajUczniow();
+  Promise.all([wczytajUczniow(), wczytajKarty()]).then(() => { if(location.hash === "#konta") doKont(); });      // dopiero teraz strona ma pełną wysokość
   addEventListener("hashchange", trasa);
-  setInterval(() => { if(!ed && !widokRatingu && !widokKont && konkursy && !document.hidden) lista(); }, 30000);
+  setInterval(() => { if(!ed && !widokRatingu && konkursy && !document.hidden) lista(); }, 30000);
 }
 async function wczytajUczniow(){
   try{
@@ -89,14 +89,14 @@ async function wczytajUczniow(){
     const nowi = new Map(await Promise.all(l.map(async d => {
       const x = Object.fromEntries((await getDocs(collection(db, ligaCollection(d.id)))).docs.map(y => [y.id, y.data()]));
       const z = x.szkopul || {}, zbior = v => new Set(Array.isArray(v) ? v : []);
-      return [d.id, { imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", wpis: d.data(), szkopul: !!z.login, zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
+      return [d.id, { idK: await idKarty(d.id), imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", wpis: d.data(), szkopul: !!z.login, zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
     })));
     konta = new Map(o.docs.map(d => [d.id, d.data()]).filter(([, x]) => typeof x.nick === "string")
       .map(([id, x]) => [id, { imie: x.nick, liga: ligaOf(x.liga) ? x.liga : "", t: Number(x.t) || 0, historia: czystaHistoria(x), blokada: x.blokada === true }]));
     uczniowie = nowi; uczniowieSa = true; uczniowieBlad = false;
   }catch(e){ console.error("Uczniowie:", e); uczniowieBlad = true; }
   if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); wczytajZrobione(ed); }
-  if(widokKont) rysujKonta();
+  rysujKonta();
 }
 /* listy postępów i wyniki konkursów czytamy dopiero w edytorze, bo tylko tam są potrzebne */
 async function wczytajZrobione(moj){
@@ -118,13 +118,13 @@ async function dopiszKarty(liga){
 function trasa(){
   if(!konkursy) return;
   const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id);
-  ed = null; widokRatingu = null; widokKont = co === "konta";
+  ed = null; widokRatingu = null;
   if(co === "nowy") edytor(null);
   else if((co === "edytuj" || co === "kopia") && k) edytor(k, co === "kopia");
   else if(co === "rating" && k && faza(k) === "koniec") rating(k);
-  else if(widokKont) otworzKonta();
-  else lista();
+  else{ lista(); if(co === "konta") doKont(); }
 }
+const doKont = () => { const el = $("#kontaSekcja"); if(el) el.scrollIntoView(); };
 function lista(){
   const t = teraz(), jest = f => konkursy.filter(k => f(faza(k, t))).sort((a, b) => a.start - b.start);
   const grupa = (tytul, l) => l.length ? `<h2>${tytul}</h2><ul class="konkursy">${l.map(k => {
@@ -135,7 +135,13 @@ function lista(){
       <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
         <button type="button" class="btn-ghost" data-link="${k.id}">Kopiuj link</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
-  tresc.innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta ligi</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div>
+  // konta są niżej w osobnym miejscu: odświeżanie listy konkursów nie rysuje ich od nowa
+  if(!$("#listaKonkursow")){
+    tresc.innerHTML = `<div id="listaKonkursow"></div><section class="obudowa" id="kontaSekcja">${KONTA_HTML}</section>`;
+    filtrKont = { tekst: "", kto: "" };
+    rysujKonta();
+  }
+  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div>
     ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
       : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
 }
@@ -156,26 +162,66 @@ async function usun(k){
   }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
 }
 
-/* ═══ KONTA OTWARTE ═══ */
+/* ═══ KONTA I BANERY ═══ */
 
-const NA_STRONIE = 100;
-function otworzKonta(){
-  szukajKonta = "";
-  tresc.innerHTML = `<section class="obudowa"><div class="tytul"><div><h1>Konta ligi</h1><p class="nota" id="ileKont"></p></div><a class="btn-ghost" href="#">Wróć do listy</a></div>
-    <p class="nota">Te konta założyły sobie osoby spoza panelu uczniów, na stronie <a href="/liga/" target="_blank">T-Olimpians League</a>. Zablokowane konto znika z ligi, nie może startować i nie liczy się do ratingu.</p>
-    <input type="search" id="szukajKonta" placeholder="Szukaj nicku" aria-label="Szukaj nicku" autocomplete="off" spellcheck="false"><div id="konta"></div></section>`;
+/* Gotowy na rundę = ma wybraną ligę. Baner bierzemy z karty ligi, czyli dokładnie to, co zobaczą inni na starcie. */
+const KONTA_HTML = `<div class="tytul"><div><h2>Konta gotowe na rundy</h2><p class="nota" id="ileKont"></p></div></div>
+  <div class="kb-filtry"><input type="search" id="szukajKonta" placeholder="Szukaj imienia albo nicku" aria-label="Szukaj imienia albo nicku" autocomplete="off" spellcheck="false">
+    <div class="zakladki" role="group" aria-label="Które konta">${[["", "Wszyscy"], ["uczen", "Uczniowie"], ["otwarte", "Z zewnątrz"]].map(([id, n]) => `<button type="button" data-kto="${id}" aria-selected="${!id}" aria-pressed="${!id}">${n}</button>`).join("")}</div></div>
+  <div id="konta"><div class="pusto">Ładowanie…</div></div>`;
+
+async function wczytajKarty(){
+  try{
+    const l = await Promise.all(LIGI.map(x => getDocs(kartyLigiCol(x.id))));
+    karty = new Map(l.flatMap(s => ranking(s.docs)).map(k => [k.id, k]));
+  }catch(e){ console.error("Karty:", e); karty = false; }
   rysujKonta();
-  wczytajUczniow();                    // świeża lista: ktoś mógł się właśnie zapisać
 }
+/** Wszyscy, którzy mają wybraną ligę: { id, imie, kto, liga, karta, rundy, t }. */
+function gotowi(){
+  const bylo = new Set(), l = [];
+  const dodaj = (id, u, kto, zapas) => {
+    bylo.add(id);
+    const karta = karty.get(id) || (u.liga ? ranking([{ id, data: zapas }])[0] : null);
+    if(karta && karta.liga) l.push({ id, kto, imie: u.imie, liga: karta.liga, karta, t: u.t, rundy: kto === "uczen" ? czystaHistoria(u.dokumenty.liga).length : u.historia.length });
+  };
+  for(const [hash, u] of uczniowie) dodaj(u.idK, u, "uczen", () => karta(czystyProfil(u.dokumenty.profil, u.imie), faktyZ(u.dokumenty, null)));
+  for(const [id, u] of konta) if(u.blokada) bylo.add(id);
+    else dodaj(id, u, "otwarte", () => ({ nick: u.imie, liga: u.liga, rating: u.historia.length ? u.historia[u.historia.length - 1].po : 0 }));
+  // karta bez konta w żadnym spisie (np. ktoś usunięty z panelu) też wystartuje, więc ją pokazujemy
+  for(const [id, k] of karty) if(!bylo.has(id)) l.push({ id, kto: "", imie: k.nick, liga: k.liga, karta: k, rundy: null });
+  return l.sort((a, b) => b.karta.rating - a.karta.rating || a.imie.localeCompare(b.imie, "pl"));
+}
+let osoby = new Map();       // id karty → wpis z gotowi(), żeby powiększyć baner po kliknięciu
+let filtrKont = { tekst: "", kto: "" };
+
 function rysujKonta(){
-  const el = $("#konta"), t = szukajKonta.trim().toLowerCase(), l = [...konta].filter(([, u]) => u.imie.toLowerCase().includes(t)).sort((a, b) => b[1].t - a[1].t);
+  const el = $("#konta");
   if(!el) return;
-  $("#ileKont").textContent = uczniowieSa ? ileOsob(konta.size) : "";
-  el.innerHTML = uczniowieBlad ? `<div class="pusto">Nie udało się wczytać kont. Odśwież stronę.</div>` : !uczniowieSa ? `<div class="pusto">Ładowanie…</div>`
-    : !l.length ? `<div class="pusto">${konta.size ? "Nie ma takiego nicku." : "Nikt się jeszcze nie zapisał."}</div>`
-    : `<div class="tabela"><table><thead><tr><th class="l">Nick</th><th class="l">Liga</th><th>Rating</th><th>Rundy</th><th>Założone</th><th></th></tr></thead><tbody>${l.slice(0, NA_STRONIE).map(([id, u]) => `<tr><th scope="row" class="l">${esc(u.imie)}${u.blokada ? "<small>zablokowane</small>" : ""}</th>
-      <td class="l">${u.liga ? ligaOf(u.liga).nazwa : "–"}</td><td>${u.historia.length ? u.historia[u.historia.length - 1].po : 0}</td><td>${u.historia.length}</td><td>${new Date(u.t).toLocaleDateString("pl-PL")}</td>
-      <td><button type="button" class="kl${u.blokada ? "" : " usun"}" data-blokada="${id}">${u.blokada ? "Odblokuj" : "Zablokuj"}</button></td></tr>`).join("")}</tbody></table></div>${l.length > NA_STRONIE ? `<p class="nota">Pokazuję ${NA_STRONIE} z ${l.length}. Resztę znajdziesz po nicku.</p>` : ""}`;
+  if(uczniowieBlad || karty === false){ el.innerHTML = `<div class="pusto">Nie udało się wczytać kont. Odśwież stronę.</div>`; return; }
+  if(!uczniowieSa || !karty) return;
+  const l = gotowi(), n = kto => l.filter(x => x.kto === kto).length;
+  osoby = new Map(l.map(x => [x.id, x]));
+  $("#ileKont").textContent = l.length ? ileOsob(l.length) + [[n("uczen"), "z listy uczniów"], [n("otwarte"), "z zewnątrz"], [n(""), "bez konta w spisie"]].filter(x => x[0]).map(x => ", " + x[0] + " " + x[1]).join("") : "";
+  const opis = x => [{ uczen: "Uczeń", otwarte: "Z zewnątrz" }[x.kto] || "Nie ma w spisie", x.rundy === null ? "" : x.rundy + " " + plural(x.rundy, "runda", "rundy", "rund"), x.kto === "otwarte" && x.t ? "od " + new Date(x.t).toLocaleDateString("pl-PL") : ""].filter(Boolean).join(" · ");
+  const bez = [...uczniowie.values()].filter(u => !osoby.has(u.idK)).map(u => u.imie).sort((a, b) => a.localeCompare(b, "pl")), zablokowane = [...konta].filter(([, u]) => u.blokada);
+  el.innerHTML = (l.length ? `<div class="kb-ligi">` + LIGI.map(g => {
+      const w = l.filter(x => x.liga === g.id);
+      return w.length ? `<section class="kb-liga" style="--lk:${g.kolor}"><h3><img src="/img/rangi/klawisz-${g.id}.svg" alt="">${g.nazwa} <span>${w.length}</span></h3><ul class="kb-lista">${w.map(x => `<li data-kto="${x.kto}" data-szukaj="${esc((x.imie + " " + x.karta.nick).toLowerCase())}">
+        <button type="button" class="kb-baner" data-baner="${esc(x.id)}" aria-label="Powiększ baner: ${esc(x.karta.nick)}">${banerHTML({ ...x.karta, film: "" })}</button>
+        <div><b>${esc(x.imie)}</b><small>${opis(x)}</small>${x.kto === "otwarte" ? `<button type="button" class="kl usun" data-blokada="${esc(x.id)}">Zablokuj</button>` : ""}</div></li>`).join("")}</ul></section>` : "";
+    }).join("") + `</div><div class="pusto" id="niktKont" hidden>Nikt nie pasuje do tego wyszukiwania.</div>` : `<div class="pusto">Nikt nie wybrał jeszcze ligi.</div>`)
+    + (bez.length ? `<section class="kb-reszta"><h3>Uczniowie bez wybranej ligi <span>${bez.length}</span></h3><p>${esc(bez.join(", "))}</p><p class="nota">Nie wystartują w rundzie, dopóki nie wybiorą ligi na <a href="/liga/" target="_blank">stronie ligi</a>.</p></section>` : "")
+    + (zablokowane.length ? `<section class="kb-reszta"><h3>Zablokowane konta <span>${zablokowane.length}</span></h3><ul>${zablokowane.map(([id, u]) => `<li><b>${esc(u.imie)}</b><button type="button" class="kl" data-blokada="${esc(id)}">Odblokuj</button></li>`).join("")}</ul></section>` : "");
+  filtrujKonta();
+}
+/* filtr tylko chowa banery, bo rysowanie wszystkich zdjęć od nowa przy każdej literze by się zacinało */
+function filtrujKonta(){
+  const t = filtrKont.tekst.trim().toLowerCase(), wszystkie = [...tresc.querySelectorAll(".kb-lista li")];
+  for(const li of wszystkie) li.hidden = !li.dataset.szukaj.includes(t) || !!filtrKont.kto && li.dataset.kto !== filtrKont.kto;
+  for(const x of tresc.querySelectorAll(".kb-liga")) x.hidden = !x.querySelector("li:not([hidden])");
+  if($("#niktKont")) $("#niktKont").hidden = wszystkie.some(li => !li.hidden);
+  for(const b of tresc.querySelectorAll("[data-kto]:is(button)")) for(const c of ["aria-selected", "aria-pressed"]) b.setAttribute(c, b.dataset.kto === filtrKont.kto);
 }
 async function zmienBlokade(id){
   const u = konta.get(id), blokada = !u.blokada;
@@ -186,6 +232,7 @@ async function zmienBlokade(id){
     if(blokada) skasujKarty(b, id);              // po odblokowaniu kartę odtwarza wejście na konto (wejdz w konto.js)
     await b.commit();
     u.blokada = blokada;
+    if(blokada) karty.delete(id);
     dymek(blokada ? "Konto zablokowane" : "Konto odblokowane");
     rysujKonta();
   }catch(e){ console.error("Blokada:", e); dymek("Nie udało się zapisać. Spróbuj ponownie."); }
@@ -209,7 +256,7 @@ async function rating(k){
     const [zad, wyn, kar] = await Promise.all([getDoc(zadaniaRef(k.id)), getDocs(wynikiCol(k.id)), getDocs(kartyLigiCol(k.liga))]);
     const { sklad, rating: zapisany, wyniki } = rozdzielWyniki(wyn.docs), karty = ranking(kar.docs);
     const tab = zeStartem(tablicaKonkursu(k, czysteZadania(zad.data()), sklad, karty, wyniki));
-    const hasze = new Map(await Promise.all([...uczniowie.keys()].map(async h => [await idKarty(h), h])));
+    const hasze = new Map([...uczniowie].map(([h, u]) => [u.idK, h]));
     // zablokowane konta się nie liczą, a kogoś, kogo nie ma już w żadnym spisie, liczymy jako rywala, ale nic mu nie zapisujemy
     moj.ludzie = await Promise.all(tab.filter(x => k.rating || !(konta.get(x.id) || {}).blokada).map(async x => {
       const u = { id: x.id, nick: x.nick, miejsce: x.miejsce, suma: x.suma, hash: hasze.get(x.id) || "" }, ref = historiaRef(u);
@@ -281,6 +328,7 @@ async function zmienRating(b, co, udane){
   try{
     await co(w);
     dymek(udane);
+    wczytajUczniow(); wczytajKarty();          // banery pod listą mają od razu pokazać nowy rating
     if(widokRatingu === w){ widokRatingu = null; location.hash = ""; trasa(); }
   }catch(e){
     console.error("Rating:", e);
@@ -545,6 +593,11 @@ tresc.addEventListener("click", async e => {
     catch(err){ dymek("Nie udało się skopiować linku"); }
   }
   else if(d.blokada) zmienBlokade(d.blokada);
+  else if(d.baner){
+    const x = osoby.get(d.baner);
+    pokazBaner({ tytul: x.imie, opis: "Liga " + ligaOf(x.liga).nazwa + " · rating " + x.karta.rating, karta: x.karta });
+  }
+  else if("kto" in d){ filtrKont.kto = d.kto; filtrujKonta(); }
   else if(d.usun) usun(konkursy.find(k => k.id === d.usun));
   else if("nalicz" in d) zmienRating(b, naliczRating, "Rating naliczony");
   else if("cofnij" in d){
@@ -568,7 +621,7 @@ let szukajZegar = 0;
 tresc.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.nazwa){ ed.zadania[+t.dataset.nazwa].nazwa = t.value; zmieniono(); return; }
-  if(t.id === "szukajKonta"){ szukajKonta = t.value; rysujKonta(); return; }
+  if(t.id === "szukajKonta"){ filtrKont.tekst = t.value; filtrujKonta(); return; }
   const pole = { sTekst: "tekst", sOd: "od", sDo: "do" }[t.id];
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }

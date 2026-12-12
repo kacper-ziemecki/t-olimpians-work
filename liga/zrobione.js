@@ -34,7 +34,7 @@ const wczytajKatalogi = () => katalogi ||= Promise.all([pobierz("/network-data.j
 async function odhaczone(hash, wpis){
   const [docs, dok, [komp, cpp, oij]] = await Promise.all([getDocs(collection(db, itemsCollectionOf(hash, wpis))), getDoc(stronaRef(hash)), wczytajKatalogi()]);
   // dawne odhaczenia nie mają daty, a postep.js liczy do statystyk tylko te z datą; tutaj liczą się wszystkie
-  const zData = kp => Object.fromEntries(Object.entries(kp).map(([k, v]) => [k, v === true ? 1 : v]));
+  const zData = kp => Object.fromEntries(Object.entries(kp).map(([k, v]) => [k, v === true || v < 0 ? 1 : v]));
   const lista = docs.docs.filter(d => d.id !== PROFILE_ID).map(d => {
     const x = d.data();
     return { ...x, id: d.id, kp: x.kp && typeof x.kp === "object" ? zData(x.kp) : {}, doneAt: x.done ? x.doneAt || 1 : 0 };

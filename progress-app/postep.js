@@ -523,7 +523,7 @@ export function katalogOij(dane){
   return m;
 }
 const mapa = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-/** dokument „strona” → { „cz|<id>” | „oij|<id>”: ms | true } */
+/** dokument „strona” → { „cz|<id>” | „oij|<id>”: ms }; ms ujemne albo true = bez daty zrobienia (konto/konto.js) */
 export function kluczeStrony(dok){
   const kp = {};
   for(const [id, t] of Object.entries(mapa(dok && dok.zad))) if(t) kp[cpKey.task(id)] = t;
@@ -585,9 +585,10 @@ function pozycje(item, komp, cpp){
 /** Lista ucznia z dołożonymi zadaniami ze strony: { items, strona }.
  *  items   te same elementy; zadania zrobione na stronie są odhaczone (kp), a zwykłe zadanie z linkiem i kurs zrobiony w całości wykonane
  *  strona  element typu „strona” ze wszystkimi zadaniami naraz — dodaj go do listy dla completionEvents, nie do wyświetlania.
- *          Zadanie bez daty (true) bierze datę z listy, jeśli uczeń odhaczył je tam kiedyś sam. */
+ *          Zadanie bez daty bierze ją z listy, jeśli uczeń odhaczył je tam kiedyś sam. Inaczej liczy się w dniu dopisania do konta,
+ *          a jego klucz trafia do strona.dopisane, żeby podpisać je jako zrobione wcześniej. */
 export function dolaczStrone(items, dok, komp, cpp, oij){
-  const zr = kluczeStrony(dok), strona = { id: "_strona", type: "strona", title: "Strona T-Olimpians", kp: zr, oij };
+  const zr = kluczeStrony(dok), strona = { id: "_strona", type: "strona", title: "Strona T-Olimpians", kp: zr, oij, dopisane: new Set() };
   if(!Object.keys(zr).length) return { items, strona };
   const miejsca = items.map(item => {
     const proste = item.type === "zadanie" ? kluczZLinku(item.url) : "", poz = proste ? [] : pozycje(item, komp, cpp), kp = kpOf(item);
@@ -595,6 +596,7 @@ export function dolaczStrone(items, dok, komp, cpp, oij){
       if(zr[zad] && !markTime(zr[zad]) && markTime(t)) zr[zad] = t;
     return { item, proste, poz };
   });
+  for(const [zad, t] of Object.entries(zr)) if(!markTime(t)){ strona.dopisane.add(zad); zr[zad] = typeof t === "number" && t < 0 ? -t : markTime(dok.t) || Date.now(); }
   return { strona, items: miejsca.map(({ item, proste, poz }) => {
     if(proste) return zr[proste] && !item.done ? { ...item, done: true, doneAt: markTime(zr[proste]) } : item;
     const stare = kpOf(item);
@@ -610,8 +612,8 @@ export function dolaczStrone(items, dok, komp, cpp, oij){
     return nowy;
   }) };
 }
-/** Ile zadań ze strony nie ma daty (zrobione, zanim ją zapisywaliśmy) — nie ma ich w ukończeniach. */
-export const ileBezDaty = strona => Object.values(strona ? strona.kp : {}).filter(t => !markTime(t)).length;
+/** Ile zadań ze strony zrobiono, zanim zapisywaliśmy daty (w ukończeniach są pod dniem dopisania do konta). */
+export const ileDopisanych = strona => strona ? strona.dopisane.size : 0;
 
 /* ═══ POSTĘP KURSU ═══
    → null (to nie kurs / dane jeszcze się wczytują / temat nie ma czego odhaczać) albo

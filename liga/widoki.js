@@ -97,7 +97,7 @@ function uczestnicy({ k, ja, ludzie, kartySa }){
 /* podium: banery trzech najlepszych */
 function podium(s){
   const p = (s.tabela || []).filter(x => x.suma > 0).slice(0, 3);
-  return p.length ? `<section class="podium"><div class="tytul"><h2>Podium</h2><button type="button" class="btn-ghost" data-zakonczenie>Obejrzyj zakończenie</button></div>${trojkaHTML(p, s.ja ? s.ja.idK : "")}</section>` : "";
+  return p.length ? `<section class="podium"><div class="tytul"><h2>Podium</h2><button type="button" class="btn-ghost" data-zakonczenie>Podsumowanie rundy</button></div>${trojkaHTML(p, s.ja ? s.ja.idK : "")}</section>` : "";
 }
 
 const hm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };

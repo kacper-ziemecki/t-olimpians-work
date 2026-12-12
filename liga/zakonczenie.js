@@ -3,7 +3,8 @@
 
    „Runda została zakończona” → powtórka konkursu: tabela, w której po kolei wpadają punkty i zmieniają się miejsca
    → podium z trzema banerami. Cały czas gra muzyka (muzyka.js).
-   Tak jak prezentacja startowa wynika tylko z czasu serwera, więc wszyscy widzą to samo. Dane mogą się zmienić w trakcie
+   Kto wejdzie na konkurs później, widzi od razu podium (tryb „podium”), a całość włącza sobie guzikiem „Podsumowanie rundy”.
+   Tuż po konkursie, tak jak prezentacja startowa, wszystko wynika tylko z czasu serwera, więc wszyscy widzą to samo. Dane mogą się zmienić w trakcie
    (Szkopuł ocenia jeszcze zgłoszenia z ostatniej chwili) — wtedy przebieg liczy się od nowa, a obraz dalej zgadza się z zegarem.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -45,8 +46,10 @@ const ogranicz = x => Math.max(0, Math.min(1, x)), plynnie = x => { x = ogranicz
 const miedzy = (a, b, u) => a + (b - a) * u;
 
 /** Otwiera prezentację. dane = { k, zadania, ludzie, wyniki }; od = chwila (czas serwera), od której ją liczymy.
+    tryb: "razem" = na żywo po konkursie, sama się zamyka; "calosc" = na życzenie; "podium" = od razu podium.
+    W dwóch ostatnich podium zostaje na ekranie, dopóki ktoś go nie zamknie.
     Zwraca { dane(nowe), tik(), zamknij() }; poZamknieciu() woła się raz, gdy się skończy albo ktoś ją zamknie. */
-export function zakonczenie(dane, ja, od, poZamknieciu){
+export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
   const k = dane.k, l = ligaOf(k.liga), icpc = k.punktacja === "icpc", dlugosc = k.minuty * 60000;
   const d = document.createElement("dialog");
   d.className = "pb pr fin";
@@ -55,9 +58,11 @@ export function zakonczenie(dane, ja, od, poZamknieciu){
   d.style.setProperty("--lk", l.kolor);
   d.innerHTML = `
     <header class="pr-gora"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><div><b>${esc(k.nazwa)}</b><span>Liga ${l.nazwa}</span></div>
+      <button type="button" class="btn-primary" data-fin="calosc" hidden>Podsumowanie rundy</button>
       <button type="button" class="btn-ghost" data-fin="dzwiek" hidden></button><button type="button" class="btn-ghost" data-fin="koniec">Pomiń</button></header>
     <div class="pr-scena" aria-live="polite"></div>`;
-  const scena = d.querySelector(".pr-scena"), dzwiek = d.querySelector('[data-fin="dzwiek"]'), pomin = d.querySelector('[data-fin="koniec"]');
+  const scena = d.querySelector(".pr-scena"), dzwiek = d.querySelector('[data-fin="dzwiek"]'), pomin = d.querySelector('[data-fin="koniec"]'), calosc = d.querySelector('[data-fin="calosc"]');
+  let samoPodium = tryb === "podium";                                   // wtedy "od" liczy się od początku podium
   let P = null, slad = "", widac = "", tab = null, petla = 0, ostatniKrok = -1;
 
   function nowe(x){
@@ -71,6 +76,8 @@ export function zakonczenie(dane, ja, od, poZamknieciu){
   function pokaz(co, klasa, html){
     if(co === widac) return false;
     widac = co;
+    calosc.hidden = klasa !== "podium" || tryb === "razem";
+    pomin.textContent = klasa === "podium" ? "Zobacz wyniki" : "Pomiń";
     d.dataset.scena = klasa;
     scena.innerHTML = html();
     return true;
@@ -135,12 +142,13 @@ export function zakonczenie(dane, ja, od, poZamknieciu){
 
   /* ─ podium: najpierw trzecie miejsce, na końcu pierwsze ─ */
 
+  /* m = czas od początku podium */
   const podiumHTML = m => {
     const n = P.podium.length, li = trojkaHTML(P.podium, ja);
     const t = document.createElement("template");
     t.innerHTML = li;
     [...t.content.querySelectorAll("li")].forEach((x, i) => {
-      x.style.setProperty("--od", (n - 1 - i) * 2600 - (m - P.odPodium) + "ms");
+      x.style.setProperty("--od", (n - 1 - i) * 2600 - m + "ms");
       x.classList.add("m" + (i + 1));
       x.insertAdjacentHTML("beforeend", `<div class="fin-stopien"><b>${P.podium[i].miejsce}</b><span>${icpc ? ileZadan(P.podium[i].suma) : P.podium[i].suma + " pkt"}</span></div>`);
     });
@@ -148,13 +156,16 @@ export function zakonczenie(dane, ja, od, poZamknieciu){
   };
 
   function rysuj(){
-    const m = zegar() - od;
-    if(m >= P.razem) return d.close();
-    if(m < NAPIS_MS || !P.kroki.length) pokaz("napis", "napis", () => `<div class="fin-napis"><h2>Runda została zakończona</h2>${P.kroki.length ? "" : "<p>Nikt nie wysłał rozwiązania.</p>"}</div>`);
-    else if(m < P.odPodium){
+    const m = zegar() - od, mp = samoPodium ? m : m - P.odPodium;
+    if(mp >= 0){
+      if(!P.podium.length || (tryb === "razem" && mp >= PODIUM_MS)) return d.close();
+      if(tryb !== "razem" && !samoPodium){ samoPodium = true; od += P.odPodium; }      // zostaje, więc późniejsze wyniki nie cofną go do tabeli
+      pokaz("podium" + P.podium.map(x => x.id + x.suma).join(), "podium", () => podiumHTML(mp));
+    }else if(m < NAPIS_MS || !P.kroki.length) pokaz("napis", "napis", () => `<div class="fin-napis"><h2>Runda została zakończona</h2>${P.kroki.length ? "" : "<p>Nikt nie wysłał rozwiązania.</p>"}</div>`);
+    else{
       if(pokaz("wyscig", "wyscig", tabelaHTML)) tab = null;
       wyscig(m);
-    }else if(pokaz("podium" + P.podium.map(x => x.id + x.suma).join(), "podium", () => podiumHTML(m))) pomin.textContent = "Zobacz wyniki";
+    }
   }
   const klatka = () => { rysuj(); if(d.open) petla = requestAnimationFrame(klatka); };
 
@@ -162,12 +173,22 @@ export function zakonczenie(dane, ja, od, poZamknieciu){
   document.body.appendChild(d);
   d.showModal();
   d.focus();                                                            // inaczej obwódka wskazywałaby od razu „Pomiń”
+  let gralo = false, zablokowana = false;                               // zablokowana = przeglądarka czeka z dźwiękiem na pierwsze kliknięcie
   const muzyka = graj(() => Math.max(0, zegar() - od) / 1000, s => {
+    gralo ||= s === "gra";
+    zablokowana = s === "cisza" && !gralo;
     dzwiek.hidden = s === "brak";
     dzwiek.textContent = s === "gra" ? "Wycisz" : "Włącz muzykę";
   });
-  dzwiek.addEventListener("click", muzyka.przelacz);
-  pomin.addEventListener("click", () => d.close());
+  d.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if(b === dzwiek || (zablokowana && b !== pomin)){ zablokowana = false; muzyka.przelacz(); }
+    if(b === pomin){
+      if(tryb === "razem" || samoPodium || !P.podium.length) d.close();
+      else{ samoPodium = true; od = zegar(); rysuj(); }                 // pominięta powtórka, podium i tak się pokaże
+    }
+    if(b === calosc){ samoPodium = false; od = zegar(); rysuj(); d.focus(); }
+  });
   d.addEventListener("close", () => { cancelAnimationFrame(petla); muzyka.wycisz(); d.remove(); poZamknieciu(); }, { once: true });
   klatka();
   return { dane: nowe, tik: () => { if(d.open) rysuj(); }, zamknij: () => { if(d.open) d.close(); } };

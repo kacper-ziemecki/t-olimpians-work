@@ -17,8 +17,8 @@ import { db, parseHash, savedStudentHash, saveStudentHash, forgetStudentHash, fe
 import { ligaOf, idKarty, kartyLigiCol, dopiszKarte, ranking } from "/progress-app/baner.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
-  teraz, ustawZegar, dobreId, konkursyCol, konkursRef, wynikiCol, wynikRef, SKLAD, czystyKonkurs, wczytajZadania, czystySklad, zamrozSklad,
-  faza, poczatek, koniec, WERDYKTY, zgloszenia, tablica, plural, zegarek, zaIle
+  teraz, ustawZegar, dobreId, konkursyCol, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu,
+  faza, poczatek, koniec, WERDYKTY, zgloszenia, plural, zegarek, zaIle
 } from "/liga/konkursy.js";
 import { prezentacja } from "/liga/prezentacja.js";
 import { ocen } from "/liga/sedzia.js";
@@ -35,6 +35,7 @@ let k = null;                // konkurs
 let karty = [];              // karty ligi na żywo (ze zdjęciami)
 let kartySa = false;
 let sklad = null;            // skład zamrożony na starcie
+let rating = null;           // zmiany ratingu; null = admin jeszcze nie naliczył
 let wyniki = new Map();      // id karty → dokument z wynikami
 let zadania = null;          // dopiero po starcie
 let wersjaZadan = null, bladZadan = "";
@@ -132,10 +133,7 @@ function otworz(){
     odswiez(true);
   }, blad);
   onSnapshot(wynikiCol(ID), s => {
-    const d = new Map(s.docs.map(x => [x.id, x.data()]));
-    sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null;
-    d.delete(SKLAD);
-    wyniki = d;
+    ({ sklad, rating, wyniki } = rozdzielWyniki(s.docs));
     odswiez();
   }, blad);
   setInterval(tik, 200);
@@ -144,18 +142,6 @@ function otworz(){
 }
 
 const moge = () => !!ja && (ja.liga === k.liga || !!(sklad && sklad.some(x => x.id === ja.idK)));
-/** Skład z miejscami i zdjęciami z kart ligi; przed startem po prostu cała liga. */
-function uczestnicy(){
-  if(!sklad) return karty;
-  const zdjecia = new Map(karty.map(x => [x.id, x.baner]));
-  return ranking(sklad.map(x => ({ id: x.id, data: () => ({ ...x, baner: zdjecia.get(x.id) || "" }) })));
-}
-/** Do tabeli: skład i każdy, kto dołączył po starcie. */
-function tabela(){
-  const l = uczestnicy(), jest = new Set(l.map(x => x.id)), zLigi = new Map(karty.map(x => [x.id, x]));
-  const spoza = [...wyniki.entries()].filter(([id]) => !jest.has(id)).map(([id, d]) => zLigi.get(id) || ranking([{ id, data: () => ({ nick: d.nick, liga: k.liga }) }])[0]);
-  return tablica(k, zadania, [...l, ...spoza], wyniki);
-}
 /** Moje zgłoszenia: z bazy i te, które jeszcze czekają w przeglądarce na dosłanie. */
 function moje(){
   if(!ja) return [];
@@ -183,7 +169,7 @@ function tik(){
     zamrozSklad(k, karty).catch(e => console.error("Skład:", e));
   }
   if(f === "prezentacja" && sklad && kartySa){
-    if(!pokaz) pokaz = prezentacja(k, uczestnicy(), ja ? ja.idK : "");
+    if(!pokaz) pokaz = prezentacja(k, uczestnicy(sklad, karty), ja ? ja.idK : "");
     pokaz.tik(t);
   }else if(pokaz) zamknijPokaz();
   if(f === "przed") W.odliczaj($("#odliczanie"), k.start - t);
@@ -214,8 +200,8 @@ async function pobierzZadania(){
 
 /* wszystko, czego potrzebują widoki */
 const stan = f => ({
-  k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: uczestnicy(), moje: zadania && ja ? moje() : [],
-  tabela: zadania ? tabela() : null, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), kod: klucz => czytaj(kodKey(klucz), "")
+  k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: uczestnicy(sklad, karty), moje: zadania && ja ? moje() : [],
+  tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
 

@@ -113,16 +113,18 @@ function podium(s){
 }
 
 const hm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
-function ranking({ k, ja, zadania, tabela, bladZadan }){
+/* rating po konkursie: nowa wartość i zmiana; kto nie startował, ma kreskę */
+const zmiana = z => z && Number.isFinite(z.po) ? `<b>${z.po}</b><small>${z.po >= z.przed ? "+" : "−"}${Math.abs(z.po - z.przed)}</small>` : "–";
+function ranking({ k, ja, zadania, tabela, bladZadan, rating }){
   if(!zadania) return pusto(esc(bladZadan) || "Ładowanie…");
   if(!tabela.length) return pusto("Nikt nie wystartował w tym konkursie.");
   const icpc = k.punktacja === "icpc";
   const pole = p => !p ? "<td></td>" : icpc
     ? `<td class="${p.ok ? "ok" : "zle"}"><b>${p.ok ? "+" + (p.proby || "") : "−" + p.proby}</b>${p.ok ? `<small>${hm(p.t)}</small>` : ""}</td>`
     : `<td class="${p.ok ? "ok" : p.p ? "cz" : "zle"}"><b>${p.p}</b>${p.p ? `<small>${hm(p.t)}</small>` : ""}</td>`;
-  return `<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${icpc ? "Zadania" : "Punkty"}</th><th>${icpc ? "Czas (min)" : "Czas"}</th>${zadania.map(z => `<th title="${esc(z.nazwa)}">${z.lit}</th>`).join("")}</tr></thead>
+  return `<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${icpc ? "Zadania" : "Punkty"}</th><th>${icpc ? "Czas (min)" : "Czas"}</th>${rating ? "<th>Rating</th>" : ""}${zadania.map(z => `<th title="${esc(z.nazwa)}">${z.lit}</th>`).join("")}</tr></thead>
     <tbody>${tabela.map(x => `<tr class="${ja && x.id === ja.idK ? "ja" : ""}"><td>${x.miejsce}</td><th scope="row" class="l"><span>${ranga(x.liga || k.liga)}${esc(x.nick)}</span></th>
-      <td class="suma">${x.suma}</td><td>${!x.suma ? "–" : icpc ? Math.round(x.czas / 60000) : hm(x.czas)}</td>${x.pola.map(pole).join("")}</tr>`).join("")}</tbody></table></div>
+      <td class="suma">${x.suma}</td><td>${!x.suma ? "–" : icpc ? Math.round(x.czas / 60000) : hm(x.czas)}</td>${rating ? `<td>${zmiana(rating[x.id])}</td>` : ""}${x.pola.map(pole).join("")}</tr>`).join("")}</tbody></table></div>
     <p class="nota">${PUNKTACJE[k.punktacja].opis}</p>`;
 }
 

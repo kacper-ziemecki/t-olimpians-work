@@ -7,13 +7,15 @@
    (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
 
    DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
-     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", ile, utworzono, wersja, prez }
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", ile, utworzono, wersja, prez, rating }
                                               wersja rośnie z każdym zapisem w panelu;
-                                              prez = długość prezentacji w ms, pojawia się razem ze składem
+                                              prez = długość prezentacji w ms, pojawia się razem ze składem;
+                                              rating = kiedy admin naliczył rating (0 albo brak = jeszcze nie)
      training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
      training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…] }
      training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p } } }
                                               k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100
+     training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
      zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
 
    PRZEBIEG: start → prezentacja (prez) → zadania (minuty) → koniec. Wszystko liczy się z zegara serwera, nie ucznia.
@@ -24,7 +26,7 @@
 
 import { doc, collection, getDoc, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX } from "/progress-app/uczniowie.js";
-import { ligaOf, czystaKarta } from "/progress-app/baner.js";
+import { ligaOf, czystaKarta, ranking } from "/progress-app/baner.js";
 
 /* ─ zegar: komputery uczniów potrafią się spóźniać nawet o godzinę, a start musi być wspólny ─ */
 
@@ -50,7 +52,7 @@ export const konkursRef = id => doc(db, PREFIX + "konkursy", id);
 export const wynikiCol = id => collection(db, PREFIX + "konkurs_" + id);
 export const wynikRef = (id, kto) => doc(db, PREFIX + "konkurs_" + id, kto);
 export const zadaniaRef = id => doc(db, PREFIX + "konkurs_" + id + "_zadania", "lista");
-export const SKLAD = "_sklad";
+export const SKLAD = "_sklad", RATING = "_rating";
 export const adresKonkursu = id => "/liga/?k=" + encodeURIComponent(id);
 
 export function noweId(nazwa){
@@ -73,7 +75,7 @@ export function czystyKonkurs(id, d){
   return {
     id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
     punktacja: d.punktacja === "icpc" ? "icpc" : "oi", ile: d.ile > 0 ? Math.floor(d.ile) : 0, utworzono: Number(d.utworzono) || 0,
-    prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0
+    prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0
   };
 }
 export const kluczZadania = z => z.z + ":" + z.id;
@@ -156,6 +158,25 @@ export function zaZadanie(k, zgl){
   if(!l.length) return null;
   const p = Math.max(...l.map(s => s.p)), i = l.findIndex(s => s.p === p);
   return { p, ok: p === 100, proby: p === 100 ? i : l.length, t: l[i].t - poczatek(k) };
+}
+/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, wyniki: Map(id karty → dokument) }. */
+export function rozdzielWyniki(docs){
+  const d = new Map(docs.map(x => [x.id, x.data()])), r = d.get(RATING);
+  const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null;
+  d.delete(SKLAD); d.delete(RATING);
+  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, wyniki: d };
+}
+/** Uczestnicy: zamrożony skład ze zdjęciami z kart ligi; bez składu po prostu cała liga. */
+export function uczestnicy(sklad, karty){
+  if(!sklad) return karty;
+  const zdjecia = new Map(karty.map(x => [x.id, x.baner]));
+  return ranking(sklad.map(x => ({ id: x.id, data: () => ({ ...x, baner: zdjecia.get(x.id) || "" }) })));
+}
+/** Tablica dla całego konkursu: skład i każdy, kto dołączył po starcie. */
+export function tablicaKonkursu(k, zadania, sklad, karty, wyniki){
+  const l = uczestnicy(sklad, karty), jest = new Set(l.map(x => x.id)), zLigi = new Map(karty.map(x => [x.id, x]));
+  const spoza = [...wyniki.entries()].filter(([id]) => !jest.has(id)).map(([id, d]) => zLigi.get(id) || ranking([{ id, data: () => ({ nick: d.nick, liga: k.liga }) }])[0]);
+  return tablica(k, zadania, [...l, ...spoza], wyniki);
 }
 /** Tablica wyników. ludzie = [{ id, nick, liga… }], wyniki = Map(id → dokument). */
 export function tablica(k, zadania, ludzie, wyniki){

@@ -236,7 +236,7 @@ export function banerHTML(k, { puste = false } = {}){
     : `<span class="bn-foto bn-brak"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><path d="M150 40 250 110 180 180 280 250 170 330 240 400M150 40 120 120 180 180 130 260 170 330M250 110 300 60M280 250 300 190M130 260 90 330 170 330"/><g>${[[150, 40], [250, 110], [180, 180], [280, 250], [170, 330], [120, 120], [130, 260], [90, 330]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join("")}</g></svg>${l ? `<img src="/img/rangi/klawisz-${l.id}.svg" alt="">` : `<img src="/img/logo/t-olimpians-znak.svg" alt="">`}</span>`;
   const odz = puste ? [0, 1, 2].map(i => k.odznaki[i] || "") : k.odznaki;
   const st = puste ? [0, 1, 2].map(i => k.staty[i] || null) : k.staty;
-  return `<article class="bn${k.ramka ? " z-ramka" : ""}" style="--a:${kolor}" aria-label="Baner: ${esc(k.nick)}"><div class="bn-in">
+  return `<article class="bn${k.ramka ? " z-ramka" : ""}${(ramkaOf(k.ramka) || {}).duza ? " duza" : ""}" style="--a:${kolor}" aria-label="Baner: ${esc(k.nick)}"><div class="bn-in">
     ${tlo}<i class="bn-ukos" aria-hidden="true"></i><i class="bn-panel" aria-hidden="true"></i>
     <b class="bn-nick" style="--len:${Math.max(9, k.nick.length)}">${esc(k.nick)}</b>
     ${l ? `<span class="bn-liga"><img src="/img/rangi/klawisz-${l.id}.svg" alt="Liga ${l.nazwa}"><b>${k.rating}</b></span>` : ""}

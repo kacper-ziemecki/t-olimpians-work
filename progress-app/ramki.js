@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — ramki banera: same kolory, z motywem i animowane
 
-   <tol-ramka ramka="dfs" kolor="#5a9e6c" liga="zloto"> rysuje na canvasie ramkę wokół swojego rodzica:
+   <tol-ramka ramka="dfs" kolor="#5a9e6c"> rysuje na canvasie ramkę wokół swojego rodzica:
    grubość ramki = padding rodzica (.bn.z-ramka, .rm-prob w baner.css), więc działa w pionie i w poziomie.
    Rysunek jest w całości tutaj; w profilu i na karcie uczestnika zapisujemy tylko id ramki.
 
@@ -17,19 +17,15 @@ export const RAMKI = [
     { id: "pasy", nazwa: "W pasy" }
   ] },
   { grupa: "Z motywem", lista: [
-    { id: "medale", nazwa: "Medale" },
     { id: "kod", nazwa: "Kod hakera", kolor: "#55c878" },
     { id: "oi", nazwa: "Znaczki OI" },
-    { id: "oij", nazwa: "Znaczki OIJ" },
-    { id: "predator", nazwa: "Road to Predator" }
+    { id: "oij", nazwa: "Znaczki OIJ" }
   ] },
   { grupa: "Animowane", lista: [
-    { id: "medale-ruch", nazwa: "Wirujące medale" },
     { id: "klawiatura-ruch", nazwa: "Pisząca klawiatura" },
     { id: "graf-ruch", nazwa: "Rosnący graf" },
     { id: "dfs-ruch", nazwa: "DFS po drzewie" },
-    { id: "kod-ruch", nazwa: "Płynący kod", kolor: "#55c878" },
-    { id: "predator-ruch", nazwa: "Road to Predator" }
+    { id: "kod-ruch", nazwa: "Płynący kod", kolor: "#55c878" }
   ] }
 ];
 const RAMKA = new Map(RAMKI.flatMap(g => g.lista).map(r => [r.id, r]));
@@ -45,12 +41,6 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const skok = x => { x = clamp(x); return 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2); };      // pojawienie się z lekkim odbiciem
 const MONO = '"JetBrains Mono","Fira Code",ui-monospace,Consolas,monospace';
 const TLO = "#1b1c1f", KOSC = "#e6e0d2";
-const METAL = {
-  zloto:  { l: "#f3e08c", t: "#d2b84f", w: "#98802c", b: "#5f4e17" },
-  srebro: { l: "#f6f6f3", t: "#c6c8c8", w: "#888c8f", b: "#54585b" },
-  braz:   { l: "#e2b68d", t: "#b5865d", w: "#7f583a", b: "#503521" }
-};
-const DROGA = [["braz", "#b08a64"], ["srebro", "#d0d0d0"], ["zloto", "#c9b752"], ["platyna", "#5eacb7"], ["master", "#afa1d8"], ["predator", "#d07f8c"]];
 
 const obrazy = new Map();      // url → { img, ok, czeka: ramki do przerysowania }
 function obraz(url, kto){
@@ -81,7 +71,7 @@ function maska(url, kolor, kto){
 
 /* ─ g: geometria ramki ─
    W×H = cały baner, T = grubość ramki, boki = linia środkowa od lewego górnego rogu zgodnie z zegarem. */
-function geometria(c, W, H, T, a, liga, kto){
+function geometria(c, W, H, T, a, kto){
   const R = Math.min(W, H) * .06, Ri = W < H ? (W - 2 * T) * .044 : 10, h = T / 2;
   const boki = [
     { x: h, y: h, dx: 1, dy: 0, len: W - T }, { x: W - h, y: h, dx: 0, dy: 1, len: H - T },
@@ -89,7 +79,7 @@ function geometria(c, W, H, T, a, liga, kto){
   ];
   const L = 2 * (W + H - 2 * T);
   const g = {
-    c, W, H, T, a, liga, kto, boki, L, R,
+    c, W, H, T, a, kto, boki, L, R,
     /* punkt na linii środkowej w odległości s od rogu; w = odsunięcie w poprzek (dodatnie = do środka banera) */
     pt(s, w = 0){
       s = ((s % L) + L) % L;
@@ -131,38 +121,6 @@ function geometria(c, W, H, T, a, liga, kto){
   return g;
 }
 
-function gwiazda(c, x, y, r, f){
-  c.fillStyle = f; c.beginPath();
-  for(let i = 0; i < 10; i++){ const k = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .44 : r; c.lineTo(x + Math.cos(k) * q, y + Math.sin(k) * q); }
-  c.closePath(); c.fill();
-}
-/* medal; obrot = kąt wirowania, polysk = położenie smugi światła 0–1 */
-function medal(c, x, y, r, m, obrot = 0, polysk = -1){
-  const k = Math.cos(obrot), s = Math.max(.1, Math.abs(k)), gr = Math.sin(obrot) * r * .2;
-  c.save(); c.translate(x, y);
-  c.fillStyle = "rgba(0,0,0,.4)"; c.beginPath(); c.ellipse(0, r * .16, r * s, r, 0, 0, 7); c.fill();
-  c.fillStyle = m.b; c.beginPath(); c.ellipse(-gr, 0, r * s, r, 0, 0, 7); c.ellipse(-gr / 2, 0, r * s, r, 0, 0, 7); c.fill();
-  c.scale(s, 1);
-  c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = m.t; c.fill(); c.clip();
-  c.fillStyle = m.l; c.beginPath(); c.arc(0, 0, r, 0, 7); c.arc(r * .1, r * .14, r * .97, 0, 7, true); c.fill();
-  c.fillStyle = m.w; c.beginPath(); c.arc(0, 0, r * .74, 0, 7); c.fill();
-  c.fillStyle = mix(m.t, m.w, .35); c.beginPath(); c.arc(0, r * .06, r * .7, 0, 7); c.fill();
-  if(k > 0){ gwiazda(c, 0, r * .1, r * .52, m.b); gwiazda(c, 0, 0, r * .52, m.l); }
-  else{ c.strokeStyle = m.l; c.lineWidth = r * .16; c.beginPath(); c.arc(0, 0, r * .36, 0, 7); c.stroke(); }
-  if(polysk >= 0 && polysk <= 1){
-    c.globalAlpha = .6; c.fillStyle = "#fffdf2"; c.rotate(.5);
-    c.fillRect(-r * 1.9 + polysk * r * 3.6, -r * 2, r * .34, r * 4);
-  }
-  c.restore();
-}
-/* czteroramienny błysk */
-function blysk(c, x, y, r, sila){
-  if(sila <= 0) return;
-  c.fillStyle = "#fffbe8"; c.globalAlpha = clamp(sila); c.beginPath();
-  for(let i = 0; i < 8; i++){ const k = i * Math.PI / 4, q = i % 2 ? r * .16 : r; c.lineTo(x + Math.cos(k) * q, y + Math.sin(k) * q); }
-  c.closePath(); c.fill(); c.globalAlpha = 1;
-}
-
 /* ─ motywy ─ */
 
 const KOD = ["while(!AC) think();", "0xC0DEBA5E", "ssh root@t-olimpians", "dp[i][j]=min(dp[i-1][j],x)", "./brute < in.txt | diff - out", "mask |= 1LL<<k", "return dfs(v,u)+1;", "ios::sync_with_stdio(0)", "01001111 01001001 01001010", "ACCESS GRANTED", "push_back({w,u})", "100/100 OK"].join("  ");
@@ -178,23 +136,6 @@ const MOTYW = {
     g.tlo(ciemny(g.a, .58), () => {
       c.fillStyle = g.a;
       for(let x = -H; x < W + k; x += 2 * k){ c.beginPath(); c.moveTo(x, H); c.lineTo(x + k, H); c.lineTo(x + k + H, 0); c.lineTo(x + H, 0); c.fill(); }
-    });
-  },
-
-  medale(g, t, ruch){
-    const { c, T, boki, a } = g;
-    g.tlo(TLO, () => {      // wstążka, na której wiszą medale
-      for(const [w, f] of [[.66, ciemny(a, .35)], [.44, a], [.12, KOSC]]){
-        c.strokeStyle = f; c.lineWidth = T * w; c.strokeRect(T / 2, T / 2, g.W - T, g.H - T);
-      }
-    });
-    const kolej = ["srebro", "braz", "zloto"];
-    let n = 0;
-    const smuga = nr => ruch ? (t * .9 - nr * .13) % 3.2 : .3;
-    boki.forEach((b, i) => g.miejsca(i, T * 2).forEach(([x, y]) => { n++; medal(c, x, y, T * .47, METAL[kolej[n % 3]], ruch ? t * 1.7 - n * .42 : 0, smuga(n)); }));
-    boki.forEach((b, i) => {
-      medal(c, b.x, b.y, T * .72, METAL.zloto, ruch ? Math.sin(t * 1.3 + i * 1.6) * .75 : 0, smuga(i * 5));
-      if(ruch){ const f = (t * .55 + i * .27) % 1; blysk(c, b.x + T * .4, b.y - T * .42, T * .55 * Math.sin(f * Math.PI), f < .5 ? 1 : 2 - 2 * f); }
     });
   },
 
@@ -233,55 +174,6 @@ const MOTYW = {
 
   oi: g => znaczki(g, "oi"),
   oij: g => znaczki(g, "oij"),
-
-  /* od brązu w prawym dolnym rogu, dołem, lewym bokiem i górą do Predatora */
-  predator(g, t, ruch){
-    const { c, W, H, T, boki } = g, gdzie = DROGA.findIndex(d => d[0] === g.liga), B = W - T, C = H - T, S = B + C;
-    const stacje = [S, S + B / 2, S + B, S + B + C / 2, 2 * S, 2 * S + B];      // odległości od lewego górnego rogu
-    g.tlo(TLO);
-    const odcinek = (od, doS, szer, f, kreski) => {
-      c.strokeStyle = f; c.lineWidth = szer; c.lineCap = "butt"; c.lineJoin = "round";
-      c.setLineDash(kreski || []); c.lineDashOffset = ruch ? -t * T * .9 : 0;
-      c.beginPath(); c.moveTo(...g.pt(od));
-      for(const r of [S + B, 2 * S]) if(r > od && r < doS) c.lineTo(...g.pt(r));
-      c.lineTo(...(doS >= 2 * S + B ? [W - T / 2, T / 2] : g.pt(doS))); c.stroke(); c.setLineDash([]);
-    };
-    for(let i = 0; i < 5; i++){
-      const zrobiony = i < gdzie, f = DROGA[i + 1][1];
-      odcinek(stacje[i], stacje[i + 1], T * .6, "#0f1011");
-      odcinek(stacje[i], stacje[i + 1], T * .46, zrobiony ? mix(DROGA[i][1], f, .5) : "#34373b");
-      odcinek(stacje[i], stacje[i + 1], T * .07, zrobiony ? "#fff8e2" : "#6b6f75", [T * .34, T * .3]);
-    }
-    if(ruch){      // światła jadące od ligi ucznia w stronę Predatora
-      const od = stacje[Math.max(0, gdzie)], dl = stacje[5] - od;
-      if(dl > 0) for(let i = 0; i < 3; i++){
-        const s = od + ((t * T * 3.2 + i * dl / 3) % dl);
-        for(let j = 7; j >= 0; j--){ c.globalAlpha = .85 * (1 - j / 8); const q = s - j * T * .13; if(q > od) g.kolo(...g.pt(Math.min(q, 2 * S + B - .01)), T * (.17 - j * .012), jasny(DROGA[5][1], .55 - j * .06)); }
-        c.globalAlpha = 1;
-      }
-    }
-    // prawy bok: napis
-    const b = boki[1], px = Math.min(T * .5, C * .62 / 16 / .74);
-    c.save(); c.translate(b.x, T / 2 + C / 2 + T * .1); c.rotate(Math.PI / 2);
-    c.font = `800 ${px}px ${MONO}`; c.textAlign = "center"; c.textBaseline = "middle";
-    if("letterSpacing" in c) c.letterSpacing = px * .12 + "px";
-    c.fillStyle = ruch ? mix(DROGA[5][1], "#ffffff", .25 + .25 * Math.sin(t * 2.4)) : DROGA[5][1];
-    c.fillText("ROAD TO PREDATOR", 0, 0);
-    c.restore();
-    DROGA.forEach(([id], i) => {
-      const [x, y] = i === 5 ? [W - T / 2, T / 2] : g.pt(stacje[i]), img = obraz(`/img/rangi/klawisz-${id}.svg`, g.kto);
-      const d = T * (i === 5 ? 1.95 : 1.5) * (ruch && i === Math.max(0, gdzie) ? 1 + .07 * Math.sin(t * 3.4) : ruch && i === 5 ? 1 + .04 * Math.sin(t * 2.4) : 1);
-      if(ruch && i === 5){
-        const s = c.createRadialGradient(x, y, 0, x, y, T * 1.15);
-        s.addColorStop(0, "rgba(226,92,110,.85)"); s.addColorStop(1, "rgba(226,92,110,0)");
-        c.globalAlpha = .55 + .4 * Math.sin(t * 2.4); c.fillStyle = s; c.fillRect(x - T * 1.2, y - T * 1.2, T * 2.4, T * 2.4); c.globalAlpha = 1;
-      }
-      if(!img) return;
-      if(i > gdzie && i < 5){ g.kolo(x, y, d * .42, TLO); c.globalAlpha = .5; }
-      c.drawImage(img, x - d / 2, y - d / 2, d, d);
-      c.globalAlpha = 1;
-    });
-  },
 
   klawiatura(g, t){
     const { c, T, W, H, a, boki } = g, K = [];
@@ -428,7 +320,7 @@ function tik(teraz){
 }
 
 class TolRamka extends HTMLElement {
-  static observedAttributes = ["kolor", "liga"];
+  static observedAttributes = ["kolor"];
   attributeChangedCallback(){ if(this.canvas) this.rysuj(); }
   connectedCallback(){
     this.canvas = this.canvas || this.appendChild(document.createElement("canvas"));
@@ -457,10 +349,10 @@ class TolRamka extends HTMLElement {
     c.clearRect(0, 0, W + 2 * z, H + 2 * z);
     c.translate(z, z);
     const a = this.getAttribute("kolor");
-    motyw(geometria(c, W, H, T, /^#[0-9a-f]{6}$/i.test(a) ? a : "#5a9e6c", this.getAttribute("liga") || "", this), ruch ? t : T0, ruch);
+    motyw(geometria(c, W, H, T, /^#[0-9a-f]{6}$/i.test(a) ? a : "#5a9e6c", this), ruch ? t : T0, ruch);
   }
 }
 customElements.define("tol-ramka", TolRamka);
 
 /** Ramka do wstawienia jako ostatnie dziecko elementu z paddingiem; "" = cienka linia, którą rysuje sam CSS. */
-export const ramkaHTML = (id, kolor, liga) => id ? `<tol-ramka ramka="${id}" kolor="${kolor}" liga="${liga || ""}"></tol-ramka>` : "";
+export const ramkaHTML = (id, kolor) => id ? `<tol-ramka ramka="${id}" kolor="${kolor}"></tol-ramka>` : "";

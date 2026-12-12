@@ -219,7 +219,7 @@ export function banerHTML(k, { puste = false } = {}){
     ${l ? `<span class="bn-liga"><img src="/img/rangi/klawisz-${l.id}.svg" alt="Liga ${l.nazwa}"><b>${k.rating}</b></span>` : ""}
     <span class="bn-odz">${odz.map(id => id ? `<img src="${odznakaUrl(id)}" alt="${esc(odznakaOf(id).nazwa)}" title="${esc(odznakaOf(id).nazwa)}">` : `<i aria-hidden="true"></i>`).join("")}</span>
     <span class="bn-staty">${st.map(s => s ? `<span${s.w.length > 9 ? ' class="dl"' : ""}><small>${nazwaHTML(s.n)}</small><b>${esc(ladna(s.w))}</b></span>` : `<span class="pusty"><small>Wolne miejsce</small><b>–</b></span>`).join("")}</span>
-  </div>${ramkaHTML(k.ramka, kolor, k.liga)}</article>`;
+  </div>${ramkaHTML(k.ramka, kolor)}</article>`;
 }
 
 /* ─ pokaz banerów: uczestnicy po trzech, od najwyższego ratingu ─ */

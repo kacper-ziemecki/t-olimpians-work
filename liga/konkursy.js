@@ -169,8 +169,8 @@ export function rozdzielWyniki(docs){
 /** Uczestnicy: zamrożony skład ze zdjęciami z kart ligi; bez składu po prostu cała liga. */
 export function uczestnicy(sklad, karty){
   if(!sklad) return karty;
-  const zdjecia = new Map(karty.map(x => [x.id, x.baner]));
-  return ranking(sklad.map(x => ({ id: x.id, data: () => ({ ...x, baner: zdjecia.get(x.id) || "" }) })));
+  const zdjecia = new Map(karty.map(x => [x.id, { baner: x.baner, film: x.film }]));
+  return ranking(sklad.map(x => ({ id: x.id, data: () => ({ ...x, baner: "", film: "", ...zdjecia.get(x.id) }) })));
 }
 /** Tablica dla całego konkursu: skład i każdy, kto dołączył po starcie. */
 export function tablicaKonkursu(k, zadania, sklad, karty, wyniki){

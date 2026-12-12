@@ -20,6 +20,7 @@
                                         zdjęcie profilowe i baner (opis w baner.js)
      training_items_liga_<liga>         karty (banery) uczniów tej ligi — widzą je wszyscy uczestnicy konkursów,
                                         więc nie ma w nich hasza, loginu ani listy zadań (baner.js)
+     training_items_filmy               filmiki z banerów, po jednym na ucznia; dokument = ID karty (film.js)
      training_items_konkursy            konkursy ligi; ich zadania, skład i wyniki są w training_items_konkurs_<id>…
                                         (opis w liga/konkursy.js)
      training_items_gryglo              listy ze starych stron progress-app/<id>.html.

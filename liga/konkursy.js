@@ -1,0 +1,202 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians — konkursy ligi: dane, wspólny zegar, fazy konkursu i punktacja
+
+   Używają tego: liga/strona.js (strona konkursu), liga/admin.js (panel), progress-app/liga.js (lista w „Liga i zawody”).
+
+   UCZESTNICY konkursu to wszyscy z danej ligi, bez zapisów: ich karty (banery) leżą w training_items_liga_<liga>
+   (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
+
+   DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", ile, utworzono, wersja, prez }
+                                              wersja rośnie z każdym zapisem w panelu;
+                                              prez = długość prezentacji w ms, pojawia się razem ze składem
+     training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
+     training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…] }
+     training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p } } }
+                                              k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100
+     zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
+
+   PRZEBIEG: start → prezentacja (prez) → zadania (minuty) → koniec. Wszystko liczy się z zegara serwera, nie ucznia.
+
+   Nie ma własnego serwera: werdykty zapisuje przeglądarka ucznia, a baza nie pilnuje godziny odsłonięcia zadań.
+   To zabawa ligowa, a nie system odporny na kogoś, kto umie grzebać w narzędziach deweloperskich.
+   ══════════════════════════════════════════════════════════════════ */
+
+import { doc, collection, getDoc, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { db, PREFIX } from "/progress-app/uczniowie.js";
+import { ligaOf, czystaKarta } from "/progress-app/baner.js";
+
+/* ─ zegar: komputery uczniów potrafią się spóźniać nawet o godzinę, a start musi być wspólny ─ */
+
+let przesuniecie = 0;
+export const teraz = () => Date.now() + przesuniecie;
+/** Ustawia zegar według nagłówka Date naszego serwera (dokładność ok. pół sekundy). Bez sieci zostaje zegar komputera. */
+export async function ustawZegar(){
+  try{
+    const a = Date.now(), r = await fetch("/liga/konkursy.js?zegar=" + a, { method: "HEAD", cache: "no-store" }), b = Date.now();
+    const d = Date.parse(r.headers.get("Date"));
+    if(!Number.isFinite(d) || b - a > 8000) return;
+    const roznica = d + 500 - (a + b) / 2;
+    przesuniecie = Math.abs(roznica) < 1500 ? 0 : Math.round(roznica);     // drobna różnica to błąd zaokrąglenia nagłówka
+  }catch(e){ console.warn("Zegar:", e); }
+}
+
+/* ─ gdzie co leży ─ */
+
+const ID_RE = /^[a-z0-9-]{3,80}$/;
+export const dobreId = id => ID_RE.test(id || "");
+export const konkursyCol = () => collection(db, PREFIX + "konkursy");
+export const konkursRef = id => doc(db, PREFIX + "konkursy", id);
+export const wynikiCol = id => collection(db, PREFIX + "konkurs_" + id);
+export const wynikRef = (id, kto) => doc(db, PREFIX + "konkurs_" + id, kto);
+export const zadaniaRef = id => doc(db, PREFIX + "konkurs_" + id + "_zadania", "lista");
+export const SKLAD = "_sklad";
+export const adresKonkursu = id => "/liga/?k=" + encodeURIComponent(id);
+
+export function noweId(nazwa){
+  const s = String(nazwa).toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "");
+  return (s || "konkurs") + "-" + Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ─ porządkowanie danych z bazy (może w nich być cokolwiek) ─ */
+
+const tekst = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+export const MAX_ZADAN = 15;
+export const PUNKTACJE = {
+  oi: { nazwa: "Punkty", opis: "0–100 punktów za zadanie, jak na OI i OIJ. Przy remisie wygrywa ten, kto szybciej zdobył swoje punkty." },
+  icpc: { nazwa: "ICPC", opis: "Liczy się liczba zadań, jak na vjudge. Przy remisie mniejszy czas; każda zła próba to +20 min." }
+};
+
+/** Konkurs z bazy albo null, gdy brakuje czegoś ważnego. */
+export function czystyKonkurs(id, d){
+  if(!dobreId(id) || !d || !ligaOf(d.liga) || !Number.isFinite(d.start) || !(d.minuty > 0)) return null;
+  return {
+    id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
+    punktacja: d.punktacja === "icpc" ? "icpc" : "oi", ile: d.ile > 0 ? Math.floor(d.ile) : 0, utworzono: Number(d.utworzono) || 0,
+    prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0
+  };
+}
+export const kluczZadania = z => z.z + ":" + z.id;
+export const ADRES = {
+  tol: id => "/zadania-tematowe-app/zadania.html#" + id,
+  szkopul: id => `https://szkopul.edu.pl/problemset/problem/${id}/site/`,
+  cf: id => `https://codeforces.com/problemset/problem/${id}`
+};
+const ID_ZADANIA = { tol: /^[a-z0-9-]{1,120}$/i, szkopul: /^[0-9a-zA-Z_=-]{4,80}$/, cf: /^\d{1,6}\/[A-Z]\d{0,2}$/ };
+export function czysteZadania(d){
+  const akapity = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string").map(x => x.slice(0, 20000));
+  const bylo = new Set();
+  return (Array.isArray(d && d.lista) ? d.lista : []).filter(z => z && ID_ZADANIA[z.z] && ID_ZADANIA[z.z].test(z.id || ""))
+    .filter(z => !bylo.has(kluczZadania(z)) && bylo.add(kluczZadania(z))).slice(0, MAX_ZADAN)
+    .map((z, i) => ({
+      z: z.z, id: z.id, k: kluczZadania(z), lit: String.fromCharCode(65 + i), nazwa: tekst(z.nazwa, 120) || "Zadanie", url: ADRES[z.z](z.id), skad: tekst(z.skad, 60),
+      ...(z.z === "tol" ? {
+        czas: tekst(z.czas, 20), pamiec: tekst(z.pamiec, 20), testy: z.testy > 0 ? z.testy : 0,
+        tresc: akapity(z.tresc), wejscie: akapity(z.wejscie), wyjscie: akapity(z.wyjscie), ograniczenia: akapity(z.ograniczenia),
+        przyklady: (Array.isArray(z.przyklady) ? z.przyklady : []).map(p => ({ we: tekst(p && p.we, 20000), wy: tekst(p && p.wy, 20000) }))
+      } : {})
+    }));
+}
+export async function wczytajZadania(id){
+  return czysteZadania((await getDoc(zadaniaRef(id))).data());
+}
+
+/* ─ prezentacja i fazy ─ */
+
+export const INTRO_MS = 5000, GRUPA_MS = 6500, FINAL_MS = 5000;
+export const dlugoscPrezentacji = n => INTRO_MS + Math.ceil(n / 3) * GRUPA_MS + FINAL_MS;
+
+/** Kiedy ruszają zadania i kiedy się kończą. */
+export const poczatek = k => k.start + k.prez;
+export const koniec = k => poczatek(k) + k.minuty * 60000;
+/** "przed" → "sklad" (minął start, ale nikt jeszcze nie zamroził składu) → "prezentacja" → "trwa" → "koniec" */
+export function faza(k, t = teraz()){
+  if(t < k.start) return "przed";
+  if(t >= koniec(k)) return "koniec";
+  if(!k.prez) return "sklad";
+  return t < poczatek(k) ? "prezentacja" : "trwa";
+}
+
+/** Zamraża skład w chwili startu. Robi to pierwszy uczestnik na stronie; pozostali dostają to samo przez nasłuch.
+    karty = ranking() z baner.js, a więc od najwyższego ratingu. */
+export async function zamrozSklad(k, karty){
+  if(!karty.length) return;
+  const bezZdjec = karty.map(x => ({ id: x.id, nick: x.nick, kolor: x.kolor, ramka: x.ramka, liga: x.liga, rating: x.rating, t: x.t, odznaki: x.odznaki, staty: x.staty }));
+  await runTransaction(db, async tr => {
+    const rk = konkursRef(k.id), rs = wynikRef(k.id, SKLAD);
+    const [a, b] = [await tr.get(rk), await tr.get(rs)];
+    if(!a.exists() || b.exists() || a.data().start !== k.start) return;
+    const prez = dlugoscPrezentacji(karty.length);
+    tr.set(rs, { t: teraz(), prez, karty: bezZdjec });
+    tr.update(rk, { prez });
+  });
+}
+export const czystySklad = d => (Array.isArray(d && d.karty) ? d.karty : []).filter(x => x && typeof x.id === "string").slice(0, 300).map(x => czystaKarta(x.id, x));
+
+/* ─ punktacja ─ */
+
+export const WERDYKTY = {
+  OK: "Zaliczone", CZ: "Częściowo", WA: "Zła odpowiedź", TLE: "Przekroczony czas", MLE: "Przekroczona pamięć", RE: "Błąd wykonania", CE: "Błąd kompilacji"
+};
+export const KARA_MIN = 20;
+
+/** Zgłoszenia z dokumentu uczestnika, od najstarszego; tylko z czasu konkursu. */
+export function zgloszenia(k, d){
+  const m = d && d.zgl && typeof d.zgl === "object" ? d.zgl : {};
+  return Object.entries(m)
+    .filter(([, s]) => s && typeof s.k === "string" && Number.isFinite(s.t) && s.t >= poczatek(k) && s.t < koniec(k))
+    .map(([nr, s]) => {
+      const p = Math.max(0, Math.min(100, Math.floor(Number(s.p) || 0)));
+      return { nr, k: s.k, t: s.t, p, w: p === 100 ? "OK" : WERDYKTY[s.w] && s.w !== "OK" ? s.w : "WA" };
+    }).sort((a, b) => a.t - b.t);
+}
+/** Wynik za jedno zadanie: { p, proby (złe, przed najlepszą), t (od początku, ms), ok } albo null bez zgłoszeń. */
+export function zaZadanie(k, zgl){
+  const l = zgl.filter(s => s.w !== "CE");
+  if(!l.length) return null;
+  const p = Math.max(...l.map(s => s.p)), i = l.findIndex(s => s.p === p);
+  return { p, ok: p === 100, proby: p === 100 ? i : l.length, t: l[i].t - poczatek(k) };
+}
+/** Tablica wyników. ludzie = [{ id, nick, liga… }], wyniki = Map(id → dokument). */
+export function tablica(k, zadania, ludzie, wyniki){
+  const icpc = k.punktacja === "icpc";
+  const w = ludzie.map(u => {
+    const zgl = zgloszenia(k, wyniki.get(u.id)), pola = zadania.map(z => zaZadanie(k, zgl.filter(s => s.k === z.k)));
+    const ma = pola.filter(x => x && (icpc ? x.ok : x.p > 0));
+    return {
+      ...u, pola, suma: icpc ? ma.length : ma.reduce((s, x) => s + x.p, 0),
+      czas: icpc ? ma.reduce((s, x) => s + Math.floor(x.t / 60000) + x.proby * KARA_MIN, 0) * 60000 : Math.max(0, ...ma.map(x => x.t))
+    };
+  });
+  // w ICPC czas to suma minut, w punktach chwila ostatniej poprawy wyniku
+  w.sort((a, b) => b.suma - a.suma || a.czas - b.czas || a.nick.localeCompare(b.nick, "pl"));
+  w.forEach((x, i) => { const p = w[i - 1]; x.miejsce = p && p.suma === x.suma && p.czas === x.czas ? p.miejsce : i + 1; });
+  return w;
+}
+
+/* ─ napisy ─ */
+
+export function plural(n, one, few, many){
+  if(n === 1) return one;
+  const d = n % 10, s = n % 100;
+  return (d >= 2 && d <= 4 && (s < 12 || s > 14)) ? few : many;
+}
+export const ileZadan = n => n + " " + plural(n, "zadanie", "zadania", "zadań");
+export const ileOsob = n => n + " " + plural(n, "uczestnik", "uczestników", "uczestników");
+export function ileTrwa(min){
+  const h = Math.floor(min / 60), m = min % 60;
+  return [h && h + " h", m && m + " min"].filter(Boolean).join(" ");
+}
+/** 3:07:05 albo 07:05 */
+export function zegarek(ms){
+  const s = Math.max(0, Math.floor(ms / 1000)), dw = x => String(x).padStart(2, "0"), h = Math.floor(s / 3600);
+  return (h ? h + ":" : "") + dw(Math.floor(s / 60) % 60) + ":" + dw(s % 60);
+}
+/** „za 3 dni”, „za 2 h 5 min”, „za chwilę” */
+export function zaIle(ms){
+  const m = Math.ceil(ms / 60000), d = Math.floor(m / 1440);
+  if(m <= 1) return "za chwilę";
+  if(d >= 2) return "za " + d + " dni";
+  return "za " + (m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min");
+}
+export const kiedy = t => new Date(t).toLocaleString("pl-PL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });

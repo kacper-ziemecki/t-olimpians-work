@@ -3,6 +3,7 @@
 
    Używają tego: progress-app/index.html (lista postępów ucznia)
                  progress-app/admin.html (panel admina: dodawanie, usuwanie, postępy)
+                 liga/ (strona konkursu i panel konkursów — ten sam hasz i ten sam klucz admina)
    Inne platformy T-Olimpians mogą logować ucznia tym samym haszem:
        import { savedStudentHash, fetchProfile } from "/progress-app/uczniowie.js";
 
@@ -17,8 +18,10 @@
        └─ _profil                       { name, createdAt, itemsCollection, … }
      training_items_<hasz>_liga         liga i zawody: zadania ze Szkopuła, liga, rating (opis w liga.js),
                                         zdjęcie profilowe i baner (opis w baner.js)
-     training_items_zawody_<id>         karty (banery) uczniów zapisanych na te zawody — widzą je wszyscy
-                                        uczestnicy, więc nie ma w nich hasza, loginu ani listy zadań (baner.js)
+     training_items_liga_<liga>         karty (banery) uczniów tej ligi — widzą je wszyscy uczestnicy konkursów,
+                                        więc nie ma w nich hasza, loginu ani listy zadań (baner.js)
+     training_items_konkursy            konkursy ligi; ich zadania, skład i wyniki są w training_items_konkurs_<id>…
+                                        (opis w liga/konkursy.js)
      training_items_gryglo              listy ze starych stron progress-app/<id>.html.
      training_items_pankubix_79997      Uczeń z takiej strony ma w profilu
                                         itemsCollection: "training_items_gryglo" — jego dane

@@ -1,0 +1,394 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians — panel konkursów ligi (liga/admin.html)
+
+   Wchodzi się tym samym kluczem co do panelu uczniów (progress-app/admin.html); lista uczniów też jest stamtąd.
+     #            lista konkursów
+     #nowy        nowy konkurs        #kopia=<id>   nowy na wzór starego
+     #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
+   Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
+   Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
+   Przy zadaniach ze Szkopuła widać, kto z ligi już je robił — panel czyta listy zrobionych zadań uczniów.
+   ══════════════════════════════════════════════════════════════════ */
+
+import { collection, getDoc, getDocs, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+  db, PANEL_ID_RE, PANEL_META_ID, panelIdFromKey, panelCollection, panelMetaRef, savedPanelId, savePanelId, forgetPanelId, ligaCollection
+} from "/progress-app/uczniowie.js";
+import { LIGI, ligaOf, esc, dopiszKarte } from "/progress-app/baner.js";
+import {
+  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
+  faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
+} from "/liga/konkursy.js";
+
+const $ = s => document.querySelector(s);
+const tresc = $("#tresc");
+
+let panel = null;            // ID panelu (skrót klucza)
+let konkursy = null;         // [konkurs]; null = wczytuje się
+let uczniowie = new Map();   // hasz → { imie, liga, zrobione: Set, proby: Set, dokumenty }
+let uczniowieSa = false, uczniowieBlad = false;
+let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
+let szukaj = { z: "oij", tekst: "", od: "", do: "", ukryj: true, ile: 30 };
+const zrodla = {};           // oij | oi | tol | cf → [zadanie] (wczytywane przy pierwszym użyciu)
+
+let dymekZegar = 0;
+function dymek(t){
+  const d = $("#dymek");
+  d.textContent = t; d.classList.add("on");
+  clearTimeout(dymekZegar);
+  dymekZegar = setTimeout(() => d.classList.remove("on"), 3200);
+}
+function zapytaj(tytul, opis, tak){
+  const o = $("#okno");
+  $("#oknoTytul").textContent = tytul; $("#oknoTresc").textContent = opis; $("#oknoTak").textContent = tak;
+  o.returnValue = "";
+  o.showModal();
+  return new Promise(r => o.addEventListener("close", () => r(o.returnValue === "tak"), { once: true }));
+}
+
+/* ═══ LOGOWANIE ═══ */
+
+const logowanie = (blad = "") => { tresc.innerHTML = `<section class="obudowa komunikat"><h1>Panel konkursów</h1><p>Wpisz klucz admina, ten sam co do panelu uczniów.</p>
+  <form id="klucz"><input type="password" name="klucz" autocomplete="current-password" aria-label="Klucz admina" required>
+    <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj na tym urządzeniu</label>
+    <button class="btn-primary">Wejdź</button>${blad ? `<p class="blad" role="alert">${esc(blad)}</p>` : ""}</form></section>`; };
+
+(async function start(){
+  ustawZegar();
+  const id = savedPanelId();
+  if(!id) return logowanie();
+  try{
+    if((await getDoc(panelMetaRef(id))).exists()) return otworz(id);
+    forgetPanelId();
+    logowanie("Zapamiętany panel już nie istnieje. Wpisz klucz.");
+  }catch(e){ console.error(e); logowanie("Nie udało się połączyć z bazą. Sprawdź internet i odśwież stronę."); }
+})();
+
+function otworz(id){
+  panel = id;
+  onSnapshot(konkursyCol(), s => {
+    konkursy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
+    if(!ed) trasa();
+  }, e => { console.error(e); tresc.innerHTML = `<div class="pusto">Nie udało się wczytać konkursów. Odśwież stronę.</div>`; });
+  wczytajUczniow();
+  addEventListener("hashchange", trasa);
+  setInterval(() => { if(!ed && konkursy && !document.hidden) lista(); }, 30000);
+}
+async function wczytajUczniow(){
+  try{
+    const l = (await getDocs(collection(db, panelCollection(panel)))).docs.filter(d => d.id !== PANEL_META_ID && !d.data().removedAt);
+    const nowi = new Map(await Promise.all(l.map(async d => {
+      const x = Object.fromEntries((await getDocs(collection(db, ligaCollection(d.id)))).docs.map(y => [y.id, y.data()]));
+      const z = x.szkopul || {}, zbior = v => new Set(Array.isArray(v) ? v : []);
+      return [d.id, { imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
+    })));
+    uczniowie = nowi; uczniowieSa = true; uczniowieBlad = false;
+  }catch(e){ console.error("Uczniowie:", e); uczniowieBlad = true; }
+  if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); }
+}
+const zLigi = id => [...uczniowie.values()].filter(u => u.liga === id);
+/* uczniowie, którzy wybrali ligę, zanim powstały karty, i od tego czasu nie weszli na listę postępów */
+async function dopiszKarty(liga){
+  for(const [hash, u] of uczniowie) if(u.liga === liga) await dopiszKarte(hash, u.imie, u.dokumenty);
+}
+
+/* ═══ LISTA ═══ */
+
+function trasa(){
+  if(!konkursy) return;
+  const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id);
+  ed = null;
+  if(co === "nowy") edytor(null);
+  else if((co === "edytuj" || co === "kopia") && k) edytor(k, co === "kopia");
+  else lista();
+}
+function lista(){
+  const t = teraz(), jest = f => konkursy.filter(k => f(faza(k, t))).sort((a, b) => a.start - b.start);
+  const grupa = (tytul, l) => l.length ? `<h2>${tytul}</h2><ul class="konkursy">${l.map(k => {
+    const f = faza(k, t), liga = ligaOf(k.liga);
+    const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
+    return `<li><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
+      <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile), stan].filter(Boolean).join(" · "))}</small></div>
+      <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? "" : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
+        <button type="button" class="btn-ghost" data-link="${k.id}">Kopiuj link</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
+  }).join("")}</ul>` : "";
+  tresc.innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><a class="btn-primary" href="#nowy">Nowy konkurs</a></div>
+    ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
+      : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
+}
+async function usun(k){
+  const trwa = !["przed", "koniec"].includes(faza(k));
+  if(!await zapytaj("Usunąć „" + k.nazwa + "”?", (trwa ? "Ten konkurs właśnie trwa. " : "") + "Znikną też jego zadania i wyniki. Tego nie da się cofnąć.", "Usuń konkurs")) return;
+  try{
+    const w = (await getDocs(wynikiCol(k.id))).docs;
+    for(let i = 0; i < w.length; i += 400){
+      const b = writeBatch(db);
+      w.slice(i, i + 400).forEach(d => b.delete(d.ref));
+      await b.commit();
+    }
+    const b = writeBatch(db);
+    b.delete(zadaniaRef(k.id)); b.delete(konkursRef(k.id));
+    await b.commit();
+    dymek("Konkurs usunięty");
+  }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
+}
+
+/* ═══ EDYTOR ═══ */
+
+const dw = x => String(x).padStart(2, "0");
+const dzien = d => d.getFullYear() + "-" + dw(d.getMonth() + 1) + "-" + dw(d.getDate());
+
+async function edytor(k, kopia = false){
+  const moj = ed = { id: k && !kopia ? k.id : null, stary: k && !kopia ? k : null, zadania: [], zmiana: false };
+  let zad = [];
+  if(k){
+    tresc.innerHTML = `<div class="pusto">Ładowanie…</div>`;
+    try{ zad = czysteZadania((await getDoc(zadaniaRef(k.id))).data()); }
+    catch(e){ console.error(e); if(ed === moj) tresc.innerHTML = `<div class="pusto">Nie udało się wczytać zadań tego konkursu. Odśwież stronę.</div>`; return; }
+    if(ed !== moj) return;
+  }
+  ed.zadania = zad;
+  const po = ed.stary && faza(ed.stary) !== "przed";
+  const d = k && !kopia ? new Date(k.start) : new Date(new Date(teraz() + 86400000).setHours(17, 0, 0, 0));
+  const liga = k ? k.liga : "", pkt = k ? k.punktacja : "oi";
+  tresc.innerHTML = `<form id="edytor" novalidate>
+    <section class="obudowa"><div class="tytul"><h1>${ed.id ? "Edycja konkursu" : "Nowy konkurs"}</h1><a class="btn-ghost" href="#">Wróć do listy</a></div>
+      ${po ? `<p class="nota">Ten konkurs już się zaczął, więc ligi i godziny nie da się zmienić. Resztę możesz poprawić, uczniowie zobaczą to od razu.</p>` : ""}
+      <label for="eNazwa">Nazwa</label><input type="text" id="eNazwa" maxlength="80" placeholder="np. Runda 1" value="${esc(k ? k.nazwa : "")}">
+      <fieldset ${po ? "disabled" : ""}><legend>Liga</legend><div class="ligi" id="ligi">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === liga ? "checked" : ""}>
+        <img src="/img/rangi/klawisz-${l.id}.svg" alt=""><b>${l.nazwa}</b><small data-ilu="${l.id}"></small></label>`).join("")}</div></fieldset>
+      <p class="nota" id="ktoStartuje"></p>
+      <div class="pola"><div><label for="eDzien">Dzień</label><input type="date" id="eDzien" value="${dzien(d)}" ${po ? "disabled" : ""}></div>
+        <div><label for="eGodz">Godzina</label><input type="time" id="eGodz" value="${dw(d.getHours())}:${dw(d.getMinutes())}" ${po ? "disabled" : ""}></div>
+        <div><label for="eMin">Czas na zadania (min)</label><input type="number" id="eMin" min="5" max="20160" step="5" value="${k ? k.minuty : 120}"></div>
+        <div class="szybkie" aria-label="Gotowe czasy">${[60, 90, 120, 180, 300].map(m => `<button type="button" class="kl" data-min="${m}">${ileTrwa(m)}</button>`).join("")}</div></div>
+      <fieldset><legend>Punktacja</legend><div class="punktacja">${Object.entries(PUNKTACJE).map(([id, p]) => `<label><input type="radio" name="punktacja" value="${id}" ${id === pkt ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
+      <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
+
+    <section class="obudowa"><h2>Zadania</h2><div id="wybrane"></div></section>
+    <section class="obudowa szukanie"><h2>Dodaj zadania</h2>
+      <div class="zakladki" role="tablist">${[["oij", "OIJ"], ["oi", "OI"], ["tol", "T-Olimpians"], ["cf", "Codeforces"]].map(([z, n]) => `<button type="button" role="tab" data-zrodlo="${z}" aria-selected="${z === szukaj.z}">${n}</button>`).join("")}</div>
+      <div class="pola filtry"><div class="szeroko"><label for="sTekst">Szukaj albo wklej link do zadania</label><input type="search" id="sTekst" autocomplete="off" spellcheck="false" value="${esc(szukaj.tekst)}"></div>
+        <div class="waskie" data-rating><label for="sOd">Trudność od</label><input type="number" id="sOd" step="100" min="0" value="${esc(szukaj.od)}"></div>
+        <div class="waskie" data-rating><label for="sDo">do</label><input type="number" id="sDo" step="100" min="0" value="${esc(szukaj.do)}"></div></div>
+      <label class="ptaszek" id="ukryjL"><input type="checkbox" id="sUkryj" ${szukaj.ukryj ? "checked" : ""}> Ukryj zadania, które ktoś z tej ligi już robił</label>
+      <div id="wyniki"></div></section>
+    <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz konkurs"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
+  rysujLigi(); rysujWybrane(); rysujWyniki();
+}
+const wybranaLiga = () => { const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
+
+function rysujLigi(){
+  for(const el of tresc.querySelectorAll("[data-ilu]")){
+    const n = zLigi(el.dataset.ilu).length;
+    el.textContent = uczniowieSa ? n + " " + plural(n, "uczeń", "uczniów", "uczniów") : "";
+  }
+  const el = $("#ktoStartuje"), l = wybranaLiga();
+  if(!el) return;
+  const kto = zLigi(l);
+  el.textContent = uczniowieBlad ? "Nie udało się wczytać uczniów, więc nie wiem, kto jest w której lidze. Odśwież stronę."
+    : !l ? "Wystartują wszyscy z wybranej ligi. Uczeń wybiera ligę sam, na swojej liście postępów."
+    : !uczniowieSa ? "Wczytuję uczniów…"
+    : !kto.length ? "Nikt nie jest jeszcze w tej lidze."
+    : `Startują: ${kto.map(u => u.imie).join(", ")}. Prezentacja banerów potrwa ok. ${Math.round(dlugoscPrezentacji(kto.length) / 1000)} s, a czas na zadania liczy się dopiero po niej.`;
+}
+/** Kto z wybranej ligi robił to zadanie: { zrobione: [imię], proby: [imię] }; wiemy to tylko o Szkopule. */
+function ktoRobil(z){
+  if(z.z !== "szkopul") return { zrobione: [], proby: [] };
+  const l = zLigi(wybranaLiga());
+  return { zrobione: l.filter(u => u.zrobione.has(z.id)).map(u => u.imie), proby: l.filter(u => u.proby.has(z.id)).map(u => u.imie) };
+}
+const robilHTML = z => {
+  const r = ktoRobil(z);
+  return [r.zrobione.length && "Zrobione: " + r.zrobione.join(", "), r.proby.length && "Próbowane: " + r.proby.join(", ")].filter(Boolean).map(x => `<em>${esc(x)}</em>`).join("");
+};
+
+function rysujWybrane(){
+  const el = $("#wybrane");
+  if(!el) return;
+  el.innerHTML = ed.zadania.length ? `<ol class="wybrane">${ed.zadania.map((z, i) => `<li><b>${String.fromCharCode(65 + i)}</b>
+      <div><input type="text" value="${esc(z.nazwa)}" data-nazwa="${i}" maxlength="120" aria-label="Nazwa zadania ${String.fromCharCode(65 + i)}"><small><a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">${esc(z.skad || "Zadanie")}</a>${robilHTML(z)}</small></div>
+      <span><button type="button" class="kl" data-gora="${i}" aria-label="Wyżej" ${i ? "" : "disabled"}>↑</button><button type="button" class="kl" data-dol="${i}" aria-label="Niżej" ${i < ed.zadania.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="kl" data-wyjmij="${i}">Usuń</button></span></li>`).join("")}</ol>`
+    : `<div class="pusto">Wybierz zadania z listy poniżej. Uczniowie zobaczą je dopiero po prezentacji.</div>`;
+}
+
+/* ─ skąd zadania ─ */
+
+const rzymska = n => { let s = ""; for(const [v, r] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while(n >= v){ s += r; n -= v; } return s; };
+const pobierz = async url => { const r = await fetch(url); if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); };
+const olimpiada = (nazwa, l) => l.map(x => ({
+  z: "szkopul", id: (/\/problem\/([^/]+)/.exec(x.url) || [])[1], nazwa: x.name.replace(/^Zadanie /, ""), rating: x.rating, tagi: x.tags || [],
+  skad: rzymska(x.year) + " " + nazwa + (x.stage ? ", etap " + x.stage : "")
+})).filter(x => x.id);
+const WCZYTAJ = {
+  oij: async () => olimpiada("OIJ", await pobierz("/zadania-oij.json")),
+  oi: async () => olimpiada("OI", await pobierz("/zadania-oi.json")),
+  tol: async () => (await pobierz("/zadania-tematowe-app/zadania.json")).tasks.filter(t => t.tests_count).map(t => ({
+    z: "tol", id: t.id, nazwa: t.title, skad: t.category, tagi: [], zrodlo: t
+  })),
+  cf: async () => {
+    const d = await pobierz("https://codeforces.com/api/problemset.problems");
+    return d.result.problems.filter(p => p.contestId && /^[A-Z]\d?$/.test(p.index)).map(p => ({ z: "cf", id: p.contestId + "/" + p.index, nazwa: p.name, rating: p.rating || 0, tagi: p.tags || [], skad: "Codeforces " + p.contestId + p.index }));
+  }
+};
+async function zrodlo(z){
+  if(Array.isArray(zrodla[z])) return zrodla[z];
+  if(!zrodla[z]) zrodla[z] = WCZYTAJ[z]().then(l => (zrodla[z] = l), e => { delete zrodla[z]; throw e; });
+  return zrodla[z];
+}
+/** To, co trafia do bazy: bez pól z wyszukiwarki, a przy T-Olimpians z treścią (podpowiedź zostaje w zadaniach tematycznych). */
+function doBazy(z){
+  const t = z.zrodlo, w = { z: z.z, id: z.id, nazwa: z.nazwa, skad: z.skad || "" };
+  if(z.z !== "tol") return w;
+  if(!t) return { ...w, czas: z.czas, pamiec: z.pamiec, testy: z.testy, tresc: z.tresc, wejscie: z.wejscie, wyjscie: z.wyjscie, ograniczenia: z.ograniczenia, przyklady: z.przyklady };   // z zapisanego konkursu
+  return { ...w, czas: t.time_limit || "", pamiec: t.memory_limit || "", testy: t.tests_count, tresc: t.statement || [], wejscie: t.input_format || [], wyjscie: t.output_format || [],
+    ograniczenia: t.constraints || [], przyklady: (t.examples || []).map(e => ({ we: e.input || "", wy: e.output || "" })) };
+}
+/** Link → zadanie. Szkopuł spoza list OI/OIJ też działa, tylko nazwę trzeba dopisać samemu. */
+async function zLinku(t){
+  let m;
+  if((m = /szkopul\.edu\.pl\/problemset\/problem\/([\w=-]+)/.exec(t))){
+    const [a, b] = await Promise.all([zrodlo("oij"), zrodlo("oi")]);
+    return [...a, ...b].find(x => x.id === m[1]) || { z: "szkopul", id: m[1], nazwa: "Zadanie ze Szkopuła", skad: "Szkopuł", tagi: [] };
+  }
+  if((m = /codeforces\.com\/(?:contest\/(\d+)\/problem|problemset\/problem\/(\d+))\/([A-Z]\d?)/i.exec(t))){
+    const id = (m[1] || m[2]) + "/" + m[3].toUpperCase(), l = await zrodlo("cf").catch(() => []);
+    return l.find(x => x.id === id) || { z: "cf", id, nazwa: "Zadanie z Codeforces", skad: "Codeforces " + id.replace("/", ""), tagi: [] };
+  }
+  if((m = /zadania\.html[^#]*#([\w-]+)$/.exec(t))) return (await zrodlo("tol")).find(x => x.id === m[1]) || null;
+  return null;
+}
+
+const norma = s => String(s).toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
+let rysowanie = 0;
+async function rysujWyniki(){
+  const el = $("#wyniki"), nr = ++rysowanie;
+  if(!el) return;
+  const s = szukaj, link = /^https?:\/\//.test(s.tekst.trim());
+  for(const x of tresc.querySelectorAll("[data-rating]")) x.hidden = s.z === "tol";
+  $("#ukryjL").hidden = s.z === "tol" || s.z === "cf";
+  for(const b of tresc.querySelectorAll("[data-zrodlo]")) b.setAttribute("aria-selected", b.dataset.zrodlo === s.z);
+  let l;
+  if(!Array.isArray(zrodla[s.z]) || link) el.innerHTML = `<div class="pusto">Ładowanie…</div>`;
+  try{
+    if(link){ const z = await zLinku(s.tekst.trim()); l = z ? [z] : []; }
+    else{
+      const slowa = norma(s.tekst).split(/\s+/).filter(Boolean), od = +s.od || 0, po = +s.do || Infinity;
+      l = (await zrodlo(s.z)).filter(z => {
+        if(s.z !== "tol" && (z.rating < od || z.rating > po)) return false;
+        const opis = z.opis ||= norma([z.nazwa, z.skad, z.tagi.join(" "), z.id].join(" "));
+        return slowa.every(x => opis.includes(x));
+      });
+    }
+  }catch(e){
+    console.error("Zadania:", e);
+    if(nr === rysowanie) el.innerHTML = `<div class="pusto">Nie udało się wczytać zadań. <button type="button" class="link" data-ponow>Spróbuj ponownie</button></div>`;
+    return;
+  }
+  if(nr !== rysowanie) return;
+  const przed = l.length;
+  if(s.ukryj && !link) l = l.filter(z => { const r = ktoRobil(z); return !r.zrobione.length && !r.proby.length; });
+  const jest = new Set(ed.zadania.map(kluczZadania)), ukryte = przed - l.length;
+  el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}</div>`
+    : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}</p>
+      <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b><small>${esc([z.skad, z.rating ? "trudność " + z.rating : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${robilHTML(z)}</small></div>
+        <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}">Dodaj</button>`}</li>`).join("")}</ul>
+      ${l.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : ""}`;
+  znalezione = new Map(l.slice(0, s.ile).map(z => [kluczZadania(z), z]));
+}
+let znalezione = new Map();
+
+/* ─ zapis ─ */
+
+async function zapiszKonkurs(){
+  const info = (t, zle) => { const el = $("#eInfo"); el.textContent = t; el.className = zle ? "blad" : ""; };
+  const stary = ed.stary && konkursy.find(x => x.id === ed.id), po = !!stary && faza(stary) !== "przed";
+  if(ed.stary && !stary) return info("Ten konkurs został w międzyczasie usunięty.", true);
+  const nazwa = $("#eNazwa").value.trim(), liga = po ? stary.liga : wybranaLiga(), minuty = Math.round(+$("#eMin").value), opis = $("#eOpis").value.trim();
+  const start = po ? stary.start : new Date($("#eDzien").value + "T" + $("#eGodz").value).getTime(), punktacja = $('#edytor input[name="punktacja"]:checked').value;
+  if(!nazwa){ $("#eNazwa").focus(); return info("Wpisz nazwę konkursu.", true); }
+  if(!liga) return info("Wybierz ligę.", true);
+  if(!Number.isFinite(start)) return info("Ustaw dzień i godzinę.", true);
+  if(!po && start < teraz() + 30000) return info("Ta godzina już minęła. Ustaw późniejszą.", true);
+  if(!(minuty >= 5 && minuty <= 20160)) return info("Czas na zadania musi mieć od 5 minut do 14 dni.", true);
+  if(!ed.zadania.length) return info("Dodaj przynajmniej jedno zadanie.", true);
+  if(ed.zadania.some(z => !z.nazwa.trim())) return info("Jedno z zadań nie ma nazwy.", true);
+
+  const moj = ed, id = ed.id || noweId(nazwa), b = writeBatch(db), przycisk = $("#eZapisz");
+  const wspolne = { nazwa, minuty, opis, punktacja, ile: ed.zadania.length, wersja: teraz() };
+  przycisk.disabled = true;
+  info("Zapisuję…");
+  try{
+    // po starcie tylko podmieniamy pola, żeby nie skasować długości prezentacji
+    if(po) b.update(konkursRef(id), wspolne);
+    else b.set(konkursRef(id), { ...wspolne, liga, start, utworzono: stary ? stary.utworzono : teraz() });
+    b.set(zadaniaRef(id), { lista: ed.zadania.map(z => doBazy({ ...z, nazwa: z.nazwa.trim() })) });
+    await b.commit();
+  }catch(e){
+    console.error(e);
+    przycisk.disabled = false;
+    return info("Nie udało się zapisać konkursu. Spróbuj ponownie.", true);
+  }
+  dopiszKarty(liga).catch(e => console.error("Karty:", e));
+  if(ed === moj){ ed = null; location.hash = ""; trasa(); }
+  dymek(moj.id ? "Zapisano zmiany" : "Konkurs utworzony. Uczniowie już go widzą.");
+}
+
+/* ═══ ZDARZENIA ═══ */
+
+const zmieniono = () => { if(ed) ed.zmiana = true; };
+addEventListener("beforeunload", e => { if(ed && ed.zmiana) e.preventDefault(); });
+
+tresc.addEventListener("submit", async e => {
+  e.preventDefault();
+  if(e.target.id === "edytor") return zapiszKonkurs();
+  const raw = e.target.klucz.value.trim(), pamietaj = e.target.pamietaj.checked;
+  e.target.querySelector("button").disabled = true;
+  try{
+    const id = PANEL_ID_RE.test(raw.toLowerCase()) ? raw.toLowerCase() : await panelIdFromKey(raw);
+    if(!(await getDoc(panelMetaRef(id))).exists()) return logowanie("Nie ma panelu z takim kluczem.");
+    savePanelId(id, pamietaj);
+    tresc.innerHTML = `<div class="pusto">Ładowanie…</div>`;
+    otworz(id);
+  }catch(err){ console.error(err); logowanie("Nie udało się połączyć z bazą. Sprawdź internet."); }
+});
+tresc.addEventListener("click", async e => {
+  const a = e.target.closest('a[href^="#"]');
+  if(a && ed && ed.zmiana){
+    e.preventDefault();
+    if(await zapytaj("Wyjść bez zapisywania?", "Zmiany w tym konkursie przepadną.", "Wyjdź")){ ed = null; location.hash = a.getAttribute("href"); trasa(); }
+    return;
+  }
+  if(a && a.getAttribute("href") === "#"){ e.preventDefault(); location.hash = ""; return; }
+  const b = e.target.closest("button");
+  if(!b) return;
+  const d = b.dataset, przesun = (i, o) => { const l = ed.zadania; [l[i], l[i + o]] = [l[i + o], l[i]]; zmieniono(); rysujWybrane(); };
+  if(d.link){
+    try{ await navigator.clipboard.writeText(location.origin + adresKonkursu(d.link)); dymek("Link skopiowany"); }
+    catch(err){ dymek("Nie udało się skopiować linku"); }
+  }
+  else if(d.usun) usun(konkursy.find(k => k.id === d.usun));
+  else if(d.min){ $("#eMin").value = d.min; zmieniono(); }
+  else if(d.zrodlo){ szukaj.z = d.zrodlo; szukaj.ile = 30; rysujWyniki(); }
+  else if("wiecej" in d){ szukaj.ile += 60; rysujWyniki(); }
+  else if("ponow" in d) rysujWyniki();
+  else if(d.dodaj){
+    if(ed.zadania.length >= MAX_ZADAN) return dymek("Konkurs może mieć najwyżej " + MAX_ZADAN + " zadań");
+    ed.zadania.push({ ...znalezione.get(d.dodaj) });
+    zmieniono(); rysujWybrane();
+    b.outerHTML = `<span class="jest">Dodane</span>`;
+  }
+  else if(d.wyjmij){ ed.zadania.splice(+d.wyjmij, 1); zmieniono(); rysujWybrane(); rysujWyniki(); }
+  else if(d.gora) przesun(+d.gora, -1);
+  else if(d.dol) przesun(+d.dol, 1);
+});
+let szukajZegar = 0;
+tresc.addEventListener("input", e => {
+  const t = e.target;
+  if(t.dataset.nazwa){ ed.zadania[+t.dataset.nazwa].nazwa = t.value; zmieniono(); return; }
+  const pole = { sTekst: "tekst", sOd: "od", sDo: "do" }[t.id];
+  if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
+  else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }
+  else if(t.closest("#edytor")){ zmieniono(); if(t.name === "liga"){ rysujLigi(); rysujWybrane(); rysujWyniki(); } }
+});
+tresc.addEventListener("keydown", e => { if(e.key === "Enter" && e.target.matches("#sTekst,#sOd,#sDo,[data-nazwa]")) e.preventDefault(); });      // Enter w wyszukiwarce nie zapisuje konkursu

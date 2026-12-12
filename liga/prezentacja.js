@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — wielka prezentacja uczestników na starcie konkursu
 
-   Wstęp → banery całej ligi po kolei, jeden na raz, od najwyższego ratingu → odliczanie 5, 4, 3, 2, 1.
+   Wstęp → banery ligi po kolei, jeden na raz, od najwyższego ratingu (najwyżej MAX_PREZ) → odliczanie 5, 4, 3, 2, 1.
    Scena wynika tylko z czasu serwera, więc wszyscy widzą to samo w tej samej chwili, a kto się spóźni, dołącza w połowie.
    W tle gra muzyka z YouTube (muzyka.js), też od miejsca, które wynika z czasu.
    Wygląd banerów: banerHTML w progress-app/baner.js, reszta w liga/strona.css.
@@ -9,12 +9,12 @@
 
 import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
-import { INTRO_MS, OSOBA_MS, teraz as zegar, poczatek, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
+import { INTRO_MS, OSOBA_MS, MAX_PREZ, teraz as zegar, poczatek, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
 import { graj } from "/liga/muzyka.js";
 
 /** karty: skład z miejscami (ranking() w baner.js); ja = id karty ucznia. Zwraca { tik(t), zamknij() }. */
-export function prezentacja(k, karty, ja){
-  const l = ligaOf(k.liga), minelo = () => zegar() - k.start;
+export function prezentacja(k, wszyscy, ja){
+  const karty = wszyscy.slice(0, MAX_PREZ), l = ligaOf(k.liga), minelo = () => zegar() - k.start;
   const d = document.createElement("dialog");
   d.className = "pb pr";
   d.setAttribute("aria-label", "Prezentacja uczestników: " + k.nazwa);
@@ -36,7 +36,7 @@ export function prezentacja(k, karty, ja){
     const m = t - k.start, i = Math.floor((m - INTRO_MS) / OSOBA_MS);
     if(i < karty.length && i !== pobrane){ pobrane = i; przygotujFilmy(karty.slice(Math.max(0, i), Math.max(0, i) + 4)); }      // filmik tej osoby i trzech następnych
     if(m < INTRO_MS) pokaz("wstep", `<div class="pr-wstep"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><h2>${esc(k.nazwa)}</h2>
-      <p>${[ileOsob(karty.length), k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty)].filter(Boolean).join(" · ")}</p></div>`, "wstep");
+      <p>${[ileOsob(wszyscy.length), k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty)].filter(Boolean).join(" · ")}</p></div>`, "wstep");
     else if(i < karty.length) pokaz("o" + i, trojkaHTML([karty[i]], ja), "osoba");
     else{
       const s = Math.max(1, Math.ceil((poczatek(k) - t) / 1000));

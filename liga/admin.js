@@ -6,6 +6,7 @@
      #nowy        nowy konkurs        #kopia=<id>   nowy na wzór starego
      #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
      #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
+     #konta       konta otwarte z T-Olimpians League (liga/konto.js): kto się zapisał, blokowanie
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy.
@@ -15,9 +16,10 @@ import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatc
 import {
   db, PANEL_ID_RE, PANEL_META_ID, panelIdFromKey, panelCollection, panelMetaRef, savedPanelId, savePanelId, forgetPanelId, ligaCollection
 } from "/progress-app/uczniowie.js";
-import { LIGI, ligaOf, esc, dopiszKarte, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
+import { LIGI, ligaOf, esc, dopiszKarte, skasujKarty, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
 import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
 import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
+import { kontaCol, kontoRef } from "/liga/konto.js";
 import {
   teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
   faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
@@ -29,8 +31,10 @@ const tresc = $("#tresc");
 let panel = null;            // ID panelu (skrót klucza)
 let konkursy = null;         // [konkurs]; null = wczytuje się
 let uczniowie = new Map();   // hasz → { imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
+let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada } kont otwartych; ich haszy nie znamy
+let widokKont = false, szukajKonta = "";
 let uczniowieSa = false, uczniowieBlad = false;
-let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz → zrobione?), gdy otwarty jest edytor; null = wczytuje się
+let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
 let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let szukaj = { z: "oij", tekst: "", od: "", do: "", ukryj: false, ile: 30 };
@@ -73,23 +77,26 @@ function otworz(id){
   panel = id;
   onSnapshot(konkursyCol(), s => {
     konkursy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
-    if(!ed && !widokRatingu) trasa();
+    if(!ed && !widokRatingu && !widokKont) trasa();
   }, e => { console.error(e); tresc.innerHTML = `<div class="pusto">Nie udało się wczytać konkursów. Odśwież stronę.</div>`; });
   wczytajUczniow();
   addEventListener("hashchange", trasa);
-  setInterval(() => { if(!ed && !widokRatingu && konkursy && !document.hidden) lista(); }, 30000);
+  setInterval(() => { if(!ed && !widokRatingu && !widokKont && konkursy && !document.hidden) lista(); }, 30000);
 }
 async function wczytajUczniow(){
   try{
-    const l = (await getDocs(collection(db, panelCollection(panel)))).docs.filter(d => d.id !== PANEL_META_ID && !d.data().removedAt);
+    const [p, o] = await Promise.all([getDocs(collection(db, panelCollection(panel))), getDocs(kontaCol())]), l = p.docs.filter(d => d.id !== PANEL_META_ID && !d.data().removedAt);
     const nowi = new Map(await Promise.all(l.map(async d => {
       const x = Object.fromEntries((await getDocs(collection(db, ligaCollection(d.id)))).docs.map(y => [y.id, y.data()]));
       const z = x.szkopul || {}, zbior = v => new Set(Array.isArray(v) ? v : []);
       return [d.id, { imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", wpis: d.data(), szkopul: !!z.login, zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
     })));
+    konta = new Map(o.docs.map(d => [d.id, d.data()]).filter(([, x]) => typeof x.nick === "string")
+      .map(([id, x]) => [id, { imie: x.nick, liga: ligaOf(x.liga) ? x.liga : "", t: Number(x.t) || 0, historia: czystaHistoria(x), blokada: x.blokada === true }]));
     uczniowie = nowi; uczniowieSa = true; uczniowieBlad = false;
   }catch(e){ console.error("Uczniowie:", e); uczniowieBlad = true; }
   if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); wczytajZrobione(ed); }
+  if(widokKont) rysujKonta();
 }
 /* listy postępów i wyniki konkursów czytamy dopiero w edytorze, bo tylko tam są potrzebne */
 async function wczytajZrobione(moj){
@@ -100,6 +107,7 @@ async function wczytajZrobione(moj){
   rysujWybrane(); rysujWyniki();
 }
 const zLigi = id => [...uczniowie.values()].filter(u => u.liga === id);
+const otwarteZLigi = id => [...konta.values()].filter(u => u.liga === id && !u.blokada);
 /* uczniowie, którzy wybrali ligę, zanim powstały karty, i od tego czasu nie weszli na listę postępów */
 async function dopiszKarty(liga){
   for(const [hash, u] of uczniowie) if(u.liga === liga) await dopiszKarte(hash, u.imie, u.dokumenty);
@@ -110,10 +118,11 @@ async function dopiszKarty(liga){
 function trasa(){
   if(!konkursy) return;
   const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id);
-  ed = null; widokRatingu = null;
+  ed = null; widokRatingu = null; widokKont = co === "konta";
   if(co === "nowy") edytor(null);
   else if((co === "edytuj" || co === "kopia") && k) edytor(k, co === "kopia");
   else if(co === "rating" && k && faza(k) === "koniec") rating(k);
+  else if(widokKont) otworzKonta();
   else lista();
 }
 function lista(){
@@ -126,7 +135,7 @@ function lista(){
       <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
         <button type="button" class="btn-ghost" data-link="${k.id}">Kopiuj link</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
-  tresc.innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><a class="btn-primary" href="#nowy">Nowy konkurs</a></div>
+  tresc.innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta ligi</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div>
     ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
       : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
 }
@@ -147,11 +156,47 @@ async function usun(k){
   }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
 }
 
+/* ═══ KONTA OTWARTE ═══ */
+
+const NA_STRONIE = 100;
+function otworzKonta(){
+  szukajKonta = "";
+  tresc.innerHTML = `<section class="obudowa"><div class="tytul"><div><h1>Konta ligi</h1><p class="nota" id="ileKont"></p></div><a class="btn-ghost" href="#">Wróć do listy</a></div>
+    <p class="nota">Te konta założyły sobie osoby spoza panelu uczniów, na stronie <a href="/liga/" target="_blank">T-Olimpians League</a>. Zablokowane konto znika z ligi, nie może startować i nie liczy się do ratingu.</p>
+    <input type="search" id="szukajKonta" placeholder="Szukaj nicku" aria-label="Szukaj nicku" autocomplete="off" spellcheck="false"><div id="konta"></div></section>`;
+  rysujKonta();
+  wczytajUczniow();                    // świeża lista: ktoś mógł się właśnie zapisać
+}
+function rysujKonta(){
+  const el = $("#konta"), t = szukajKonta.trim().toLowerCase(), l = [...konta].filter(([, u]) => u.imie.toLowerCase().includes(t)).sort((a, b) => b[1].t - a[1].t);
+  if(!el) return;
+  $("#ileKont").textContent = uczniowieSa ? ileOsob(konta.size) : "";
+  el.innerHTML = uczniowieBlad ? `<div class="pusto">Nie udało się wczytać kont. Odśwież stronę.</div>` : !uczniowieSa ? `<div class="pusto">Ładowanie…</div>`
+    : !l.length ? `<div class="pusto">${konta.size ? "Nie ma takiego nicku." : "Nikt się jeszcze nie zapisał."}</div>`
+    : `<div class="tabela"><table><thead><tr><th class="l">Nick</th><th class="l">Liga</th><th>Rating</th><th>Rundy</th><th>Założone</th><th></th></tr></thead><tbody>${l.slice(0, NA_STRONIE).map(([id, u]) => `<tr><th scope="row" class="l">${esc(u.imie)}${u.blokada ? "<small>zablokowane</small>" : ""}</th>
+      <td class="l">${u.liga ? ligaOf(u.liga).nazwa : "–"}</td><td>${u.historia.length ? u.historia[u.historia.length - 1].po : 0}</td><td>${u.historia.length}</td><td>${new Date(u.t).toLocaleDateString("pl-PL")}</td>
+      <td><button type="button" class="kl${u.blokada ? "" : " usun"}" data-blokada="${id}">${u.blokada ? "Odblokuj" : "Zablokuj"}</button></td></tr>`).join("")}</tbody></table></div>${l.length > NA_STRONIE ? `<p class="nota">Pokazuję ${NA_STRONIE} z ${l.length}. Resztę znajdziesz po nicku.</p>` : ""}`;
+}
+async function zmienBlokade(id){
+  const u = konta.get(id), blokada = !u.blokada;
+  if(blokada && !await zapytaj("Zablokować „" + u.imie + "”?", "Konto zniknie z rankingu ligi i nie wystartuje w żadnej rundzie. Możesz je później odblokować.", "Zablokuj")) return;
+  try{
+    const b = writeBatch(db);
+    b.set(kontoRef(id), { blokada }, { merge: true });
+    if(blokada) skasujKarty(b, id);              // po odblokowaniu kartę odtwarza wejście na konto (wejdz w konto.js)
+    await b.commit();
+    u.blokada = blokada;
+    dymek(blokada ? "Konto zablokowane" : "Konto odblokowane");
+    rysujKonta();
+  }catch(e){ console.error("Blokada:", e); dymek("Nie udało się zapisać. Spróbuj ponownie."); }
+}
+
 /* ═══ RATING ═══ */
 
 /** Błąd, którego treść pokazujemy adminowi wprost. */
 const stop = t => Object.assign(new Error(t), { doAdmina: true });
-const ligaUczniaRef = hash => doc(db, ligaCollection(hash), "liga");
+/* gdzie leży historia ratingu: u ucznia w jego lidze, w koncie otwartym pod id karty (hasza nie znamy); null = nie ma go w żadnym spisie */
+const historiaRef = u => u.hash ? doc(db, ligaCollection(u.hash), "liga") : konta.has(u.id) ? kontoRef(u.id) : null;
 
 async function rating(k){
   const moj = widokRatingu = { k, ludzie: [], zmiany: [] };
@@ -159,16 +204,16 @@ async function rating(k){
   const pokaz = html => { if(widokRatingu === moj) tresc.innerHTML = `<section class="obudowa">${glowa}${html}</section>`; };
   pokaz(`<div class="pusto">Ładowanie…</div>`);
   try{
-    if(!uczniowieSa) await wczytajUczniow();
-    if(!uczniowieSa) throw new Error("brak listy uczniów");
+    await wczytajUczniow();            // świeży spis: ktoś mógł założyć konto tuż przed rundą
+    if(!uczniowieSa || uczniowieBlad) throw new Error("brak listy uczniów");
     const [zad, wyn, kar] = await Promise.all([getDoc(zadaniaRef(k.id)), getDocs(wynikiCol(k.id)), getDocs(kartyLigiCol(k.liga))]);
     const { sklad, rating: zapisany, wyniki } = rozdzielWyniki(wyn.docs), karty = ranking(kar.docs);
     const tab = zeStartem(tablicaKonkursu(k, czysteZadania(zad.data()), sklad, karty, wyniki));
     const hasze = new Map(await Promise.all([...uczniowie.keys()].map(async h => [await idKarty(h), h])));
-    // kogoś, kogo nie ma już w panelu, liczymy jako rywala, ale nic mu nie zapisujemy
-    moj.ludzie = await Promise.all(tab.map(async x => {
-      const hash = hasze.get(x.id) || "";
-      return { id: x.id, nick: x.nick, miejsce: x.miejsce, suma: x.suma, hash, historia: hash ? czystaHistoria((await getDoc(ligaUczniaRef(hash))).data()) : [] };
+    // zablokowane konta się nie liczą, a kogoś, kogo nie ma już w żadnym spisie, liczymy jako rywala, ale nic mu nie zapisujemy
+    moj.ludzie = await Promise.all(tab.filter(x => k.rating || !(konta.get(x.id) || {}).blokada).map(async x => {
+      const u = { id: x.id, nick: x.nick, miejsce: x.miejsce, suma: x.suma, hash: hasze.get(x.id) || "" }, ref = historiaRef(u);
+      return { ...u, zapis: !!ref, historia: ref ? czystaHistoria((await getDoc(ref)).data()) : [] };
     }));
     if(k.rating && zapisany) moj.zmiany = moj.ludzie.map(u => ({ id: u.id, ...zapisany[u.id] })).filter(z => Number.isFinite(z.po));
     else if(moj.ludzie.length >= MIN_OSOB) moj.zmiany = policzRating(k, koniec(k), moj.ludzie);
@@ -181,7 +226,7 @@ async function rating(k){
   const swieze = !k.rating && teraz() - koniec(k) < 600000;
   pokaz(`<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${k.punktacja === "icpc" ? "Zadania" : "Punkty"}</th><th>Przed</th><th>Zmiana</th><th>Po</th></tr></thead><tbody>${moj.ludzie.map(u => {
       const z = zm.get(u.id), d = z ? z.po - z.przed : 0;
-      return `<tr><td>${u.miejsce}</td><th scope="row" class="l">${esc(u.nick)}${u.hash ? "" : `<small>brak w panelu, bez zapisu</small>`}</th><td>${u.suma}</td>${z ? `<td>${z.przed}</td><td class="${d < 0 ? "zle" : "ok"}"><b>${d < 0 ? "−" : "+"}${Math.abs(d)}</b></td><td class="suma">${z.po}</td>` : "<td>–</td><td>–</td><td>–</td>"}</tr>`;
+      return `<tr><td>${u.miejsce}</td><th scope="row" class="l">${esc(u.nick)}${u.zapis ? "" : `<small>nie ma już tego konta, bez zapisu</small>`}</th><td>${u.suma}</td>${z ? `<td>${z.przed}</td><td class="${d < 0 ? "zle" : "ok"}"><b>${d < 0 ? "−" : "+"}${Math.abs(d)}</b></td><td class="suma">${z.po}</td>` : "<td>–</td><td>–</td><td>–</td>"}</tr>`;
     }).join("")}</tbody></table></div>
     ${swieze ? `<p class="uwaga">Konkurs skończył się przed chwilą. Ostatnie rozwiązania mogą się jeszcze oceniać, więc poczekaj parę minut.</p>` : ""}
     ${wczesniej.length ? `<p class="uwaga">Wcześniejsze konkursy tej ligi nie mają jeszcze ratingu: ${esc(wczesniej.map(x => x.nazwa).join(", "))}. Jeśli mają się liczyć, zacznij od najstarszego.</p>` : ""}
@@ -190,15 +235,15 @@ async function rating(k){
 }
 /** Karty w lidze pokazują rating innym, więc zmieniamy je razem z historią. Wszystkie odczyty idą przed zapisami. */
 async function czytajLudzi(tr, ludzie){
-  return Promise.all(ludzie.filter(u => u.hash).map(async u => {
-    const d = (await tr.get(ligaUczniaRef(u.hash))).data();
+  return Promise.all(ludzie.filter(u => u.zapis).map(async u => {
+    const d = (await tr.get(historiaRef(u))).data();
     if(!d) return null;
     const karta = ligaOf(d.liga) ? kartaLigiRef(d.liga, u.id) : null;
     return { ...u, historia: czystaHistoria(d), karta: karta && (await tr.get(karta)).exists() ? karta : null };
   })).then(l => l.filter(Boolean));
 }
 function zapiszHistorie(tr, u, historia){
-  tr.update(ligaUczniaRef(u.hash), { historia });
+  tr.update(historiaRef(u), { historia });
   if(u.karta) tr.update(u.karta, { rating: historia.length ? historia[historia.length - 1].po : 0 });
 }
 async function naliczRating({ k, ludzie }){
@@ -294,29 +339,28 @@ const wybranaLiga = () => { const r = $('#edytor input[name="liga"]:checked'); r
 
 function rysujLigi(){
   for(const el of tresc.querySelectorAll("[data-ilu]")){
-    const n = zLigi(el.dataset.ilu).length;
-    el.textContent = uczniowieSa ? n + " " + plural(n, "uczeń", "uczniów", "uczniów") : "";
+    el.textContent = uczniowieSa ? ileOsob(zLigi(el.dataset.ilu).length + otwarteZLigi(el.dataset.ilu).length) : "";
   }
   const el = $("#ktoStartuje"), l = wybranaLiga();
   if(!el) return;
-  const kto = zLigi(l);
+  const kto = zLigi(l), o = otwarteZLigi(l).length, n = kto.length + o;
   el.textContent = uczniowieBlad ? "Nie udało się wczytać uczniów, więc nie wiem, kto jest w której lidze. Odśwież stronę."
-    : !l ? "Wystartują wszyscy z wybranej ligi. Uczeń wybiera ligę sam, na swojej liście postępów."
+    : !l ? "Wystartują wszyscy z wybranej ligi. Ligę każdy wybiera sobie sam."
     : !uczniowieSa ? "Wczytuję uczniów…"
-    : !kto.length ? "Nikt nie jest jeszcze w tej lidze."
-    : `Startują: ${kto.map(u => u.imie).join(", ")}. Prezentacja banerów potrwa ok. ${Math.round(dlugoscPrezentacji(kto.length) / 1000)} s, a czas na zadania liczy się dopiero po niej.`;
+    : !n ? "Nikt nie jest jeszcze w tej lidze."
+    : `Startują: ${[kto.map(u => u.imie).join(", "), o ? ileOsob(o) + " z kont otwartych" : ""].filter(Boolean).join(" i ")}. Prezentacja banerów potrwa ok. ${Math.round(dlugoscPrezentacji(n) / 1000)} s, a czas na zadania liczy się dopiero po niej.`;
 }
 /** Kto robił to zadanie: { zrobione, proby, spoza } (imiona). Dwa pierwsze to wybrana liga, a bez wybranej ligi wszyscy. */
 function ktoRobil(z){
   const r = { zrobione: [], proby: [], spoza: [] }, liga = wybranaLiga();
   for(const [hash, ok] of (robili && robili.get(kluczZadania(z))) || []){
-    const u = uczniowie.get(hash);
+    const u = uczniowie.get(hash) || konta.get(hash);
     if(u) (liga && u.liga !== liga ? r.spoza : ok ? r.zrobione : r.proby).push(u.imie + (liga && u.liga !== liga && !ok ? " (próba)" : ""));
   }
   return r;
 }
 const robilHTML = z => {
-  const r = ktoRobil(z), t = (klasa, opis, l) => l.length ? `<em class="${klasa}">${opis}: ${esc(l.join(", "))}</em>` : "";
+  const r = ktoRobil(z), t = (klasa, opis, l) => l.length ? `<em class="${klasa}">${opis}: ${esc(l.slice(0, 15).join(", ") + (l.length > 15 ? " i jeszcze " + ileOsob(l.length - 15) : ""))}</em>` : "";
   const h = t("robione", "Zrobione", r.zrobione) + t("probowane", "Próbowane", r.proby) + t("spoza", "Spoza ligi", r.spoza);
   return h && `<span class="kto-robil">${h}</span>`;
 };
@@ -500,6 +544,7 @@ tresc.addEventListener("click", async e => {
     try{ await navigator.clipboard.writeText(location.origin + adresKonkursu(d.link)); dymek("Link skopiowany"); }
     catch(err){ dymek("Nie udało się skopiować linku"); }
   }
+  else if(d.blokada) zmienBlokade(d.blokada);
   else if(d.usun) usun(konkursy.find(k => k.id === d.usun));
   else if("nalicz" in d) zmienRating(b, naliczRating, "Rating naliczony");
   else if("cofnij" in d){
@@ -523,6 +568,7 @@ let szukajZegar = 0;
 tresc.addEventListener("input", e => {
   const t = e.target;
   if(t.dataset.nazwa){ ed.zadania[+t.dataset.nazwa].nazwa = t.value; zmieniono(); return; }
+  if(t.id === "szukajKonta"){ szukajKonta = t.value; rysujKonta(); return; }
   const pole = { sTekst: "tekst", sOd: "od", sDo: "do" }[t.id];
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }

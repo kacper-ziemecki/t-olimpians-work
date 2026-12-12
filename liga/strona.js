@@ -1,10 +1,10 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — strona konkursu ligi
 
-     /liga/           konkursy ligi zalogowanego ucznia
+     /liga/           T-Olimpians League: konto, ligi, rundy i ranking (league.js)
      /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → zakończenie (zakonczenie.js) → wyniki
 
-   Uczeń loguje się tym samym haszem co na liście postępów. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
+   Zawodnik loguje się haszem (konto.js): uczeń tym z listy postępów, pozostali swoim z konta otwartego. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
    Skąd są wyniki:
      T-Olimpians   kod wkleja się tutaj, sprawdza go sedzia.js
      Szkopuł       kod wysyłamy przez proxy albo uczeń wysyła sam na Szkopule; wynik bierzemy z listy jego zgłoszeń
@@ -12,15 +12,16 @@
    Każde ocenione zgłoszenie zapisuje się też w przeglądarce i jest dosyłane do bazy, gdyby na chwilę padł internet.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, parseHash, savedStudentHash, saveStudentHash, forgetStudentHash, fetchProfile, savedPanelId, ligaCollection } from "/progress-app/uczniowie.js";
-import { ligaOf, idKarty, kartyLigiCol, dopiszKarte, ranking } from "/progress-app/baner.js";
+import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { db, parseHash, savedStudentHash, saveStudentHash, savedPanelId, ligaCollection } from "/progress-app/uczniowie.js";
+import { kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
-  teraz, ustawZegar, dobreId, konkursyCol, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu,
-  faza, poczatek, koniec, WERDYKTY, zgloszenia, plural, zegarek, zaIle
+  teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu,
+  faza, poczatek, koniec, WERDYKTY, zgloszenia, plural, zegarek
 } from "/liga/konkursy.js";
+import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
 import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
@@ -34,7 +35,7 @@ const tresc = $("#tresc");
 const ID = new URLSearchParams(location.search).get("k");
 const spij = ms => new Promise(r => setTimeout(r, ms));
 
-let ja = null;               // { hash, idK, imie, liga, cf } — zalogowany uczeń; null = admin
+let ja = null;               // zalogowany zawodnik (wejdz() w konto.js); null = admin
 let k = null;                // konkurs
 let karty = [];              // karty ligi na żywo (ze zdjęciami)
 let kartySa = false;
@@ -76,51 +77,27 @@ const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. S
 (async function start(){
   const zegar = ustawZegar();
   setInterval(ustawZegar, 600000);
-  if(ID !== null && !dobreId(ID)) return komunikat("Nie ma takiego konkursu", "Link jest niepełny albo zmieniony.", "/liga/", "Konkursy mojej ligi");
+  if(ID !== null && !dobreId(ID)) return komunikat("Nie ma takiego konkursu", "Link jest niepełny albo zmieniony.", "/liga/", "Wszystkie rundy");
   try{
     const hash = savedStudentHash();
     await zegar;                                           // bez zegara serwera strona mogłaby na chwilę pokazać złą fazę
+    if(!ID) return await (await import("/liga/league.js")).otworzLeague(hash);
     if(hash && await zaloguj(hash)) return;
-    if(ID && savedPanelId()) return otworz();              // admin ogląda konkurs bez konta ucznia
-    tresc.innerHTML = W.logowanie();
+    if(savedPanelId()) return otworz();              // admin ogląda konkurs bez konta ucznia
+    tresc.innerHTML = W.logowanie(ID);
   }catch(e){ console.error(e); komunikat(...BRAK_SIECI); }
 })();
 
 async function zaloguj(hash){
-  const p = await fetchProfile(hash);
-  if(!p) return false;
-  const u = { hash, idK: await idKarty(hash), imie: typeof p.name === "string" && p.name.trim() || "Uczeń", liga: "", cf: "" };
-  await new Promise((ok, zle) => {
-    let pierwszy = true;
-    onSnapshot(collection(db, ligaCollection(hash)), s => {
-      const d = Object.fromEntries(s.docs.map(x => [x.id, x.data()])), przed = u.liga;
-      u.liga = d.liga && ligaOf(d.liga.liga) ? d.liga.liga : "";
-      u.cf = d.cf && typeof d.cf.login === "string" ? d.cf.login : "";
-      if(pierwszy) dopiszKarte(hash, u.imie, d).catch(e => console.error("Karta:", e));
-      else if(u.liga !== przed) location.reload();         // zmiana ligi w innej karcie przeglądarki
-      pierwszy = false;
-      ok();
-    }, zle);
-  });
-  ja = u;
-  ID ? otworz() : listaLigi();
+  const u = await wejdz(hash, (u, przed) => { if(u.liga !== przed || u.blokada) location.reload(); });      // zmiana ligi w innej karcie przeglądarki
+  if(!u) return false;
+  document.querySelector("[data-lista]").hidden = u.otwarte;
+  if(u.blokada) komunikat("Konto zablokowane", "Administrator zablokował to konto.", "/liga/", "Wróć do ligi");
+  else{ ja = u; otworz(); }
   return true;
 }
-
-/* ═══ LISTA KONKURSÓW LIGI ═══ */
-
-function listaLigi(){
-  if(!ja.liga) return komunikat("Nie masz jeszcze ligi", "Połącz konto Szkopuł i wybierz ligę na liście postępów. Wtedy zobaczysz tu jej konkursy.", "/progress-app/", "Wybierz ligę");
-  let lista = null, stan = "";
-  const rysuj = () => { tresc.innerHTML = W.lista(ja.liga, lista, teraz()); };
-  onSnapshot(konkursyCol(), s => { lista = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(x => x && x.liga === ja.liga); rysuj(); },
-    e => { console.error(e); komunikat(...BRAK_SIECI); });
-  setInterval(() => {
-    if(!lista) return;
-    const t = teraz(), s = lista.map(x => faza(x, t) + (faza(x, t) === "przed" ? zaIle(x.start - t) : "")).join();
-    if(s !== stan){ stan = s; rysuj(); }
-  }, 1000);
-}
+/* konto otwarte może założyć każdy, więc nie pokazujemy mu zdjęć uczniów */
+const bezZdjec = l => ja && ja.otwarte ? l.map(x => ({ ...x, baner: "", film: "" })) : l;
 
 /* ═══ KONKURS ═══ */
 
@@ -129,12 +106,12 @@ function otworz(){
   const blad = e => { console.error(e); if(!k) komunikat(...BRAK_SIECI); else dymek("Połączenie z bazą przerwane. Odśwież stronę."); };
   onSnapshot(konkursRef(ID), s => {
     k = czystyKonkurs(ID, s.data());
-    if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Konkursy mojej ligi"); }
+    if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Wszystkie rundy"); }
     document.title = k.nazwa + " — T-Olimpians";
     if(k.liga !== liga){
       liga = k.liga;
       if(odlacz) odlacz();
-      odlacz = onSnapshot(kartyLigiCol(liga), s => { karty = ranking(s.docs); kartySa = true; odswiez(); }, blad);
+      odlacz = onSnapshot(kartyLigiCol(liga), s => { karty = bezZdjec(ranking(s.docs)); kartySa = true; odswiez(); }, blad);
     }
     odswiez(true);
   }, blad);
@@ -388,13 +365,13 @@ tresc.addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.target, b = f.querySelector("button:not([type=button])");
   if(f.id === "hasz"){
-    const h = parseHash(f.h.value), pamietaj = f.pamietaj.checked, zle = t => { tresc.innerHTML = W.logowanie(t); };
+    const h = parseHash(f.h.value), pamietaj = f.pamietaj.checked, zle = t => { tresc.innerHTML = W.logowanie(ID, t); };
     if(!h) return zle("To nie wygląda na hasz. Ma 16 znaków: cyfry i litery a–f.");
     b.disabled = true;
     try{
-      if(await fetchProfile(h)){ saveStudentHash(h, pamietaj); await zaloguj(h); }
-      else zle("Nie ma ucznia z takim haszem.");
-    }catch(err){ console.error(err); forgetStudentHash(); zle("Nie udało się połączyć z bazą. Sprawdź internet."); }
+      if(await zaloguj(h)) saveStudentHash(h, pamietaj);
+      else zle("Nie ma konta z takim haszem.");
+    }catch(err){ console.error(err); zle("Nie udało się połączyć z bazą. Sprawdź internet."); }
   }else if(f.id === "szk"){
     const z = otwarte(), l = f.login.value.trim(), h = f.haslo.value;
     f.haslo.value = ""; b.disabled = true;

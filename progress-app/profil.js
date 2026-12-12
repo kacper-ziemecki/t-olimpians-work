@@ -1,14 +1,14 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians — okno „Zdjęcie i baner” na liście postępów (kliknięcie w zdjęcie profilowe)
+   T-Olimpians — okno „Zdjęcie i baner” na liście postępów (kliknięcie w zdjęcie profilowe) i na T-Olimpians League (liga/league.js)
 
    Po lewej baner na żywo, po prawej cztery zakładki: zdjęcia i nick, ramka, odznaki, statystyki.
-   Zmiany są w kopii (rob) i trafiają do bazy dopiero po „Zapisz” (zapiszProfil w liga.js).
+   Zmiany są w kopii (rob) i trafiają do bazy dopiero po „Zapisz”.
+   Skąd brać i gdzie zapisać profil, mówi strona, która używa okna: zrodloProfilu() niżej.
    Zdjęcia kadrujemy i zmniejszamy tutaj, w przeglądarce — oryginał nigdzie nie jest wysyłany.
    Na banerze zamiast zdjęcia może być filmik: kadruje się go tak samo, a nagrywa dopiero po „Zapisz” (film.js).
    Odznaki, statystyki i rysowanie banera: baner.js, ramki: ramki.js, wygląd: baner.css.
    ══════════════════════════════════════════════════════════════════ */
 
-import { profil, fakty, zapiszProfil } from "/progress-app/liga.js";
 import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBaner, kolorRamki, esc } from "/progress-app/baner.js";
 import { RAMKI, ramkaHTML } from "/progress-app/ramki.js";
 import { FILM_S, filmHTML, umieNagrac, rozgrzej, otworzFilm, zamknijFilm, naKlatke, nagraj } from "/progress-app/film.js";
@@ -19,6 +19,8 @@ const FOTO = {
 };
 const ZOOM_MAX = 4;
 
+let zrodlo = null;           // { profil(), fakty(), zapiszProfil(p, plik), bezZdjec } — bezZdjec: konta otwarte ustawiają tylko nick, bez zdjęć
+export const zrodloProfilu = z => { zrodlo = z; };
 let d = null;                // otwarte okno
 let rob = null, start = "";  // edytowana kopia i jej stan po otwarciu (JSON)
 let f = null;                // fakty() z chwili otwarcia
@@ -35,10 +37,10 @@ const zmienione = () => JSON.stringify(rob) !== start;
 export function zamknijProfil(){ if(d) d.close(); }
 export function otworzProfil(naZakladce){
   if(d) return;
-  rob = profil();
+  rob = zrodlo.profil();
   if(!rob) return;
   start = JSON.stringify(rob);
-  f = fakty();
+  f = zrodlo.fakty();
   zakladka = naZakladce || "foto";
   slot = { odznaki: wolny(rob.odznaki), staty: wolny(rob.staty) };
   kadr = {}; zajete = "";
@@ -47,12 +49,12 @@ export function otworzProfil(naZakladce){
   d.setAttribute("aria-labelledby", "pfTytul");
   d.innerHTML = `
     <div class="pf-okno">
-      <header class="pf-gora"><h2 id="pfTytul">Zdjęcie i baner</h2><button type="button" class="btn-ghost pf-x" data-pf="zamknij" aria-label="Zamknij">✕</button></header>
+      <header class="pf-gora"><h2 id="pfTytul">${zrodlo.bezZdjec ? "Twój baner" : "Zdjęcie i baner"}</h2><button type="button" class="btn-ghost pf-x" data-pf="zamknij" aria-label="Zamknij">✕</button></header>
       <div class="pf-srodek">
         <aside class="pf-podglad"><div id="pfBaner"></div>
           <button type="button" class="btn-ghost" data-pf="pokaz">Zobacz na starcie rundy</button></aside>
         <div class="pf-opcje">
-          <div class="pf-zakladki" role="tablist">${[["foto", "Zdjęcia<span> i nick</span>"], ["ramka", "Ramka"], ["odznaki", "Odznaki"], ["staty", "Statystyki"]]
+          <div class="pf-zakladki" role="tablist">${[["foto", zrodlo.bezZdjec ? "Nick" : "Zdjęcia<span> i nick</span>"], ["ramka", "Ramka"], ["odznaki", "Odznaki"], ["staty", "Statystyki"]]
             .map(([id, n]) => `<button type="button" role="tab" class="filter-btn" data-zakl="${id}">${n}</button>`).join("")}</div>
           <div id="pfTresc" role="tabpanel"></div>
         </div>
@@ -95,7 +97,7 @@ async function zapisz(){
     if(q && !q.plik) await nagrajFilmik(q, okno);
     if(d !== okno) return;
     guziki();
-    await zapiszProfil(rob, q && q.plik);
+    await zrodlo.zapiszProfil(rob, q && q.plik);
     if(d === okno) d.close();
   }catch(e){
     console.error("Profil:", e);
@@ -103,7 +105,7 @@ async function zapisz(){
     zajete = ""; guziki();
     if(q) graj("baner");
     if(q && !q.plik) msg(e.zaDuzy ? "W tym filmiku jest za dużo drobnego ruchu i plik wychodzi za duży. Wybierz spokojniejszy fragment." : "Nie udało się przygotować filmiku — spróbuj ponownie albo wgraj inny plik.", true);
-    else msg("Nie udało się zapisać — sprawdź internet i spróbuj ponownie.", true);
+    else msg(e.doOsoby ? e.message : "Nie udało się zapisać — sprawdź internet i spróbuj ponownie.", true);
   }
 }
 /* fragment w wybranym kadrze → mały plik; pierwsza klatka zostaje zdjęciem na wypadek, gdyby filmik nie mógł zagrać */
@@ -151,7 +153,7 @@ function rysujZakladke(){
 
 function fotoHTML(){
   return `
-    <label class="pf-pole"><span class="field-label">Nick na banerze</span><input type="text" data-wpis="nick" maxlength="${MAX.nick}" value="${esc(rob.nick)}" autocomplete="off" spellcheck="false"></label>
+    <label class="pf-pole"><span class="field-label">Nick na banerze</span><input type="text" data-wpis="nick" maxlength="${MAX.nick}" value="${esc(rob.nick)}" autocomplete="off" spellcheck="false"></label>${zrodlo.bezZdjec ? `<p>Nick widzą wszyscy w lidze, więc nie wpisuj imienia i nazwiska.</p>` : `
     <div class="pf-foty">${Object.entries(FOTO).map(([id, o]) => `<section class="pf-foto pf-foto-${id}">
       <h3>${o.nazwa}</h3><p>${o.opis}</p>
       <div class="pf-kadr" style="aspect-ratio:${o.w}/${o.h}">${kadr[id]
@@ -161,7 +163,7 @@ function fotoHTML(){
       ${kadr[id] && kadr[id].film && kadr[id].film.duration > FILM_S + .1 ? `<label class="pf-zoom"><span>Fragment</span><input type="range" min="0" max="${kadr[id].film.duration - FILM_S}" step="0.1" value="${kadr[id].od}" data-od="${id}"><output>${fragment(kadr[id])}</output></label>` : ""}
       <div class="pf-rzad"><label class="btn-ghost pf-wgraj">${rob[id] || kadr[id] ? "Zmień" : id === "baner" ? "Wgraj zdjęcie albo filmik" : "Wgraj zdjęcie"}<input type="file" accept="image/*${id === "baner" ? ",video/*" : ""}" data-plik="${id}"></label>
         ${rob[id] || kadr[id] ? `<button type="button" class="btn-ghost" data-usun="${id}">Usuń</button>` : ""}</div>
-    </section>`).join("")}</div>`;
+    </section>`).join("")}</div>`}`;
 }
 
 function ramkaZakladkaHTML(){

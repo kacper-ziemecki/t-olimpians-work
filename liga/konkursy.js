@@ -105,8 +105,9 @@ export async function wczytajZadania(id){
 
 /* ─ prezentacja i fazy ─ */
 
-export const INTRO_MS = 7000, OSOBA_MS = 7000, FINAL_MS = 5000;
-export const dlugoscPrezentacji = n => INTRO_MS + n * OSOBA_MS + FINAL_MS;
+/* liga jest otwarta, więc może w niej być dowolnie dużo osób; osobno pokazujemy najwyżej MAX_PREZ z najwyższym ratingiem */
+export const INTRO_MS = 7000, OSOBA_MS = 7000, FINAL_MS = 5000, MAX_PREZ = 20;
+export const dlugoscPrezentacji = n => INTRO_MS + Math.min(n, MAX_PREZ) * OSOBA_MS + FINAL_MS;
 
 /** Kiedy ruszają zadania i kiedy się kończą. */
 export const poczatek = k => k.start + k.prez;
@@ -123,7 +124,7 @@ export function faza(k, t = teraz()){
     karty = ranking() z baner.js, a więc od najwyższego ratingu. */
 export async function zamrozSklad(k, karty){
   if(!karty.length) return;
-  const bezZdjec = karty.map(x => ({ id: x.id, nick: x.nick, kolor: x.kolor, ramka: x.ramka, liga: x.liga, rating: x.rating, t: x.t, odznaki: x.odznaki, staty: x.staty }));
+  const bezZdjec = karty.slice(0, MAX_SKLAD).map(x => ({ id: x.id, nick: x.nick, kolor: x.kolor, ramka: x.ramka, liga: x.liga, rating: x.rating, t: x.t, odznaki: x.odznaki, staty: x.staty }));
   await runTransaction(db, async tr => {
     const rk = konkursRef(k.id), rs = wynikRef(k.id, SKLAD);
     const [a, b] = [await tr.get(rk), await tr.get(rs)];
@@ -133,7 +134,8 @@ export async function zamrozSklad(k, karty){
     tr.update(rk, { prez });
   });
 }
-export const czystySklad = d => (Array.isArray(d && d.karty) ? d.karty : []).filter(x => x && typeof x.id === "string").slice(0, 300).map(x => czystaKarta(x.id, x));
+const MAX_SKLAD = 300;               // limit dokumentu w bazie; kto jest dalej, trafia na tablicę po pierwszym zgłoszeniu
+export const czystySklad = d => (Array.isArray(d && d.karty) ? d.karty : []).filter(x => x && typeof x.id === "string").slice(0, MAX_SKLAD).map(x => czystaKarta(x.id, x));
 
 /* ─ punktacja ─ */
 

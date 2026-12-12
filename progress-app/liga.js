@@ -32,12 +32,12 @@ const AUTO_SYNC_MS = 6 * 60 * 60 * 1000;      // przy wejściu na stronę odświ
 
 /* od = rating, od którego zaczyna się liga (pasy na wykresie); opis = zakres zadań, url = materiały do tego zakresu */
 export const LIGI = [
-  { id: "braz",     nazwa: "Brąz",     od: 0,    ikona: "🥉", opis: "1. sekcja C++", url: "/materialy.html#etap-1", kolor: "#b08a64", jasny: "#a58361", ciemny: "#79553b", tlo: ["#8a6452", "#664c3d"] },
-  { id: "srebro",   nazwa: "Srebro",   od: 500,  ikona: "🥈", opis: "2. sekcja C++", url: "/materialy.html#etap-2", kolor: "#d0d0d0", jasny: "#edeae3", ciemny: "#a0a0a0", tlo: ["#777777", "#5c5c5c"] },
-  { id: "zloto",    nazwa: "Złoto",    od: 1000, ikona: "🥇", opis: "3. sekcja C++", url: "/materialy.html#etap-3", kolor: "#c9b752", jasny: "#d3c48b", ciemny: "#a78f4e", tlo: ["#857a3c", "#6b5b33"] },
-  { id: "platyna",  nazwa: "Platyna",  od: 1500, ikona: "💎", opis: "proste algorytmy na finalistę OIJ", kolor: "#5eacb7", jasny: "#8ac7cf", ciemny: "#4296a5", tlo: ["#3f6d74", "#335d68"] },
-  { id: "master",   nazwa: "Master",   od: 2000, ikona: "👑", opis: "algorytmy na laureata OIJ", kolor: "#afa1d8", jasny: "#d1cce6", ciemny: "#9983ca", tlo: ["#6f6789", "#5f4f7d"] },
-  { id: "predator", nazwa: "Predator", od: 2500, ikona: "🔱", opis: "algorytmy na finalistę OI", kolor: "#d07f8c", jasny: "#d3919a", ciemny: "#c2717f", tlo: ["#85505a", "#6d3a48"] }
+  { id: "braz",     nazwa: "Brąz",     od: 0,    opis: "1. sekcja C++", url: "/materialy.html#etap-1", kolor: "#b08a64" },
+  { id: "srebro",   nazwa: "Srebro",   od: 500,  opis: "2. sekcja C++", url: "/materialy.html#etap-2", kolor: "#d0d0d0" },
+  { id: "zloto",    nazwa: "Złoto",    od: 1000, opis: "3. sekcja C++", url: "/materialy.html#etap-3", kolor: "#c9b752" },
+  { id: "platyna",  nazwa: "Platyna",  od: 1500, opis: "proste algorytmy na finalistę OIJ", kolor: "#5eacb7" },
+  { id: "master",   nazwa: "Master",   od: 2000, opis: "algorytmy na laureata OIJ", kolor: "#afa1d8" },
+  { id: "predator", nazwa: "Predator", od: 2500, opis: "algorytmy na finalistę OI", kolor: "#d07f8c" }
 ];
 const RATING_MAX = 3000;
 const ligaOf = id => LIGI.find(l => l.id === id) || null;
@@ -276,25 +276,18 @@ function logowanieHTML(){
     </div>`;
 }
 
-let hexNr = 0;
-function hexHTML(l){
-  const id = "lgh" + (++hexNr);
-  return `<span class="lg-hex" aria-hidden="true"><svg viewBox="0 0 80 84"><defs>
-      <linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${l.tlo[0]}" stop-opacity=".55"/><stop offset="1" stop-color="${l.tlo[1]}" stop-opacity=".85"/></linearGradient>
-      <linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${l.jasny}"/><stop offset="1" stop-color="${l.ciemny}"/></linearGradient></defs>
-      <path d="M40 2L76 22V62L40 82L4 62V22Z" fill="url(#${id}a)" stroke="url(#${id}b)" stroke-width="2"/></svg><span>${l.ikona}</span></span>`;
-}
+/* odznaka ligi: klawisz z img/rangi (sześć diod dookoła zapala się z rangą) */
+const odznakaHTML = l => `<span class="lg-odznaka" aria-hidden="true"><img src="/img/rangi/klawisz-${l.id}.svg" width="240" height="240" alt=""></span>`;
 
 function wyborHTML(){
   const teraz = dane.liga && dane.liga.liga;
   return `
-    <p class="lg-lead">${wybor ? "Wybierz nową ligę. Twój rating i historia zawodów zostają." : "Dane zsynchronizowane. Wybierz ligę, w której chcesz startować."}</p>
+    <p class="lg-lead">${wybor ? "Wybierz nową ligę albo kliknij swoją, żeby wrócić. Twój rating i historia zawodów zostają." : "Dane zsynchronizowane. Wybierz ligę, w której chcesz startować."}</p>
     <div class="lg-ligi" role="group" aria-label="Wybór ligi">
       ${LIGI.map(l => `<button type="button" class="lg-liga" data-liga="${l.id}" style="--lk:${l.kolor}" ${zajete ? "disabled" : ""} ${teraz === l.id ? 'aria-current="true"' : ""}>
-        ${hexHTML(l)}<b>${l.nazwa}</b><small>${teraz === l.id ? "Twoja liga" : l.opis}</small></button>`).join("")}
+        ${odznakaHTML(l)}<b>${l.nazwa}</b><small>${teraz === l.id ? "Twoja liga" : l.opis}</small></button>`).join("")}
     </div>
-    ${blad ? bladHTML() : ""}
-    ${wybor ? `<div class="lg-btns"><button type="button" class="btn-ghost" data-lg="anuluj">Anuluj</button></div>` : ""}`;
+    ${blad ? bladHTML() : ""}`;
 }
 
 function panelHTML(){
@@ -305,7 +298,7 @@ function panelHTML(){
     <div class="lg-panel">
       <div class="st-panel lg-rating">
         <div class="lg-kto" style="--lk:${l.kolor}">
-          ${hexHTML(l)}
+          ${odznakaHTML(l)}
           <div><small>Liga</small><b>${l.nazwa}</b></div>
           <div class="lg-pkt"><small>Rating</small><b>${rating}</b></div>
           <button type="button" class="btn-ghost" data-lg="zmien">Zmień ligę</button>
@@ -416,5 +409,5 @@ document.getElementById("liga").addEventListener("click", e => {
   }
   else if(b.dataset.lg === "sync") synchronizuj(false);
   else if(b.dataset.lg === "zmien"){ wybor = true; blad = ""; rysuj(); }
-  else if(b.dataset.lg === "anuluj"){ wybor = ponownie = false; blad = ""; rysuj(); }
+  else if(b.dataset.lg === "anuluj"){ ponownie = false; blad = ""; rysuj(); }
 });

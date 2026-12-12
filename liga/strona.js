@@ -2,7 +2,7 @@
    T-Olimpians — strona konkursu ligi
 
      /liga/           konkursy ligi zalogowanego ucznia
-     /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → wyniki
+     /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → zakończenie (zakonczenie.js) → wyniki
 
    Uczeń loguje się tym samym haszem co na liście postępów. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
    Skąd są wyniki:
@@ -22,6 +22,7 @@ import {
   faza, poczatek, koniec, WERDYKTY, zgloszenia, plural, zegarek, zaIle
 } from "/liga/konkursy.js";
 import { prezentacja } from "/liga/prezentacja.js";
+import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
 import { ocen } from "/liga/sedzia.js";
 import { zeSzkopula, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
@@ -46,6 +47,8 @@ let widok = "";              // co jest teraz narysowane (faza i zakładka)
 let narysowane = {};         // HTML ruchomych części, żeby nie rysować tego samego od nowa
 let zakladka = "zadania", wybrane = 0;
 let pokaz = null;            // trwająca prezentacja
+let final = null;            // trwające zakończenie
+let finalBylo = false;       // skończyło się samo albo ktoś je zamknął; potem tylko na życzenie
 let mrozenie = 0;            // kiedy ostatnio próbowaliśmy zamrozić skład
 let sprawdzane = "";         // klucz zadania, które jest właśnie wysyłane albo oceniane przez sędziego
 const czeka = new Set();     // zadania, dla których pytamy Szkopuł albo Codeforces o wynik
@@ -126,7 +129,7 @@ function otworz(){
   const blad = e => { console.error(e); if(!k) komunikat(...BRAK_SIECI); else dymek("Połączenie z bazą przerwane. Odśwież stronę."); };
   onSnapshot(konkursRef(ID), s => {
     k = czystyKonkurs(ID, s.data());
-    if(!k){ widok = ""; zamknijPokaz(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Konkursy mojej ligi"); }
+    if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Konkursy mojej ligi"); }
     document.title = k.nazwa + " — T-Olimpians";
     if(k.liga !== liga){
       liga = k.liga;
@@ -183,11 +186,20 @@ function tik(){
     filmyOd = 0;
     przygotujFilmy(karty.slice(0, 4));
   }
+  if(f === "trwa" && koniec(k) - t < 30000) wczytajMuzyke().catch(() => {});
+  if(final) final.tik();
+  else if(f === "koniec" && !finalBylo && k.prez && zadania && sklad && kartySa){
+    if(t < koniec(k) + przebieg(daneFinalu()).razem) zacznijFinal(koniec(k));
+    else finalBylo = true;
+  }
   for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
   const p = tresc.querySelector("[data-postep]");
   if(p) p.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000)))})`;
 }
 function zamknijPokaz(){ if(pokaz) pokaz.zamknij(); pokaz = null; }
+
+const daneFinalu = () => ({ k, zadania, ludzie: tablicaKonkursu(k, zadania, sklad, karty, wyniki), wyniki });
+function zacznijFinal(od){ final = zakonczenie(daneFinalu(), ja ? ja.idK : "", od, () => { final = null; finalBylo = true; }); }
 
 /* zadania pobieramy dopiero po starcie (i od nowa, gdy admin coś w nich poprawi) */
 async function pobierzZadania(){
@@ -221,6 +233,7 @@ function odswiez(calosc){
   const f = faza(k);
   if(f === "trwa" || f === "koniec") pobierzZadania();
   if(!zakladki(f).includes(zakladka)) zakladka = "ranking";
+  if(final && zadania) final.dane(daneFinalu());
   const s = stan(f), w = [f, zakladka, s.moge].join();
   if(calosc || w !== widok){
     widok = w;
@@ -357,6 +370,7 @@ tresc.addEventListener("click", async e => {
   if(!b) return;
   if(b.dataset.zak){ zakladka = b.dataset.zak; odswiez(true); }
   else if(b.dataset.zad){ wybrane = +b.dataset.zad; odswiez(true); }
+  else if("zakonczenie" in b.dataset){ if(!final) zacznijFinal(teraz()); }
   else if("kopiuj" in b.dataset){
     try{ await navigator.clipboard.writeText(b.closest("div").querySelector("pre").textContent); b.textContent = "Skopiowano"; }
     catch(err){ b.textContent = "Nie udało się"; }

@@ -6,10 +6,12 @@
    Skąd brać i gdzie zapisać profil, mówi strona, która używa okna: zrodloProfilu() niżej.
    Zdjęcia kadrujemy i zmniejszamy tutaj, w przeglądarce — oryginał nigdzie nie jest wysyłany.
    Na banerze zamiast zdjęcia może być filmik: kadruje się go tak samo, a nagrywa dopiero po „Zapisz” (film.js).
+   Odznaki i statystyki z Codeforces i CodeChefa odblokowują się po podaniu loginu (konta.js). Połączenie konta zapisuje się od razu, bez „Zapisz”.
    Odznaki, statystyki i rysowanie banera: baner.js, ramki: ramki.js, wygląd: baner.css.
    ══════════════════════════════════════════════════════════════════ */
 
 import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBaner, kolorRamki, esc } from "/progress-app/baner.js";
+import { KONTA, kontoOf, loginZ, pobierzKonto, odswiezKonta } from "/progress-app/konta.js";
 import { RAMKI, ramkaHTML } from "/progress-app/ramki.js";
 import { FILM_S, filmHTML, umieNagrac, rozgrzej, otworzFilm, zamknijFilm, naKlatke, nagraj } from "/progress-app/film.js";
 
@@ -19,7 +21,7 @@ const FOTO = {
 };
 const ZOOM_MAX = 4;
 
-let zrodlo = null;           // { profil(), fakty(), zapiszProfil(p, plik), bezZdjec } — bezZdjec: konta otwarte ustawiają tylko nick, bez zdjęć
+let zrodlo = null;           // { profil(), fakty(), zapiszProfil(p, plik), konta(), zapiszKonto(id, k), bezZdjec } — bezZdjec: konta otwarte ustawiają tylko nick, bez zdjęć
 export const zrodloProfilu = z => { zrodlo = z; };
 let d = null;                // otwarte okno
 let rob = null, start = "";  // edytowana kopia i jej stan po otwarciu (JSON)
@@ -29,6 +31,8 @@ let slot = { odznaki: 0, staty: 0 };
 let kadr = {};               // { avatar, baner }: { src, sw, sh, x, y, k } — wgrane zdjęcie i jego wymiary, środek kadru i powiększenie
                              // filmik ma jeszcze: film (<video>, to samo co src), od (początek fragmentu), dl (długość), plik (gotowe nagranie)
 let zajete = "";             // napis na przycisku w trakcie zapisu
+let kont = {};               // { cf, cc }: { wpis, trwa, blad } — pole z loginem i łączenie konta
+let noweLiczby = false;      // zmieniło się coś z kont: baner warto zapisać, choć sam profil jest bez zmian
 const NOWY = "nowy";         // rob.film, póki filmik nie jest nagrany i zapisany
 
 const $ = s => d.querySelector(s);
@@ -43,7 +47,8 @@ export function otworzProfil(naZakladce){
   f = zrodlo.fakty();
   zakladka = naZakladce || "foto";
   slot = { odznaki: wolny(rob.odznaki), staty: wolny(rob.staty) };
-  kadr = {}; zajete = "";
+  kadr = {}; zajete = ""; noweLiczby = false;
+  kont = Object.fromEntries(KONTA.map(k => [k.id, { wpis: (zrodlo.konta()[k.id] || {}).login || "", trwa: "", blad: "" }]));
   d = document.createElement("dialog");
   d.className = "pf";
   d.setAttribute("aria-labelledby", "pfTytul");
@@ -65,10 +70,13 @@ export function otworzProfil(naZakladce){
   d.addEventListener("click", klik);
   d.addEventListener("input", wpis);
   d.addEventListener("change", plik);
+  d.addEventListener("submit", e => { e.preventDefault(); const id = e.target.dataset.konto; if(id && !zajete) polacz(id, kont[id].wpis); });
   d.addEventListener("cancel", e => { if(e.target !== d) return; e.preventDefault(); sprobujZamknac(); });
   d.addEventListener("close", e => { if(e.target !== d) return; Object.keys(kadr).forEach(zwolnij); d.remove(); d = null; });
   d.showModal();
   rysujZakladke(); rysujBaner(); guziki();
+  const okno = d;
+  odswiezKonta(zrodlo.konta(), async (id, k) => { if(d === okno && !kont[id].trwa){ await zrodlo.zapiszKonto(id, k); if(d === okno) poKoncie(); } });
 }
 document.addEventListener("tol-edytuj-baner", () => otworzProfil());
 
@@ -80,7 +88,7 @@ function msg(t, zle){ const m = $("#pfMsg"); m.textContent = t || ""; m.classLis
 function guziki(pytanie){
   $("#pfGuziki").innerHTML = pytanie
     ? `<button type="button" class="btn-ghost" data-pf="odrzuc">Nie zapisuj</button><button type="button" class="btn-primary" data-pf="zapisz">Zapisz</button>`
-    : `<button type="button" class="btn-primary" data-pf="zapisz" ${zajete || !zmienione() ? "disabled" : ""}>${zajete || "Zapisz"}</button>`;
+    : `<button type="button" class="btn-primary" data-pf="zapisz" ${zajete || !(zmienione() || noweLiczby) ? "disabled" : ""}>${zajete || "Zapisz"}</button>`;
 }
 function sprobujZamknac(){
   if(zajete) return;
@@ -184,6 +192,54 @@ function odswiezRamki(){
   d.querySelector('[name="pfKolor"][value=""] + i').style.setProperty("--a", kolorRamki("", rob.ramka, f.liga));
 }
 
+/* loginy na Codeforces i CodeChefie: bez nich odznaki i statystyki stamtąd są zablokowane */
+function kontaHTML(){
+  const dane = zrodlo.konta(), polaczone = k => !!(dane[k.id] && dane[k.id].login && dane[k.id].sync);
+  return `<div class="pf-konta">${KONTA.every(polaczone) ? "" : `<p>Podaj swój login, żeby odblokować odznaki i statystyki. Hasła nie potrzebujemy.</p>`}${KONTA.map(k => {
+    const s = kont[k.id], x = dane[k.id];
+    return `<form class="pf-konto" data-konto="${k.id}" novalidate>${polaczone(k)
+      ? `<div><b>${k.nazwa}: ${esc(x.login)}</b><small>${x.max ? `Rating ${x.rating}, najwyższy ${x.max}` : "Jeszcze bez ratingu"}, rozwiązane zadania: ${x.zadania}</small></div>
+        <button type="button" class="btn-ghost" data-odswiez="${k.id}" ${s.trwa ? "disabled" : ""}>${s.trwa || "Odśwież"}</button><button type="button" class="btn-ghost" data-odlacz="${k.id}" ${s.trwa ? "disabled" : ""}>Odłącz</button>`
+      : `<label for="pfKonto-${k.id}">${k.nazwa}</label><input type="text" id="pfKonto-${k.id}" data-login="${k.id}" value="${esc(s.wpis)}" placeholder="Twój login" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" ${s.trwa ? "disabled" : ""}>
+        <button class="btn-primary" ${s.trwa ? "disabled" : ""}>${s.trwa || "Połącz"}</button>`}${s.blad ? `<p class="pf-blad" role="alert">${esc(s.blad)}</p>` : ""}</form>`;
+  }).join("")}</div>`;
+}
+function rysujKonta(){ const el = $(".pf-konta"); if(el) el.outerHTML = kontaHTML(); }
+/* zmieniły się liczby z kont: inne odznaki mogą być odblokowane */
+function poKoncie(){
+  f = zrodlo.fakty(); noweLiczby = true;
+  if(zakladka === "odznaki" || zakladka === "staty") odswiez(); else zmiana();
+}
+async function polacz(id, login){
+  const s = kont[id], okno = d, k = kontoOf(id);
+  if(s.trwa) return;
+  const l = loginZ(id, login);
+  s.blad = l ? "" : "Wpisz sam login z " + (id === "cf" ? "Codeforces." : "CodeChefa.");
+  if(!l){ rysujKonta(); return; }
+  s.trwa = "Sprawdzam…"; rysujKonta();
+  try{
+    const n = await pobierzKonto(id, l, zrodlo.konta()[id]);
+    if(d !== okno) return;
+    await zrodlo.zapiszKonto(id, n);
+    s.wpis = n.login;
+  }catch(e){
+    if(!e.doOsoby) console.error(k.nazwa + ":", e);
+    s.blad = e.doOsoby ? e.message : "Nie udało się zapisać konta. Sprawdź internet i spróbuj ponownie.";
+  }
+  s.trwa = "";
+  if(d !== okno) return;
+  if(s.blad) rysujKonta(); else poKoncie();
+}
+async function odlacz(id){
+  const s = kont[id], okno = d;
+  s.trwa = "Odłączam…"; s.blad = ""; rysujKonta();
+  try{ await zrodlo.zapiszKonto(id, null); s.wpis = ""; }
+  catch(e){ console.error("Odłączanie konta:", e); s.blad = "Nie udało się odłączyć konta. Spróbuj ponownie."; }
+  s.trwa = "";
+  if(d !== okno) return;
+  if(s.blad) rysujKonta(); else poKoncie();
+}
+
 /* trzy miejsca na banerze; kliknięte miejsce = tam trafi następna odznaka albo statystyka */
 function slotyHTML(co, wnetrze){
   return `<div class="pf-sloty pf-sloty-${co}" role="group" aria-label="Miejsca na banerze">${rob[co].map((id, i) => `<div class="pf-slot">
@@ -191,25 +247,25 @@ function slotyHTML(co, wnetrze){
     ${id ? `<button type="button" class="pf-zdejmij" data-zdejmij="${i}" aria-label="Zdejmij" title="Zdejmij">✕</button>` : ""}</div>`).join("")}</div>`;
 }
 function odznakiHTML(){
-  return slotyHTML("odznaki", id => { const s = stopien(odznakaOf(id), f); return `<img src="${odznakaUrl(s.id)}" alt="${esc(s.nazwa)}">`; })
-    + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.auto ? "" : g === ODZNAKI[0] ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}
+  return slotyHTML("odznaki", id => { const o = odznakaOf(id), s = stopien(o, f), ok = odblokowana(o, f); return `<img src="${odznakaUrl(s.id)}" alt="${esc(s.nazwa)}" ${ok ? "" : 'class="brak"'}>${ok ? "" : "<small>Zablokowana</small>"}`; })
+    + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.auto ? "" : g === ODZNAKI[0] ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}${g.konta ? kontaHTML() : ""}
       <div class="pf-odznaki">${g.lista.map(o => {
         const ok = odblokowana(o, f), na = rob.odznaki.includes(o.id), ile = f[o.z], s = stopien(o, f);
         const st = o.ewolucje ? [o, ...o.ewolucje] : [], cel = st.find(e => !odblokowana(e, f));      // cel = następny stopień ewolucji
         return `<button type="button" class="pf-odznaka" data-odznaka="${o.id}" aria-pressed="${na}" ${ok ? "" : "disabled"}>
-          <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na ? "<small>Na banerze</small>"
-          : ok ? "" : `<small>${o.z === "szkopul" && ile === null ? "Połącz konto Szkopuł" : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
+          <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na && ok ? "<small>Na banerze</small>"
+          : ok ? "" : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
       }).join("")}</div></section>`).join("");
 }
 function statyHTML(){
   const w = s => esc(statWartosc(s, rob, f) || "–");
   return slotyHTML("staty", id => { const s = statOf(id); return `<small>${nazwaHTML(s.wlasna ? rob.wlasna.n || s.nazwa : s.nazwa)}</small><b>${w(s)}</b>`; })
-    + `<ul class="pf-staty">${STATY.map(s => {
-      const auto = s.auto && (f[s.auto] !== null || !s.reczna), na = rob.staty.includes(s.id), v = statWartosc(s, rob, f);
+    + kontaHTML() + `<ul class="pf-staty">${STATY.map(s => {
+      const auto = s.auto && (f[s.auto] !== null || !s.reczna), zamkniete = auto && s.konto && f[s.auto] === null, na = rob.staty.includes(s.id), v = statWartosc(s, rob, f);
       const pole = auto ? `<output>${w(s)}</output>`
         : `<input type="text" data-wart="${s.id}" aria-label="${s.wlasna ? "Wartość własnej statystyki" : s.nazwa}" maxlength="${s.tekst ? MAX.tekst : MAX.wart}" ${s.tekst ? "" : 'inputmode="numeric"'} value="${esc(v)}" placeholder="${s.wlasna ? "wartość" : s.tekst ? "np. Dijkstra" : "0"}" autocomplete="off">`;
       return `<li class="${s.wlasna ? "wlasna" : ""}">${s.wlasna ? `<input type="text" data-wpis="wlasna" aria-label="Nazwa własnej statystyki" maxlength="${MAX.nazwa}" value="${esc(rob.wlasna.n)}" placeholder="Własna statystyka" autocomplete="off">`
-        : `<span><b>${s.nazwa}</b>${auto ? "<small>liczy się samo</small>" : ""}</span>`}${pole}
+        : `<span><b>${s.nazwa}</b>${zamkniete ? `<small>połącz konto ${s.konto}, żeby odblokować</small>` : auto ? "<small>liczy się samo</small>" : ""}</span>`}${pole}
         <button type="button" class="${na ? "btn-ghost" : "btn-primary"}" data-stat="${s.id}" aria-pressed="${na}">${na ? "Zdejmij" : "Załóż"}</button></li>`;
     }).join("")}</ul>`;
 }
@@ -228,10 +284,10 @@ function przelacz(co, id){
 /* przerysowanie zakładki bez gubienia przewinięcia i fokusu */
 function odswiez(){
   const a = document.activeElement, box = $(".pf-opcje"), y = box.scrollTop, y2 = $(".pf-srodek").scrollTop;
-  const klucz = a && d.contains(a) && ["odznaka", "stat", "slot", "zdejmij"].map(k => a.dataset[k] !== undefined ? `[data-${k}="${a.dataset[k]}"]` : "").find(Boolean);
+  const klucz = a && d.contains(a) && ["odznaka", "stat", "slot", "zdejmij", "login", "wart", "wpis"].map(k => a.dataset[k] !== undefined ? `[data-${k}="${a.dataset[k]}"]` : "").find(Boolean);
   rysujZakladke();
   const n = klucz && ($(klucz) || $(klucz.replace("zdejmij", "slot")));
-  if(n) n.focus({ preventScroll: true });
+  if(n){ n.focus({ preventScroll: true }); if(n.value) n.setSelectionRange(n.value.length, n.value.length); }
   box.scrollTop = y; $(".pf-srodek").scrollTop = y2;
   zmiana();
 }
@@ -241,7 +297,7 @@ function odswiez(){
 function klik(e){
   const b = e.target.closest("button");
   if(!b || zajete) return;
-  const { pf, zakl, slot: s, zdejmij, odznaka, stat, usun, ramka } = b.dataset;
+  const { pf, zakl, slot: s, zdejmij, odznaka, stat, usun, ramka, odswiez: znowu, odlacz: precz } = b.dataset;
   const co = zakladka === "odznaki" ? "odznaki" : "staty";
   if(pf === "zamknij") sprobujZamknac();
   else if(pf === "odrzuc") d.close();
@@ -253,10 +309,19 @@ function klik(e){
   else if(s !== undefined){ slot[co] = +s; odswiez(); }
   else if(zdejmij !== undefined){ rob[co][+zdejmij] = ""; slot[co] = +zdejmij; odswiez(); }
   else if(ramka !== undefined){ rob.ramka = ramka; odswiezRamki(); zmiana(); }
+  else if(znowu) polacz(znowu, zrodlo.konta()[znowu].login);
+  else if(precz) odlacz(precz);
   else if(odznaka) przelacz("odznaki", odznaka);
   else if(stat){
     const st = statOf(stat);
     if(!rob.staty.includes(stat) && !(statWartosc(st, rob, f) && (!st.wlasna || rob.wlasna.n))){
+      const k = st.konto && KONTA.find(x => x.nazwa === st.konto);
+      if(k){
+        msg(`Najpierw połącz konto ${k.nazwa}.`, true);
+        const l = $(`[data-login="${k.id}"]`);
+        if(l){ l.scrollIntoView({ block: "center" }); l.focus({ preventScroll: true }); }
+        return;
+      }
       msg(st.auto && !st.reczna ? "Ta statystyka jeszcze się wczytuje." : st.wlasna ? "Najpierw wpisz nazwę i wartość statystyki." : `Najpierw wpisz wartość: ${st.nazwa}.`, true);
       const pole = [...b.closest("li").querySelectorAll("input")].find(i => !i.value);
       if(pole) pole.focus();
@@ -269,6 +334,7 @@ function klik(e){
 function wpis(e){
   const t = e.target, v = t.value ? t.value.replace(/\s+/g, " ").trim() : "";
   if(zajete) return;
+  if(t.dataset.login){ kont[t.dataset.login].wpis = t.value; return; }
   if(t.dataset.zoom){ ustawKadr(t.dataset.zoom, { k: +t.value }); return; }
   if(t.dataset.od){
     const q = kadr[t.dataset.od];

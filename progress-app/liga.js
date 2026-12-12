@@ -22,6 +22,7 @@
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
      profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js, filmik na banerze w film.js)
+     cf, cc   konta na Codeforces i CodeChefie (konta.js, podaje się je w oknie banera)
      strona   zadania zrobione na stronie (konto/konto.js) — nie dotyczą ligi, pokazuje je index.html
    ══════════════════════════════════════════════════════════════════ */
 
@@ -29,6 +30,7 @@ import { collection, doc, setDoc, getDoc, onSnapshot, writeBatch } from "https:/
 import { db, ligaCollection } from "/progress-app/uczniowie.js";
 import { LIGI, ligaOf, esc, czystyProfil, karta, faktyZ, idKarty, kartaLigiRef, skasujKarty } from "/progress-app/baner.js";
 import { film, filmRef, dokumentFilmu } from "/progress-app/film.js";
+import { KONTA, zapiszKonto as zapiszKontoW, odswiezKonta } from "/progress-app/konta.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, zbadajUkryte, kluczeUkrytych, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
 import { konkursyCol, czystyKonkurs, faza, koniec, teraz, ustawZegar, adresKonkursu, plural, ileZadan, ileTrwa, zaIle, zegarek } from "/liga/konkursy.js";
 export { zapomnijSzkopul };
@@ -43,7 +45,7 @@ const box = document.getElementById("ligaBody");
 const meta = document.getElementById("ligaMeta");
 
 let ucz = null;              // { hash, preview, imie(), aktywnosc(), zmiana() } — otwarty uczeń
-let dane = null;             // { szkopul, liga, profil } z bazy; null = jeszcze się wczytuje
+let dane = null;             // { szkopul, liga, profil, cf, cc } z bazy; null = jeszcze się wczytuje
 let blad = "";               // komunikat pod formularzem / przy statusie
 let zajete = "";             // "login" | "sync" | "liga" — trwająca operacja
 let ukryte = null;           // { ile, z } — trwa sprawdzanie zadań spoza listy publicznej; nie blokuje reszty
@@ -203,20 +205,22 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
   let pierwsze = true;
   unsub = onSnapshot(collection(db, ligaCollection(hash)), snap => {
     if(ucz !== u) return;
-    if(!pierwsze && snap.docChanges().every(z => z.doc.id === "strona")) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
+    const samo = ids => !pierwsze && snap.docChanges().every(z => ids.includes(z.doc.id));
+    if(samo(["strona"])) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
     const d = Object.fromEntries(snap.docs.map(x => [x.id, x.data()]));
     const s = d.szkopul, l = d.liga;
     const tab = v => Array.isArray(v) ? v : [];
     dane = {
       szkopul: s && s.login ? { login: String(s.login), zrobione: tab(s.zrobione), proby: tab(s.proby), sync: Number(s.sync) || 0, ukryte: Number(s.ukryte) || 0 } : null,
       liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null,
-      profil: d.profil || null
+      profil: d.profil || null, cf: d.cf || null, cc: d.cc || null
     };
-    if(!zajete) rysuj();
+    if(!zajete && !samo(["strona", ...KONTA.map(k => k.id)])) rysuj();      // liczb z Codeforces i CodeChefa tu nie widać, a ktoś może właśnie wpisywać hasło
     u.zmiana();
     odswiezKarte();
     if(pierwsze){
       pierwsze = false;
+      if(!u.preview) odswiezKonta(dane, (id, k) => ucz === u ? zapiszKonto(id, k) : null);
       if(!u.preview && dane.szkopul && sesjaSzkopul(u.hash)
         && (Date.now() - dane.szkopul.sync > AUTO_SYNC_MS || !dane.szkopul.ukryte)) synchronizuj(true);
     }
@@ -251,6 +255,15 @@ function rysujZawody(){
 export const fakty = () => faktyZ(dane || {}, ucz && ucz.aktywnosc ? ucz.aktywnosc() : null);
 /** Ustawienia banera z bazy albo null, póki się nie wczytają (wtedy nie wolno ich nadpisywać). */
 export const profil = () => dane && ucz ? czystyProfil(dane.profil, ucz.imie()) : null;
+
+/** Konto na Codeforces („cf”) albo CodeChefie („cc”); k = null odłącza. Karta w lidze odświeży się sama, gdy wróci zapis z bazy. */
+export async function zapiszKonto(id, k){
+  const u = ucz;
+  if(!u || !dane) throw new Error("Dane jeszcze się wczytują — spróbuj za chwilę.");
+  await zapiszKontoW(u.hash, id, k);
+  if(ucz === u && dane) dane[id] = k;
+}
+export const konta = () => ({ cf: dane && dane.cf, cc: dane && dane.cc });
 
 /** plik = nowy filmik na baner (Blob z film.js); bez niego zostaje ten z p.film, a puste p.film kasuje stary z bazy. */
 export async function zapiszProfil(p, plik){

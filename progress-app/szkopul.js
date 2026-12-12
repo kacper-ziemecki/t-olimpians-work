@@ -1,12 +1,12 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — połączenie ucznia ze Szkopułem (przez szkopul-proxy/worker.js)
 
-   Używają tego: liga.js i zadania-oi-oij.html (lista zrobionych zadań), liga/strona.js (wysyłanie i wyniki w konkursie).
+   Używają tego: liga.js i zadania-oi-oij.html (lista zrobionych zadań), liga/strona.js (wysyłanie i wyniki w konkursie), konta.js (adres proxy).
    HASŁO nie jest nigdzie zapisywane. Wraca po nim sesja, która zostaje tylko w przeglądarce ucznia —
    tam, gdzie jego hasz („Zapamiętaj mnie” → localStorage, inaczej tylko ta karta).
    ══════════════════════════════════════════════════════════════════ */
 
-const PROXY = "https://szkopul-proxy.kacperziemecki.workers.dev";   // to samo co SZK_DEFAULT_PROXY w zadania-oi-oij.html
+export const PROXY = "https://szkopul-proxy.kacperziemecki.workers.dev";   // to samo co SZK_DEFAULT_PROXY w zadania-oi-oij.html
 const SESJA_KEY = "tol_liga_szkopul";
 
 function sklepy(){ try{ return [localStorage, sessionStorage]; }catch(e){ return []; } }

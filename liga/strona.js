@@ -388,7 +388,7 @@ tresc.addEventListener("submit", async e => {
     const z = otwarte(), l = f.login.value.trim();
     if(!/^[\w.-]{2,24}$/.test(l)) return ustawStatus(z, "zle", "Wpisz sam login, bez adresu strony.");
     b.disabled = true;
-    try{ await setDoc(doc(db, ligaCollection(ja.hash), "cf"), { login: l }); ja.cf = l; odswiez(true); sprawdz(z, { glosno: true }); }
+    try{ if(l !== ja.cf) await setDoc(doc(db, ligaCollection(ja.hash), "cf"), { login: l }); ja.cf = l; odswiez(true); sprawdz(z, { glosno: true }); }
     catch(err){ console.error(err); b.disabled = false; ustawStatus(z, "zle", "Nie udało się zapisać loginu. Spróbuj ponownie."); }
   }
 });

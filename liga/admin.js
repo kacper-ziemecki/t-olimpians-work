@@ -5,18 +5,20 @@
      #            lista konkursów
      #nowy        nowy konkurs        #kopia=<id>   nowy na wzór starego
      #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
+     #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Przy zadaniach ze Szkopuła widać, kto z ligi już je robił — panel czyta listy zrobionych zadań uczniów.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, getDoc, getDocs, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PANEL_ID_RE, PANEL_META_ID, panelIdFromKey, panelCollection, panelMetaRef, savedPanelId, savePanelId, forgetPanelId, ligaCollection
 } from "/progress-app/uczniowie.js";
-import { LIGI, ligaOf, esc, dopiszKarte } from "/progress-app/baner.js";
+import { LIGI, ligaOf, esc, dopiszKarte, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
+import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
 import {
-  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
+  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
   faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
 } from "/liga/konkursy.js";
 
@@ -28,6 +30,7 @@ let konkursy = null;         // [konkurs]; null = wczytuje się
 let uczniowie = new Map();   // hasz → { imie, liga, zrobione: Set, proby: Set, dokumenty }
 let uczniowieSa = false, uczniowieBlad = false;
 let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
+let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let szukaj = { z: "oij", tekst: "", od: "", do: "", ukryj: true, ile: 30 };
 const zrodla = {};           // oij | oi | tol | cf → [zadanie] (wczytywane przy pierwszym użyciu)
 
@@ -48,7 +51,7 @@ function zapytaj(tytul, opis, tak){
 
 /* ═══ LOGOWANIE ═══ */
 
-const logowanie = (blad = "") => { tresc.innerHTML = `<section class="obudowa komunikat"><h1>Panel konkursów</h1><p>Wpisz klucz admina, ten sam co do panelu uczniów.</p>
+const logowanie = (blad = "") => { tresc.innerHTML = `<section class="obudowa komunikat"><h1>Konkursy ligi</h1><p>Wpisz klucz admina, ten sam co do panelu uczniów.</p>
   <form id="klucz"><input type="password" name="klucz" autocomplete="current-password" aria-label="Klucz admina" required>
     <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj na tym urządzeniu</label>
     <button class="btn-primary">Wejdź</button>${blad ? `<p class="blad" role="alert">${esc(blad)}</p>` : ""}</form></section>`; };
@@ -68,11 +71,11 @@ function otworz(id){
   panel = id;
   onSnapshot(konkursyCol(), s => {
     konkursy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
-    if(!ed) trasa();
+    if(!ed && !widokRatingu) trasa();
   }, e => { console.error(e); tresc.innerHTML = `<div class="pusto">Nie udało się wczytać konkursów. Odśwież stronę.</div>`; });
   wczytajUczniow();
   addEventListener("hashchange", trasa);
-  setInterval(() => { if(!ed && konkursy && !document.hidden) lista(); }, 30000);
+  setInterval(() => { if(!ed && !widokRatingu && konkursy && !document.hidden) lista(); }, 30000);
 }
 async function wczytajUczniow(){
   try{
@@ -97,9 +100,10 @@ async function dopiszKarty(liga){
 function trasa(){
   if(!konkursy) return;
   const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id);
-  ed = null;
+  ed = null; widokRatingu = null;
   if(co === "nowy") edytor(null);
   else if((co === "edytuj" || co === "kopia") && k) edytor(k, co === "kopia");
+  else if(co === "rating" && k && faza(k) === "koniec") rating(k);
   else lista();
 }
 function lista(){
@@ -109,7 +113,7 @@ function lista(){
     const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
     return `<li><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
       <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile), stan].filter(Boolean).join(" · "))}</small></div>
-      <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? "" : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
+      <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
         <button type="button" class="btn-ghost" data-link="${k.id}">Kopiuj link</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
   tresc.innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><a class="btn-primary" href="#nowy">Nowy konkurs</a></div>
@@ -118,7 +122,7 @@ function lista(){
 }
 async function usun(k){
   const trwa = !["przed", "koniec"].includes(faza(k));
-  if(!await zapytaj("Usunąć „" + k.nazwa + "”?", (trwa ? "Ten konkurs właśnie trwa. " : "") + "Znikną też jego zadania i wyniki. Tego nie da się cofnąć.", "Usuń konkurs")) return;
+  if(!await zapytaj("Usunąć „" + k.nazwa + "”?", (trwa ? "Ten konkurs właśnie trwa. " : "") + "Znikną też jego zadania i wyniki. " + (k.rating ? "Rating za ten konkurs zostanie uczniom, chyba że najpierw go cofniesz. " : "") + "Tego nie da się cofnąć.", "Usuń konkurs")) return;
   try{
     const w = (await getDocs(wynikiCol(k.id))).docs;
     for(let i = 0; i < w.length; i += 400){
@@ -131,6 +135,103 @@ async function usun(k){
     await b.commit();
     dymek("Konkurs usunięty");
   }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
+}
+
+/* ═══ RATING ═══ */
+
+/** Błąd, którego treść pokazujemy adminowi wprost. */
+const stop = t => Object.assign(new Error(t), { doAdmina: true });
+const ligaUczniaRef = hash => doc(db, ligaCollection(hash), "liga");
+
+async function rating(k){
+  const moj = widokRatingu = { k, ludzie: [], zmiany: [] };
+  const glowa = `<div class="tytul"><div><h1>Rating</h1><p class="nota">${esc(k.nazwa)} · liga ${ligaOf(k.liga).nazwa}</p></div><a class="btn-ghost" href="#">Wróć do listy</a></div>`;
+  const pokaz = html => { if(widokRatingu === moj) tresc.innerHTML = `<section class="obudowa">${glowa}${html}</section>`; };
+  pokaz(`<div class="pusto">Ładowanie…</div>`);
+  try{
+    if(!uczniowieSa) await wczytajUczniow();
+    if(!uczniowieSa) throw new Error("brak listy uczniów");
+    const [zad, wyn, kar] = await Promise.all([getDoc(zadaniaRef(k.id)), getDocs(wynikiCol(k.id)), getDocs(kartyLigiCol(k.liga))]);
+    const { sklad, rating: zapisany, wyniki } = rozdzielWyniki(wyn.docs), karty = ranking(kar.docs);
+    const tab = zeStartem(tablicaKonkursu(k, czysteZadania(zad.data()), sklad, karty, wyniki));
+    const hasze = new Map(await Promise.all([...uczniowie.keys()].map(async h => [await idKarty(h), h])));
+    // kogoś, kogo nie ma już w panelu, liczymy jako rywala, ale nic mu nie zapisujemy
+    moj.ludzie = await Promise.all(tab.map(async x => {
+      const hash = hasze.get(x.id) || "";
+      return { id: x.id, nick: x.nick, miejsce: x.miejsce, suma: x.suma, hash, historia: hash ? czystaHistoria((await getDoc(ligaUczniaRef(hash))).data()) : [] };
+    }));
+    if(k.rating && zapisany) moj.zmiany = moj.ludzie.map(u => ({ id: u.id, ...zapisany[u.id] })).filter(z => Number.isFinite(z.po));
+    else if(moj.ludzie.length >= MIN_OSOB) moj.zmiany = policzRating(k, koniec(k), moj.ludzie);
+  }catch(e){ console.error("Rating:", e); return pokaz(`<div class="pusto">Nie udało się wczytać wyników. Odśwież stronę.</div>`); }
+  if(!k.rating && moj.ludzie.length < MIN_OSOB)
+    return pokaz(`<div class="pusto">Do ratingu potrzeba co najmniej dwóch osób, które wysłały rozwiązanie. W tym konkursie ${moj.ludzie.length ? "była jedna" : "nie było nikogo"}.</div>`);
+
+  const zm = new Map(moj.zmiany.map(z => [z.id, z]));
+  const wczesniej = k.rating ? [] : konkursy.filter(x => x.liga === k.liga && !x.rating && x.id !== k.id && koniec(x) < koniec(k));
+  const swieze = !k.rating && teraz() - koniec(k) < 600000;
+  pokaz(`<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${k.punktacja === "icpc" ? "Zadania" : "Punkty"}</th><th>Przed</th><th>Zmiana</th><th>Po</th></tr></thead><tbody>${moj.ludzie.map(u => {
+      const z = zm.get(u.id), d = z ? z.po - z.przed : 0;
+      return `<tr><td>${u.miejsce}</td><th scope="row" class="l">${esc(u.nick)}${u.hash ? "" : `<small>brak w panelu, bez zapisu</small>`}</th><td>${u.suma}</td>${z ? `<td>${z.przed}</td><td class="${d < 0 ? "zle" : "ok"}"><b>${d < 0 ? "−" : "+"}${Math.abs(d)}</b></td><td class="suma">${z.po}</td>` : "<td>–</td><td>–</td><td>–</td>"}</tr>`;
+    }).join("")}</tbody></table></div>
+    ${swieze ? `<p class="uwaga">Konkurs skończył się przed chwilą. Ostatnie rozwiązania mogą się jeszcze oceniać, więc poczekaj parę minut.</p>` : ""}
+    ${wczesniej.length ? `<p class="uwaga">Wcześniejsze konkursy tej ligi nie mają jeszcze ratingu: ${esc(wczesniej.map(x => x.nazwa).join(", "))}. Jeśli mają się liczyć, zacznij od najstarszego.</p>` : ""}
+    <p class="nota">Liczone jak na Codeforces. Liczą się osoby, które wysłały choć jedno rozwiązanie. Każdy zaczyna od zera i przez pierwsze sześć konkursów dochodzi do swojego poziomu, dlatego na początku rating szybko rośnie.</p>
+    <div class="guziki">${k.rating ? `<button type="button" class="btn-ghost usun" data-cofnij>Cofnij rating</button>` : `<button type="button" class="btn-primary" data-nalicz>Nalicz rating</button>`}</div>`);
+}
+/** Karty w lidze pokazują rating innym, więc zmieniamy je razem z historią. Wszystkie odczyty idą przed zapisami. */
+async function czytajLudzi(tr, ludzie){
+  return Promise.all(ludzie.filter(u => u.hash).map(async u => {
+    const d = (await tr.get(ligaUczniaRef(u.hash))).data();
+    if(!d) return null;
+    const karta = ligaOf(d.liga) ? kartaLigiRef(d.liga, u.id) : null;
+    return { ...u, historia: czystaHistoria(d), karta: karta && (await tr.get(karta)).exists() ? karta : null };
+  })).then(l => l.filter(Boolean));
+}
+function zapiszHistorie(tr, u, historia){
+  tr.update(ligaUczniaRef(u.hash), { historia });
+  if(u.karta) tr.update(u.karta, { rating: historia.length ? historia[historia.length - 1].po : 0 });
+}
+async function naliczRating({ k, ludzie }){
+  await runTransaction(db, async tr => {
+    const d = (await tr.get(konkursRef(k.id))).data();
+    if(!d) throw stop("Ten konkurs został usunięty.");
+    if(d.rating) throw stop("Rating za ten konkurs jest już naliczony.");
+    const swieze = await czytajLudzi(tr, ludzie), po = new Map(swieze.map(u => [u.id, u])), t = koniec(k);
+    const nowszy = swieze.find(u => u.historia.some(h => h.t > t));
+    if(nowszy) throw stop(nowszy.nick + " ma już rating za późniejszy konkurs. Najpierw cofnij tamten.");
+    const zmiany = policzRating(k, t, ludzie.map(u => po.get(u.id) || u)), zapis = {};
+    for(const z of zmiany){
+      const u = po.get(z.id);
+      if(!u) continue;
+      zapiszHistorie(tr, u, [...u.historia, z.wpis]);
+      zapis[z.id] = { przed: z.przed, po: z.po };
+    }
+    tr.set(wynikRef(k.id, RATING), { t: teraz(), zmiany: zapis });
+    tr.update(konkursRef(k.id), { rating: teraz() });
+  });
+}
+async function cofnijRating({ k, ludzie }){
+  await runTransaction(db, async tr => {
+    const l = (await czytajLudzi(tr, ludzie)).filter(u => u.historia.some(h => h.k === k.id));
+    const nowszy = l.find(u => u.historia[u.historia.length - 1].k !== k.id);
+    if(nowszy) throw stop(nowszy.nick + " ma już rating za późniejszy konkurs. Najpierw cofnij tamten.");
+    for(const u of l) zapiszHistorie(tr, u, u.historia.slice(0, -1));
+    tr.delete(wynikRef(k.id, RATING));
+    tr.update(konkursRef(k.id), { rating: 0 });
+  });
+}
+async function zmienRating(b, co, udane){
+  const w = widokRatingu;
+  b.disabled = true;
+  try{
+    await co(w);
+    dymek(udane);
+    if(widokRatingu === w){ widokRatingu = null; location.hash = ""; trasa(); }
+  }catch(e){
+    console.error("Rating:", e);
+    b.disabled = false;
+    dymek(e.doAdmina ? e.message : "Nie udało się zapisać ratingu. Spróbuj ponownie.");
+  }
 }
 
 /* ═══ EDYTOR ═══ */
@@ -336,6 +437,12 @@ async function zapiszKonkurs(){
 
 /* ═══ ZDARZENIA ═══ */
 
+$("#logoutBtn").addEventListener("click", async () => {
+  if(ed && ed.zmiana && !await zapytaj("Wyjść bez zapisywania?", "Zmiany w tym konkursie przepadną.", "Wyjdź")) return;
+  if(ed) ed.zmiana = false;
+  forgetPanelId();
+  location.href = location.pathname;
+});
 const zmieniono = () => { if(ed) ed.zmiana = true; };
 addEventListener("beforeunload", e => { if(ed && ed.zmiana) e.preventDefault(); });
 
@@ -368,6 +475,10 @@ tresc.addEventListener("click", async e => {
     catch(err){ dymek("Nie udało się skopiować linku"); }
   }
   else if(d.usun) usun(konkursy.find(k => k.id === d.usun));
+  else if("nalicz" in d) zmienRating(b, naliczRating, "Rating naliczony");
+  else if("cofnij" in d){
+    if(await zapytaj("Cofnąć rating?", "Uczniowie wrócą do ratingu sprzed tego konkursu. Możesz go potem naliczyć od nowa.", "Cofnij rating")) zmienRating(b, cofnijRating, "Rating cofnięty");
+  }
   else if(d.min){ $("#eMin").value = d.min; zmieniono(); }
   else if(d.zrodlo){ szukaj.z = d.zrodlo; szukaj.ile = 30; rysujWyniki(); }
   else if("wiecej" in d){ szukaj.ile += 60; rysujWyniki(); }

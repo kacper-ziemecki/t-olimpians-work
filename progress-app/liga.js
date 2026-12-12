@@ -5,6 +5,9 @@
      1. logowanie do Szkopuła  →  2. „Synchronizowanie danych”  →  3. wybór ligi
      →  4. wykres ratingu (po lewej) i nadchodzące zawody tej ligi (po prawej)
 
+   Na zawody trzeba się zapisać („Zapisz się”). Wtedy baner ucznia (baner.js) trafia do karty, którą widzą
+   pozostali uczestnicy, a na starcie rundy wszyscy zapisani oglądają banery po trzy, od najwyższego ratingu.
+
    HASŁO DO SZKOPUŁA nie jest nigdzie zapisywane. Leci raz przez nasze proxy (szkopul-proxy/worker.js)
    prosto do Szkopuła, a wraca sesja, która zostaje tylko w przeglądarce ucznia (patrz sesja niżej).
 
@@ -16,37 +19,32 @@
                 Zadania na zawody dobieramy spoza zrobionych (i prób) wszystkich uczestników.
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
+                zapisy = { <id zawodów>: koniec w ms } — gdzie leży karta ucznia. Dobę po końcu karta znika.
+     profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js)
 
    ZAWODY — progress-app/zawody.json, lista:
-     { "nazwa": "Runda 1", "ligi": ["braz", "srebro"], "start": "2026-12-20T17:00:00+01:00",
+     { "id": "runda-1", "nazwa": "Runda 1", "ligi": ["braz", "srebro"], "start": "2026-12-20T17:00:00+01:00",
        "minuty": 120, "opis": "3 zadania", "url": "https://…" }
-     Bez „ligi” zawody są dla wszystkich. Zakończone znikają z listy same.
+     „id” jest dowolne, ale bez niego zmiana nazwy albo terminu gubi zapisy. Bez „ligi” zawody są dla wszystkich. Zakończone znikają z listy same.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, setDoc, getDocs, onSnapshot, writeBatch, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, ligaCollection } from "/progress-app/uczniowie.js";
+import { LIGI, ligaOf, esc, czystyProfil, karta, idZawodow, idKarty, kartaRef, kartyRef, ranking, pokazBanery, pokazTrwa } from "/progress-app/baner.js";
 
 const PROXY = "https://szkopul-proxy.kacperziemecki.workers.dev";   // to samo co SZK_DEFAULT_PROXY w zadania-oi-oij.html
 const ZAWODY_URL = "/progress-app/zawody.json";
 const AUTO_SYNC_MS = 6 * 60 * 60 * 1000;      // przy wejściu na stronę odświeżamy zadania najwyżej co 6 godzin
 
-/* od = rating, od którego zaczyna się liga (pasy na wykresie); opis = zakres zadań, url = materiały do tego zakresu */
-export const LIGI = [
-  { id: "braz",     nazwa: "Brąz",     od: 0,    opis: "1. sekcja C++", url: "/materialy.html#etap-1", kolor: "#b08a64" },
-  { id: "srebro",   nazwa: "Srebro",   od: 500,  opis: "2. sekcja C++", url: "/materialy.html#etap-2", kolor: "#d0d0d0" },
-  { id: "zloto",    nazwa: "Złoto",    od: 1000, opis: "3. sekcja C++", url: "/materialy.html#etap-3", kolor: "#c9b752" },
-  { id: "platyna",  nazwa: "Platyna",  od: 1500, opis: "proste algorytmy na finalistę OIJ", kolor: "#5eacb7" },
-  { id: "master",   nazwa: "Master",   od: 2000, opis: "algorytmy na laureata OIJ", kolor: "#afa1d8" },
-  { id: "predator", nazwa: "Predator", od: 2500, opis: "algorytmy na finalistę OI", kolor: "#d07f8c" }
-];
 const RATING_MAX = 3000;
-const ligaOf = id => LIGI.find(l => l.id === id) || null;
+const POKAZ_SAM_MS = 15 * 60 * 1000;           // banery wyskakują same najwyżej kwadrans po starcie
+const DOBA = 24 * 60 * 60 * 1000;
 
 const box = document.getElementById("ligaBody");
 const meta = document.getElementById("ligaMeta");
 
-let ucz = null;              // { hash, preview } — otwarty uczeń
-let dane = null;             // { szkopul, liga } z bazy; null = jeszcze się wczytuje
+let ucz = null;              // { hash, preview, imie(), aktywnosc(), zmiana() } — otwarty uczeń
+let dane = null;             // { szkopul, liga, zapisy, profil } z bazy; null = jeszcze się wczytuje
 let blad = "";               // komunikat pod formularzem / przy statusie
 let zajete = "";             // "login" | "sync" | "liga" — trwająca operacja
 let wybor = false;           // „Zmień ligę”
@@ -54,10 +52,10 @@ let ponownie = false;        // formularz logowania mimo zapisanych danych (sesj
 let unsub = null;
 let zawody = null;           // null = wczytuje się, false = błąd
 let wykres = null;
+let zegar = null, stanListy = "";   // co sekundę: start rundy i odświeżenie listy zawodów
+let zajeteZawody = "";              // id zawodów, dla których trwa zapis albo wczytywanie banerów
+let bladZawodow = "";
 
-function esc(s){
-  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-}
 function plural(n, one, few, many){
   if(n === 1) return one;
   const d = n % 10, s = n % 100;
@@ -166,7 +164,11 @@ async function wybierzLige(id){
   blad = ""; zajete = "liga"; rysuj();
   try{
     await setDoc(doc(db, ligaCollection(u.hash), "liga"), { liga: id, wybrano: Date.now() }, { merge: true });
-    if(ucz === u) wybor = false;
+    if(ucz === u){
+      wybor = false;
+      if(dane && dane.liga) dane.liga.liga = id;
+      odswiezKarty().catch(e => console.error("Karta:", e));
+    }
   }catch(e){
     if(ucz !== u) return;
     console.error("Liga:", e);
@@ -178,10 +180,12 @@ async function wybierzLige(id){
 
 /* ─ otwarcie i zamknięcie (index.html: signIn / signOut) ─ */
 
-export function openLiga({ hash, preview }){
+/* imie() = imię z profilu, aktywnosc() = { ukonczone, seria } z listy (null = lista się wczytuje), zmiana() = przyszły nowe dane */
+export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
   closeLiga();
-  const u = ucz = { hash, preview: !!preview };
+  const u = ucz = { hash, preview: !!preview, imie, aktywnosc, zmiana };
   rysuj();
+  zegar = setInterval(tik, 1000);
   if(zawody === null || zawody === false) wczytajZawody();
   let pierwsze = true;
   unsub = onSnapshot(collection(db, ligaCollection(hash)), snap => {
@@ -191,11 +195,15 @@ export function openLiga({ hash, preview }){
     const tab = v => Array.isArray(v) ? v : [];
     dane = {
       szkopul: s && s.login ? { login: String(s.login), zrobione: tab(s.zrobione), proby: tab(s.proby), sync: Number(s.sync) || 0 } : null,
-      liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null
+      liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null,
+      zapisy: l && l.zapisy && typeof l.zapisy === "object" ? { ...l.zapisy } : {},
+      profil: d.profil || null
     };
     if(!zajete) rysuj();
+    u.zmiana();
     if(pierwsze){
       pierwsze = false;
+      if(!u.preview) posprzatajKarty(u).catch(e => console.error("Karty:", e));
       if(!u.preview && dane.szkopul && sesja() && Date.now() - dane.szkopul.sync > AUTO_SYNC_MS) synchronizuj(true);
     }
   }, err => {
@@ -209,6 +217,8 @@ export function openLiga({ hash, preview }){
 }
 export function closeLiga(){
   if(unsub) unsub();
+  clearInterval(zegar);
+  zegar = null; stanListy = ""; zajeteZawody = ""; bladZawodow = "";
   unsub = null; ucz = null; dane = null; blad = ""; zajete = ""; wybor = false; ponownie = false;
   zniszczWykres();
   box.innerHTML = ""; meta.innerHTML = "";
@@ -220,10 +230,111 @@ async function wczytajZawody(){
     const r = await fetch(ZAWODY_URL);
     if(!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
-    zawody = Array.isArray(d) ? d : [];
+    zawody = (Array.isArray(d) ? d : [])
+      .filter(z => z && typeof z === "object")
+      .map(z => ({ ...z, kto: idZawodow(z), t: Date.parse(z.start), koniec: Date.parse(z.start) + (Number(z.minuty) || 0) * 60000 }))
+      .filter(z => z.kto && Number.isFinite(z.t));
   }catch(e){ console.error("Zawody:", e); zawody = false; }
+  rysujZawody();
+}
+function rysujZawody(){
   const el = document.getElementById("lgZawody");
   if(el && dane && dane.liga) el.innerHTML = zawodyHTML(dane.liga.liga);
+}
+
+/* ─ baner ucznia i zapisy na zawody ─ */
+
+/** Liczby, z których korzystają odznaki i statystyki na banerze. null = jeszcze się wczytuje albo brak konta Szkopuł. */
+export function fakty(){
+  const l = dane && dane.liga, h = l ? l.historia : [], a = ucz && ucz.aktywnosc ? ucz.aktywnosc() : null;
+  return {
+    liga: l ? l.liga : "", rating: h.length ? h[h.length - 1].po : 0,
+    szkopul: dane && dane.szkopul ? dane.szkopul.zrobione.length : null,
+    ukonczone: a ? a.ukonczone : null, seria: a ? a.seria : null,
+    zawody: dane ? h.length : null, wygrane: h.filter(x => x.miejsce === 1).length
+  };
+}
+/** Ustawienia banera z bazy albo null, póki się nie wczytają (wtedy nie wolno ich nadpisywać). */
+export const profil = () => dane && ucz ? czystyProfil(dane.profil, ucz.imie()) : null;
+
+export async function zapiszProfil(p){
+  const u = ucz;
+  if(!u || !dane) throw new Error("Dane jeszcze się wczytują — spróbuj za chwilę.");
+  await setDoc(doc(db, ligaCollection(u.hash), "profil"), { ...p, t: Date.now() });
+  if(ucz !== u) return;
+  dane.profil = p;
+  await odswiezKarty();
+}
+/* nowy baner albo liga → karty w zawodach, które jeszcze trwają */
+async function odswiezKarty(){
+  const u = ucz;
+  if(!u || !dane) return;
+  const ids = Object.keys(dane.zapisy).filter(id => dane.zapisy[id] > Date.now());
+  if(!ids.length) return;
+  const k = karta(profil(), fakty()), idK = await idKarty(u.hash), b = writeBatch(db);
+  ids.forEach(id => b.set(kartaRef(id, idK), k, { merge: true }));      // merge: zostaje t (kolejność zapisów)
+  await b.commit();
+}
+async function posprzatajKarty(u){
+  const stare = Object.keys(dane.zapisy).filter(id => !(dane.zapisy[id] + DOBA > Date.now()));
+  if(stare.length) await wypisz(u, stare);
+}
+async function wypisz(u, ids){
+  const idK = await idKarty(u.hash), b = writeBatch(db);
+  ids.forEach(id => b.delete(kartaRef(id, idK)));
+  b.set(doc(db, ligaCollection(u.hash), "liga"), { zapisy: Object.fromEntries(ids.map(id => [id, deleteField()])) }, { merge: true });
+  await b.commit();
+}
+async function zmienZapis(z, zapisz){
+  const u = ucz;
+  if(zajeteZawody || u.preview) return;
+  zajeteZawody = z.kto; bladZawodow = ""; rysujZawody();
+  try{
+    if(zapisz){
+      const idK = await idKarty(u.hash), b = writeBatch(db);
+      b.set(kartaRef(z.kto, idK), { ...karta(profil(), fakty()), t: Date.now() });
+      b.set(doc(db, ligaCollection(u.hash), "liga"), { zapisy: { [z.kto]: z.koniec } }, { merge: true });
+      await b.commit();
+    }else await wypisz(u, [z.kto]);
+  }catch(e){
+    console.error("Zapisy:", e);
+    if(ucz === u) bladZawodow = zapisz ? "Nie udało się zapisać na zawody — spróbuj ponownie." : "Nie udało się wypisać — spróbuj ponownie.";
+  }finally{
+    if(ucz === u){ zajeteZawody = ""; rysujZawody(); }
+  }
+}
+
+/* pokaz banerów; doZadan = po pokazie przejdź do adresu zawodów, sam = wyskoczył bez kliknięcia */
+const widzianeKey = z => "tol_pokaz_" + z.kto;
+const widziane = z => { try{ return !!localStorage.getItem(widzianeKey(z)); }catch(e){ return false; } };
+async function pokaz(z, doZadan, sam){
+  const u = ucz;
+  if(zajeteZawody || pokazTrwa()) return;
+  zajeteZawody = z.kto; bladZawodow = ""; rysujZawody();
+  try{
+    const [snap, ja] = await Promise.all([getDocs(kartyRef(z.kto)), idKarty(u.hash)]);
+    if(ucz !== u) return;
+    const k = ranking(snap.docs);
+    pokazBanery({ tytul: String(z.nazwa || "Zawody"), opis: k.length + " " + plural(k.length, "uczestnik", "uczestników", "uczestników"), karty: k, ja, url: doZadan ? adres(z) : "" });
+    if(z.t <= Date.now()) try{ localStorage.setItem(widzianeKey(z), "1"); }catch(e){}
+  }catch(e){
+    console.error("Banery:", e);
+    if(ucz !== u) return;
+    if(doZadan && !sam && adres(z)) location.href = adres(z);    // brak banerów nie może zablokować startu
+    else if(!sam) bladZawodow = "Nie udało się wczytać banerów — spróbuj ponownie.";
+  }finally{
+    if(ucz === u){ zajeteZawody = ""; rysujZawody(); }
+  }
+}
+const adres = z => /^(https?:\/\/|\/)/.test(z.url || "") ? z.url : "";
+const probowane = new Set();        // pokaz sam próbuje wyskoczyć tylko raz
+function tik(){
+  if(!dane || !dane.liga || !Array.isArray(zawody)) return;
+  const teraz = Date.now(), stan = zawody.map(z => (teraz >= z.t) + "" + (teraz >= z.koniec)).join();
+  if(stan !== stanListy){ stanListy = stan; rysujZawody(); }
+  if(ucz.preview || document.hidden || zajeteZawody || document.querySelector("dialog[open]")) return;
+  const z = zawody.find(z => dane.zapisy[z.kto] && teraz >= z.t && teraz < Math.min(z.koniec, z.t + POKAZ_SAM_MS) && !widziane(z) && !probowane.has(z.kto));
+  if(z){ probowane.add(z.kto); pokaz(z, true, true); }
 }
 
 /* ─ rysowanie ─ */
@@ -317,17 +428,23 @@ function panelHTML(){
 function zawodyHTML(id){
   if(zawody === null) return `<div class="lg-pusto">Ładowanie…</div>`;
   if(zawody === false) return `<div class="lg-pusto">⚠ Nie udało się wczytać zawodów — odśwież stronę.</div>`;
+  const teraz = Date.now();
   const lista = zawody
-    .map(z => ({ ...z, t: Date.parse(z && z.start) }))
-    .filter(z => Number.isFinite(z.t) && z.t + (Number(z.minuty) || 0) * 60000 > Date.now() && (!Array.isArray(z.ligi) || !z.ligi.length || z.ligi.includes(id)))
+    .filter(z => z.koniec > teraz && (dane.zapisy[z.kto] || !Array.isArray(z.ligi) || !z.ligi.length || z.ligi.includes(id)))
     .sort((a, b) => a.t - b.t);
   if(!lista.length) return `<div class="lg-pusto"><span aria-hidden="true">🏁</span><b>Brak zaplanowanych zawodów</b>Gdy ogłosimy zawody dla ligi ${ligaOf(id).nazwa}, pojawią się tutaj.</div>`;
   return `<ul class="lg-zawody">${lista.map(z => {
-    const d = new Date(z.t), url = /^(https?:\/\/|\/)/.test(z.url || "") ? z.url : "";
+    const d = new Date(z.t), url = adres(z), jest = !!dane.zapisy[z.kto], trwa = teraz >= z.t, dis = zajeteZawody ? "disabled" : "";
+    const b = (co, napis, kl) => `<button type="button" class="${kl}" data-zaw="${co}" data-id="${esc(z.kto)}" ${dis}>${napis}</button>`;
+    const akcje = (ucz.preview ? (jest ? `<span class="lg-zapisany">Zapisany</span>` : "")
+      : !jest ? b("zapisz", zajeteZawody === z.kto ? "Zapisywanie…" : "Zapisz się", "btn-primary")
+      : trwa ? (url ? b("start", "Przejdź do zadań", "btn-primary") : "")
+      : `<span class="lg-zapisany">Jesteś na liście</span>` + b("wypisz", "Wypisz się", "btn-ghost")) + (trwa ? b("banery", "Banery", "btn-ghost") : "");
     const opis = [d.toLocaleString("pl-PL", { weekday: "long", hour: "2-digit", minute: "2-digit" }), z.minuty ? z.minuty + " min" : "", z.opis].filter(Boolean).join(" · ");
     return `<li><span class="lg-data"><b>${d.getDate()}</b>${esc(d.toLocaleString("pl-PL", { month: "short" }))}</span>
-      <div><b>${url ? `<a href="${esc(url)}">${esc(z.nazwa)}</a>` : esc(z.nazwa)}</b><small>${esc(opis)}</small></div></li>`;
-  }).join("")}</ul>`;
+      <div><b>${url ? `<a href="${esc(url)}">${esc(z.nazwa)}</a>` : esc(z.nazwa)}</b><small>${trwa ? "Trwa · " : ""}${esc(opis)}</small>${akcje ? `<div class="lg-akcje">${akcje}</div>` : ""}</div></li>`;
+  }).join("")}</ul>${bladZawodow ? `<div class="lg-msg" role="alert">${esc(bladZawodow)}</div>` : ""}
+  <p class="lg-nota">Gdy się zapiszesz, inni uczestnicy zobaczą Twój baner na starcie rundy. <button type="button" class="lg-link" data-lg="baner">Edytuj baner</button></p>`;
 }
 
 /* ─ wykres ratingu: pasy lig w tle jak na Codeforces, start zawsze od zera ─ */
@@ -401,8 +518,17 @@ box.addEventListener("submit", e => {
   zaloguj(login, haslo);                       // przerysowanie od razu usuwa pole z hasłem ze strony
 });
 document.getElementById("liga").addEventListener("click", e => {
-  const b = e.target.closest("[data-lg],[data-liga]");
-  if(!b || !ucz) return;
+  const b = e.target.closest("[data-lg],[data-liga],[data-zaw]");
+  if(!b || !ucz || !dane) return;
+  if(b.dataset.zaw){
+    const z = zawody.find(x => x.kto === b.dataset.id), co = b.dataset.zaw;
+    if(!z) return;
+    if(co === "zapisz" || co === "wypisz") zmienZapis(z, co === "zapisz");
+    else if(co === "banery") pokaz(z, false);
+    else if(widziane(z)) location.href = adres(z);
+    else pokaz(z, true);
+    return;
+  }
   if(b.dataset.liga){
     if(dane.liga && dane.liga.liga === b.dataset.liga){ wybor = false; rysuj(); }
     else wybierzLige(b.dataset.liga);
@@ -410,4 +536,5 @@ document.getElementById("liga").addEventListener("click", e => {
   else if(b.dataset.lg === "sync") synchronizuj(false);
   else if(b.dataset.lg === "zmien"){ wybor = true; blad = ""; rysuj(); }
   else if(b.dataset.lg === "anuluj"){ ponownie = false; blad = ""; rysuj(); }
+  else if(b.dataset.lg === "baner") document.dispatchEvent(new Event("tol-edytuj-baner"));   // okno otwiera profil.js
 });

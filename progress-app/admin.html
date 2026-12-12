@@ -404,6 +404,7 @@ import {
   panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
 import { KIND_CAT, KIND_LABEL, CPP_URL, completionEvents, courseProgress } from "/progress-app/postep.js";
+import { idKarty, kartaRef } from "/progress-app/baner.js";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Panel admina listy postępów.
@@ -1048,7 +1049,7 @@ async function migrateStudent(hash, onProgress){
 }
 
 /* Usunięcie na zawsze: elementy listy (także stara kolekcja, jeśli należy tylko do tego ucznia),
-   dane ligi (konto Szkopuł, rating), profil i wpis w panelu. */
+   dane ligi (konto Szkopuł, rating, zdjęcie i baner), karty z banerem w zawodach, profil i wpis w panelu. */
 async function purgePlan(hash){
   const e = roster.get(hash);
   const paths = [studentCollection(hash)];
@@ -1067,6 +1068,13 @@ async function purgePlan(hash){
   return { counts, shared, liga };
 }
 async function purgeStudent(hash, plan){
+  // karty w zawodach najpierw: ich lista jest w danych ligi, które zaraz skasujemy
+  const zapisy = Object.keys((plan.liga.find(d => d.id === "liga")?.data() || {}).zapisy || {});
+  if(zapisy.length){
+    const b = writeBatch(db), karta = await idKarty(hash);
+    zapisy.forEach(id => b.delete(kartaRef(id, karta)));
+    await b.commit();
+  }
   for(const docs of [...plan.counts.map(c => c.docs), plan.liga]){
     for(let i = 0; i < docs.length; i += BATCH){
       const b = writeBatch(db);
@@ -1170,7 +1178,7 @@ $("#removed").addEventListener("click", async (ev) => {
     const yes = await ask({
       title: `Usunąć ${e.name || "ucznia"} na zawsze?`,
       html: `<p>${plural(items, "Zostanie usunięty", "Zostaną usunięte", "Zostanie usuniętych")} <b>${items} ${plural(items, "element", "elementy", "elementów")}</b> listy postępów
-             (${plan.counts.map(c => `<code>${esc(c.path === studentCollection(hash) ? "kolekcja z haszem" : c.path)}</code>`).join(", ")})${plan.liga.length ? ", dane ligi (zadania ze Szkopuła i rating)" : ""} oraz hasz ucznia.</p>
+             (${plan.counts.map(c => `<code>${esc(c.path === studentCollection(hash) ? "kolekcja z haszem" : c.path)}</code>`).join(", ")})${plan.liga.length ? ", dane ligi (zadania ze Szkopuła, rating, zdjęcie i baner)" : ""} oraz hasz ucznia.</p>
              ${plan.shared.length ? `<p>Kolekcja ${plan.shared.map(p => `<code>${esc(p)}</code>`).join(", ")} należy też do innego ucznia — zostanie.</p>` : ""}
              <p><b>Tego nie da się cofnąć.</b></p>`,
       ok: "Usuń na zawsze", danger: true, confirmText: name

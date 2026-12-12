@@ -1,0 +1,245 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians — baner ucznia: odznaki, statystyki, rysowanie i pokaz na starcie rundy
+
+   Używają tego: liga.js (zapisy na zawody i pokaz banerów), profil.js (okno edycji), admin.html (usuwanie kart).
+   Wygląd: baner.css, rysunki odznak: img/odznaki/<id>.svg (romby w stylu rang „Klawisz”).
+
+   DANE
+     training_items_<hasz>_liga/profil    to, co uczeń ustawił w oknie edycji:
+       { nick, kolor, avatar, baner, odznaki: [id|""×3], staty: [id|""×3], wart: { id: "812" }, wlasna: { n, w }, t }
+       avatar i baner = data:image/… (obrazki przycięte i zmniejszone w przeglądarce: 256×256 i 480×640)
+     training_items_zawody_<id zawodów>/<id karty>    karta uczestnika, którą widzą inni (karta() niżej).
+       Powstaje dopiero, gdy uczeń zapisze się na zawody, i znika dobę po ich końcu albo po wypisaniu się.
+       ID karty = skrót SHA-256 hasza — z karty nie da się odczytać hasza ucznia.
+   Karty innych uczniów pochodzą z bazy, więc przed narysowaniem zawsze przechodzą przez czystaKarta().
+   ══════════════════════════════════════════════════════════════════ */
+
+import { doc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { db, PREFIX } from "/progress-app/uczniowie.js";
+
+/* od = rating, od którego zaczyna się liga (pasy na wykresie); opis = zakres zadań, url = materiały do tego zakresu */
+export const LIGI = [
+  { id: "braz",     nazwa: "Brąz",     od: 0,    opis: "1. sekcja C++", url: "/materialy.html#etap-1", kolor: "#b08a64" },
+  { id: "srebro",   nazwa: "Srebro",   od: 500,  opis: "2. sekcja C++", url: "/materialy.html#etap-2", kolor: "#d0d0d0" },
+  { id: "zloto",    nazwa: "Złoto",    od: 1000, opis: "3. sekcja C++", url: "/materialy.html#etap-3", kolor: "#c9b752" },
+  { id: "platyna",  nazwa: "Platyna",  od: 1500, opis: "proste algorytmy na finalistę OIJ", kolor: "#5eacb7" },
+  { id: "master",   nazwa: "Master",   od: 2000, opis: "algorytmy na laureata OIJ", kolor: "#afa1d8" },
+  { id: "predator", nazwa: "Predator", od: 2500, opis: "algorytmy na finalistę OI", kolor: "#d07f8c" }
+];
+export const ligaOf = id => LIGI.find(l => l.id === id) || null;
+
+/* ─ odznaki ─
+   Z polem „ile” odblokowują się same (fakty w liga.js). Pozostałe uczeń zakłada na słowo. */
+export const ODZNAKI = [
+  { grupa: "Olimpiady", lista: [
+    { id: "oij-finalista", nazwa: "Finalista OIJ" },
+    { id: "oij-laureat", nazwa: "Laureat OIJ" },
+    { id: "oij-szkolny-max", nazwa: "Etap szkolny OIJ na maksa" },
+    { id: "oi-finalista", nazwa: "Finalista OI" },
+    { id: "oi-laureat", nazwa: "Laureat OI" },
+    { id: "oi-etap1-max", nazwa: "I etap OI na maksa" }
+  ] },
+  { grupa: "Reprezentacja Polski", lista: [
+    { id: "ioi", nazwa: "Reprezentant na IOI" },
+    { id: "ioi-medal", nazwa: "Medalista IOI" },
+    { id: "ceoi", nazwa: "Reprezentant na CEOI" },
+    { id: "boi", nazwa: "Reprezentant na BOI" },
+    { id: "ejoi", nazwa: "Reprezentant na EJOI" }
+  ] },
+  { grupa: "Inne konkursy", lista: [
+    { id: "slazak-laureat", nazwa: "Laureat Zdolnego Ślązaka" },
+    { id: "slazak-finalista", nazwa: "Finalista Zdolnego Ślązaka" },
+    { id: "logia-laureat", nazwa: "Laureat LOGII" },
+    { id: "cf-1400", nazwa: "Codeforces 1400+" },
+    { id: "cf-1600", nazwa: "Codeforces 1600+" },
+    { id: "cf-1900", nazwa: "Codeforces 1900+" },
+    { id: "cf-2100", nazwa: "Codeforces 2100+" }
+  ] },
+  { grupa: "Odblokowywane na T-Olimpians", auto: true, lista: [
+    { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul" },
+    { id: "szkopul-500", nazwa: "500 zadań na Szkopule", ile: 500, z: "szkopul" },
+    { id: "szkopul-1000", nazwa: "1000 zadań na Szkopule", ile: 1000, z: "szkopul" },
+    { id: "seria-7", nazwa: "7 dni z rzędu", ile: 7, z: "seria" },
+    { id: "seria-30", nazwa: "30 dni z rzędu", ile: 30, z: "seria" },
+    { id: "seria-100", nazwa: "100 dni z rzędu", ile: 100, z: "seria" },
+    { id: "runda-1", nazwa: "Zwycięzca rundy", ile: 1, z: "wygrane" }
+  ] }
+];
+const ODZNAKA = new Map(ODZNAKI.flatMap(g => g.lista).map(o => [o.id, o]));
+export const odznakaOf = id => ODZNAKA.get(id) || null;
+export const odznakaUrl = id => `/img/odznaki/${id}.svg`;
+/** Czy uczeń może ją nosić: odznaki „na słowo” zawsze, automatyczne po spełnieniu warunku. */
+export const odblokowana = (o, f) => !o.ile || (f[o.z] || 0) >= o.ile;
+
+/* ─ statystyki ─
+   auto = wartość z faktów (null = jeszcze jej nie znamy); reszta = to, co uczeń wpisał. */
+export const STATY = [
+  { id: "szkopul", nazwa: "Zadania na Szkopule", auto: "szkopul", reczna: true },
+  { id: "cf", nazwa: "Zadania na Codeforces" },
+  { id: "cf-rating", nazwa: "Rating na Codeforces" },
+  { id: "lata", nazwa: "Lata nauki" },
+  { id: "tol", nazwa: "Ukończone na T-Olimpians", auto: "ukonczone" },
+  { id: "seria", nazwa: "Najdłuższa seria dni", auto: "seria" },
+  { id: "zawody", nazwa: "Rundy T-Olimpians", auto: "zawody" },
+  { id: "atcoder", nazwa: "Zadania na AtCoderze" },
+  { id: "cses", nazwa: "Zadania na CSES" },
+  { id: "leetcode", nazwa: "Zadania na LeetCode" },
+  { id: "starty", nazwa: "Starty w konkursach" },
+  { id: "algorytm", nazwa: "Ulubiony algorytm", tekst: true },
+  { id: "wlasna", nazwa: "Własna statystyka", tekst: true, wlasna: true }
+];
+export const statOf = id => STATY.find(s => s.id === id) || null;
+export const MAX = { nick: 20, wart: 9, tekst: 20, nazwa: 24 };
+
+/** Wartość statystyki do pokazania ("" = nie ma czego pokazać). */
+export function statWartosc(s, p, f){
+  if(s.auto && f[s.auto] !== null && f[s.auto] !== undefined) return String(f[s.auto]);
+  if(s.auto && !s.reczna) return "";
+  return s.wlasna ? p.wlasna.w : (p.wart[s.id] || "");
+}
+const statNazwa = (s, p) => s.wlasna ? p.wlasna.n : s.nazwa;
+
+/* kolor ramki; "" = kolor ligi */
+export const KOLORY = [
+  { id: "", nazwa: "Kolor ligi" },
+  { id: "zielen", nazwa: "Zieleń", kolor: "#5a9e6c" },
+  { id: "kosc", nazwa: "Kość", kolor: "#dcd6c8" },
+  { id: "zloto", nazwa: "Złoto", kolor: "#cdb44f" },
+  { id: "morski", nazwa: "Morski", kolor: "#5eacb7" },
+  { id: "fiolet", nazwa: "Fiolet", kolor: "#afa1d8" },
+  { id: "czerwien", nazwa: "Czerwień", kolor: "#d25c69" }
+];
+
+/* ─ porządkowanie danych z bazy ─ */
+
+const OBRAZ = /^data:image\/(?:webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
+const obraz = v => typeof v === "string" && v.length < 400000 && OBRAZ.test(v) ? v : "";
+const tekst = (v, n) => typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim().slice(0, n) : "";
+const trzy = (v, ok) => [0, 1, 2].map(i => Array.isArray(v) && ok(v[i]) ? v[i] : "");
+const liczba = v => Number.isFinite(v) ? v : 0;
+
+export function czystyProfil(p, imie){
+  p = p && typeof p === "object" ? p : {};
+  const w = p.wart && typeof p.wart === "object" ? p.wart : {}, wl = p.wlasna && typeof p.wlasna === "object" ? p.wlasna : {};
+  return {
+    nick: tekst(p.nick, MAX.nick) || tekst(String(imie || "").trim().split(/\s+/)[0], MAX.nick) || "Uczeń",
+    kolor: KOLORY.some(k => k.id === p.kolor) ? p.kolor : "",
+    avatar: obraz(p.avatar), baner: obraz(p.baner),
+    odznaki: trzy(p.odznaki, odznakaOf), staty: trzy(p.staty, statOf),
+    wart: Object.fromEntries(STATY.map(s => [s.id, tekst(w[s.id], s.tekst ? MAX.tekst : MAX.wart)]).filter(x => x[1])),
+    wlasna: { n: tekst(wl.n, MAX.nazwa), w: tekst(wl.w, MAX.tekst) }
+  };
+}
+
+/** Karta = to, co widać na banerze; tylko to trafia do innych uczestników (bez listy zadań, loginu i hasza). */
+export function karta(p, f){
+  return {
+    nick: p.nick, kolor: p.kolor, baner: p.baner, liga: f.liga || "", rating: f.liga ? f.rating : 0,
+    odznaki: p.odznaki.filter(id => id && odblokowana(odznakaOf(id), f)),
+    staty: p.staty.map(statOf).filter(Boolean).map(s => ({ n: statNazwa(s, p), w: statWartosc(s, p, f) })).filter(s => s.n && s.w)
+  };
+}
+function czystaKarta(id, k){
+  return {
+    id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", baner: obraz(k.baner),
+    liga: ligaOf(k.liga) ? k.liga : "", rating: Math.round(liczba(k.rating)), t: liczba(k.t),
+    odznaki: (Array.isArray(k.odznaki) ? k.odznaki : []).filter(odznakaOf).slice(0, 3),
+    staty: (Array.isArray(k.staty) ? k.staty : []).filter(s => s && typeof s === "object").map(s => ({ n: tekst(s.n, 28), w: tekst(s.w, MAX.tekst) })).filter(s => s.n && s.w).slice(0, 3)
+  };
+}
+
+/* ─ zawody w bazie ─ */
+
+/** ID zawodów: pole „id” z zawody.json, a gdy go nie ma — z nazwy i terminu. */
+export function idZawodow(z){
+  const slug = s => String(s ?? "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  return slug(z.id) || [slug(z.nazwa), Math.round(Date.parse(z.start) / 60000).toString(36)].filter(Boolean).join("-");
+}
+const kartyRef = idZ => collection(db, PREFIX + "zawody_" + idZ);
+export const kartaRef = (idZ, idK) => doc(db, PREFIX + "zawody_" + idZ, idK);
+export async function idKarty(hash){
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("t-olimpians/karta/" + hash));
+  return Array.from(new Uint8Array(d).slice(0, 12), b => b.toString(16).padStart(2, "0")).join("");
+}
+export { kartyRef };
+/** Uczestnicy od najwyższego ratingu; przy remisie wcześniej zapisani wyżej. Remis = to samo miejsce. */
+export function ranking(docs){
+  const k = docs.map(d => czystaKarta(d.id, d.data())).sort((a, b) => b.rating - a.rating || a.t - b.t);
+  const remis = k.every(x => x.rating === (k[0] || {}).rating);      // pierwsza runda: wszyscy mają 0, więc nie ma miejsc
+  k.forEach((x, i) => { x.miejsce = remis ? 0 : i && k[i - 1].rating === x.rating ? k[i - 1].miejsce : i + 1; });
+  return k;
+}
+
+/* ─ rysowanie banera ─ */
+
+export function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+const ladna = w => /^\d{5,}$/.test(w) ? w.replace(/\B(?=(\d{3})+$)/g, " ") : w;
+
+export function banerHTML(k, { puste = false } = {}){
+  const l = ligaOf(k.liga), kolor = (KOLORY.find(x => x.id === k.kolor) || {}).kolor || (l && l.kolor) || "#5a9e6c";
+  const tlo = k.baner ? `<img class="bn-foto" src="${k.baner}" alt="">`
+    : `<span class="bn-foto bn-brak"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><path d="M150 40 250 110 180 180 280 250 170 330 240 400M150 40 120 120 180 180 130 260 170 330M250 110 300 60M280 250 300 190M130 260 90 330 170 330"/><g>${[[150, 40], [250, 110], [180, 180], [280, 250], [170, 330], [120, 120], [130, 260], [90, 330]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join("")}</g></svg>${l ? `<img src="/img/rangi/klawisz-${l.id}.svg" alt="">` : `<img src="/img/logo/t-olimpians-znak.svg" alt="">`}</span>`;
+  const odz = puste ? [0, 1, 2].map(i => k.odznaki[i] || "") : k.odznaki;
+  const st = puste ? [0, 1, 2].map(i => k.staty[i] || null) : k.staty;
+  return `<article class="bn" style="--a:${kolor}" aria-label="Baner: ${esc(k.nick)}"><div class="bn-in">
+    ${tlo}<i class="bn-ukos" aria-hidden="true"></i><i class="bn-panel" aria-hidden="true"></i>
+    <b class="bn-nick" style="--len:${Math.max(9, k.nick.length)}">${esc(k.nick)}</b>
+    ${l ? `<span class="bn-liga"><img src="/img/rangi/klawisz-${l.id}.svg" alt="Liga ${l.nazwa}"><b>${k.rating}</b></span>` : ""}
+    <span class="bn-odz">${odz.map(id => id ? `<img src="${odznakaUrl(id)}" alt="${esc(odznakaOf(id).nazwa)}" title="${esc(odznakaOf(id).nazwa)}">` : `<i aria-hidden="true"></i>`).join("")}</span>
+    <span class="bn-staty">${st.map(s => s ? `<span${s.w.length > 9 ? ' class="dl"' : ""}><small>${esc(s.n)}</small><b>${esc(ladna(s.w))}</b></span>` : `<span class="pusty"><small>Wolne miejsce</small><b>–</b></span>`).join("")}</span>
+  </div></article>`;
+}
+
+/* ─ pokaz banerów: uczestnicy po trzech, od najwyższego ratingu ─ */
+
+const GRUPA_MS = 6000;
+export const pokazTrwa = () => !!document.querySelector("dialog.pb[open]");
+
+/** karty: wynik ranking(); ja = id karty ucznia; url = adres zadań (przycisk na końcu i przy „Pomiń”). */
+export function pokazBanery({ tytul, opis = "", karty, ja = "", url = "" }){
+  const grupy = [];
+  for(let i = 0; i < karty.length; i += 3) grupy.push(karty.slice(i, i + 3));
+  const d = document.createElement("dialog");
+  d.className = "pb";
+  d.setAttribute("aria-label", "Banery uczestników: " + tytul);
+  d.innerHTML = `
+    <header class="pb-gora"><div><h2>${esc(tytul)}</h2><p>${esc(opis)}</p></div>
+      <button type="button" class="btn-ghost" data-pb="koniec"></button></header>
+    <div class="pb-scena" aria-live="polite"></div>
+    <footer class="pb-dol"><div class="pb-kropki" aria-hidden="true">${grupy.map(() => "<i><s></s></i>").join("")}</div>
+      <button type="button" class="btn-ghost" data-pb="wstecz">Wstecz</button><button type="button" class="btn-primary" data-pb="dalej">Dalej</button></footer>`;
+  const scena = d.querySelector(".pb-scena"), kropki = [...d.querySelectorAll(".pb-kropki i")];
+  const bKoniec = d.querySelector('[data-pb="koniec"]'), bWstecz = d.querySelector('[data-pb="wstecz"]'), bDalej = d.querySelector('[data-pb="dalej"]');
+  let nr = 0, zegar = 0;
+  function pokaz(i){
+    nr = i;
+    clearTimeout(zegar);
+    const ostatnia = nr >= grupy.length - 1;
+    scena.innerHTML = grupy.length
+      ? `<ol class="pb-trojka" data-n="${grupy[nr].length}">${grupy[nr].map((k, j) => `<li class="${k.id === ja ? "ja" : ""}" style="--i:${j}">
+          <div class="pb-kto">${k.miejsce ? `<b>#${k.miejsce}</b>` : ""}${k.id === ja ? "<span>Ty</span>" : ""}</div>${banerHTML(k)}</li>`).join("")}</ol>`
+      : `<p class="pb-pusto">Nikt się jeszcze nie zapisał.</p>`;
+    kropki.forEach((x, j) => { x.className = j < nr ? "byla" : j === nr && !ostatnia ? "teraz" : j === nr ? "byla" : ""; });
+    bWstecz.hidden = nr === 0;
+    bKoniec.hidden = ostatnia;
+    bKoniec.textContent = url ? "Pomiń i przejdź do zadań" : "Pomiń";
+    bDalej.textContent = !ostatnia ? "Dalej" : url ? "Przejdź do zadań" : "Zamknij";
+    if(!ostatnia) zegar = setTimeout(() => pokaz(nr + 1), GRUPA_MS);
+  }
+  const koniec = () => { d.close(); if(url) location.href = url; };
+  d.style.setProperty("--ms", GRUPA_MS + "ms");
+  d.addEventListener("click", e => {
+    const b = e.target.closest("[data-pb]");
+    if(!b) return;
+    if(b.dataset.pb === "wstecz") pokaz(nr - 1);
+    else if(b.dataset.pb === "dalej" && nr < grupy.length - 1) pokaz(nr + 1);
+    else koniec();
+  });
+  d.addEventListener("close", () => { clearTimeout(zegar); d.remove(); });
+  document.body.appendChild(d);
+  d.showModal();
+  pokaz(0);
+  bDalej.focus();
+}

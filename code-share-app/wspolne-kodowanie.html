@@ -4794,14 +4794,18 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         if (set.has(id)) return false;
         set.add(id);
         try { localStorage.setItem(TOL_SOLVED_KEY, JSON.stringify(Array.from(set))); } catch (e) {}
+        // data i zapis na koncie olimpijczyka: /konto/konto.js
+        window.dispatchEvent(new CustomEvent('tol:zrobione', { detail: { id } }));
         return true;
     }
     // Zadanie zaliczone w innej karcie (np. na stronie zadań) — odświeżamy ✓ i mówimy pokojowi.
-    window.addEventListener('storage', e => {
-        if (e.key !== TOL_SOLVED_KEY || !tolTaskId) return;
+    window.addEventListener('storage', e => { if (e.key === TOL_SOLVED_KEY) tolSolvedChanged(); });
+    window.addEventListener('tol:widok', tolSolvedChanged);   // po zalogowaniu przyszły zadania z konta
+    function tolSolvedChanged() {
+        if (!tolTaskId) return;
         tolSendStatus();
         tolRenderAll();
-    });
+    }
 
     function tolBroadcast(msg) {
         if (isHost) relay(msg, null);
@@ -9304,6 +9308,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     })();
 </script>
 
+<!-- zrobione zadania → konto olimpijczyka i progress-app -->
+<script type="module" src="/konto/konto.js"></script>
 <!-- licznik odwiedzin -> panel kacperos.html -->
 <script type="module" src="/track.js"></script>
 </body>

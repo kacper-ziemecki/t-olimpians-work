@@ -1029,6 +1029,27 @@
   .st-course{padding:14px 18px 23px;border-radius:18px;gap:8px;--kb:10px;--ks:5px;}
   .st-course-top b{font-weight:700;font-size:15px;}
 
+  /* ── zadania ze strony ── */
+  .zs-lead{margin:0 0 18px;font-size:16px;color:var(--k-ink2);}
+  .zs-lead b{font:700 22px/1 var(--mono);letter-spacing:-.04em;color:var(--k-c4);}
+  .zs-lead a,.gate-foot a{color:var(--k-c4);}
+  .zs-nota{margin:-8px 0 18px;font-size:14px;color:var(--k-ink2);}
+  .zs-grupy{display:grid;gap:10px;}
+  .zs-grupy details{border-radius:14px;background:var(--k-plate);box-shadow:var(--wneka);}
+  .zs-grupy summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(60px,180px);align-items:center;gap:6px 16px;padding:14px 18px;border-radius:14px;cursor:pointer;list-style:none;}
+  .zs-grupy summary::-webkit-details-marker{display:none;}
+  .zs-grupy summary:focus-visible{outline:2px solid var(--k-c4);outline-offset:2px;}
+  .zs-grupy summary b{font-size:15.5px;font-weight:700;}
+  .zs-grupy summary span{font:700 14px/1 var(--mono);color:var(--k-c4);}
+  .zs-grupy .komp-bar,.zs-grupy .komp-bar-fill{display:block;}
+  .zs-grupy .komp-bar{background:#17181a;}
+  .zs-grupy ul{margin:0;padding:0 18px 12px;list-style:none;}
+  .zs-grupy li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid #303236;font-size:14.5px;}
+  .zs-grupy li a{color:var(--k-ink);text-decoration:none;overflow-wrap:anywhere;}
+  .zs-grupy li a:hover{text-decoration:underline;}
+  .zs-grupy li span{flex:none;font-size:13px;color:var(--k-ink2);}
+  #ligaOtwarta .btn-ghost{display:inline-block;text-decoration:none;}
+
   /* ── logowanie ── */
   .gate-card{max-width:500px;border-radius:30px;padding:clamp(24px,5vw,40px);}
   .gate-kicker{margin-bottom:18px;}
@@ -1056,6 +1077,9 @@
     .st-chart{padding:14px 8px 8px;}
     .cp-add{padding:16px 14px;}
     .type-toggle label,.type-toggle .kurs-btn{padding-inline:6px;}
+    .zs-grupy summary{grid-template-columns:minmax(0,1fr) auto;padding:13px 14px;}
+    .zs-grupy .komp-bar{grid-column:1/-1;}
+    .zs-grupy ul{padding-inline:14px;}
   }
   @media (prefers-reduced-motion:reduce){ .card *,.pasek *,.gate *{transition:none !important;} }
 </style>
@@ -1074,14 +1098,14 @@
     <div class="gate-card">
       <div class="gate-kicker">Lista postępów</div>
       <h1>Wpisz swój hasz</h1>
-      <p class="gate-lead">Hasz to 16 znaków od nauczyciela T-Olimpians, np. <code>3fa9-0c1e-77b2-d4e8</code>. Działa jak hasło: nie pokazuj go innym.</p>
+      <p class="gate-lead">Hasz to 16 znaków od nauczyciela T-Olimpians albo z założonego konta, np. <code>3fa9-0c1e-77b2-d4e8</code>. Działa jak hasło: nie pokazuj go innym.</p>
       <form id="gateForm" autocomplete="off" novalidate>
         <input type="text" id="hashInput" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Hasz ucznia">
         <label class="remember"><input type="checkbox" id="rememberInput" checked> Zapamiętaj mnie na tym urządzeniu</label>
         <button type="submit" class="btn-primary" id="gateBtn">Wejdź</button>
         <div class="gate-msg" id="gateMsg" role="status" aria-live="polite"></div>
       </form>
-      <p class="gate-foot">Nie masz hasza albo nie możesz go znaleźć? Napisz do nauczyciela.</p>
+      <p class="gate-foot">Nie masz hasza? Uczeń T-Olimpians dostaje go od nauczyciela, a każdy może <a href="/materialy.html#konto">założyć własne konto</a>.</p>
     </div>
   </section>
 
@@ -1115,6 +1139,19 @@
   <section class="card" id="liga">
     <div class="lg-head"><h2>Liga i zawody</h2><div id="ligaMeta"></div></div>
     <div id="ligaBody"></div>
+  </section>
+
+  <!-- konto otwarte: liga, rating i baner są na stronie T-Olimpians League -->
+  <section class="card" id="ligaOtwarta" hidden>
+    <div class="lg-head"><h2>Liga i zawody</h2></div>
+    <p class="zs-lead">Startuj w rundach na żywo i zdobywaj rating. Logujesz się tym samym haszem.</p>
+    <a class="btn-ghost" href="/liga/">Otwórz T-Olimpians League</a>
+  </section>
+
+  <!-- zadania zaliczone w sprawdzarce i odhaczone na stronie Materiały (strona.js); dochodzą same z zalogowanych urządzeń -->
+  <section class="card" id="strona">
+    <h2>Zadania ze strony</h2>
+    <div id="stronaBody"></div>
   </section>
 
   <section class="card">
@@ -1222,18 +1259,22 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
+  setDoc,
   FieldPath,
   deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  db, PROFILE_ID, parseHash, formatHash, profileRef, fetchProfile, itemsCollectionOf,
+  db, PROFILE_ID, parseHash, formatHash, profileRef, stronaRef, fetchProfile, itemsCollectionOf,
   savedStudentHash, saveStudentHash, forgetStudentHash, takePreviewHash, endPreview
 } from "/progress-app/uczniowie.js";
 import {
   KIND_CAT, KIND_LABEL, kParseLink, itemKompRef, kResolve, kVideoKey, kTaskKey, kLinkKey, kSecStats, kStats,
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
-  CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats
+  CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats,
+  dolaczStrone, kluczeNaStronie, kluczZLinku, ileBezDaty
 } from "/progress-app/postep.js";
+import { rysujStrone } from "/progress-app/strona.js";
+import "/konto/konto.js";
 import { openLiga, closeLiga, zapomnijSzkopul, profil, fakty, zapiszProfil, odswiezKarte } from "/progress-app/liga.js";
 import { otworzProfil, zamknijProfil, zrodloProfilu } from "/progress-app/profil.js";
 zrodloProfilu({ profil, fakty, zapiszProfil });
@@ -1255,7 +1296,11 @@ const addStatus = document.getElementById("addStatus");
 const filterBtns = document.querySelectorAll(".filter-btn");
 
 let currentFilter = "open";          // na start lista pokazuje to, co jest jeszcze do zrobienia
-let currentItems = [];
+let currentItems = [];               // lista z dołożonymi zadaniami ze strony (przelicz)
+let surowe = [];                     // sama lista z bazy
+let dokStrony = null;                // dokument „strona”: zadania zrobione na stronie (konto/konto.js); null = jeszcze się wczytuje
+let elStrony = null;                 // element „strona” do statystyk (postep.js → dolaczStrone)
+function przelicz(){ ({ items: currentItems, strona: elStrony } = dolaczStrone(surowe, dokStrony, kompData, cppData, ojData && ojData.byId)); }
 const STATS_PERIODS = ["d14", "w12", "m12"];           // 14 dni · 12 tygodni · 12 miesięcy
 let statsPeriod = (() => {
   try{ const v = localStorage.getItem("tol_stat_okres"); return STATS_PERIODS.includes(v) ? v : "d14"; }catch(e){ return "d14"; }
@@ -1464,14 +1509,15 @@ fetch("/network-data.json")
   .then(d => { kompData = Array.isArray(d) ? d : false; })
   .catch(e => { kompData = false; console.error("Nie udało się wczytać kompendium:", e); })
   .finally(() => {
+    przelicz();
     lastListSig = listSig(currentItems);
     render(currentItems);
     kompUpdatePreview();
     // dopiero z kompendium wiadomo, czym są odhaczenia mini kursów (tytuły, linki zadań, liczby w panelu „Kursy”)
-    if(itemsLoaded){ renderStats(currentItems); renderHeatmap(currentItems); }
+    if(itemsLoaded) renderProgressViews();
   });
 const kRes = ref => kResolve(ref, kompData);
-const completionEvents = items => allCompletionEvents(items, kompData, cppData);
+const completionEvents = items => allCompletionEvents(elStrony ? [...items, elStrony] : items, kompData, cppData);
 const courseProgress = item => courseProgressOf(item, kompData, cppData);
 
 /* katalog kursu „C++ od podstaw” (lekcje, ich części i zadania) — pisze go lekcje-cpp-zadania/kursy.js */
@@ -1481,11 +1527,12 @@ fetch(CPP_URL)
   .then(d => { cppData = d && Array.isArray(d.kursy) ? d : false; })
   .catch(e => { cppData = false; console.error("Nie udało się wczytać lekcji C++:", e); })
   .finally(() => {
+    przelicz();
     lastListSig = listSig(currentItems);
     render(currentItems);
     kompUpdatePreview();
     cpFillPicker();
-    if(itemsLoaded){ renderStats(currentItems); renderHeatmap(currentItems); }
+    if(itemsLoaded) renderProgressViews();
   });
 const cRes = ref => cpResolve(ref, cppData);
 
@@ -1725,7 +1772,7 @@ async function kSetProgress(id, key, on){
   kompRefresh(item);
   renderProgressViews();
   try{
-    await updateDoc(doc(itemsCol, id), new FieldPath("kp", key), on ? next[key] : deleteField());
+    await Promise.all([updateDoc(doc(itemsCol, id), new FieldPath("kp", key), on ? next[key] : deleteField()), on ? null : odznaczNaStronie(item, [key])]);
   }catch(e){
     console.error(e);
     item.kp = prev;
@@ -1873,7 +1920,7 @@ function ojLoad(){
       ojData = { byId };
     })
     .catch(e => { ojData = false; console.error("Nie udało się wczytać zadań z OIJ:", e); })
-    .finally(() => { lastListSig = listSig(currentItems); render(currentItems); });
+    .finally(() => { przelicz(); lastListSig = listSig(currentItems); render(currentItems); if(itemsLoaded) renderProgressViews(); });
 }
 /* te same progi kolorów co przy ratingach na stronie Materiały i liście zadań OI i OIJ */
 function ojColor(r){
@@ -2120,11 +2167,28 @@ function pkRefresh(item){
     : (st.sAll ? `🎉 Kurs ukończony — wszystkie ${lessons ? "lekcje przerobione" : "kroki odhaczone"}!` : "");
 }
 
-/* zapis odhaczeń: kilka kluczy kp naraz (jedno updateDoc); value null = odznaczenie */
+/* Zadanie zrobione na stronie jest w dokumencie „strona”, więc odznaczenie na liście kasuje je także tam (konto/konto.js). */
+function zapiszStrone(klucze, value){
+  if(!klucze.length) return null;
+  const d = { t: Date.now() };
+  for(const k of klucze){
+    const [pole, id] = k.startsWith("oij|") ? ["oij", k.slice(4)] : ["zad", k.slice(3)];
+    (d[pole] ||= {})[id] = value === null ? deleteField() : value;
+  }
+  return setDoc(stronaRef(session.hash), d, { merge: true });
+}
+function odznaczNaStronie(item, keys){
+  return zapiszStrone(kluczeNaStronie(item, keys, kompData).filter(k => elStrony && elStrony.kp[k]), null);
+}
+/* zapis odhaczeń: kilka kluczy kp naraz (jedno updateDoc); value null = odznaczenie.
+   Odhaczone zadania z OIJ trafiają też na stronę Materiały, bo tam uczeń zaznacza je tym samym ptaszkiem. */
 function kpWrite(id, keys, value){
-  const args = [];
+  const args = [], item = currentItems.find(i => i.id === id);
   for(const k of keys) args.push(new FieldPath("kp", k), value === null ? deleteField() : value);
-  return updateDoc(doc(itemsCol, id), ...args);
+  return Promise.all([
+    updateDoc(doc(itemsCol, id), ...args),
+    value === null ? odznaczNaStronie(item, keys) : zapiszStrone(keys.filter(k => k.startsWith("oij|")), value)
+  ]);
 }
 
 /* keys: klucz albo tablica kluczy (np. wszystkie zadania zaliczone w sprawdzarce) */
@@ -2716,6 +2780,32 @@ function listSig(items){
 }
 let itemsPath = "";
 let unsubItems = null;
+let unsubStrona = null;
+/* nowe dane z bazy (lista albo zadania ze strony) → lista, statystyka i mapa aktywności */
+function pokazDane(){
+  przelicz();
+  if(!itemsLoaded) return;
+  const sig = listSig(currentItems);
+  if(sig === lastListSig){
+    currentItems.forEach(i => { kompRefresh(i); pkRefresh(i); cpRefresh(i); });
+  }else{
+    lastListSig = sig;
+    render(currentItems);
+  }
+  renderProgressViews();
+}
+/* zadania zrobione na stronie (sprawdzarka, odhaczone OIJ) — wysyła je konto/konto.js z każdego zalogowanego urządzenia */
+function openStrona(hash){
+  unsubStrona = onSnapshot(stronaRef(hash), snap => {
+    dokStrony = snap.data() || {};
+    if(dokStrony.oij) ojLoad();
+    pokazDane();
+  }, err => { console.error("Zadania ze strony:", err); dokStrony = {}; pokazDane(); });
+}
+function closeStrona(){
+  if(unsubStrona) unsubStrona();
+  unsubStrona = null; dokStrony = null; elStrony = null;
+}
 /* Podpina listę z kolekcji `path` (po zalogowaniu albo gdy admin przeniesie dane ucznia w inne miejsce).
    Dokument _profil leży w tej samej kolekcji co elementy listy, więc go pomijamy. */
 function openItems(path){
@@ -2723,25 +2813,16 @@ function openItems(path){
   itemsPath = path;
   itemsCol = collection(db, path);
   itemsLoaded = false;
-  currentItems = [];
+  surowe = currentItems = [];
   lastListSig = null;
   hmSelected = null;
   hmStick = true;
   render(currentItems);
-  renderHeatmap(currentItems);
-  renderStats(currentItems);
+  renderProgressViews();
   unsubItems = onSnapshot(itemsCol, (snapshot) => {
     itemsLoaded = true;
-    currentItems = snapshot.docs.filter(d => d.id !== PROFILE_ID).map(d => ({ id: d.id, ...d.data() }));
-    const sig = listSig(currentItems);
-    if(sig === lastListSig){
-      currentItems.forEach(i => { kompRefresh(i); pkRefresh(i); cpRefresh(i); });
-    }else{
-      lastListSig = sig;
-      render(currentItems);
-    }
-    renderStats(currentItems);
-    renderHeatmap(currentItems);
+    surowe = snapshot.docs.filter(d => d.id !== PROFILE_ID).map(d => ({ id: d.id, ...d.data() }));
+    pokazDane();
   }, (err) => {
     list.innerHTML = `<div class="empty">⚠ Nie udało się połączyć z bazą — odśwież stronę albo spróbuj później.</div>`;
     console.error(err);
@@ -2753,7 +2834,7 @@ function closeItems(){
   itemsCol = null;
   itemsPath = "";
   itemsLoaded = false;
-  currentItems = [];
+  surowe = currentItems = [];
   lastListSig = null;
 }
 
@@ -2763,7 +2844,9 @@ function closeItems(){
 function renderProgressViews(){
   renderStats(currentItems);
   renderHeatmap(currentItems);
+  rysujStrone(document.getElementById("stronaBody"), itemsLoaded && dokStrony ? elStrony : null, { komp: kompData, cpp: cppData, otwarte: stronaOtwarte });
 }
+const stronaOtwarte = new Set();     // rozwinięte lekcje w „Zadania ze strony”
 
 /* ═══ STATYSTYKA ═══
    Okres: d14 = 14 dni, w12 = 12 tygodni (od poniedziałku), m12 = 12 miesięcy. Kubełek ma klucz:
@@ -3158,7 +3241,8 @@ function renderHeatmap(items){
   let best = 0, run = 0, prev = null;
   for(const x of nums){ run = (prev !== null && x === prev + 1) ? run + 1 : 1; best = Math.max(best, run); prev = x; }
   const ile = kind => [...hmByDay.values()].flat().filter(e => e.kind === kind).length;
-  aktywnosc = { zadania: ile("zadanie"), tematy: ile("temat"), seria: best };   // na baner ucznia
+  // na baner ucznia; zadania ze strony bez daty liczą się do zrobionych, choć nie ma ich na mapie
+  aktywnosc = dokStrony ? { zadania: ile("zadanie") + ileBezDaty(elStrony), tematy: ile("temat"), seria: best } : null;
   odswiezKarte();
   const active = new Set(nums);
   let cur = 0, k = active.has(todayNo) ? todayNo : active.has(todayNo - 1) ? todayNo - 1 : null;
@@ -3239,7 +3323,8 @@ setInterval(() => { if(itemsLoaded && hmKey(new Date()) !== (hmEl.querySelector(
 async function toggleDone(id, done, cbEl){
   if(cbEl) cbEl.disabled = true;
   try{
-    await updateDoc(doc(itemsCol, id), { done, doneAt: done ? Date.now() : null });
+    const item = currentItems.find(i => i.id === id), k = !done && item && item.type === "zadanie" && kluczZLinku(item.url);
+    await Promise.all([updateDoc(doc(itemsCol, id), { done, doneAt: done ? Date.now() : null }), k && elStrony && elStrony.kp[k] ? zapiszStrone([k], null) : null]);
   }catch(e){
     if(cbEl) cbEl.checked = !done;
   }finally{
@@ -3375,18 +3460,18 @@ function applyProfile(profile){
 async function signIn(hash, { remember = null, preview = false } = {}){
   const profile = await fetchProfile(hash);
   if(!profile) return false;
-  if(profile.zrodlo === "liga" && !preview){      // konto otwarte z T-Olimpians League (liga/konto.js) nie ma listy postępów
-    if(remember !== null) saveStudentHash(hash, remember);
-    location.replace("/liga/");
-    return true;
-  }
   if(session) signOut();
   session = { hash, preview };
   if(!preview && remember !== null) saveStudentHash(hash, remember);
   previewBar.hidden = !preview;
   logoutBtn.textContent = preview ? "Zamknij podgląd" : "Wyloguj";
   applyProfile(profile);
-  openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: renderAvatar });
+  openStrona(hash);
+  // konto otwarte (założone samemu na stronie Materiały albo w T-Olimpians League, liga/konto.js) ma ligę i baner na /liga/
+  const otwarte = profile.zrodlo === "liga";
+  document.getElementById("liga").hidden = otwarte;
+  document.getElementById("ligaOtwarta").hidden = !otwarte;
+  if(!otwarte) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: renderAvatar });
   // profil na żywo: zmiana imienia, przeniesienie danych przez admina albo usunięcie ucznia
   unsubProfile = onSnapshot(profileRef(hash), (snap) => {
     if(!session || session.hash !== hash) return;
@@ -3405,6 +3490,7 @@ function signOut(text, isErr){
   if(unsubProfile) unsubProfile();
   unsubProfile = null;
   closeItems();
+  closeStrona();
   zamknijProfil();
   closeLiga();
   if(session){
@@ -3440,7 +3526,7 @@ gateForm.addEventListener("submit", async (e) => {
       hashInput.value = "";
       setGateMsg("");
     }else{
-      setGateMsg("Nie ma ucznia z takim haszem — sprawdź, czy nie ma w nim literówki.", true);
+      setGateMsg("Nie ma konta z takim haszem — sprawdź, czy nie ma w nim literówki.", true);
     }
   }catch(err){
     console.error(err);

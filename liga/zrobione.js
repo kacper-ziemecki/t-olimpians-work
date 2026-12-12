@@ -4,13 +4,14 @@
    Skąd to wiadomo:
      • Szkopuł: lista zrobionych i próbowanych z konta ucznia (dokument „szkopul”, opis w progress-app/liga.js),
      • lista postępów: wszystko, co uczeń odhaczył (zwykłe zadania, kursy, OIJ, kompendium, lekcje C++) i co ma link do zadania,
+     • strona: zadania zaliczone w sprawdzarce i odhaczone zadania z OIJ (dokument „strona”, opis w konto/konto.js),
      • wcześniejsze konkursy ligi: wysłane rozwiązania.
    Zadanie rozpoznajemy po kluczu z konkursy.js (kluczZadania), np. „szkopul:<id>”, „cf:4/A”, „tol:<id>”.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, PROFILE_ID, itemsCollectionOf } from "/progress-app/uczniowie.js";
-import { CPP_URL, completionEvents } from "/progress-app/postep.js";
+import { collection, getDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { db, PROFILE_ID, itemsCollectionOf, stronaRef } from "/progress-app/uczniowie.js";
+import { CPP_URL, OIJ_URL, completionEvents, katalogOij, kluczeStrony } from "/progress-app/postep.js";
 import { idKarty } from "/progress-app/baner.js";
 import { faza, rozdzielWyniki, wynikiCol, zgloszenia } from "/liga/konkursy.js";
 
@@ -27,16 +28,18 @@ export function kluczZLinku(url){
 /* treść kompendium i katalog lekcji: bez nich nie wiadomo, do jakiego zadania prowadzi odhaczona pozycja */
 let katalogi = null;
 const pobierz = url => fetch(url).then(r => { if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).catch(e => { console.error(url, e); return false; });
-const wczytajKatalogi = () => katalogi ||= Promise.all([pobierz("/network-data.json"), pobierz(CPP_URL)]);
+const wczytajKatalogi = () => katalogi ||= Promise.all([pobierz("/network-data.json"), pobierz(CPP_URL), pobierz(OIJ_URL).then(katalogOij)]);
 
 /** Klucze zadań odhaczonych na liście postępów ucznia. */
 async function odhaczone(hash, wpis){
-  const [docs, [komp, cpp]] = await Promise.all([getDocs(collection(db, itemsCollectionOf(hash, wpis))), wczytajKatalogi()]);
+  const [docs, dok, [komp, cpp, oij]] = await Promise.all([getDocs(collection(db, itemsCollectionOf(hash, wpis))), getDoc(stronaRef(hash)), wczytajKatalogi()]);
   // dawne odhaczenia nie mają daty, a postep.js liczy do statystyk tylko te z datą; tutaj liczą się wszystkie
+  const zData = kp => Object.fromEntries(Object.entries(kp).map(([k, v]) => [k, v === true ? 1 : v]));
   const lista = docs.docs.filter(d => d.id !== PROFILE_ID).map(d => {
-    const x = d.data(), kp = x.kp && typeof x.kp === "object" ? Object.fromEntries(Object.entries(x.kp).map(([k, v]) => [k, v === true ? 1 : v])) : {};
-    return { ...x, id: d.id, kp, doneAt: x.done ? x.doneAt || 1 : 0 };
+    const x = d.data();
+    return { ...x, id: d.id, kp: x.kp && typeof x.kp === "object" ? zData(x.kp) : {}, doneAt: x.done ? x.doneAt || 1 : 0 };
   });
+  lista.push({ type: "strona", kp: zData(kluczeStrony(dok.data())), oij });
   return new Set(completionEvents(lista, komp, cpp).map(e => kluczZLinku(e.url)).filter(Boolean));
 }
 

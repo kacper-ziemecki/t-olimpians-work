@@ -36,6 +36,12 @@
    Każde zadanie, film, artykuł i część lekcji w kursie to osobne ukończenie; temat i lekcja z planera dochodzą
    jeszcze jako „temat”, gdy odhaczone jest w nich wszystko (tak jak zwykły temat z listy). Zestaw zadań z OIJ
    to tylko jego zadania (bez „tematu”), a to samo zadanie w dwóch krokach kursu liczy się raz.
+     { …, klucz }  „cz|<id>” albo „oij|<id>”, gdy to zadanie ze sprawdzarki T-Olimpians albo z OIJ. Takie zadanie
+                   completionEvents liczy raz, choćby było w kilku kursach i na stronie (najwcześniejsza data).
+
+   ZADANIA ZE STRONY — to, co uczeń zaliczył w sprawdzarce albo odhaczył na stronie Materiały, leży osobno (dokument
+   „strona”, opis w konto/konto.js). dolaczStrone() dokłada te zadania do kursów z listy, a z wszystkich razem robi
+   jeszcze element typu „strona” — nie ma go na liście, ale liczy się do statystyk (także zadania spoza kursów).
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const KOMP_VIDEO_HOSTS = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com/i;
@@ -398,18 +404,35 @@ function cpEvents(kp, cpp, from, via){
     const t = markTime(v);
     if(!t) continue;
     const info = (index && index.get(key)) || cpKeyGuess(key);
-    if(info) out.push({ t, ...info, from, via });
+    if(info) out.push({ t, ...info, from, via, ...(key.startsWith("cz|") ? { klucz: key } : {}) });
   }
   return out;
 }
 
 /* ═══ UKOŃCZENIA ═══ */
+/** link do zadania w sprawdzarce T-Olimpians → „cz|<id>” albo "" */
+export function kluczZLinku(url){
+  const m = /zadania-tematowe-app\/zadania(?:\.html)?(?:\?[^#]*)?#([\w%-]+)$/.exec(String(url || "").trim());
+  if(!m) return "";
+  try{ return cpKey.task(decodeURIComponent(m[1])); }catch(e){ return ""; }
+}
+const zKluczem = e => {
+  const klucz = e.klucz || (e.kind === "zadanie" ? kluczZLinku(e.url) : "");
+  return klucz ? { ...e, klucz } : e;
+};
 /** Ukończenia jednego elementu listy (patrz komentarz na górze).
  *  komp: dane kompendium, cpp: katalog lekcji C++ — null, gdy jeszcze się nie wczytały (tytuły biorą się wtedy z kluczy). */
 export function itemEvents(item, komp, cpp){
   const out = [];
   if(!item || typeof item !== "object") return out;
   const kp = kpOf(item);
+  if(item.type === "strona"){
+    for(const [key, v] of Object.entries(kp)){
+      const t = markTime(v);
+      if(t) out.push({ t, kind: "zadanie", ...opisZadania(key, komp, cpp, item.oij), klucz: key });
+    }
+    return out;
+  }
   const cref = itemCppRef(item);
   if(cref && item.type === "kurs"){
     return cpEvents(kp, cpp, item.title || "Lekcja C++", "lekcja C++");   // sam kurs (done) się nie liczy
@@ -430,7 +453,7 @@ export function itemEvents(item, komp, cpp){
           if(ojSeen.has(z.id)) continue;
           ojSeen.add(z.id);
           const t = markTime(kp[pkKey.oij(z.id)]);
-          if(t) out.push({ t, kind: "zadanie", title: String(z.nazwa || z.id), url: typeof z.url === "string" ? z.url : "", from, via });
+          if(t) out.push({ t, kind: "zadanie", title: String(z.nazwa || z.id), url: typeof z.url === "string" ? z.url : "", from, via, klucz: pkKey.oij(z.id) });
         }
         continue;
       }
@@ -476,12 +499,119 @@ export function itemEvents(item, komp, cpp){
   }
   return out;
 }
-/** Wszystkie ukończenia z listy ucznia (bez sortowania). */
+/** Wszystkie ukończenia z listy ucznia (bez sortowania). To samo zadanie w kilku miejscach = jedno ukończenie. */
 export function completionEvents(items, komp, cpp){
-  const out = [];
-  for(const item of items || []) for(const e of itemEvents(item, komp, cpp)) out.push(e);
+  const out = [], gdzie = new Map();
+  for(const item of items || []) for(const surowe of itemEvents(item, komp, cpp)){
+    const e = zKluczem(surowe);
+    if(!e.klucz){ out.push(e); continue; }
+    const i = gdzie.get(e.klucz);
+    if(i === undefined){ gdzie.set(e.klucz, out.length); out.push(e); }
+    else if(e.t < out[i].t) out[i] = { ...out[i], t: e.t };
+  }
   return out;
 }
+
+/* ═══ ZADANIA ZE STRONY ═══ */
+export const OIJ_URL = "/zadania-oij/sprawdziany.json";
+/** zadania-oij/sprawdziany.json → Map(id → { nazwa, szkopul, spr }) */
+export function katalogOij(dane){
+  const m = new Map();
+  for(const s of (dane && Array.isArray(dane.sprawdziany)) ? dane.sprawdziany : [])
+    for(const z of Array.isArray(s.zadania) ? s.zadania : [])
+      if(z && typeof z.id === "string" && !m.has(z.id)) m.set(z.id, { nazwa: String(z.nazwa || z.id), szkopul: String(z.szkopul || ""), spr: s.nr });
+  return m;
+}
+const mapa = x => x && typeof x === "object" && !Array.isArray(x) ? x : {};
+/** dokument „strona” → { „cz|<id>” | „oij|<id>”: ms | true } */
+export function kluczeStrony(dok){
+  const kp = {};
+  for(const [id, t] of Object.entries(mapa(dok && dok.zad))) if(t) kp[cpKey.task(id)] = t;
+  for(const [id, t] of Object.entries(mapa(dok && dok.oij))) if(t) kp[pkKey.oij(id)] = t;
+  return kp;
+}
+/* kompendium: „cz|<id>” → nazwa zadania */
+const kompNazwy = new WeakMap();
+function nazwaZKompendium(key, komp){
+  if(!Array.isArray(komp)) return "";
+  if(!kompNazwy.has(komp)){
+    const m = new Map();
+    for(const c of komp) for(const t of (c && c.topics) || []) if(t && typeof t === "object")
+      for(const s of kSections(t)) for(const z of s.tasks){ const k = kluczZLinku(z.url); if(k && !m.has(k)) m.set(k, z.name); }
+    kompNazwy.set(komp, m);
+  }
+  return kompNazwy.get(komp).get(key) || "";
+}
+/** klucz zadania ze strony → { title, url }. oij: Map(id → { nazwa, szkopul }) albo nic, gdy katalog się nie wczytał */
+export function opisZadania(key, komp, cpp, oij){
+  if(key.startsWith("oij|")){
+    const id = key.slice(4), z = oij && oij.get(id);
+    return { title: z ? z.nazwa : "Zadanie z OIJ", url: (z && z.szkopul) || SITE + "/materialy.html#zadanie-" + id };
+  }
+  const id = key.slice(3), zLekcji = cpKeyIndex(cpp), z = zLekcji && zLekcji.get(key);
+  const slowa = id.replace(/-/g, " ");
+  return { title: (z && z.title) || nazwaZKompendium(key, komp) || slowa.charAt(0).toUpperCase() + slowa.slice(1), url: SITE + CPP_TASK_URL + id };
+}
+
+/* odhaczenie w elemencie listy → klucz zadania ze strony albo "" */
+function kluczOdhaczenia(item, key, komp){
+  if(key.startsWith("cz|") || key.startsWith("oij|")) return key;
+  if(key.startsWith("z|")){ const s = pkSteps(item).find(s => s.type === "zadanie" && pkKey.task(s) === key); return s ? kluczZLinku(s.url) : ""; }
+  if(key.startsWith("t|") && item.type !== "kurs"){
+    const ref = itemKompRef(item), res = ref && kResolve(ref, komp);
+    for(const sec of (res && res.sections) || []) for(const t of sec.tasks) if(kTaskKey(sec, t) === key) return kluczZLinku(t.url);
+  }
+  return "";
+}
+/** które z odhaczeń elementu to zadania ze strony (index.html kasuje je przy odznaczaniu także w dokumencie „strona”) */
+export const kluczeNaStronie = (item, keys, komp) => [...new Set(keys.map(k => kluczOdhaczenia(item, k, komp)).filter(Boolean))];
+
+/* odhaczenia elementu, które mogą być zadaniami ze strony: [klucz w kp, klucz zadania] */
+function pozycje(item, komp, cpp){
+  const out = [], lekcja = res => { if(res && res.kurs) for(const k of cpKeys(res)) if(k.startsWith("cz|")) out.push([k, k]); };
+  const cref = itemCppRef(item);
+  if(cref) lekcja(cpResolve(cref, cpp));
+  else if(item.type === "kurs") for(const s of pkSteps(item)){
+    if(s.type === "lekcja") lekcja(pkLesson(s, cpp));
+    else if(s.type === "oij") for(const z of pkOijTasks(s)) out.push([pkKey.oij(z.id), pkKey.oij(z.id)]);
+    else if(s.type === "zadanie"){ const k = kluczZLinku(s.url); if(k) out.push([pkKey.task(s), k]); }
+  }
+  else{
+    const ref = itemKompRef(item), res = ref && kResolve(ref, komp);
+    for(const sec of (res && res.sections) || []) for(const t of sec.tasks){ const k = kluczZLinku(t.url); if(k) out.push([kTaskKey(sec, t), k]); }
+  }
+  return out;
+}
+/** Lista ucznia z dołożonymi zadaniami ze strony: { items, strona }.
+ *  items   te same elementy; zadania zrobione na stronie są odhaczone (kp), a zwykłe zadanie z linkiem i kurs zrobiony w całości wykonane
+ *  strona  element typu „strona” ze wszystkimi zadaniami naraz — dodaj go do listy dla completionEvents, nie do wyświetlania.
+ *          Zadanie bez daty (true) bierze datę z listy, jeśli uczeń odhaczył je tam kiedyś sam. */
+export function dolaczStrone(items, dok, komp, cpp, oij){
+  const zr = kluczeStrony(dok), strona = { id: "_strona", type: "strona", title: "Strona T-Olimpians", kp: zr, oij };
+  if(!Object.keys(zr).length) return { items, strona };
+  const miejsca = items.map(item => {
+    const proste = item.type === "zadanie" ? kluczZLinku(item.url) : "", poz = proste ? [] : pozycje(item, komp, cpp), kp = kpOf(item);
+    for(const [zad, t] of proste ? [[proste, item.done && item.doneAt]] : poz.map(([k, zad]) => [zad, kp[k]]))
+      if(zr[zad] && !markTime(zr[zad]) && markTime(t)) zr[zad] = t;
+    return { item, proste, poz };
+  });
+  return { strona, items: miejsca.map(({ item, proste, poz }) => {
+    if(proste) return zr[proste] && !item.done ? { ...item, done: true, doneAt: markTime(zr[proste]) } : item;
+    const stare = kpOf(item);
+    let kp = null;
+    for(const [klucz, zad] of poz)
+      if(zr[zad] && !markTime(stare[klucz]) && stare[klucz] !== zr[zad]){ kp ||= { ...stare }; kp[klucz] = zr[zad]; }
+    if(!kp) return item;
+    const nowy = { ...item, kp };
+    if(item.type === "kurs" && !item.done){
+      const p = courseProgress(nowy, komp, cpp);
+      if(p && p.all > 0 && p.done === p.all){ nowy.done = true; nowy.doneAt = p.last || null; }
+    }
+    return nowy;
+  }) };
+}
+/** Ile zadań ze strony nie ma daty (zrobione, zanim ją zapisywaliśmy) — nie ma ich w ukończeniach. */
+export const ileBezDaty = strona => Object.values(strona ? strona.kp : {}).filter(t => !markTime(t)).length;
 
 /* ═══ POSTĘP KURSU ═══
    → null (to nie kurs / dane jeszcze się wczytują / temat nie ma czego odhaczać) albo

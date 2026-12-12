@@ -22,6 +22,7 @@
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
      profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js, filmik na banerze w film.js)
+     strona   zadania zrobione na stronie (konto/konto.js) — nie dotyczą ligi, pokazuje je index.html
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, setDoc, getDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -202,6 +203,7 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
   let pierwsze = true;
   unsub = onSnapshot(collection(db, ligaCollection(hash)), snap => {
     if(ucz !== u) return;
+    if(!pierwsze && snap.docChanges().every(z => z.doc.id === "strona")) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
     const d = Object.fromEntries(snap.docs.map(x => [x.id, x.data()]));
     const s = d.szkopul, l = d.liga;
     const tab = v => Array.isArray(v) ? v : [];

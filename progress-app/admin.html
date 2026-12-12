@@ -388,10 +388,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PROFILE_ID, PANEL_ID_RE, LEGACY_ID_RE, parseHash, formatHash, maskHash, newHash,
-  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, panelIdFromKey, panelCollection,
+  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, panelIdFromKey, panelCollection,
   panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
-import { KIND_CAT, KIND_LABEL, CPP_URL, completionEvents, courseProgress } from "/progress-app/postep.js";
+import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, katalogOij, ileBezDaty } from "/progress-app/postep.js";
 import { idKarty, skasujKarty } from "/progress-app/baner.js";
 import { filmRef } from "/progress-app/film.js";
 
@@ -536,11 +536,23 @@ fetch(CPP_URL)
   .catch(e => { cpp = false; console.error("Nie udało się wczytać lekcji C++:", e); })
   .finally(() => { if(panelId) scheduleRender(); });
 
+/* …i zadania z OIJ ze sprawdzianów: nazwy zadań odhaczonych na stronie Materiały */
+let oij = null;                      // Map(id → { nazwa, szkopul }) albo null
+fetch(OIJ_URL)
+  .then(r => { if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => { oij = katalogOij(d); if(panelId) scheduleRender(); })
+  .catch(e => console.error("Nie udało się wczytać zadań z OIJ:", e));
+
 /* Statystyki jednego ucznia. „Ukończenia” (events) liczymy tak jak wykres na jego liście (postep.js):
-   zwykłe zadanie/temat w chwili odhaczenia, a z kursów — każde odhaczone zadanie, film, artykuł i część lekcji osobno. */
-function studentStats(items){
+   zwykłe zadanie/temat w chwili odhaczenia, a z kursów — każde odhaczone zadanie, film, artykuł i część lekcji osobno.
+   dok = dokument „strona”: zadania zrobione na stronie, same z siebie odhaczone w kursach (postep.js → dolaczStrone). */
+function studentStats(surowe, dok){
+  const { items, strona } = dolaczStrone(surowe, dok, komp, cpp, oij);
   const st = { total: items.length, done: 0, z: [0, 0], t: [0, 0], k: [0, 0], steps: [0, 0],
-               last: 0, week: 0, days: new Array(14).fill(0), events: completionEvents(items, komp, cpp), open: [], courses: [] };
+               last: 0, week: 0, days: new Array(14).fill(0), events: completionEvents([...items, strona], komp, cpp), open: [], courses: [] };
+  st.strona = Object.keys(strona.kp).length;
+  st.bezDaty = ileBezDaty(strona);
+  for(const t of Object.values(strona.kp)) st.last = Math.max(st.last, num(t));
   const now = Date.now();
   for(const i of items){
     const bucket = i.type === "zadanie" ? st.z : i.type === "kurs" ? st.k : st.t;
@@ -586,6 +598,7 @@ const isLegacy = (e) => !!(e && e.itemsCollection);
 function stopSub(hash){
   const s = subs.get(hash);
   if(s && s.unsub) s.unsub();
+  if(s && s.unsubStrona) s.unsubStrona();
   subs.delete(hash);
 }
 /* nasłuch list wszystkich aktywnych uczniów; zmiana miejsca danych (przeniesienie) = nowy nasłuch */
@@ -596,7 +609,9 @@ function syncSubs(){
     const cur = subs.get(hash);
     if(cur && cur.path === path) continue;
     stopSub(hash);
-    const sub = { path, items: [], loaded: false, error: null, unsub: null };
+    const sub = { path, items: [], strona: null, loaded: false, error: null, unsub: null, unsubStrona: null };
+    sub.unsubStrona = onSnapshot(stronaRef(hash), snap => { sub.strona = snap.data() || null; scheduleRender(); },
+      err => console.error("Zadania ze strony, uczeń " + hash.slice(0, 4) + "…:", err));
     sub.unsub = onSnapshot(collection(db, path), (snap) => {
       sub.items = snap.docs.filter(d => d.id !== PROFILE_ID).map(d => ({ id: d.id, ...d.data() }));
       sub.loaded = true;
@@ -662,7 +677,7 @@ function activeStudents(){
   for(const [hash, e] of roster){
     if(e.removedAt) continue;
     const sub = subs.get(hash);
-    const st = sub && sub.loaded ? studentStats(sub.items) : null;
+    const st = sub && sub.loaded ? studentStats(sub.items, sub.strona) : null;
     out.push({ hash, e, sub, st });
   }
   return out;
@@ -839,6 +854,7 @@ function studentHTML({ hash, e, sub, st }){
             <button type="button" class="link" data-act="copy">kopiuj</button>
             <button type="button" class="link" data-act="msg">kopiuj wiadomość dla ucznia</button></span></div>
           <div><span class="k">Dodany</span><span class="v">${esc(fmtDate(e.createdAt))}</span></div>
+          ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.bezDaty ? ` (${st.bezDaty} bez daty, nie ma ich w statystykach)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
           <div><span class="k">Dane</span><span class="v">${whereText(e)}</span></div>
         </div>
         <div class="det-actions">

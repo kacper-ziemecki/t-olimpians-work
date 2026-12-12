@@ -1130,7 +1130,7 @@
     <header class="page-head">
         <span class="section-label">Zadania treningowe · sprawdzarka C++</span>
         <h1>Zadania <span>tematami</span></h1>
-        <p>Zadania do <a href="../materialy.html">lekcji C++ od podstaw</a> i do tematów z <a href="../net.html">kompendium</a>, ułożone tak samo jak tam: wybierz dział, temat i krok. Każde zadanie ma testy i automatyczną sprawdzarkę C++, a zaliczone zadania zapamiętujemy w tej przeglądarce.</p>
+        <p>Zadania do <a href="../materialy.html">lekcji C++ od podstaw</a> i do tematów z <a href="../net.html">kompendium</a>, ułożone tak samo jak tam: wybierz dział, temat i krok. Każde zadanie ma testy i automatyczną sprawdzarkę C++, a zaliczone zadania zapamiętujemy w tej przeglądarce. Po <a href="../materialy.html#konto">zalogowaniu</a> zapisują się też na Twoim koncie.</p>
     </header>
 
     <section class="picker" id="picker" aria-label="Wybór działu i tematu">
@@ -1206,13 +1206,24 @@
     }
 
     function markSolved(id) {
+        solved = loadSolved(); // lista mogła się zmienić w innej karcie albo po zalogowaniu
         if (solved.has(id)) return;
         solved.add(id);
         try { localStorage.setItem(SOLVED_KEY, JSON.stringify(Array.from(solved))); } catch (e) {}
-        var card = taskList.querySelector('.task-card[data-id="' + cssEscape(id) + '"]');
-        if (card) card.classList.add('is-solved');
+        showSolved();
+        // data i zapis na koncie olimpijczyka: /konto/konto.js
+        window.dispatchEvent(new CustomEvent('tol:zrobione', { detail: { id: id } }));
+    }
+
+    function showSolved() {
+        taskList.querySelectorAll('.task-card[data-id]').forEach(function (card) {
+            card.classList.toggle('is-solved', solved.has(card.getAttribute('data-id')));
+        });
         renderPicker();
     }
+    function refreshSolved() { solved = loadSolved(); if (allTasks.length) showSolved(); }
+    window.addEventListener('tol:widok', refreshSolved);
+    window.addEventListener('storage', function (e) { if (e.key === SOLVED_KEY || e.key === null) refreshSolved(); });
 
     // Ten sam slug co tdxSlug w kompendium — dzięki temu linki #temat=… pasują do siebie.
     function slug(str) {
@@ -2471,6 +2482,8 @@
         });
 })();
 </script>
+<!-- zrobione zadania → konto olimpijczyka i progress-app -->
+<script type="module" src="/konto/konto.js"></script>
 <!-- licznik odwiedzin -> panel kacperos.html -->
 <script type="module" src="/track.js"></script>
 </body>

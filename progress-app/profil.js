@@ -1,14 +1,15 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — okno „Zdjęcie i baner” na liście postępów (kliknięcie w zdjęcie profilowe)
 
-   Po lewej baner na żywo, po prawej trzy zakładki: zdjęcia i nick, odznaki, statystyki.
+   Po lewej baner na żywo, po prawej cztery zakładki: zdjęcia i nick, ramka, odznaki, statystyki.
    Zmiany są w kopii (rob) i trafiają do bazy dopiero po „Zapisz” (zapiszProfil w liga.js).
    Zdjęcia kadrujemy i zmniejszamy tutaj, w przeglądarce — oryginał nigdzie nie jest wysyłany.
-   Odznaki, statystyki i rysowanie banera: baner.js, wygląd: baner.css.
+   Odznaki, statystyki i rysowanie banera: baner.js, ramki: ramki.js, wygląd: baner.css.
    ══════════════════════════════════════════════════════════════════ */
 
 import { profil, fakty, zapiszProfil } from "/progress-app/liga.js";
-import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, statOf, statWartosc, karta, banerHTML, pokazBanery, ligaOf, esc } from "/progress-app/baner.js";
+import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBanery, kolorRamki, esc } from "/progress-app/baner.js";
+import { RAMKI, ramkaHTML } from "/progress-app/ramki.js";
 
 const FOTO = {
   avatar: { nazwa: "Zdjęcie profilowe", opis: "Kwadrat. Widać je na Twojej liście postępów.", w: 256, h: 256, max: 60000 },
@@ -47,7 +48,7 @@ export function otworzProfil(naZakladce){
         <aside class="pf-podglad"><div id="pfBaner"></div>
           <button type="button" class="btn-ghost" data-pf="pokaz">Zobacz na starcie rundy</button></aside>
         <div class="pf-opcje">
-          <div class="pf-zakladki" role="tablist">${[["foto", "Zdjęcia i nick"], ["odznaki", "Odznaki"], ["staty", "Statystyki"]]
+          <div class="pf-zakladki" role="tablist">${[["foto", "Zdjęcia<span> i nick</span>"], ["ramka", "Ramka"], ["odznaki", "Odznaki"], ["staty", "Statystyki"]]
             .map(([id, n]) => `<button type="button" role="tab" class="filter-btn" data-zakl="${id}">${n}</button>`).join("")}</div>
           <div id="pfTresc" role="tabpanel"></div>
         </div>
@@ -105,12 +106,11 @@ function rysujZakladke(){
     const on = b.dataset.zakl === zakladka;
     b.classList.toggle("active", on); b.setAttribute("aria-selected", on);
   });
-  $("#pfTresc").innerHTML = zakladka === "foto" ? fotoHTML() : zakladka === "odznaki" ? odznakiHTML() : statyHTML();
+  $("#pfTresc").innerHTML = zakladka === "foto" ? fotoHTML() : zakladka === "ramka" ? ramkaZakladkaHTML() : zakladka === "odznaki" ? odznakiHTML() : statyHTML();
   if(zakladka === "foto") for(const id in FOTO) if(kadr[id]) podlaczKadr(id);
 }
 
 function fotoHTML(){
-  const l = ligaOf(f.liga);
   return `
     <label class="pf-pole"><span class="field-label">Nick na banerze</span><input type="text" data-wpis="nick" maxlength="${MAX.nick}" value="${esc(rob.nick)}" autocomplete="off" spellcheck="false"></label>
     <div class="pf-foty">${Object.entries(FOTO).map(([id, o]) => `<section class="pf-foto pf-foto-${id}">
@@ -121,8 +121,25 @@ function fotoHTML(){
       ${kadr[id] ? `<label class="pf-zoom"><span>Powiększenie</span><input type="range" min="1" max="${ZOOM_MAX}" step="0.01" value="${kadr[id].k}" data-zoom="${id}"></label>` : ""}
       <div class="pf-rzad"><label class="btn-ghost pf-wgraj">${rob[id] ? "Zmień" : "Wgraj zdjęcie"}<input type="file" accept="image/*" data-plik="${id}"></label>
         ${rob[id] ? `<button type="button" class="btn-ghost" data-usun="${id}">Usuń</button>` : ""}</div>
-    </section>`).join("")}</div>
-    <fieldset class="pf-kolory"><legend class="field-label">Kolor ramki</legend>${KOLORY.map(k => `<label title="${k.nazwa}"><input type="radio" name="pfKolor" value="${k.id}" ${rob.kolor === k.id ? "checked" : ""}><i style="--a:${k.kolor || (l && l.kolor) || "#5a9e6c"}"></i><span>${k.nazwa}</span></label>`).join("")}</fieldset>`;
+    </section>`).join("")}</div>`;
+}
+
+function ramkaZakladkaHTML(){
+  return `<fieldset class="pf-kolory"><legend class="field-label">Kolor</legend>${KOLORY.map(k => `<label title="${k.nazwa}"><input type="radio" name="pfKolor" value="${k.id}" ${rob.kolor === k.id ? "checked" : ""}><i style="--a:${kolorRamki(k.id, rob.ramka, f.liga)}"></i><span>${k.nazwa}</span></label>`).join("")}</fieldset>`
+    + RAMKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3><div class="pf-ramki">${g.lista.map(r => { const kolor = kolorRamki(rob.kolor, r.id, f.liga);
+      return `<button type="button" class="pf-ramka" data-ramka="${r.id}" aria-pressed="${rob.ramka === r.id}">
+        <span class="rm-prob${r.id ? "" : " cienka"}" style="--a:${kolor}"><i></i>${ramkaHTML(r.id, kolor, f.liga)}</span><b>${r.nazwa}</b></button>`;
+    }).join("")}</div></section>`).join("");
+}
+/* nowy kolor albo ramka: podmieniamy atrybuty, żeby animacje i fokus zostały na miejscu */
+function odswiezRamki(){
+  d.querySelectorAll("[data-ramka]").forEach(b => {
+    const p = b.querySelector(".rm-prob"), r = p.querySelector("tol-ramka"), kolor = kolorRamki(rob.kolor, b.dataset.ramka, f.liga);
+    b.setAttribute("aria-pressed", rob.ramka === b.dataset.ramka);
+    p.style.setProperty("--a", kolor);
+    if(r) r.setAttribute("kolor", kolor);
+  });
+  d.querySelector('[name="pfKolor"][value=""] + i').style.setProperty("--a", kolorRamki("", rob.ramka, f.liga));
 }
 
 /* trzy miejsca na banerze; kliknięte miejsce = tam trafi następna odznaka albo statystyka */
@@ -132,18 +149,19 @@ function slotyHTML(co, wnetrze){
     ${id ? `<button type="button" class="pf-zdejmij" data-zdejmij="${i}" aria-label="Zdejmij" title="Zdejmij">✕</button>` : ""}</div>`).join("")}</div>`;
 }
 function odznakiHTML(){
-  return slotyHTML("odznaki", id => `<img src="${odznakaUrl(id)}" alt="${esc(odznakaOf(id).nazwa)}">`)
+  return slotyHTML("odznaki", id => { const s = stopien(odznakaOf(id), f); return `<img src="${odznakaUrl(s.id)}" alt="${esc(s.nazwa)}">`; })
     + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.auto ? "" : g === ODZNAKI[0] ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}
       <div class="pf-odznaki">${g.lista.map(o => {
-        const ok = odblokowana(o, f), na = rob.odznaki.includes(o.id), ile = f[o.z];
+        const ok = odblokowana(o, f), na = rob.odznaki.includes(o.id), ile = f[o.z], s = stopien(o, f);
+        const st = o.ewolucje ? [o, ...o.ewolucje] : [], cel = st.find(e => !odblokowana(e, f));      // cel = następny stopień ewolucji
         return `<button type="button" class="pf-odznaka" data-odznaka="${o.id}" aria-pressed="${na}" ${ok ? "" : "disabled"}>
-          <img src="${odznakaUrl(o.id)}" alt=""><b>${o.nazwa}</b>${na ? "<small>Na banerze</small>"
-          : ok ? "" : `<small>${o.z === "szkopul" && ile === null ? "Połącz konto Szkopuł" : `${ile || 0} / ${o.ile}`}</small>`}</button>`;
+          <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na ? "<small>Na banerze</small>"
+          : ok ? "" : `<small>${o.z === "szkopul" && ile === null ? "Połącz konto Szkopuł" : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
       }).join("")}</div></section>`).join("");
 }
 function statyHTML(){
   const w = s => esc(statWartosc(s, rob, f) || "–");
-  return slotyHTML("staty", id => { const s = statOf(id); return `<small>${esc(s.wlasna ? rob.wlasna.n || s.nazwa : s.nazwa)}</small><b>${w(s)}</b>`; })
+  return slotyHTML("staty", id => { const s = statOf(id); return `<small>${nazwaHTML(s.wlasna ? rob.wlasna.n || s.nazwa : s.nazwa)}</small><b>${w(s)}</b>`; })
     + `<ul class="pf-staty">${STATY.map(s => {
       const auto = s.auto && (f[s.auto] !== null || !s.reczna), na = rob.staty.includes(s.id), v = statWartosc(s, rob, f);
       const pole = auto ? `<output>${w(s)}</output>`
@@ -181,7 +199,7 @@ function odswiez(){
 function klik(e){
   const b = e.target.closest("button");
   if(!b || zajete) return;
-  const { pf, zakl, slot: s, zdejmij, odznaka, stat, usun } = b.dataset;
+  const { pf, zakl, slot: s, zdejmij, odznaka, stat, usun, ramka } = b.dataset;
   const co = zakladka === "odznaki" ? "odznaki" : "staty";
   if(pf === "zamknij") sprobujZamknac();
   else if(pf === "odrzuc") d.close();
@@ -193,6 +211,7 @@ function klik(e){
   else if(zakl){ zakladka = zakl; $(".pf-opcje").scrollTop = 0; rysujZakladke(); }
   else if(s !== undefined){ slot[co] = +s; odswiez(); }
   else if(zdejmij !== undefined){ rob[co][+zdejmij] = ""; slot[co] = +zdejmij; odswiez(); }
+  else if(ramka !== undefined){ rob.ramka = ramka; odswiezRamki(); zmiana(); }
   else if(odznaka) przelacz("odznaki", odznaka);
   else if(stat){
     const st = statOf(stat);
@@ -209,7 +228,7 @@ function klik(e){
 function wpis(e){
   const t = e.target, v = t.value ? t.value.replace(/\s+/g, " ").trim() : "";
   if(t.dataset.zoom){ ustawKadr(t.dataset.zoom, { k: +t.value }); return; }
-  if(t.name === "pfKolor") rob.kolor = t.value;
+  if(t.name === "pfKolor"){ rob.kolor = t.value; odswiezRamki(); }
   else if(t.dataset.wpis === "nick") rob.nick = v || JSON.parse(start).nick;
   else if(t.dataset.wpis === "wlasna") rob.wlasna.n = v;
   else if(t.dataset.wart === "wlasna") rob.wlasna.w = v;

@@ -180,7 +180,7 @@ async function wybierzLige(id){
 
 /* ─ otwarcie i zamknięcie (index.html: signIn / signOut) ─ */
 
-/* imie() = imię z profilu, aktywnosc() = { ukonczone, seria } z listy (null = lista się wczytuje), zmiana() = przyszły nowe dane */
+/* imie() = imię z profilu, aktywnosc() = { zadania, tematy, seria } z listy (null = lista się wczytuje), zmiana() = przyszły nowe dane */
 export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
   closeLiga();
   const u = ucz = { hash, preview: !!preview, imie, aktywnosc, zmiana };
@@ -250,8 +250,9 @@ export function fakty(){
   return {
     liga: l ? l.liga : "", rating: h.length ? h[h.length - 1].po : 0,
     szkopul: dane && dane.szkopul ? dane.szkopul.zrobione.length : null,
-    ukonczone: a ? a.ukonczone : null, seria: a ? a.seria : null,
-    zawody: dane ? h.length : null, wygrane: h.filter(x => x.miejsce === 1).length
+    zadania: a ? a.zadania : null, tematy: a ? a.tematy : null, seria: a ? a.seria : null,
+    zawody: dane ? h.length : null, wygrane: h.filter(x => x.miejsce === 1).length,
+    passa: h.reduce((p, x) => { const n = x.miejsce === 1 ? p.n + 1 : 0; return { n, max: Math.max(p.max, n) }; }, { n: 0, max: 0 }).max      // najwięcej wygranych pod rząd
   };
 }
 /** Ustawienia banera z bazy albo null, póki się nie wczytają (wtedy nie wolno ich nadpisywać). */

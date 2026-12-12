@@ -3115,7 +3115,7 @@ function hmLevel(n, max){
   return Math.min(4, 1 + Math.floor(3 * (n - 1) / (max - 1)));
 }
 
-let aktywnosc = null;                // { ukonczone, seria } — statystyki banera (baner.js); null = lista się wczytuje
+let aktywnosc = null;                // { zadania, tematy, seria } — statystyki banera (baner.js); null = lista się wczytuje
 function renderHeatmap(items){
   hmTip.hidden = true;
   if(!itemsLoaded){
@@ -3156,7 +3156,8 @@ function renderHeatmap(items){
   const nums = [...hmByDay.keys()].map(hmDayNo).sort((a, b) => a - b);
   let best = 0, run = 0, prev = null;
   for(const x of nums){ run = (prev !== null && x === prev + 1) ? run + 1 : 1; best = Math.max(best, run); prev = x; }
-  aktywnosc = { ukonczone: [...hmByDay.values()].reduce((s, d) => s + d.length, 0), seria: best };   // na baner ucznia
+  const ile = kind => [...hmByDay.values()].flat().filter(e => e.kind === kind).length;
+  aktywnosc = { zadania: ile("zadanie"), tematy: ile("temat"), seria: best };   // na baner ucznia
   const active = new Set(nums);
   let cur = 0, k = active.has(todayNo) ? todayNo : active.has(todayNo - 1) ? todayNo - 1 : null;
   if(k !== null) while(active.has(k)){ cur++; k--; }

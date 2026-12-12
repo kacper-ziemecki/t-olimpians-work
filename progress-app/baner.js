@@ -2,11 +2,11 @@
    T-Olimpians — baner ucznia: odznaki, statystyki, rysowanie i pokaz na starcie rundy
 
    Używają tego: liga.js (zapisy na zawody i pokaz banerów), profil.js (okno edycji), admin.html (usuwanie kart).
-   Wygląd: baner.css, rysunki odznak: img/odznaki/<id>.svg (romby w stylu rang „Klawisz”).
+   Wygląd: baner.css, rysunki odznak: img/odznaki/<id>.svg (romby w stylu rang „Klawisz”), ramki: ramki.js.
 
    DANE
      training_items_<hasz>_liga/profil    to, co uczeń ustawił w oknie edycji:
-       { nick, kolor, avatar, baner, odznaki: [id|""×3], staty: [id|""×3], wart: { id: "812" }, wlasna: { n, w }, t }
+       { nick, kolor, ramka, avatar, baner, odznaki: [id|""×3], staty: [id|""×3], wart: { id: "812" }, wlasna: { n, w }, t }
        avatar i baner = data:image/… (obrazki przycięte i zmniejszone w przeglądarce: 256×256 i 480×640)
      training_items_zawody_<id zawodów>/<id karty>    karta uczestnika, którą widzą inni (karta() niżej).
        Powstaje dopiero, gdy uczeń zapisze się na zawody, i znika dobę po ich końcu albo po wypisaniu się.
@@ -16,6 +16,7 @@
 
 import { doc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX } from "/progress-app/uczniowie.js";
+import { ramkaOf, ramkaHTML } from "/progress-app/ramki.js";
 
 /* od = rating, od którego zaczyna się liga (pasy na wykresie); opis = zakres zadań, url = materiały do tego zakresu */
 export const LIGI = [
@@ -32,9 +33,13 @@ export const ligaOf = id => LIGI.find(l => l.id === id) || null;
    Z polem „ile” odblokowują się same (fakty w liga.js). Pozostałe uczeń zakłada na słowo. */
 export const ODZNAKI = [
   { grupa: "Olimpiady", lista: [
+    { id: "oij-etap1", nazwa: "Przejście 1 etapu OIJ" },
     { id: "oij-finalista", nazwa: "Finalista OIJ" },
     { id: "oij-laureat", nazwa: "Laureat OIJ" },
-    { id: "oij-szkolny-max", nazwa: "Etap szkolny OIJ na maksa" },
+    { id: "oij-test-max", nazwa: "Etap 1 OIJ – test na maksa" },
+    { id: "oij-szkolny-max", nazwa: "Etap 1 OIJ – część szkolna na maksa" },
+    { id: "oij-domowy-max", nazwa: "Etap 1 OIJ – część domowa na maksa" },
+    { id: "oi-etap1", nazwa: "Przejście 1 etapu OI" },
     { id: "oi-finalista", nazwa: "Finalista OI" },
     { id: "oi-laureat", nazwa: "Laureat OI" },
     { id: "oi-etap1-max", nazwa: "I etap OI na maksa" }
@@ -49,27 +54,45 @@ export const ODZNAKI = [
   { grupa: "Inne konkursy", lista: [
     { id: "slazak-laureat", nazwa: "Laureat Zdolnego Ślązaka" },
     { id: "slazak-finalista", nazwa: "Finalista Zdolnego Ślązaka" },
-    { id: "logia-laureat", nazwa: "Laureat LOGII" },
+    { id: "logia-laureat", nazwa: "Laureat LOGII" }
+  ] },
+  { grupa: "Codeforces i CodeChef", lista: [
+    { id: "cf-1000", nazwa: "Codeforces 1000+" },
     { id: "cf-1400", nazwa: "Codeforces 1400+" },
     { id: "cf-1600", nazwa: "Codeforces 1600+" },
     { id: "cf-1900", nazwa: "Codeforces 1900+" },
-    { id: "cf-2100", nazwa: "Codeforces 2100+" }
+    { id: "cf-2100", nazwa: "Codeforces 2100+" },
+    { id: "cc-1000", nazwa: "CodeChef 1000+" },
+    { id: "cc-1400", nazwa: "CodeChef 1400+" },
+    { id: "cc-1600", nazwa: "CodeChef 1600+" },
+    { id: "cc-1800", nazwa: "CodeChef 1800+" },
+    { id: "cc-2000", nazwa: "CodeChef 2000+" },
+    { id: "cc-2200", nazwa: "CodeChef 2200+" },
+    { id: "cc-2500", nazwa: "CodeChef 2500+" }
   ] },
   { grupa: "Odblokowywane na T-Olimpians", auto: true, lista: [
+    { id: "szkopul-10", nazwa: "10 zadań na Szkopule", ile: 10, z: "szkopul" },
+    { id: "szkopul-50", nazwa: "50 zadań na Szkopule", ile: 50, z: "szkopul" },
     { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul" },
-    { id: "szkopul-500", nazwa: "500 zadań na Szkopule", ile: 500, z: "szkopul" },
-    { id: "szkopul-1000", nazwa: "1000 zadań na Szkopule", ile: 1000, z: "szkopul" },
+    { id: "szkopul-200", nazwa: "200 zadań na Szkopule", ile: 200, z: "szkopul" },
     { id: "seria-7", nazwa: "7 dni z rzędu", ile: 7, z: "seria" },
     { id: "seria-30", nazwa: "30 dni z rzędu", ile: 30, z: "seria" },
     { id: "seria-100", nazwa: "100 dni z rzędu", ile: 100, z: "seria" },
-    { id: "runda-1", nazwa: "Zwycięzca rundy", ile: 1, z: "wygrane" }
+    { id: "runda-1", nazwa: "Zwycięzca rundy", ile: 1, z: "wygrane", ewolucje: [
+      { id: "runda-2", nazwa: "Zwycięzca 2 rund", ile: 2, z: "wygrane" },
+      { id: "runda-5", nazwa: "Zwycięzca 5 rund", ile: 5, z: "wygrane" },
+      { id: "runda-10", nazwa: "Zwycięzca 10 rund", ile: 10, z: "wygrane" }
+    ] },
+    { id: "runda-passa-2", nazwa: "Zwycięzca 2 rund pod rząd", ile: 2, z: "passa" }
   ] }
 ];
-const ODZNAKA = new Map(ODZNAKI.flatMap(g => g.lista).map(o => [o.id, o]));
+const ODZNAKA = new Map(ODZNAKI.flatMap(g => g.lista).flatMap(o => [o, ...(o.ewolucje || [])]).map(o => [o.id, o]));
 export const odznakaOf = id => ODZNAKA.get(id) || null;
 export const odznakaUrl = id => `/img/odznaki/${id}.svg`;
 /** Czy uczeń może ją nosić: odznaki „na słowo” zawsze, automatyczne po spełnieniu warunku. */
 export const odblokowana = (o, f) => !o.ile || (f[o.z] || 0) >= o.ile;
+/** Odznaka z ewolucjami: w profilu zostaje jej podstawowe id, a na banerze widać najwyższy zdobyty stopień. */
+export const stopien = (o, f) => (o.ewolucje || []).filter(e => odblokowana(e, f)).pop() || o;
 
 /* ─ statystyki ─
    auto = wartość z faktów (null = jeszcze jej nie znamy); reszta = to, co uczeń wpisał. */
@@ -78,7 +101,8 @@ export const STATY = [
   { id: "cf", nazwa: "Zadania na Codeforces" },
   { id: "cf-rating", nazwa: "Rating na Codeforces" },
   { id: "lata", nazwa: "Lata nauki" },
-  { id: "tol", nazwa: "Ukończone na T-Olimpians", auto: "ukonczone" },
+  { id: "tol", nazwa: "Ukończone zadania T-Olimpians", auto: "zadania" },
+  { id: "tol-tematy", nazwa: "Ukończone tematy T-Olimpians", auto: "tematy" },
   { id: "seria", nazwa: "Najdłuższa seria dni", auto: "seria" },
   { id: "zawody", nazwa: "Rundy T-Olimpians", auto: "zawody" },
   { id: "atcoder", nazwa: "Zadania na AtCoderze" },
@@ -99,16 +123,20 @@ export function statWartosc(s, p, f){
 }
 const statNazwa = (s, p) => s.wlasna ? p.wlasna.n : s.nazwa;
 
-/* kolor ramki; "" = kolor ligi */
+/* kolor ramki; "" = kolor własny ramki (zielony kod), a jak go nie ma — kolor ligi */
 export const KOLORY = [
-  { id: "", nazwa: "Kolor ligi" },
+  { id: "", nazwa: "Domyślny" },
   { id: "zielen", nazwa: "Zieleń", kolor: "#5a9e6c" },
   { id: "kosc", nazwa: "Kość", kolor: "#dcd6c8" },
   { id: "zloto", nazwa: "Złoto", kolor: "#cdb44f" },
   { id: "morski", nazwa: "Morski", kolor: "#5eacb7" },
   { id: "fiolet", nazwa: "Fiolet", kolor: "#afa1d8" },
-  { id: "czerwien", nazwa: "Czerwień", kolor: "#d25c69" }
+  { id: "czerwien", nazwa: "Czerwień", kolor: "#d25c69" },
+  { id: "pomarancz", nazwa: "Pomarańcz", kolor: "#d98a4e" },
+  { id: "blekit", nazwa: "Błękit", kolor: "#6c97d6" },
+  { id: "roz", nazwa: "Róż", kolor: "#d487b4" }
 ];
+export const kolorRamki = (kolor, ramka, liga) => (KOLORY.find(x => x.id === kolor) || {}).kolor || (ramkaOf(ramka) || {}).kolor || (ligaOf(liga) || {}).kolor || "#5a9e6c";
 
 /* ─ porządkowanie danych z bazy ─ */
 
@@ -123,7 +151,7 @@ export function czystyProfil(p, imie){
   const w = p.wart && typeof p.wart === "object" ? p.wart : {}, wl = p.wlasna && typeof p.wlasna === "object" ? p.wlasna : {};
   return {
     nick: tekst(p.nick, MAX.nick) || tekst(String(imie || "").trim().split(/\s+/)[0], MAX.nick) || "Uczeń",
-    kolor: KOLORY.some(k => k.id === p.kolor) ? p.kolor : "",
+    kolor: KOLORY.some(k => k.id === p.kolor) ? p.kolor : "", ramka: ramkaOf(p.ramka) ? p.ramka : "",
     avatar: obraz(p.avatar), baner: obraz(p.baner),
     odznaki: trzy(p.odznaki, odznakaOf), staty: trzy(p.staty, statOf),
     wart: Object.fromEntries(STATY.map(s => [s.id, tekst(w[s.id], s.tekst ? MAX.tekst : MAX.wart)]).filter(x => x[1])),
@@ -134,17 +162,17 @@ export function czystyProfil(p, imie){
 /** Karta = to, co widać na banerze; tylko to trafia do innych uczestników (bez listy zadań, loginu i hasza). */
 export function karta(p, f){
   return {
-    nick: p.nick, kolor: p.kolor, baner: p.baner, liga: f.liga || "", rating: f.liga ? f.rating : 0,
-    odznaki: p.odznaki.filter(id => id && odblokowana(odznakaOf(id), f)),
+    nick: p.nick, kolor: p.kolor, ramka: p.ramka, baner: p.baner, liga: f.liga || "", rating: f.liga ? f.rating : 0,
+    odznaki: p.odznaki.filter(id => id && odblokowana(odznakaOf(id), f)).map(id => stopien(odznakaOf(id), f).id),
     staty: p.staty.map(statOf).filter(Boolean).map(s => ({ n: statNazwa(s, p), w: statWartosc(s, p, f) })).filter(s => s.n && s.w)
   };
 }
 function czystaKarta(id, k){
   return {
-    id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", baner: obraz(k.baner),
+    id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", ramka: ramkaOf(k.ramka) ? k.ramka : "", baner: obraz(k.baner),
     liga: ligaOf(k.liga) ? k.liga : "", rating: Math.round(liczba(k.rating)), t: liczba(k.t),
     odznaki: (Array.isArray(k.odznaki) ? k.odznaki : []).filter(odznakaOf).slice(0, 3),
-    staty: (Array.isArray(k.staty) ? k.staty : []).filter(s => s && typeof s === "object").map(s => ({ n: tekst(s.n, 28), w: tekst(s.w, MAX.tekst) })).filter(s => s.n && s.w).slice(0, 3)
+    staty: (Array.isArray(k.staty) ? k.staty : []).filter(s => s && typeof s === "object").map(s => ({ n: tekst(s.n, 40), w: tekst(s.w, MAX.tekst) })).filter(s => s.n && s.w).slice(0, 3)
   };
 }
 
@@ -175,21 +203,23 @@ export function ranking(docs){
 export function esc(s){
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 }
+/** Nazwa statystyki; „T-Olimpians” nie łamie się na łączniku. */
+export const nazwaHTML = n => esc(n).replace(/T-Olimpians/g, "<nobr>$&</nobr>");
 const ladna = w => /^\d{5,}$/.test(w) ? w.replace(/\B(?=(\d{3})+$)/g, " ") : w;
 
 export function banerHTML(k, { puste = false } = {}){
-  const l = ligaOf(k.liga), kolor = (KOLORY.find(x => x.id === k.kolor) || {}).kolor || (l && l.kolor) || "#5a9e6c";
+  const l = ligaOf(k.liga), kolor = kolorRamki(k.kolor, k.ramka, k.liga);
   const tlo = k.baner ? `<img class="bn-foto" src="${k.baner}" alt="">`
     : `<span class="bn-foto bn-brak"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><path d="M150 40 250 110 180 180 280 250 170 330 240 400M150 40 120 120 180 180 130 260 170 330M250 110 300 60M280 250 300 190M130 260 90 330 170 330"/><g>${[[150, 40], [250, 110], [180, 180], [280, 250], [170, 330], [120, 120], [130, 260], [90, 330]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join("")}</g></svg>${l ? `<img src="/img/rangi/klawisz-${l.id}.svg" alt="">` : `<img src="/img/logo/t-olimpians-znak.svg" alt="">`}</span>`;
   const odz = puste ? [0, 1, 2].map(i => k.odznaki[i] || "") : k.odznaki;
   const st = puste ? [0, 1, 2].map(i => k.staty[i] || null) : k.staty;
-  return `<article class="bn" style="--a:${kolor}" aria-label="Baner: ${esc(k.nick)}"><div class="bn-in">
+  return `<article class="bn${k.ramka ? " z-ramka" : ""}" style="--a:${kolor}" aria-label="Baner: ${esc(k.nick)}"><div class="bn-in">
     ${tlo}<i class="bn-ukos" aria-hidden="true"></i><i class="bn-panel" aria-hidden="true"></i>
     <b class="bn-nick" style="--len:${Math.max(9, k.nick.length)}">${esc(k.nick)}</b>
     ${l ? `<span class="bn-liga"><img src="/img/rangi/klawisz-${l.id}.svg" alt="Liga ${l.nazwa}"><b>${k.rating}</b></span>` : ""}
     <span class="bn-odz">${odz.map(id => id ? `<img src="${odznakaUrl(id)}" alt="${esc(odznakaOf(id).nazwa)}" title="${esc(odznakaOf(id).nazwa)}">` : `<i aria-hidden="true"></i>`).join("")}</span>
-    <span class="bn-staty">${st.map(s => s ? `<span${s.w.length > 9 ? ' class="dl"' : ""}><small>${esc(s.n)}</small><b>${esc(ladna(s.w))}</b></span>` : `<span class="pusty"><small>Wolne miejsce</small><b>–</b></span>`).join("")}</span>
-  </div></article>`;
+    <span class="bn-staty">${st.map(s => s ? `<span${s.w.length > 9 ? ' class="dl"' : ""}><small>${nazwaHTML(s.n)}</small><b>${esc(ladna(s.w))}</b></span>` : `<span class="pusty"><small>Wolne miejsce</small><b>–</b></span>`).join("")}</span>
+  </div>${ramkaHTML(k.ramka, kolor, k.liga)}</article>`;
 }
 
 /* ─ pokaz banerów: uczestnicy po trzech, od najwyższego ratingu ─ */

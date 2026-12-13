@@ -7,7 +7,7 @@
    Zdjęcia kadrujemy i zmniejszamy tutaj, w przeglądarce — oryginał nigdzie nie jest wysyłany.
    Na banerze zamiast zdjęcia może być filmik: kadruje się go tak samo, a nagrywa dopiero po „Zapisz” (film.js).
    Odznaki i statystyki z Codeforces i CodeChefa odblokowują się po podaniu loginu (konta.js). Połączenie konta zapisuje się od razu, bez „Zapisz”.
-   Odznaki i miejsca z OI i OIJ bierzemy z oficjalnych wyników, po imieniu i nazwisku (olimpiady/olimp.js). Też zapisuje się od razu.
+   Odznaki i miejsca z olimpiad bierzemy z oficjalnych wyników, po imieniu i nazwisku (olimpiady/olimp.js). Też zapisuje się od razu.
    Odznaki, statystyki i rysowanie banera: baner.js, ramki: ramki.js, wygląd: baner.css.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -34,7 +34,7 @@ let kadr = {};               // { avatar, baner }: { src, sw, sh, x, y, k } — 
                              // filmik ma jeszcze: film (<video>, to samo co src), od (początek fragmentu), dl (długość), plik (gotowe nagranie)
 let zajete = "";             // napis na przycisku w trakcie zapisu
 let kont = {};               // { cf, cc }: { wpis, trwa, blad } — pole z loginem i łączenie konta
-let ol = {};                 // imię i nazwisko do wyników OI i OIJ: { wpis, trwa, blad, osoby (imiennicy do wyboru), zmiana (otwarte pole mimo zapisanego nazwiska) }
+let ol = {};                 // imię i nazwisko do wyników z olimpiad: { wpis, trwa, blad, osoby (imiennicy do wyboru), zmiana (otwarte pole mimo zapisanego nazwiska) }
 let noweLiczby = false;      // zmieniło się coś z kont: baner warto zapisać, choć sam profil jest bez zmian
 const NOWY = "nowy";         // rob.film, póki filmik nie jest nagrany i zapisany
 
@@ -244,14 +244,14 @@ async function odlacz(id){
   if(s.blad) rysujKonta(); else poKoncie();
 }
 
-/* imię i nazwisko: po nim szukamy ucznia w wynikach OI i OIJ */
+/* imię i nazwisko: po nim szukamy ucznia w wynikach olimpiad */
 function olimpHTML(){
   const x = zrodlo.konta().olimp, jest = x && czysteImie(x.imie), n = wynikiZ(x).length;
-  const stan = !jest ? "" : n ? `Znalezione wyniki w OI i OIJ: ${n}` : x.odrzucone ? "Bez wyników w OI i OIJ" : x.kilka ? "W wynikach jest kilka osób o tym nazwisku. Kliknij „Zmień”, potem „Sprawdź” i wybierz siebie" : "Nie ma Cię w wynikach z ostatnich 7 lat. Na listach są tylko osoby, które przeszły I etap.";
+  const stan = !jest ? "" : n ? `Znalezione wyniki z olimpiad: ${n}` : x.odrzucone ? "Bez wyników z olimpiad" : x.kilka ? "W wynikach jest kilka osób o tym nazwisku. Kliknij „Zmień”, potem „Sprawdź” i wybierz siebie" : "Nie ma Cię w wynikach olimpiad z ostatnich lat. Na listach są tylko osoby, które przeszły I etap, a z InstaLogiku laureaci i finaliści edycji I–VI.";
   const tresc = ol.osoby ? `<div class="pf-osoby"><b>W wynikach jest kilka osób o tym nazwisku. Która to Ty?</b>${ol.osoby.map((o, i) => `<button type="button" class="btn-ghost" data-osoba="${i}" ${ol.trwa ? "disabled" : ""}>${esc(opisOsoby(o))}</button>`).join("")}<button type="button" class="btn-ghost" data-osoba="-1" ${ol.trwa ? "disabled" : ""}>Żadna z nich</button></div>`
     : jest && !ol.zmiana ? `<div><b>${esc(x.imie)}</b><small>${stan}${x.nauczyciel ? ". Nazwisko wpisał nauczyciel" : ""}</small></div>${x.nauczyciel ? "" : `${n ? `<button type="button" class="btn-ghost" data-olimp="nieja" ${ol.trwa ? "disabled" : ""}>To nie ja</button>` : ""}<button type="button" class="btn-ghost" data-olimp="zmien" ${ol.trwa ? "disabled" : ""}>Zmień</button>`}`
     : `<label for="pfOlimp">Imię i nazwisko</label><input type="text" id="pfOlimp" data-olimpimie value="${esc(ol.wpis)}" placeholder="Tak jak na liście wyników" maxlength="${MAX_IMIE}" autocomplete="name" spellcheck="false" ${ol.trwa ? "disabled" : ""}><button class="btn-primary" ${ol.trwa ? "disabled" : ""}>${ol.trwa || "Sprawdź"}</button>`;
-  return `<div class="pf-konta pf-olimp">${jest ? "" : `<p>Odznaki i miejsca z OI i OIJ sprawdzamy w oficjalnych wynikach. Nazwisko widzisz tylko Ty i nauczyciel, na banerze go nie ma.</p>`}
+  return `<div class="pf-konta pf-olimp">${jest ? "" : `<p>Odznaki i miejsca z OI, OIJ, OM, OMJ i InstaLogiku sprawdzamy w oficjalnych wynikach. Nazwisko widzisz tylko Ty i nauczyciel, na banerze go nie ma.</p>`}
     <form class="pf-konto" data-konto="olimp" novalidate>${tresc}${ol.blad ? `<p class="pf-blad" role="alert">${esc(ol.blad)}</p>` : ""}</form></div>`;
 }
 function rysujOlimp(){ const el = $(".pf-olimp"); if(el) el.outerHTML = olimpHTML(); }
@@ -296,19 +296,19 @@ function slotyHTML(co, wnetrze){
 }
 function odznakiHTML(){
   return slotyHTML("odznaki", id => { const o = odznakaOf(id), s = stopien(o, f), ok = odblokowana(o, f); return `<img src="${odznakaUrl(s.id)}" alt="${esc(s.nazwa)}" ${ok ? "" : 'class="brak"'}>${ok ? "" : "<small>Zablokowana</small>"}`; })
-    + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.olimp ? olimpHTML() : g.lista.some(o => !o.ile) ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}${g.konta ? kontaHTML() : ""}
+    + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.olimp ? olimpHTML() : g.lista.some(o => o.olimp) ? f.olimp ? "" : `<p>Odblokują się, gdy podasz wyżej imię i nazwisko.</p>` : g.lista.some(o => !o.ile) ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}${g.konta ? kontaHTML() : ""}
       <div class="pf-odznaki">${g.lista.map(o => {
         const ok = odblokowana(o, f), na = rob.odznaki.includes(o.id), ile = f[o.z], s = stopien(o, f);
         const st = o.ewolucje ? [o, ...o.ewolucje] : [], cel = st.find(e => !odblokowana(e, f));      // cel = następny stopień ewolucji
         return `<button type="button" class="pf-odznaka" data-odznaka="${o.id}" aria-pressed="${na}" ${ok ? "" : "disabled"}>
           <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na && ok ? "<small>Na banerze</small>"
-          : ok ? "" : o.olimp ? `<small>${ile === null ? "Podaj imię i nazwisko" : "Nie ma w wynikach"}</small>` : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
+          : ok ? !o.ile && g.lista.some(x => x.olimp) ? "<small>Tej nie sprawdzamy</small>" : "" : o.olimp ? `<small>${ile === null ? "Podaj imię i nazwisko" : o.brak || "Nie ma w wynikach"}</small>` : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
       }).join("")}</div></section>`).join("");
 }
 function statyHTML(){
   const w = s => esc(statWartosc(s, rob, f) || "–");
   return slotyHTML("staty", id => { const s = statOf(id); return `<small>${nazwaHTML(s.wlasna ? rob.wlasna.n || s.nazwa : s.nazwa)}</small><b>${w(s)}</b>`; })
-    + `<section class="pf-grupa"><h3>Miejsca w OI i OIJ</h3>${olimpHTML()}${miejscaHTML()}</section><h3>Pozostałe</h3>`
+    + `<section class="pf-grupa"><h3>Miejsca w olimpiadach</h3>${olimpHTML()}${miejscaHTML()}</section><h3>Pozostałe</h3>`
     + kontaHTML() + `<ul class="pf-staty">${STATY.map(s => {
       const auto = s.auto && (f[s.auto] !== null || !s.reczna), zamkniete = auto && s.konto && f[s.auto] === null, na = rob.staty.includes(s.id), v = statWartosc(s, rob, f);
       const pole = auto ? `<output>${w(s)}</output>`

@@ -121,7 +121,7 @@ const goscHTML = () => `
       <label for="nNick">Nick</label><input type="text" id="nNick" name="nick" maxlength="${MAX.nick}" autocomplete="off" spellcheck="false" aria-describedby="nInfo">
       <p class="nota" id="nInfo">Zobaczą go inni zawodnicy, więc nie wpisuj imienia i nazwiska.</p>
       <label for="nImie">Imię i nazwisko (nieobowiązkowe)</label><input type="text" id="nImie" name="imie" maxlength="60" autocomplete="name" spellcheck="false" aria-describedby="iInfo">
-      <p class="nota" id="iInfo">Po nim znajdziemy Twoje wyniki z OI i OIJ i odblokujemy odznaki. Innym go nie pokazujemy.</p>
+      <p class="nota" id="iInfo">Po nim znajdziemy Twoje wyniki z olimpiad i odblokujemy odznaki. Innym go nie pokazujemy.</p>
       <fieldset><legend>Liga na start</legend><div class="lw-wybor">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === wybrana ? "checked" : ""}>${ranga(l)}<span><b>${l.nazwa}</b>${l.opis}</span></label>`).join("")}</div></fieldset>
       <p class="blad" role="alert" data-blad></p><button class="btn-primary">Załóż konto</button></form></section>
     <section class="obudowa" id="hasz"><h2>Mam już hasz</h2><form id="wejscie" novalidate>

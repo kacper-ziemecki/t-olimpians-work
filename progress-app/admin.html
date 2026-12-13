@@ -234,6 +234,14 @@
   .det-info .v{flex:1;min-width:0;}
   .det-info code{color:var(--text);font-size:13px;overflow-wrap:anywhere;}
   .det-info .link{text-align:left;}
+  .olimp{margin:0;padding:0;list-style:none;display:grid;gap:4px;}
+  .olimp li{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline;}
+  .olimp b{color:var(--text);font-weight:600;}
+  .olimp-osoba + .olimp-osoba{margin-top:18px;}
+  .olimp-osoba h3{margin:0 0 8px;font-size:15px;}
+  .olimp-form{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0 0 16px;}
+  .olimp-form input{flex:1 1 220px;width:auto;margin:0;}
+  .olimp-form button{flex:none;width:auto;}
   .det-actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;}
 
   .rm{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 4px;border-top:1px solid var(--border);}
@@ -321,6 +329,10 @@
             <input type="text" id="nameInput" maxlength="60" autocomplete="off" placeholder="np. Kuba K.">
           </div>
           <div>
+            <label class="field-label" for="fullInput">Imię i nazwisko <span class="hint">(do wyników OI i OIJ)</span></label>
+            <input type="text" id="fullInput" maxlength="60" autocomplete="off" spellcheck="false" placeholder="np. Jakub Kowalski">
+          </div>
+          <div>
             <span class="field-label">Lista postępów</span>
             <div class="seg" role="radiogroup" aria-label="Lista postępów">
               <input type="radio" name="src" id="srcNew" value="new" checked><label for="srcNew">Nowa, pusta</label>
@@ -340,6 +352,15 @@
         </div>
       </form>
       <div class="newstudent" id="newStudent" hidden></div>
+    </section>
+
+    <section class="card">
+      <h2>Wyniki OI i OIJ</h2>
+      <form class="olimp-form" id="olimpForm" novalidate>
+        <input type="text" id="olimpInput" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Imię i nazwisko" aria-label="Imię i nazwisko">
+        <button type="submit" class="btn-primary">Szukaj</button>
+      </form>
+      <div id="olimpWynik" role="status" aria-live="polite">Oficjalne wyniki z ostatnich 7 lat. Wpisz dokładne imię i nazwisko.</div>
     </section>
 
     <section class="card">
@@ -394,6 +415,8 @@ import {
 import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, katalogOij, ileDopisanych } from "/progress-app/postep.js";
 import { idKarty, skasujKarty } from "/progress-app/baner.js";
 import { filmRef } from "/progress-app/film.js";
+import { zapiszKonto } from "/progress-app/konta.js";
+import { czysteImie, znajdz, dokument, wynikiZ, nazwaWyniku, miejsce, szczegoly, opisOsoby } from "/olimpiady/olimp.js";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Panel admina listy postępów.
@@ -599,6 +622,7 @@ function stopSub(hash){
   const s = subs.get(hash);
   if(s && s.unsub) s.unsub();
   if(s && s.unsubStrona) s.unsubStrona();
+  if(s && s.unsubOlimp) s.unsubOlimp();
   subs.delete(hash);
 }
 /* nasłuch list wszystkich aktywnych uczniów; zmiana miejsca danych (przeniesienie) = nowy nasłuch */
@@ -609,7 +633,9 @@ function syncSubs(){
     const cur = subs.get(hash);
     if(cur && cur.path === path) continue;
     stopSub(hash);
-    const sub = { path, items: [], strona: null, loaded: false, error: null, unsub: null, unsubStrona: null };
+    const sub = { path, items: [], strona: null, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubOlimp: null };
+    sub.unsubOlimp = onSnapshot(doc(db, ligaCollection(hash), "olimp"), snap => { sub.olimp = snap.data() || null; scheduleRender(); },
+      err => console.error("Wyniki olimpiad, uczeń " + hash.slice(0, 4) + "…:", err));
     sub.unsubStrona = onSnapshot(stronaRef(hash), snap => { sub.strona = snap.data() || null; scheduleRender(); },
       err => console.error("Zadania ze strony, uczeń " + hash.slice(0, 4) + "…:", err));
     sub.unsub = onSnapshot(collection(db, path), (snap) => {
@@ -799,6 +825,29 @@ function courseHTML(c){
           </div>`;
 }
 
+/* wyniki z olimpiad (olimpiady/olimp.js): nazwisko wpisuje nauczyciel tutaj albo uczeń w oknie banera */
+const wynikiHTML = w => `<ul class="olimp">${w.map(x => `<li><b>${nazwaWyniku(x)}: ${miejsce(x)}</b> <span>${szczegoly(x)}</span></li>`).join("")}</ul>`;
+function olimpHTML(o){
+  if(o === undefined) return "Ładowanie…";
+  const imie = czysteImie(o && o.imie), w = wynikiZ(o), b = t => ` <button type="button" class="link" data-act="olimp">${t}</button>`;
+  if(!imie) return "brak imienia i nazwiska" + b("wpisz");
+  return `${esc(imie)}${o.nauczyciel ? "" : " (wpisane przez ucznia)"}` + b(o.nauczyciel ? "zmień" : "potwierdź albo zmień") + (w.length ? wynikiHTML(w) : "<br>nie ma go w wynikach z ostatnich 7 lat");
+}
+/** Zapisuje uczniowi imię i nazwisko razem z wynikami. Przy imiennikach pyta, który to. Zwraca zdanie do powiadomienia albo null, gdy zrezygnowano. */
+async function przypiszOlimp(hash, imie){
+  const l = await znajdz(imie);
+  if(!l) throw new Error("Wpisz imię i nazwisko.");
+  let o = l[0], odrzucone = false;
+  if(l.length > 1){
+    const nr = await ask({ title: "Kilka osób o tym nazwisku", html: `<p>W wynikach są:</p><ol>${l.map(x => `<li>${esc(opisOsoby(x))}</li>`).join("")}</ol>`, input: { label: "Numer osoby z listy (0 = żadna z nich)", maxLength: 2 }, ok: "Zapisz" });
+    if(nr === null) return null;
+    o = l[parseInt(nr, 10) - 1];
+    odrzucone = !o;
+  }
+  await zapiszKonto(hash, "olimp", { ...dokument(imie, o, true), ...(odrzucone ? { odrzucone } : {}) });
+  return o ? "Zapisano, wyniki w OI i OIJ: " + o.wyniki.length : "Zapisano. W wynikach OI i OIJ nie ma tej osoby.";
+}
+
 function studentHTML({ hash, e, sub, st }){
   const name = String(e.name || "Uczeń");
   const open = openRows.has(hash);
@@ -856,6 +905,7 @@ function studentHTML({ hash, e, sub, st }){
           <div><span class="k">Dodany</span><span class="v">${esc(fmtDate(e.createdAt))}</span></div>
           ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.dopisane ? ` (w tym ${st.dopisane} zrobione wcześniej, liczone w dniu dopisania do konta)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
           <div><span class="k">Dane</span><span class="v">${whereText(e)}</span></div>
+          <div><span class="k">OI i OIJ</span><span class="v">${olimpHTML(sub && sub.olimp)}</span></div>
         </div>
         <div class="det-actions">
           <button type="button" class="btn-sm" data-act="open">Otwórz listę ucznia ↗</button>
@@ -1125,6 +1175,11 @@ $("#students").addEventListener("click", async (ev) => {
     if(!name || name === e.name) return;
     try{ await renameStudent(hash, name.slice(0, 60)); toast("Zapisano"); }
     catch(err){ console.error(err); toast("Nie udało się zmienić imienia.", true); }
+  }else if(act === "olimp"){
+    const o = (subs.get(hash) || {}).olimp, imie = await ask({ title: "Imię i nazwisko ucznia", html: "<p>Po nim szukamy jego miejsc w OI i OIJ. Widzisz je tylko Ty i uczeń.</p>", input: { label: "Imię i nazwisko", value: czysteImie(o && o.imie), maxLength: 60 }, ok: "Zapisz" });
+    if(!imie) return;
+    try{ const t = await przypiszOlimp(hash, imie); if(t) toast(t); }
+    catch(err){ console.error(err); toast(err && err.message === "Wpisz imię i nazwisko." ? err.message : "Nie udało się zapisać nazwiska.", true); }
   }else if(act === "remove"){
     const yes = await ask({
       title: `Usunąć ucznia ${e.name || ""}?`,
@@ -1211,11 +1266,23 @@ document.querySelectorAll('input[name="src"]').forEach(r => r.addEventListener("
 }));
 $("#oldInput").addEventListener("input", updateOldHint);
 
+$("#olimpForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const el = $("#olimpWynik"), imie = czysteImie($("#olimpInput").value);
+  el.textContent = "Szukam…";
+  try{
+    const l = await znajdz(imie);
+    el.innerHTML = !l ? "Wpisz imię i nazwisko." : !l.length ? `Nie ma „${esc(imie)}” w wynikach. Sprawdź pisownię. Na listach są tylko osoby, które przeszły I etap.`
+      : l.map(o => `<section class="olimp-osoba"><h3>${esc(imie)}, ${esc(o.woj)}</h3>${wynikiHTML(wynikiZ(o))}</section>`).join("");
+  }catch(err){ console.error(err); el.textContent = "Nie udało się wczytać wyników. Sprawdź internet i spróbuj ponownie."; }
+});
+
 $("#addForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const name = $("#nameInput").value.trim().slice(0, 60);
   const old = $("#srcOld").checked;
   const oldId = $("#oldInput").value.trim();
+  if(czysteImie($("#fullInput").value) && !czysteImie($("#fullInput").value).includes(" ")){ setMsg("#addMsg", "Wpisz i imię, i nazwisko albo zostaw to pole puste.", "err"); $("#fullInput").focus(); return; }
   if(!name){ setMsg("#addMsg", "Wpisz imię albo nick ucznia.", "err"); $("#nameInput").focus(); return; }
   if(old && !LEGACY_ID_RE.test(oldId)){ setMsg("#addMsg", "Wpisz ID starej strony (litery, cyfry, _ albo -).", "err"); $("#oldInput").focus(); return; }
   const btn = $("#addBtn");
@@ -1239,8 +1306,11 @@ $("#addForm").addEventListener("submit", async (ev) => {
       }
       setMsg("#addMsg", "Dodawanie…");
     }
+    const pelne = czysteImie($("#fullInput").value);
     const hash = await addStudent(name, old ? oldId : null);
     lastAdded = hash;
+    if(pelne) przypiszOlimp(hash, pelne).then(t => t && toast(t), err => { console.error(err); toast("Ucznia dodano, ale nie udało się zapisać nazwiska. Wpisz je w szczegółach ucznia.", true); });
+    $("#fullInput").value = "";
     $("#nameInput").value = "";
     $("#oldInput").value = "";
     $("#srcNew").checked = true;

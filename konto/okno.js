@@ -43,7 +43,10 @@ function wejscieHTML(){
       <button class="btn btn-main">Zaloguj się</button></form>`
     : `<form data-f="nowe" novalidate><label for="kontoNick">Nick</label>
       <input type="text" id="kontoNick" name="nick" maxlength="20" autocomplete="off" spellcheck="false">
-      <p>Zobaczą go inni, jeśli wystartujesz w lidze, więc nie wpisuj imienia i nazwiska. Jeśli uczysz się w T-Olimpians, masz już konto: hasz dostaniesz od nauczyciela.</p>${BLAD}
+      <p>Zobaczą go inni, jeśli wystartujesz w lidze, więc nie wpisuj imienia i nazwiska. Jeśli uczysz się w T-Olimpians, masz już konto: hasz dostaniesz od nauczyciela.</p>
+      <label for="kontoImieNazwisko">Imię i nazwisko (nieobowiązkowe)</label>
+      <input type="text" id="kontoImieNazwisko" name="imie" maxlength="60" autocomplete="name" spellcheck="false">
+      <p>Po nim znajdziemy Twoje wyniki z OI i OIJ i odblokujemy odznaki. Innym go nie pokazujemy.</p>${BLAD}
       <button class="btn btn-main">Stwórz konto</button></form>`}
     <p>Konto zostanie na tym komputerze, dopóki nie klikniesz „Wyloguj się”.</p>`;
 }
@@ -100,7 +103,7 @@ box.addEventListener("submit", async e => {
     const u = await import("/progress-app/uczniowie.js");
     if(f.dataset.f === "nowe"){
       const { zalozKonto } = await import("/liga/konto.js");
-      nowyHasz = await zalozKonto(f.nick.value);
+      nowyHasz = await zalozKonto(f.nick.value, "", f.imie.value);
       u.saveStudentHash(nowyHasz, true);
     }else{
       const h = u.parseHash(f.hasz.value);

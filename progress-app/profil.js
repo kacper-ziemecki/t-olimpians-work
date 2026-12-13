@@ -7,11 +7,13 @@
    Zdjęcia kadrujemy i zmniejszamy tutaj, w przeglądarce — oryginał nigdzie nie jest wysyłany.
    Na banerze zamiast zdjęcia może być filmik: kadruje się go tak samo, a nagrywa dopiero po „Zapisz” (film.js).
    Odznaki i statystyki z Codeforces i CodeChefa odblokowują się po podaniu loginu (konta.js). Połączenie konta zapisuje się od razu, bez „Zapisz”.
+   Odznaki i miejsca z OI i OIJ bierzemy z oficjalnych wyników, po imieniu i nazwisku (olimpiady/olimp.js). Też zapisuje się od razu.
    Odznaki, statystyki i rysowanie banera: baner.js, ramki: ramki.js, wygląd: baner.css.
    ══════════════════════════════════════════════════════════════════ */
 
 import { ODZNAKI, STATY, KOLORY, MAX, odznakaOf, odznakaUrl, odblokowana, stopien, statOf, statWartosc, karta, banerHTML, nazwaHTML, pokazBaner, kolorRamki, esc } from "/progress-app/baner.js";
 import { KONTA, kontoOf, loginZ, pobierzKonto, odswiezKonta } from "/progress-app/konta.js";
+import { MAX_IMIE, czysteImie, znajdz, dokument, wynikiZ, idWyniku, nazwaWyniku, miejsce, szczegoly, opisOsoby } from "/olimpiady/olimp.js";
 import { RAMKI, ramkaHTML } from "/progress-app/ramki.js";
 import { FILM_S, filmHTML, umieNagrac, rozgrzej, otworzFilm, zamknijFilm, naKlatke, nagraj } from "/progress-app/film.js";
 
@@ -32,6 +34,7 @@ let kadr = {};               // { avatar, baner }: { src, sw, sh, x, y, k } — 
                              // filmik ma jeszcze: film (<video>, to samo co src), od (początek fragmentu), dl (długość), plik (gotowe nagranie)
 let zajete = "";             // napis na przycisku w trakcie zapisu
 let kont = {};               // { cf, cc }: { wpis, trwa, blad } — pole z loginem i łączenie konta
+let ol = {};                 // imię i nazwisko do wyników OI i OIJ: { wpis, trwa, blad, osoby (imiennicy do wyboru), zmiana (otwarte pole mimo zapisanego nazwiska) }
 let noweLiczby = false;      // zmieniło się coś z kont: baner warto zapisać, choć sam profil jest bez zmian
 const NOWY = "nowy";         // rob.film, póki filmik nie jest nagrany i zapisany
 
@@ -49,6 +52,7 @@ export function otworzProfil(naZakladce){
   slot = { odznaki: wolny(rob.odznaki), staty: wolny(rob.staty) };
   kadr = {}; zajete = ""; noweLiczby = false;
   kont = Object.fromEntries(KONTA.map(k => [k.id, { wpis: (zrodlo.konta()[k.id] || {}).login || "", trwa: "", blad: "" }]));
+  ol = { wpis: czysteImie((zrodlo.konta().olimp || {}).imie), trwa: "", blad: "", osoby: null, zmiana: false };
   d = document.createElement("dialog");
   d.className = "pf";
   d.setAttribute("aria-labelledby", "pfTytul");
@@ -70,13 +74,13 @@ export function otworzProfil(naZakladce){
   d.addEventListener("click", klik);
   d.addEventListener("input", wpis);
   d.addEventListener("change", plik);
-  d.addEventListener("submit", e => { e.preventDefault(); const id = e.target.dataset.konto; if(id && !zajete) polacz(id, kont[id].wpis); });
+  d.addEventListener("submit", e => { e.preventDefault(); const id = e.target.dataset.konto; if(zajete || !id) return; if(id === "olimp") szukajOlimp(); else polacz(id, kont[id].wpis); });
   d.addEventListener("cancel", e => { if(e.target !== d) return; e.preventDefault(); sprobujZamknac(); });
   d.addEventListener("close", e => { if(e.target !== d) return; Object.keys(kadr).forEach(zwolnij); d.remove(); d = null; });
   d.showModal();
   rysujZakladke(); rysujBaner(); guziki();
   const okno = d;
-  odswiezKonta(zrodlo.konta(), async (id, k) => { if(d === okno && !kont[id].trwa){ await zrodlo.zapiszKonto(id, k); if(d === okno) poKoncie(); } });
+  odswiezKonta(zrodlo.konta(), async (id, k) => { if(d === okno && !(id === "olimp" ? ol : kont[id]).trwa){ await zrodlo.zapiszKonto(id, k); if(d === okno) poKoncie(); } });
 }
 document.addEventListener("tol-edytuj-baner", () => otworzProfil());
 
@@ -240,6 +244,50 @@ async function odlacz(id){
   if(s.blad) rysujKonta(); else poKoncie();
 }
 
+/* imię i nazwisko: po nim szukamy ucznia w wynikach OI i OIJ */
+function olimpHTML(){
+  const x = zrodlo.konta().olimp, jest = x && czysteImie(x.imie), n = wynikiZ(x).length;
+  const stan = !jest ? "" : n ? `Znalezione wyniki w OI i OIJ: ${n}` : x.odrzucone ? "Bez wyników w OI i OIJ" : x.kilka ? "W wynikach jest kilka osób o tym nazwisku. Kliknij „Zmień”, potem „Sprawdź” i wybierz siebie" : "Nie ma Cię w wynikach z ostatnich 7 lat. Na listach są tylko osoby, które przeszły I etap.";
+  const tresc = ol.osoby ? `<div class="pf-osoby"><b>W wynikach jest kilka osób o tym nazwisku. Która to Ty?</b>${ol.osoby.map((o, i) => `<button type="button" class="btn-ghost" data-osoba="${i}" ${ol.trwa ? "disabled" : ""}>${esc(opisOsoby(o))}</button>`).join("")}<button type="button" class="btn-ghost" data-osoba="-1" ${ol.trwa ? "disabled" : ""}>Żadna z nich</button></div>`
+    : jest && !ol.zmiana ? `<div><b>${esc(x.imie)}</b><small>${stan}${x.nauczyciel ? ". Nazwisko wpisał nauczyciel" : ""}</small></div>${x.nauczyciel ? "" : `${n ? `<button type="button" class="btn-ghost" data-olimp="nieja" ${ol.trwa ? "disabled" : ""}>To nie ja</button>` : ""}<button type="button" class="btn-ghost" data-olimp="zmien" ${ol.trwa ? "disabled" : ""}>Zmień</button>`}`
+    : `<label for="pfOlimp">Imię i nazwisko</label><input type="text" id="pfOlimp" data-olimpimie value="${esc(ol.wpis)}" placeholder="Tak jak na liście wyników" maxlength="${MAX_IMIE}" autocomplete="name" spellcheck="false" ${ol.trwa ? "disabled" : ""}><button class="btn-primary" ${ol.trwa ? "disabled" : ""}>${ol.trwa || "Sprawdź"}</button>`;
+  return `<div class="pf-konta pf-olimp">${jest ? "" : `<p>Odznaki i miejsca z OI i OIJ sprawdzamy w oficjalnych wynikach. Nazwisko widzisz tylko Ty i nauczyciel, na banerze go nie ma.</p>`}
+    <form class="pf-konto" data-konto="olimp" novalidate>${tresc}${ol.blad ? `<p class="pf-blad" role="alert">${esc(ol.blad)}</p>` : ""}</form></div>`;
+}
+function rysujOlimp(){ const el = $(".pf-olimp"); if(el) el.outerHTML = olimpHTML(); }
+async function szukajOlimp(){
+  const okno = d, imie = czysteImie(ol.wpis);
+  if(ol.trwa) return;
+  ol.blad = ""; ol.trwa = "Szukam…"; rysujOlimp();
+  let osoby = null;
+  try{
+    osoby = await znajdz(imie);
+    if(!osoby) ol.blad = "Wpisz imię i nazwisko.";
+  }catch(e){ console.error("Wyniki olimpiad:", e); ol.blad = "Nie udało się wczytać wyników. Sprawdź internet i spróbuj ponownie."; }
+  if(d !== okno) return;
+  ol.trwa = "";
+  if(ol.blad) return rysujOlimp();
+  if(osoby.length > 1){ ol.osoby = osoby; return rysujOlimp(); }
+  return zapiszOlimp(dokument(imie, osoby[0]));
+}
+async function zapiszOlimp(x){
+  const okno = d;
+  ol.trwa = "Zapisuję…"; ol.blad = ""; rysujOlimp();
+  try{
+    await zrodlo.zapiszKonto("olimp", x);
+    Object.assign(ol, { osoby: null, zmiana: false, wpis: x.imie });
+  }catch(e){ console.error("Wyniki olimpiad:", e); ol.blad = "Nie udało się zapisać. Sprawdź internet i spróbuj ponownie."; }
+  ol.trwa = "";
+  if(d !== okno) return;
+  if(ol.blad) rysujOlimp(); else poKoncie();
+}
+/* miejsca z olimpiad do założenia na baner */
+function miejscaHTML(){
+  const w = wynikiZ(zrodlo.konta().olimp);
+  return w.length ? `<ul class="pf-staty">${w.map(x => { const id = idWyniku(x), na = rob.staty.includes(id); return `<li><span><b>${nazwaWyniku(x)}</b><small>${szczegoly(x)}</small></span><output>${miejsce(x)}</output>
+        <button type="button" class="${na ? "btn-ghost" : "btn-primary"}" data-stat="${id}" aria-pressed="${na}">${na ? "Zdejmij" : "Załóż"}</button></li>`; }).join("")}</ul>` : "";
+}
+
 /* trzy miejsca na banerze; kliknięte miejsce = tam trafi następna odznaka albo statystyka */
 function slotyHTML(co, wnetrze){
   return `<div class="pf-sloty pf-sloty-${co}" role="group" aria-label="Miejsca na banerze">${rob[co].map((id, i) => `<div class="pf-slot">
@@ -248,18 +296,19 @@ function slotyHTML(co, wnetrze){
 }
 function odznakiHTML(){
   return slotyHTML("odznaki", id => { const o = odznakaOf(id), s = stopien(o, f), ok = odblokowana(o, f); return `<img src="${odznakaUrl(s.id)}" alt="${esc(s.nazwa)}" ${ok ? "" : 'class="brak"'}>${ok ? "" : "<small>Zablokowana</small>"}`; })
-    + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.auto ? "" : g === ODZNAKI[0] ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}${g.konta ? kontaHTML() : ""}
+    + ODZNAKI.map(g => `<section class="pf-grupa"><h3>${g.grupa}</h3>${g.olimp ? olimpHTML() : g.lista.some(o => !o.ile) ? `<p>Wybieraj tylko te, które naprawdę masz. Zobaczą je inni uczestnicy i nauczyciel.</p>` : ""}${g.konta ? kontaHTML() : ""}
       <div class="pf-odznaki">${g.lista.map(o => {
         const ok = odblokowana(o, f), na = rob.odznaki.includes(o.id), ile = f[o.z], s = stopien(o, f);
         const st = o.ewolucje ? [o, ...o.ewolucje] : [], cel = st.find(e => !odblokowana(e, f));      // cel = następny stopień ewolucji
         return `<button type="button" class="pf-odznaka" data-odznaka="${o.id}" aria-pressed="${na}" ${ok ? "" : "disabled"}>
           <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na && ok ? "<small>Na banerze</small>"
-          : ok ? "" : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
+          : ok ? "" : o.olimp ? `<small>${ile === null ? "Podaj imię i nazwisko" : "Nie ma w wynikach"}</small>` : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
       }).join("")}</div></section>`).join("");
 }
 function statyHTML(){
   const w = s => esc(statWartosc(s, rob, f) || "–");
   return slotyHTML("staty", id => { const s = statOf(id); return `<small>${nazwaHTML(s.wlasna ? rob.wlasna.n || s.nazwa : s.nazwa)}</small><b>${w(s)}</b>`; })
+    + `<section class="pf-grupa"><h3>Miejsca w OI i OIJ</h3>${olimpHTML()}${miejscaHTML()}</section><h3>Pozostałe</h3>`
     + kontaHTML() + `<ul class="pf-staty">${STATY.map(s => {
       const auto = s.auto && (f[s.auto] !== null || !s.reczna), zamkniete = auto && s.konto && f[s.auto] === null, na = rob.staty.includes(s.id), v = statWartosc(s, rob, f);
       const pole = auto ? `<output>${w(s)}</output>`
@@ -284,7 +333,7 @@ function przelacz(co, id){
 /* przerysowanie zakładki bez gubienia przewinięcia i fokusu */
 function odswiez(){
   const a = document.activeElement, box = $(".pf-opcje"), y = box.scrollTop, y2 = $(".pf-srodek").scrollTop;
-  const klucz = a && d.contains(a) && ["odznaka", "stat", "slot", "zdejmij", "login", "wart", "wpis"].map(k => a.dataset[k] !== undefined ? `[data-${k}="${a.dataset[k]}"]` : "").find(Boolean);
+  const klucz = a && d.contains(a) && ["odznaka", "stat", "slot", "zdejmij", "login", "olimpimie", "wart", "wpis"].map(k => a.dataset[k] !== undefined ? `[data-${k}="${a.dataset[k]}"]` : "").find(Boolean);
   rysujZakladke();
   const n = klucz && ($(klucz) || $(klucz.replace("zdejmij", "slot")));
   if(n){ n.focus({ preventScroll: true }); if(n.value) n.setSelectionRange(n.value.length, n.value.length); }
@@ -297,7 +346,7 @@ function odswiez(){
 function klik(e){
   const b = e.target.closest("button");
   if(!b || zajete) return;
-  const { pf, zakl, slot: s, zdejmij, odznaka, stat, usun, ramka, odswiez: znowu, odlacz: precz } = b.dataset;
+  const { pf, zakl, slot: s, zdejmij, odznaka, stat, usun, ramka, odswiez: znowu, odlacz: precz, osoba, olimp } = b.dataset;
   const co = zakladka === "odznaki" ? "odznaki" : "staty";
   if(pf === "zamknij") sprobujZamknac();
   else if(pf === "odrzuc") d.close();
@@ -311,6 +360,9 @@ function klik(e){
   else if(ramka !== undefined){ rob.ramka = ramka; odswiezRamki(); zmiana(); }
   else if(znowu) polacz(znowu, zrodlo.konta()[znowu].login);
   else if(precz) odlacz(precz);
+  else if(osoba){ const o = ol.osoby[+osoba]; zapiszOlimp(o ? dokument(ol.wpis, o) : { ...dokument(ol.wpis, null), odrzucone: true }); }
+  else if(olimp === "nieja") zapiszOlimp({ ...dokument(zrodlo.konta().olimp.imie, null), odrzucone: true });
+  else if(olimp === "zmien"){ ol.zmiana = true; rysujOlimp(); const i = $("#pfOlimp"); i.focus(); i.select(); }
   else if(odznaka) przelacz("odznaki", odznaka);
   else if(stat){
     const st = statOf(stat);
@@ -334,6 +386,7 @@ function klik(e){
 function wpis(e){
   const t = e.target, v = t.value ? t.value.replace(/\s+/g, " ").trim() : "";
   if(zajete) return;
+  if(t.dataset.olimpimie !== undefined){ ol.wpis = t.value; return; }
   if(t.dataset.login){ kont[t.dataset.login].wpis = t.value; return; }
   if(t.dataset.zoom){ ustawKadr(t.dataset.zoom, { k: +t.value }); return; }
   if(t.dataset.od){

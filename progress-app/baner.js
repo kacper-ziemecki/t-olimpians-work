@@ -19,6 +19,7 @@ import { doc, collection, getDoc, setDoc } from "https://www.gstatic.com/firebas
 import { db, PREFIX } from "/progress-app/uczniowie.js";
 import { ramkaOf, ramkaHTML } from "/progress-app/ramki.js";
 import { film, filmHTML } from "/progress-app/film.js";
+import { faktyOlimp, statOlimp } from "/olimpiady/olimp.js";
 
 /* od = rating, od którego zaczyna się liga (pasy na wykresie); opis = zakres zadań, url = materiały do tego zakresu */
 export const LIGI = [
@@ -33,19 +34,20 @@ export const ligaOf = id => LIGI.find(l => l.id === id) || null;
 
 /* ─ odznaki ─
    Z polem „ile” odblokowują się same (faktyZ() niżej). Pozostałe uczeń zakłada na słowo.
+   olimp = sprawdzane w oficjalnych wynikach OI i OIJ po imieniu i nazwisku z konta (olimpiady/olimp.js).
    konto = serwis, z którym trzeba się połączyć, żeby było wiadomo, ile się ma (konta.js); odznaki za rating liczą się od najwyższego. */
 export const ODZNAKI = [
-  { grupa: "Olimpiady", lista: [
-    { id: "oij-etap1", nazwa: "Przejście 1 etapu OIJ" },
-    { id: "oij-finalista", nazwa: "Finalista OIJ" },
-    { id: "oij-laureat", nazwa: "Laureat OIJ" },
-    { id: "oij-test-max", nazwa: "Etap 1 OIJ – test na maksa" },
-    { id: "oij-szkolny-max", nazwa: "Etap 1 OIJ – część szkolna na maksa" },
-    { id: "oij-domowy-max", nazwa: "Etap 1 OIJ – część domowa na maksa" },
-    { id: "oi-etap1", nazwa: "Przejście 1 etapu OI" },
-    { id: "oi-finalista", nazwa: "Finalista OI" },
-    { id: "oi-laureat", nazwa: "Laureat OI" },
-    { id: "oi-etap1-max", nazwa: "I etap OI na maksa" }
+  { grupa: "Olimpiady", olimp: true, lista: [
+    { id: "oij-etap1", nazwa: "Przejście 1 etapu OIJ", ile: 1, z: "oijEtap1", olimp: true },
+    { id: "oij-finalista", nazwa: "Finalista OIJ", ile: 1, z: "oijFinal", olimp: true },
+    { id: "oij-laureat", nazwa: "Laureat OIJ", ile: 1, z: "oijLaureat", olimp: true },
+    { id: "oij-test-max", nazwa: "Etap 1 OIJ – test na maksa", ile: 1, z: "oijTest", olimp: true },
+    { id: "oij-szkolny-max", nazwa: "Etap 1 OIJ – część szkolna na maksa", ile: 1, z: "oijSzkolny", olimp: true },
+    { id: "oij-domowy-max", nazwa: "Etap 1 OIJ – część domowa na maksa", ile: 1, z: "oijDomowy", olimp: true },
+    { id: "oi-etap1", nazwa: "Przejście 1 etapu OI", ile: 1, z: "oiEtap1", olimp: true },
+    { id: "oi-finalista", nazwa: "Finalista OI", ile: 1, z: "oiFinal", olimp: true },
+    { id: "oi-laureat", nazwa: "Laureat OI", ile: 1, z: "oiLaureat", olimp: true },
+    { id: "oi-etap1-max", nazwa: "I etap OI na maksa", ile: 1, z: "oiMaks", olimp: true }
   ] },
   { grupa: "Reprezentacja Polski", lista: [
     { id: "ioi", nazwa: "Reprezentant na IOI" },
@@ -127,11 +129,13 @@ export const STATY = [
   { id: "algorytm", nazwa: "Ulubiony algorytm", tekst: true },
   { id: "wlasna", nazwa: "Własna statystyka", tekst: true, wlasna: true }
 ];
-export const statOf = id => STATY.find(s => s.id === id) || null;
+/** Także miejsca z olimpiad: „oi-30-2” = II etap XXX OI (nie ma ich w STATY, bo każdy ma inne). */
+export const statOf = id => STATY.find(s => s.id === id) || (typeof id === "string" ? statOlimp(id) : null);
 export const MAX = { nick: 20, wart: 9, tekst: 20, nazwa: 24 };
 
 /** Wartość statystyki do pokazania ("" = nie ma czego pokazać). */
 export function statWartosc(s, p, f){
+  if(s.olimp) return (f.olimp || {})[s.id] || "";
   if(s.auto && f[s.auto] !== null && f[s.auto] !== undefined) return String(f[s.auto]);
   if(s.auto && !s.reczna) return "";
   return s.wlasna ? p.wlasna.w : (p.wart[s.id] || "");
@@ -193,7 +197,7 @@ export function czystaKarta(id, k){
 
 /* ─ karta w bazie ─ */
 
-/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga, cf, cc } z kolekcji ligi ucznia,
+/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga, cf, cc, olimp } z kolekcji ligi ucznia,
     a = { zadania, tematy, seria } z listy postępów; null = jeszcze nieznane albo konto niepołączone. */
 export function faktyZ(dokumenty, a){
   const l = dokumenty.liga, h = (l && Array.isArray(l.historia) ? l.historia : []).filter(x => x && Number.isFinite(x.po)), s = dokumenty.szkopul;
@@ -203,6 +207,7 @@ export function faktyZ(dokumenty, a){
     szkopul: s && s.login ? (Array.isArray(s.zrobione) ? s.zrobione.length : 0) : null,
     cf: konto("cf", "zadania"), cfRating: konto("cf", "rating"), cfMax: konto("cf", "max"),
     cc: konto("cc", "zadania"), ccRating: konto("cc", "rating"), ccMax: konto("cc", "max"),
+    ...faktyOlimp(dokumenty.olimp),
     zadania: a ? a.zadania : null, tematy: a ? a.tematy : null, seria: a ? a.seria : null,
     zawody: h.length, wygrane: h.filter(x => x.miejsce === 1).length,
     passa: h.reduce((p, x) => { const n = x.miejsce === 1 ? p.n + 1 : 0; return { n, max: Math.max(p.max, n) }; }, { n: 0, max: 0 }).max      // najwięcej wygranych pod rząd

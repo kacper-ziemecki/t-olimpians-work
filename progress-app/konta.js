@@ -13,6 +13,7 @@
 import { doc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, ligaCollection } from "/progress-app/uczniowie.js";
 import { PROXY } from "/progress-app/szkopul.js";
+import { odswiezony } from "/olimpiady/olimp.js";
 
 const ODSWIEZ_MS = 6 * 60 * 60 * 1000;
 export const KONTA = [
@@ -59,16 +60,18 @@ export async function pobierzKonto(id, login, stare){
   const d = await kontoOf(id).pobierz(login), to = stare && String(stare.login).toLowerCase() === d.login.toLowerCase();
   return { ...d, max: Math.max(d.max, to ? liczba(stare.max) : 0), sync: Date.now() };
 }
-/** d = null odłącza konto. */
+/** d = null odłącza konto. Tak samo zapisuje się dokument „olimp” (olimpiady/olimp.js). */
 export const zapiszKonto = (hash, id, d) => d ? setDoc(doc(db, ligaCollection(hash), id), d) : deleteDoc(doc(db, ligaCollection(hash), id));
 
 export const doOdswiezenia = k => !!(k && k.login) && !(Date.now() - k.sync < ODSWIEZ_MS);
-/** Odświeża konta starsze niż 6 godzin. dokumenty = { cf, cc }, zapisz(id, d) = co zrobić z nowymi liczbami.
-    Błąd jednego serwisu zostawia jego poprzednie liczby. */
+/** Odświeża konta starsze niż 6 godzin. dokumenty = { cf, cc, olimp }, zapisz(id, d) = co zrobić z nowymi liczbami.
+    Wyniki z olimpiad sprawdza od nowa, gdy w bazie są nowe. Błąd jednego serwisu zostawia jego poprzednie liczby. */
 export async function odswiezKonta(dokumenty, zapisz){
+  const olimp = odswiezony(dokumenty.olimp).then(o => o && zapisz("olimp", o)).catch(e => console.warn("Wyniki olimpiad:", e));
   await Promise.all(KONTA.filter(k => doOdswiezenia(dokumenty[k.id])).map(async k => {
     const stare = dokumenty[k.id];
     try{ await zapisz(k.id, await pobierzKonto(k.id, stare.login, stare)); }
     catch(e){ console.warn(k.nazwa + ":", e); }
   }));
+  await olimp;
 }

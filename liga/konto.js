@@ -38,13 +38,23 @@ async function sprawdzNick(nick, idK = ""){
   return n;
 }
 
-/** Zakłada konto otwarte i od razu dopisuje je do ligi. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. Zwraca hasz. */
-export async function zalozKonto(nick, liga = ""){
+/* Imię i nazwisko do wyników OI i OIJ (olimpiady/olimp.js). Gdy baza wyników się nie wczyta albo jest w niej kilka takich osób,
+   zapisujemy samo nazwisko: wyniki dojdą przy otwarciu edytora banera, a imiennik wybierze się tam sam. */
+async function wynikiDla(imie){
+  if(!czysty(imie)) return null;
+  const o = await import("/olimpiady/olimp.js"), l = await o.znajdz(imie).catch(e => { console.error("Wyniki olimpiad:", e); });
+  if(l === null) throw doOsoby("Wpisz i imię, i nazwisko albo zostaw to pole puste.");
+  return { ...o.dokument(imie, l && l.length === 1 ? l[0] : null), ...(l ? {} : { wersja: "" }), ...(l && l.length > 1 ? { kilka: true } : {}) };
+}
+
+/** Zakłada konto otwarte i od razu dopisuje je do ligi. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. imie = imię i nazwisko, nieobowiązkowe. Zwraca hasz. */
+export async function zalozKonto(nick, liga = "", imie = ""){
   if(liga && !ligaOf(liga)) throw doOsoby("Wybierz ligę.");
-  const n = await sprawdzNick(nick), hash = newHash(), idK = await idKarty(hash), t = teraz(), p = czystyProfil({ nick: n }, n), b = writeBatch(db);
+  const n = await sprawdzNick(nick), olimp = await wynikiDla(imie), hash = newHash(), idK = await idKarty(hash), t = teraz(), p = czystyProfil({ nick: n }, n), b = writeBatch(db);
   b.set(profileRef(hash), { name: n, createdAt: t, itemsCollection: null, zrodlo: "liga" });
   if(liga) b.set(doc(db, ligaCollection(hash), "liga"), { liga, wybrano: t });
   b.set(doc(db, ligaCollection(hash), "profil"), { ...p, t });
+  if(olimp) b.set(doc(db, ligaCollection(hash), "olimp"), olimp);
   b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [] });
   if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga } }, null)), t });
   await b.commit();

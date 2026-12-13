@@ -213,9 +213,9 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
     dane = {
       szkopul: s && s.login ? { login: String(s.login), zrobione: tab(s.zrobione), proby: tab(s.proby), sync: Number(s.sync) || 0, ukryte: Number(s.ukryte) || 0 } : null,
       liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null,
-      profil: d.profil || null, cf: d.cf || null, cc: d.cc || null
+      profil: d.profil || null, cf: d.cf || null, cc: d.cc || null, olimp: d.olimp || null
     };
-    if(!zajete && !samo(["strona", ...KONTA.map(k => k.id)])) rysuj();      // liczb z Codeforces i CodeChefa tu nie widać, a ktoś może właśnie wpisywać hasło
+    if(!zajete && !samo(["strona", "olimp", ...KONTA.map(k => k.id)])) rysuj();      // liczb z Codeforces i CodeChefa ani wyników z olimpiad tu nie widać, a ktoś może właśnie wpisywać hasło
     u.zmiana();
     odswiezKarte();
     if(pierwsze){
@@ -256,14 +256,14 @@ export const fakty = () => faktyZ(dane || {}, ucz && ucz.aktywnosc ? ucz.aktywno
 /** Ustawienia banera z bazy albo null, póki się nie wczytają (wtedy nie wolno ich nadpisywać). */
 export const profil = () => dane && ucz ? czystyProfil(dane.profil, ucz.imie()) : null;
 
-/** Konto na Codeforces („cf”) albo CodeChefie („cc”); k = null odłącza. Karta w lidze odświeży się sama, gdy wróci zapis z bazy. */
+/** Konto na Codeforces („cf”), CodeChefie („cc”) albo nazwisko z wynikami olimpiad („olimp”); k = null odłącza. Karta w lidze odświeży się sama, gdy wróci zapis z bazy. */
 export async function zapiszKonto(id, k){
   const u = ucz;
   if(!u || !dane) throw new Error("Dane jeszcze się wczytują — spróbuj za chwilę.");
   await zapiszKontoW(u.hash, id, k);
   if(ucz === u && dane) dane[id] = k;
 }
-export const konta = () => ({ cf: dane && dane.cf, cc: dane && dane.cc });
+export const konta = () => ({ cf: dane && dane.cf, cc: dane && dane.cc, olimp: dane && dane.olimp });
 
 /** plik = nowy filmik na baner (Blob z film.js); bez niego zostaje ten z p.film, a puste p.film kasuje stary z bazy. */
 export async function zapiszProfil(p, plik){

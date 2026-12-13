@@ -3,6 +3,7 @@
 
    Skąd to wiadomo:
      • Szkopuł: lista zrobionych i próbowanych z konta ucznia (dokument „szkopul”, opis w progress-app/liga.js),
+       a kont otwartych z konta_ligi (pole „zadania”, opis w liga/konto.js), bo ich haszy nie znamy,
      • lista postępów: wszystko, co uczeń odhaczył (zwykłe zadania, kursy, OIJ, kompendium, lekcje C++) i co ma link do zadania,
      • strona: zadania zaliczone w sprawdzarce i odhaczone zadania z OIJ (dokument „strona”, opis w konto/konto.js),
      • wcześniejsze konkursy ligi: wysłane rozwiązania.
@@ -52,10 +53,10 @@ async function wyslaneW(k){
 }
 
 /** Zbiera wszystko naraz: { robili: Map(klucz zadania → Map(hasz → true = zrobione | false = tylko próba)), blad }.
-    Kogoś spoza listy uczniów (konto otwarte z konto.js) znamy tylko z konkursów i zamiast hasza jest tam id jego karty.
-    uczniowie = Map(hasz → { wpis, zrobione, proby }), konkursy = te, z których bierzemy wysłane rozwiązania.
+    Konto otwarte (konto.js) ma tam zamiast hasza id swojej karty.
+    uczniowie = Map(hasz → { wpis, zrobione, proby }), konta = Map(id karty → { zrobione, proby }), konkursy = te, z których bierzemy wysłane rozwiązania.
     Gdy czegoś nie da się wczytać, blad = true, a reszta i tak wraca. */
-export async function ktoCoRobil(uczniowie, konkursy){
+export async function ktoCoRobil(uczniowie, konta, konkursy){
   const robili = new Map();
   let blad = false;
   const dopisz = (klucz, hash, ok) => {
@@ -69,11 +70,11 @@ export async function ktoCoRobil(uczniowie, konkursy){
     Promise.all(konkursy.filter(k => faza(k) !== "przed").map(k => bezpiecznie(wyslaneW(k)))),
     Promise.all(ludzie.map(async ([hash]) => [await idKarty(hash), hash]))
   ]);
-  ludzie.forEach(([hash, u], i) => {
-    for(const id of u.proby) dopisz("szkopul:" + id, hash, false);
-    for(const id of u.zrobione) dopisz("szkopul:" + id, hash, true);
-    for(const klucz of listy[i] || []) dopisz(klucz, hash, true);
-  });
+  for(const [kto, u] of [...ludzie, ...konta]){
+    for(const id of u.proby) dopisz("szkopul:" + id, kto, false);
+    for(const id of u.zrobione) dopisz("szkopul:" + id, kto, true);
+  }
+  ludzie.forEach(([hash], i) => { for(const klucz of listy[i] || []) dopisz(klucz, hash, true); });
   const hasze = new Map(karty);
   for(const s of wyslane.flat()) if(s) dopisz(s.k, hasze.get(s.osoba) || s.osoba, s.ok);
   return { robili, blad };

@@ -7,20 +7,26 @@
                          postępów (progress-app). W profilu ma zrodlo: "liga". Nie zna go panel uczniów,
                          więc admin nie widzi jego hasza. Wszystko, co admin musi zapisać, leży pod ID karty:
 
-     training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada }
+     training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada, zadania: { zrobione, proby } }
         historia = jak w dokumencie „liga” ucznia (opis w rating.js); dopisuje ją admin, gdy nalicza rating
         blokada  = true, gdy admin zablokował konto
+        zadania  = klucze zadań ze Szkopuła, żeby panel konkursów pokazywał, kto co już robił (zrobione.js).
+                   Tę kolekcję może przeczytać każdy, więc nie trafia tu ani login do Szkopuła, ani hasz.
+                   Pola nie ma, dopóki konto nie połączy Szkopuła i nie wejdzie na /liga/.
 
    Konta otwarte nie wgrywają zdjęć ani filmików i nie widzą zdjęć uczniów (strona.js): zakłada je każdy, bez sprawdzania.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX, newHash, profileRef, fetchProfile, ligaCollection } from "/progress-app/uczniowie.js";
 import { MAX, ligaOf, idKarty, karta, czystyProfil, faktyZ, kartaLigiRef, skasujKarty, dopiszKarte } from "/progress-app/baner.js";
 import { teraz } from "/liga/konkursy.js";
 
 export const kontaCol = () => collection(db, PREFIX + "konta_ligi");
 export const kontoRef = idK => doc(db, PREFIX + "konta_ligi", idK);
+
+/** Część dokumentu „szkopul”, którą wolno pokazać publicznie. */
+const publiczne = s => ({ zrobione: s.zrobione || [], proby: s.proby || [] });
 
 /** Błąd, którego treść pokazujemy wprost na stronie. */
 export const doOsoby = t => Object.assign(new Error(t), { doOsoby: true });
@@ -56,14 +62,15 @@ export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
   b.set(doc(db, ligaCollection(hash), "profil"), { ...p, t });
   if(olimp) b.set(doc(db, ligaCollection(hash), "olimp"), olimp);
   if(szkopul) b.set(doc(db, ligaCollection(hash), "szkopul"), szkopul);
-  b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [] });
+  b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [], ...(szkopul ? { zadania: publiczne(szkopul) } : {}) });
   if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga }, szkopul }, null)), t });
   await b.commit();
   return hash;
 }
 
-/** Wejście haszem: { hash, idK, imie, otwarte, blokada, liga, cf, dokumenty } na żywo albo null, gdy nie ma takiego konta.
+/** Wejście haszem: { hash, idK, imie, otwarte, blokada, liga, cf, dokumenty, zadania } na żywo albo null, gdy nie ma takiego konta.
     dokumenty = { szkopul, liga, profil, cf, cc } ucznia; w koncie otwartym historia ratingu jest już dołączona do „liga”.
+    zadania = to, co o zadaniach konta otwartego wie już panel konkursów (konta_ligi).
     zmiana(u, poprzednia liga) woła się po każdej późniejszej zmianie w bazie. */
 export async function wejdz(hash, zmiana = () => {}){
   const p = await fetchProfile(hash);
@@ -78,6 +85,7 @@ export async function wejdz(hash, zmiana = () => {}){
       u.liga = d.liga && ligaOf(d.liga.liga) ? d.liga.liga : "";
       u.cf = d.cf && typeof d.cf.login === "string" ? d.cf.login : "";
       u.blokada = !!(konto && konto.blokada);
+      u.zadania = konto && konto.zadania || null;
       if(konto && konto.nick) u.imie = konto.nick;
       if(gotowe) return zmiana(u, przed);
       gotowe = true;
@@ -104,13 +112,21 @@ export async function zmienLige(u, liga){
   await b.commit();
 }
 
-/** Zapisuje zadania ze Szkopuła. Kartę konta otwartego odświeża od razu, a ucznia robi to lista postępów, bo zna więcej statystyk. */
+/** Zapisuje zadania ze Szkopuła, przy koncie otwartym także dla panelu konkursów. Kartę konta otwartego odświeża od razu, a ucznia robi to lista postępów, bo zna więcej statystyk. */
 export async function zapiszSzkopul(u, zadania){
   const b = writeBatch(db), d = { ...u.dokumenty, szkopul: zadania };
   b.set(doc(db, ligaCollection(u.hash), "szkopul"), zadania);
+  if(u.otwarte) b.set(kontoRef(u.idK), { zadania: publiczne(zadania) }, { merge: true });
   if(u.otwarte && u.liga) b.set(kartaLigiRef(u.liga, u.idK), karta(czystyProfil(d.profil, u.imie), faktyZ(d, null)), { merge: true });
   await b.commit();
   u.dokumenty = { ...u.dokumenty, szkopul: zadania };
+}
+/** Dopisuje zadania dla panelu konkursów, gdy ich tam nie ma albo są stare: konto połączyło Szkopuł, zanim je zapisywaliśmy, albo na liście postępów. */
+export async function dopiszZadania(u){
+  const s = u.dokumenty.szkopul;
+  if(!u.otwarte || !s || !s.login) return;
+  const zadania = publiczne(s);
+  if(!u.zadania || JSON.stringify(publiczne(u.zadania)) !== JSON.stringify(zadania)) await setDoc(kontoRef(u.idK), { zadania }, { merge: true });
 }
 
 /** Zapisuje baner konta otwartego (okno z profil.js). */

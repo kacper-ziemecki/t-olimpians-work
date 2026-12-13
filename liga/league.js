@@ -12,7 +12,7 @@ import { getCountFromServer, getDocs, onSnapshot } from "https://www.gstatic.com
 import { formatHash, parseHash, saveStudentHash, forgetStudentHash } from "/progress-app/uczniowie.js";
 import { LIGI, MAX, ligaOf, esc, banerHTML, karta, czystyProfil, faktyZ, kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { zapiszKonto } from "/progress-app/konta.js";
-import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
+import { zapomnijSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
 import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
@@ -74,7 +74,7 @@ export async function otworzLeague(hash){
 async function sprawdzSzkopul(){
   const u = ja;
   if(!u || u.blokada) return;
-  if(sesjaSzkopul(u.hash)) await odswiezSzkopul(u);
+  await odswiezSzkopul(u);
   if(ja === u && brakSzkopula(u) && !document.querySelector("dialog[open]")) polaczOkno();
 }
 const polaczOkno = () => oknoSzkopula(ja, () => { dymek("Konto Szkopuł połączone"); rysuj(); odswiezSzkopul(ja); });
@@ -134,7 +134,7 @@ const goscHTML = () => `
       <label for="nImie">Imię i nazwisko (nieobowiązkowe)</label><input type="text" id="nImie" name="imie" maxlength="60" autocomplete="name" spellcheck="false" aria-describedby="iInfo">
       <p class="nota" id="iInfo">Po nim znajdziemy Twoje wyniki z OI i OIJ i odblokujemy odznaki. Innym go nie pokazujemy.</p>
       <fieldset><legend>Liga na start</legend><div class="lw-wybor">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === wybrana ? "checked" : ""}>${ranga(l)}<span><b>${l.nazwa}</b>${l.opis}</span></label>`).join("")}</div></fieldset>
-      <fieldset class="lw-szkopul"><legend>Konto Szkopuł</legend>${powodyHTML(false)}${polaHTML}</fieldset>
+      <fieldset class="lw-szkopul"><legend>Konto Szkopuł</legend>${powodyHTML}${polaHTML(false)}</fieldset>
       <p class="blad" role="alert" data-blad></p><button class="btn-primary">Załóż konto</button></form></section>
     <section class="obudowa" id="hasz"><h2>Mam już hasz</h2><form id="wejscie" novalidate>
       <label for="hHasz">Twój hasz</label><input type="text" id="hHasz" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">

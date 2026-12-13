@@ -20,7 +20,7 @@ import { kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
-  teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu,
+  teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
   faza, poczatek, koniec, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, plural, zegarek
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
@@ -218,9 +218,11 @@ async function pobierzZadania(){
   odswiez(true);
 }
 
+/* po konkursie w zakładce „Uczestnicy” zostają tylko ci, którzy coś wysłali (tak jak w wynikach) */
+const ludzieWidoku = f => f === "koniec" && wynikiSa ? uczestnicy(sklad, karty).filter(u => wystartowal(k, wyniki, u.id)) : uczestnicy(sklad, karty);
 /* wszystko, czego potrzebują widoki */
 const stan = f => ({
-  k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: uczestnicy(sklad, karty), moje: zadania && ja ? moje() : [],
+  k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
   tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];

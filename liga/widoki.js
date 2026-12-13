@@ -91,9 +91,9 @@ export function odliczaj(el, ms){
   });
 }
 
-function uczestnicy({ k, ja, ludzie, kartySa }){
+function uczestnicy({ k, f, ja, ludzie, kartySa }){
   if(!kartySa) return pusto("Ładowanie…");
-  if(!ludzie.length) return pusto("W tej lidze nie ma jeszcze nikogo.");
+  if(!ludzie.length) return pusto(f === "koniec" ? "Nikt nie wystartował w tym konkursie." : "W tej lidze nie ma jeszcze nikogo.");
   const to = x => !!ja && x.id === ja.idK;
   return `<p class="ilu">${ileOsob(ludzie.length)}</p><ol class="ludzie">${ludzie.map(x => `<li class="${to(x) ? "ja" : ""}">
     <span class="foto">${x.baner ? `<img src="${x.baner}" alt="">` : `<span class="ranga">${ranga(x.liga || k.liga)}</span>`}</span>
@@ -111,9 +111,9 @@ function podium(s){
 const hm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
 /* rating po konkursie: nowa wartość i zmiana; kto nie startował, ma kreskę */
 const zmiana = z => z && Number.isFinite(z.po) ? `<b>${z.po}</b><small>${z.po >= z.przed ? "+" : "−"}${Math.abs(z.po - z.przed)}</small>` : "–";
-function ranking({ k, ja, zadania, tabela, bladZadan, rating }){
+function ranking({ k, f, ja, zadania, tabela, bladZadan, rating }){
   if(!zadania) return pusto(esc(bladZadan) || "Ładowanie…");
-  if(!tabela.length) return pusto("Nikt nie wystartował w tym konkursie.");
+  if(!tabela.length) return pusto(f === "koniec" ? "Nikt nie wystartował w tym konkursie." : "Nikt jeszcze nie wysłał rozwiązania. Każdy pojawi się tu po swoim pierwszym zgłoszeniu.");
   const icpc = k.punktacja === "icpc";
   const pole = p => !p ? "<td></td>" : icpc
     ? `<td class="${p.ok ? "ok" : "zle"}"><b>${p.ok ? "+" + (p.proby || "") : "−" + p.proby}</b>${p.ok ? `<small>${hm(p.t)}</small>` : ""}</td>`

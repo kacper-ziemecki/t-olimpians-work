@@ -96,7 +96,6 @@ function doMiejsca(){
 /* ═══ RYSOWANIE ═══ */
 
 function rysuj(){
-  document.querySelector("[data-lista]").hidden = !ja;
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();

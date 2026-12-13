@@ -256,6 +256,9 @@ export const fakty = () => faktyZ(dane || {}, ucz && ucz.aktywnosc ? ucz.aktywno
 /** Ustawienia banera z bazy albo null, póki się nie wczytają (wtedy nie wolno ich nadpisywać). */
 export const profil = () => dane && ucz ? czystyProfil(dane.profil, ucz.imie()) : null;
 
+/** Czy uczeń połączył konto Szkopuł; null = jeszcze nie wiadomo. Bez niego „Liga” w pasku jest zablokowana (blokada-ligi.js). */
+export const polaczonySzkopul = () => dane ? !!dane.szkopul : null;
+
 /** Konto na Codeforces („cf”), CodeChefie („cc”) albo nazwisko z wynikami olimpiad („olimp”); k = null odłącza. Karta w lidze odświeży się sama, gdy wróci zapis z bazy. */
 export async function zapiszKonto(id, k){
   const u = ucz;

@@ -94,7 +94,6 @@ const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. S
 async function zaloguj(hash){
   const u = await wejdz(hash, (u, przed) => { if(u.liga !== przed || u.blokada) location.reload(); });      // zmiana ligi w innej karcie przeglądarki
   if(!u) return false;
-  document.querySelector("[data-lista]").hidden = false;
   if(u.blokada) komunikat("Konto zablokowane", "Administrator zablokował to konto.", "/liga/", "Wróć do ligi");
   else{ ja = u; otworz(); }
   return true;

@@ -31,11 +31,9 @@ import { db, ligaCollection } from "/progress-app/uczniowie.js";
 import { LIGI, ligaOf, esc, czystyProfil, karta, faktyZ, idKarty, kartaLigiRef, skasujKarty } from "/progress-app/baner.js";
 import { film, filmRef, dokumentFilmu } from "/progress-app/film.js";
 import { KONTA, zapiszKonto as zapiszKontoW, odswiezKonta } from "/progress-app/konta.js";
-import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, zbadajUkryte, kluczeUkrytych, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
+import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, pobierzListe, zbadajUkryte, zUkrytymi, AUTO_SYNC_MS, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
 import { konkursyCol, czystyKonkurs, faza, koniec, teraz, ustawZegar, adresKonkursu, plural, ileZadan, ileTrwa, zaIle, zegarek } from "/liga/konkursy.js";
 export { zapomnijSzkopul };
-
-const AUTO_SYNC_MS = 6 * 60 * 60 * 1000;      // przy wejściu na stronę odświeżamy zadania najwyżej co 6 godzin
 
 const RATING_MAX = 3000;
 const DOBA = 24 * 60 * 60 * 1000;
@@ -61,26 +59,10 @@ let kartaZegar = 0;
 
 /* pobiera ruszone zadania i zapisuje je uczniowi */
 async function pobierzZadania(u, s){
-  const { problems } = await szkopul(s, "/scores");
-  if(ucz !== u) return;
-  const lista = (Array.isArray(problems) ? problems : []).filter(p => p && typeof p.key === "string" && p.key);
-  const ok = p => p.status === "OK" || p.score >= 100;
-  const stare = dane && dane.szkopul;
-  // pusta odpowiedź przy koncie, które miało zadania, to błąd po drodze — nie kasujemy nią listy
-  if(!lista.length && stare && stare.login === s.login && stare.zrobione.length + stare.proby.length > 0)
-    throw new Error("Szkopuł oddał pustą listę zadań — zostaje poprzednia. Spróbuj później.");
-  // zadań spoza listy publicznej tu nie ma — zostają te, o których już wiemy
-  const ukr = new Set(stare && stare.login === s.login ? await kluczeUkrytych() : []), zost = t => ukr.size ? t.filter(k => ukr.has(k)) : [];
-  if(ucz !== u) return;
-  await zapiszZadania(u, {
-    login: s.login, sync: Date.now(), ukryte: ukr.size ? stare.ukryte : 0,
-    zrobione: [...lista.filter(ok).map(p => p.key), ...zost(stare ? stare.zrobione : [])],
-    proby: [...lista.filter(p => !ok(p)).map(p => p.key), ...zost(stare ? stare.proby : [])]
-  });
+  const nowe = await pobierzListe(s, dane && dane.szkopul);
+  if(ucz === u) await zapiszZadania(u, nowe);
 }
-async function zapiszZadania(u, z){
-  const zrobione = [...new Set(z.zrobione)], jest = new Set(zrobione);
-  const nowe = { ...z, zrobione, proby: [...new Set(z.proby)].filter(k => !jest.has(k)) };
+async function zapiszZadania(u, nowe){
   await setDoc(doc(db, ligaCollection(u.hash), "szkopul"), nowe);
   if(ucz === u && dane) dane.szkopul = nowe;
 }
@@ -97,12 +79,7 @@ async function pobierzUkryte(u, s, cicho){
       postep: (ile, z) => { moje.ile = ile; moje.z = z; if(zyje()) rysujMeta(); }
     });
     if(!zyje() || !dane || !dane.szkopul || dane.szkopul.login !== s.login) return;
-    const z = dane.szkopul;
-    await zapiszZadania(u, {
-      ...z, ukryte: komplet ? Date.now() : z.ukryte,
-      zrobione: [...z.zrobione, ...wyniki.filter(w => w.score >= 100).map(w => w.key)],
-      proby: [...z.proby, ...wyniki.filter(w => w.score < 100).map(w => w.key)]
-    });
+    await zapiszZadania(u, zUkrytymi(dane.szkopul, { wyniki, komplet }));
     if(!komplet && !cicho && ucz === u) blad = "Nie udało się sprawdzić wszystkich zadań ze Szkopuła — kliknij „Synchronizuj” za kilka minut.";
   }catch(e){
     if(ucz !== u) return;

@@ -18,7 +18,7 @@ export const komunikat = (tytul, opis, url, napis) => `<section class="obudowa k
 
 /** k = id konkursu, na który ktoś chce wejść; po założeniu konta wraca właśnie tam. */
 export const logowanie = (k, blad = "") => `<section class="obudowa komunikat"><h1>Wejdź na rundę</h1>
-  <p>Wpisz swój hasz. Nie masz go? <a href="/liga/?dalej=${encodeURIComponent(k)}#konto">Załóż konto w T-Olimpians League</a>, wystarczy nick.</p>
+  <p>Wpisz swój hasz. Nie masz go? <a href="/liga/?dalej=${encodeURIComponent(k)}#konto">Załóż konto w T-Olimpians League</a>, potrzebny jest nick i konto na Szkopule.</p>
   <form id="hasz" novalidate><input type="text" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Twój hasz">
     <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj mnie na tym urządzeniu</label>
     <button class="btn-primary">Wejdź</button>${blad ? `<p class="blad" role="alert">${esc(blad)}</p>` : ""}</form></section>`;

@@ -23,12 +23,12 @@ export const kontaCol = () => collection(db, PREFIX + "konta_ligi");
 export const kontoRef = idK => doc(db, PREFIX + "konta_ligi", idK);
 
 /** Błąd, którego treść pokazujemy wprost na stronie. */
-const doOsoby = t => Object.assign(new Error(t), { doOsoby: true });
+export const doOsoby = t => Object.assign(new Error(t), { doOsoby: true });
 const czysty = n => String(n || "").replace(/\s+/g, " ").trim();
 const maly = n => n.toLowerCase();
 
 /** Zwraca gotowy nick albo rzuca błąd ze zdaniem dla zakładającego. idK = moje konto (przy zmianie nicku). */
-async function sprawdzNick(nick, idK = ""){
+export async function sprawdzNick(nick, idK = ""){
   const n = czysty(nick);
   if(n.length < 3 || n.length > MAX.nick) throw doOsoby(`Nick musi mieć od 3 do ${MAX.nick} znaków.`);
   if(!/^[\p{L}\p{N} _.-]+$/u.test(n)) throw doOsoby("W nicku mogą być litery, cyfry, spacje oraz znaki _ . -");
@@ -47,16 +47,17 @@ async function wynikiDla(imie){
   return { ...o.dokument(imie, l && l.length === 1 ? l[0] : null), ...(l ? {} : { wersja: "" }), ...(l && l.length > 1 ? { kilka: true } : {}) };
 }
 
-/** Zakłada konto otwarte i od razu dopisuje je do ligi. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. imie = imię i nazwisko, nieobowiązkowe. Zwraca hasz. */
-export async function zalozKonto(nick, liga = "", imie = ""){
+/** Zakłada konto otwarte i od razu dopisuje je do ligi. szkopul = dokument z zadaniami (szkopul-konto.js); na stronie ligi jest wymagany. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. imie = imię i nazwisko, nieobowiązkowe. Zwraca hasz. */
+export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
   if(liga && !ligaOf(liga)) throw doOsoby("Wybierz ligę.");
   const n = await sprawdzNick(nick), olimp = await wynikiDla(imie), hash = newHash(), idK = await idKarty(hash), t = teraz(), p = czystyProfil({ nick: n }, n), b = writeBatch(db);
   b.set(profileRef(hash), { name: n, createdAt: t, itemsCollection: null, zrodlo: "liga" });
   if(liga) b.set(doc(db, ligaCollection(hash), "liga"), { liga, wybrano: t });
   b.set(doc(db, ligaCollection(hash), "profil"), { ...p, t });
   if(olimp) b.set(doc(db, ligaCollection(hash), "olimp"), olimp);
+  if(szkopul) b.set(doc(db, ligaCollection(hash), "szkopul"), szkopul);
   b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [] });
-  if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga } }, null)), t });
+  if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga }, szkopul }, null)), t });
   await b.commit();
   return hash;
 }
@@ -101,6 +102,15 @@ export async function zmienLige(u, liga){
   b.set(kartaLigiRef(liga, u.idK), { ...k, liga, rating: faktyZ(u.dokumenty, null).rating, t: teraz() });
   if(u.otwarte) b.set(kontoRef(u.idK), { liga }, { merge: true });
   await b.commit();
+}
+
+/** Zapisuje zadania ze Szkopuła. Kartę konta otwartego odświeża od razu, a ucznia robi to lista postępów, bo zna więcej statystyk. */
+export async function zapiszSzkopul(u, zadania){
+  const b = writeBatch(db), d = { ...u.dokumenty, szkopul: zadania };
+  b.set(doc(db, ligaCollection(u.hash), "szkopul"), zadania);
+  if(u.otwarte && u.liga) b.set(kartaLigiRef(u.liga, u.idK), karta(czystyProfil(d.profil, u.imie), faktyZ(d, null)), { merge: true });
+  await b.commit();
+  u.dokumenty = { ...u.dokumenty, szkopul: zadania };
 }
 
 /** Zapisuje baner konta otwartego (okno z profil.js). */

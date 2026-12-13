@@ -4,6 +4,7 @@
    Bez konta: sześć lig, najbliższe rundy i zakładanie konta (konto.js). Po zalogowaniu: rating, rundy i ranking ligi, zmiana ligi i baner.
    Wchodzą tu konta otwarte i uczniowie z panelu, tym samym haszem. Strona pojedynczej rundy: strona.js.
    Adresy: /liga/#konto (zakładanie), /liga/#hasz (logowanie), /liga/#ligi, /liga/#baner, ?dalej=<id rundy> = wróć tam po zalogowaniu.
+   Nowe konto wymaga Szkopuła, a starsze bez niego dostają okno z prośbą (szkopul-konto.js).
    Ranking widać dopiero po zalogowaniu, żeby nicki uczniów nie trafiały do wyszukiwarek.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -11,10 +12,11 @@ import { getCountFromServer, getDocs, onSnapshot } from "https://www.gstatic.com
 import { formatHash, parseHash, saveStudentHash, forgetStudentHash } from "/progress-app/uczniowie.js";
 import { LIGI, MAX, ligaOf, esc, banerHTML, karta, czystyProfil, faktyZ, kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { zapiszKonto } from "/progress-app/konta.js";
-import { zapomnijSzkopul } from "/progress-app/szkopul.js";
+import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
-import { zalozKonto, zapiszBaner, wejdz, zmienLige } from "/liga/konto.js";
+import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
+import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
 
 const tresc = document.querySelector("#tresc"), $ = s => tresc.querySelector(s);
 const DALEJ = new URLSearchParams(location.search).get("dalej");
@@ -54,6 +56,7 @@ export async function otworzLeague(hash){
   });
   rysuj();
   doMiejsca();
+  sprawdzSzkopul();
   onSnapshot(konkursyCol(), s => {
     const pierwszy = rundy === null;
     rundy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
@@ -67,6 +70,14 @@ export async function otworzLeague(hash){
   setInterval(tik, 1000);
   addEventListener("hashchange", doMiejsca);
 }
+/* konto sprzed wymogu Szkopuła: prosimy o niego przy każdym wejściu */
+async function sprawdzSzkopul(){
+  const u = ja;
+  if(!u || u.blokada) return;
+  if(sesjaSzkopul(u.hash)) await odswiezSzkopul(u);
+  if(ja === u && brakSzkopula(u) && !document.querySelector("dialog[open]")) polaczOkno();
+}
+const polaczOkno = () => oknoSzkopula(ja, () => { dymek("Konto Szkopuł połączone"); rysuj(); odswiezSzkopul(ja); });
 /* zmiana w bazie: naliczony rating, zmiana ligi, blokada, nowy baner */
 function zmiana(u){
   if(nowyHasz || u !== ja) return;
@@ -113,7 +124,7 @@ const goscHTML = () => `
   ${ligiHTML(wybrana, "Ligi")}
   ${rundySekcja}
   <section class="obudowa"><h2>Jak to działa</h2><ol class="lw-kroki">
-    <li><b>Zakładasz konto</b><p>Wystarczy nick, bez maila i hasła. Dostajesz hasz, czyli 16 znaków, którymi się logujesz.</p></li>
+    <li><b>Zakładasz konto</b><p>Podajesz nick i łączysz konto ze Szkopuła. Dostajesz hasz, czyli 16 znaków, którymi się logujesz.</p></li>
     <li><b>Startujesz w rundzie</b><p>O ustalonej godzinie wszyscy widzą banery zawodników, a potem rozwiązują te same zadania w C++.</p></li>
     <li><b>Zdobywasz rating</b><p>Liczymy go jak na Codeforces. Ligę możesz zmienić, kiedy chcesz, a rating zostaje.</p></li></ol></section>
   <div class="lw-wejscie">
@@ -123,6 +134,7 @@ const goscHTML = () => `
       <label for="nImie">Imię i nazwisko (nieobowiązkowe)</label><input type="text" id="nImie" name="imie" maxlength="60" autocomplete="name" spellcheck="false" aria-describedby="iInfo">
       <p class="nota" id="iInfo">Po nim znajdziemy Twoje wyniki z OI i OIJ i odblokujemy odznaki. Innym go nie pokazujemy.</p>
       <fieldset><legend>Liga na start</legend><div class="lw-wybor">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === wybrana ? "checked" : ""}>${ranga(l)}<span><b>${l.nazwa}</b>${l.opis}</span></label>`).join("")}</div></fieldset>
+      <fieldset class="lw-szkopul"><legend>Konto Szkopuł</legend>${powodyHTML(false)}${polaHTML}</fieldset>
       <p class="blad" role="alert" data-blad></p><button class="btn-primary">Załóż konto</button></form></section>
     <section class="obudowa" id="hasz"><h2>Mam już hasz</h2><form id="wejscie" novalidate>
       <label for="hHasz">Twój hasz</label><input type="text" id="hHasz" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -151,7 +163,7 @@ function mojeHTML(){
       <div class="lw-stan"><div class="naglowek">${ranga(l)}<div><h1>Liga ${l.nazwa}</h1><p>${l.url ? `<a href="${l.url}">${l.opis}</a>` : l.opis}</p></div></div>
         <dl class="lw-liczby"><div><dt>Rating</dt><dd>${f.rating}</dd></div><div><dt>Miejsce</dt><dd id="lwMiejsce">${miejsce()}</dd></div><div><dt>Rundy</dt><dd>${h.length}</dd></div></dl>
         ${wykresHTML(h)}
-        <div class="guziki"><a class="btn-ghost" href="#baner">Edytuj baner</a><button type="button" class="btn-ghost" data-pokaz-hasz>Pokaż hasz</button><button type="button" class="btn-ghost" data-wyloguj>Wyloguj</button></div>
+        <div class="guziki">${brakSzkopula(ja) ? `<button type="button" class="btn-primary" data-szkopul>Połącz Szkopuł</button>` : ""}<a class="btn-ghost" href="#baner">Edytuj baner</a><button type="button" class="btn-ghost" data-pokaz-hasz>Pokaż hasz</button><button type="button" class="btn-ghost" data-wyloguj>Wyloguj</button></div>
         <div id="lwHasz" hidden>${haszHTML(ja.hash)}<button type="button" class="btn-ghost" data-kopiuj="${ja.hash}">Kopiuj</button></div></div></section>
     <div class="lw-dwa">${rundySekcja}
       <section class="obudowa"><h2>Ranking ligi</h2><div id="lwRanking">${rankingHTML()}</div></section></div>
@@ -244,12 +256,12 @@ async function zaloguj(hash){
   if(!u) return false;
   ja = u; nowyHasz = ""; tabela = null; wszyscy = false;
   if(dobreId(DALEJ)) location.assign(adresKonkursu(DALEJ));
-  else{ history.replaceState(null, "", location.pathname); rysuj(); policz(); scrollTo(0, 0); }
+  else{ history.replaceState(null, "", location.pathname); rysuj(); policz(); scrollTo(0, 0); sprawdzSzkopul(); }
   return true;
 }
 tresc.addEventListener("submit", async e => {
   e.preventDefault();
-  const f = e.target, b = f.querySelector("button:not([type=button])");
+  const f = e.target, b = f.querySelector("button:not([type=button])"), napis = b.textContent;
   if(zajete) return;
   bladNa(f, "");
   const h = f.id === "wejscie" ? parseHash(f.h.value) : "", liga = f.id === "nowe" && f.querySelector("[name=liga]:checked");
@@ -262,12 +274,16 @@ tresc.addEventListener("submit", async e => {
       if(await zaloguj(h)) saveStudentHash(h, pamietaj);
       else bladNa(f, "Nie ma konta z takim haszem. Sprawdź, czy nie ma w nim literówki.");
     }else{
-      nowyHasz = await zalozKonto(f.nick.value, liga.value, f.imie.value);
+      await sprawdzNick(f.nick.value);              // najpierw nick, żeby nie czekać na Szkopuł na darmo
+      b.textContent = "Łączę ze Szkopułem…";
+      const { sesja, zadania } = await polaczSzkopul(f.szkLogin.value.trim(), f.szkHaslo.value);
+      nowyHasz = await zalozKonto(f.nick.value, liga.value, f.imie.value, zadania);
       saveStudentHash(nowyHasz, true);
+      zapamietajSesje(nowyHasz, sesja);
       rysuj(); scrollTo(0, 0);
     }
   }catch(err){ if(!err.doOsoby) console.error(err); bladNa(f, opisBledu(err)); }
-  finally{ zajete = b.disabled = false; }
+  finally{ zajete = b.disabled = false; b.textContent = napis; }
 });
 tresc.addEventListener("change", e => {
   if(e.target.name !== "liga") return;
@@ -316,6 +332,7 @@ tresc.addEventListener("click", async e => {
   }
   else if("pokazHasz" in d){ const el = $("#lwHasz"); el.hidden = !el.hidden; b.textContent = el.hidden ? "Pokaż hasz" : "Ukryj hasz"; }
   else if("wyloguj" in d){ forgetStudentHash(); zapomnijSzkopul(); location.href = location.pathname; }
+  else if("szkopul" in d) polaczOkno();
   else if("wszyscy" in d){ wszyscy = true; $("#lwRanking").innerHTML = rankingHTML(); }
 });
 addEventListener("beforeunload", e => { if(nowyHasz) e.preventDefault(); });

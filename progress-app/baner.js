@@ -33,8 +33,8 @@ export const LIGI = [
 export const ligaOf = id => LIGI.find(l => l.id === id) || null;
 
 /* ─ odznaki ─
-   Z polem „ile” odblokowują się same (faktyZ() niżej). Pozostałe uczeń zakłada na słowo (na razie także OM, OMJ i InstaLogik).
-   olimp = sprawdzane w oficjalnych wynikach OI i OIJ po imieniu i nazwisku z konta (olimpiady/olimp.js).
+   Z polem „ile” odblokowują się same (faktyZ() niżej). Pozostałe uczeń zakłada na słowo.
+   olimp = sprawdzane w oficjalnych wynikach po imieniu i nazwisku z konta (olimpiady/olimp.js).
    konto = serwis, z którym trzeba się połączyć, żeby było wiadomo, ile się ma (konta.js); odznaki za rating liczą się od najwyższego. */
 export const ODZNAKI = [
   { grupa: "Olimpiady informatyczne", olimp: true, lista: [
@@ -50,15 +50,16 @@ export const ODZNAKI = [
     { id: "oi-etap1-max", nazwa: "I etap OI na maksa", ile: 1, z: "oiMaks", olimp: true }
   ] },
   { grupa: "Olimpiady matematyczne", lista: [
-    { id: "omj-etap1", nazwa: "Przejście 1 etapu OMJ" },
-    { id: "omj-finalista", nazwa: "Finalista OMJ" },
-    { id: "omj-laureat", nazwa: "Laureat OMJ" },
-    { id: "omj-test-max", nazwa: "Etap 1 OMJ – test na maksa" },
-    { id: "omj-koresp-max", nazwa: "Etap 1 OMJ – część korespon\u00ADdencyjna na maksa" },
-    { id: "om-etap1", nazwa: "Przejście 1 etapu OM" },
-    { id: "om-finalista", nazwa: "Finalista OM" },
-    { id: "om-laureat", nazwa: "Laureat OM" },
-    { id: "om-etap1-max", nazwa: "I etap OM na maksa" }
+    { id: "omj-etap1", nazwa: "Przejście 1 etapu OMJ", ile: 1, z: "omjEtap1", olimp: true },
+    { id: "omj-finalista", nazwa: "Finalista OMJ", ile: 1, z: "omjFinal", olimp: true },
+    { id: "omj-laureat", nazwa: "Laureat OMJ", ile: 1, z: "omjLaureat", olimp: true },
+    { id: "om-etap1", nazwa: "Przejście 1 etapu OM", ile: 1, z: "omEtap1", olimp: true },
+    { id: "om-finalista", nazwa: "Finalista OM", ile: 1, z: "omFinal", olimp: true },
+    { id: "om-laureat", nazwa: "Laureat OM", ile: 1, z: "omLaureat", olimp: true }
+  ] },
+  { grupa: "InstaLogik", lista: [
+    { id: "instalogik-finalista", nazwa: "Finalista InstaLogik", ile: 1, z: "ilFinal", olimp: true, brak: "Nie ma w wynikach edycji I–VI" },      // VII edycja nie ogłosiła nazwisk
+    { id: "instalogik-laureat", nazwa: "Laureat InstaLogik", ile: 1, z: "ilLaureat", olimp: true, brak: "Nie ma w wynikach edycji I–VI" }
   ] },
   { grupa: "Reprezentacja Polski", lista: [
     { id: "ioi", nazwa: "Reprezentant na IOI" },
@@ -68,8 +69,6 @@ export const ODZNAKI = [
     { id: "ejoi", nazwa: "Reprezentant na EJOI" }
   ] },
   { grupa: "Inne konkursy", lista: [
-    { id: "instalogik-laureat", nazwa: "Laureat InstaLogik" },
-    { id: "instalogik-finalista", nazwa: "Finalista InstaLogik" },
     { id: "slazak-laureat", nazwa: "Laureat Zdolnego Ślązaka" },
     { id: "slazak-finalista", nazwa: "Finalista Zdolnego Ślązaka" },
     { id: "logia-laureat", nazwa: "Laureat LOGII" }

@@ -10,7 +10,7 @@
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Zadania z OI i OIJ filtruje się po etapie, trudności i edycji, a wszystkie listy z trudnością sortuje po niej albo po dacie.
-   Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy.
+   Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy. O kontach otwartych wiemy ze Szkopuła i z konkursów.
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -32,7 +32,7 @@ const tresc = $("#tresc");
 let panel = null;            // ID panelu (skrót klucza)
 let konkursy = null;         // [konkurs]; null = wczytuje się
 let uczniowie = new Map();   // hasz → { idK, imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
-let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada } kont otwartych; ich haszy nie znamy
+let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada, szkopul, zrobione: Set, proby: Set } kont otwartych; ich haszy nie znamy
 let karty = null;            // id karty → karta ligi (baner) ze wszystkich lig; null = wczytuje się, false = błąd
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
@@ -87,13 +87,14 @@ function otworz(id){
 async function wczytajUczniow(){
   try{
     const [p, o] = await Promise.all([getDocs(collection(db, panelCollection(panel))), getDocs(kontaCol())]), l = p.docs.filter(d => d.id !== PANEL_META_ID && !d.data().removedAt);
+    const zbior = v => new Set(Array.isArray(v) ? v : []);
     const nowi = new Map(await Promise.all(l.map(async d => {
       const x = Object.fromEntries((await getDocs(collection(db, ligaCollection(d.id)))).docs.map(y => [y.id, y.data()]));
-      const z = x.szkopul || {}, zbior = v => new Set(Array.isArray(v) ? v : []);
+      const z = x.szkopul || {};
       return [d.id, { idK: await idKarty(d.id), imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", wpis: d.data(), szkopul: !!z.login, zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
     })));
     konta = new Map(o.docs.map(d => [d.id, d.data()]).filter(([, x]) => typeof x.nick === "string")
-      .map(([id, x]) => [id, { imie: x.nick, liga: ligaOf(x.liga) ? x.liga : "", t: Number(x.t) || 0, historia: czystaHistoria(x), blokada: x.blokada === true }]));
+      .map(([id, x]) => [id, x, x.zadania || {}]).map(([id, x, z]) => [id, { imie: x.nick, liga: ligaOf(x.liga) ? x.liga : "", t: Number(x.t) || 0, historia: czystaHistoria(x), blokada: x.blokada === true, szkopul: !!x.zadania, zrobione: zbior(z.zrobione), proby: zbior(z.proby) }]));
     uczniowie = nowi; uczniowieSa = true; uczniowieBlad = false;
   }catch(e){ console.error("Uczniowie:", e); uczniowieBlad = true; }
   if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); wczytajZrobione(ed); }
@@ -102,7 +103,7 @@ async function wczytajUczniow(){
 /* listy postępów i wyniki konkursów czytamy dopiero w edytorze, bo tylko tam są potrzebne */
 async function wczytajZrobione(moj){
   if(!uczniowieSa) return;             // wczytajUczniow() zawoła nas, gdy skończy
-  const w = await ktoCoRobil(uczniowie, konkursy.filter(k => k.id !== moj.id));
+  const w = await ktoCoRobil(uczniowie, konta, konkursy.filter(k => k.id !== moj.id));
   if(ed !== moj) return;
   robili = w.robili; robiliBlad = w.blad;
   rysujWybrane(); rysujWyniki();
@@ -406,17 +407,18 @@ function rysujLigi(){
     : !n ? "Nikt nie jest jeszcze w tej lidze."
     : `Startują: ${[kto.map(u => u.imie).join(", "), o ? ileOsob(o) + " z kont otwartych" : ""].filter(Boolean).join(" i ")}. Prezentacja banerów potrwa ok. ${Math.round(dlugoscPrezentacji(n) / 1000)} s, a czas na zadania liczy się dopiero po niej.`;
 }
-/** Kto robił to zadanie: { zrobione, proby, spoza } (imiona). Dwa pierwsze to wybrana liga, a bez wybranej ligi wszyscy. */
+/** Kto robił to zadanie: { zrobione, proby, spoza } (imiona uczniów i nicki kont otwartych). Dwa pierwsze to wybrana liga, a bez wybranej ligi wszyscy. Zablokowane konta nie startują, więc się nie liczą. */
 function ktoRobil(z){
   const r = { zrobione: [], proby: [], spoza: [] }, liga = wybranaLiga();
   for(const [hash, ok] of (robili && robili.get(kluczZadania(z))) || []){
     const u = uczniowie.get(hash) || konta.get(hash);
-    if(u) (liga && u.liga !== liga ? r.spoza : ok ? r.zrobione : r.proby).push(u.imie + (liga && u.liga !== liga && !ok ? " (próba)" : ""));
+    if(u && !u.blokada) (liga && u.liga !== liga ? r.spoza : ok ? r.zrobione : r.proby).push(u.imie + (liga && u.liga !== liga && !ok ? " (próba)" : ""));
   }
   return r;
 }
+const wymien = l => l.slice(0, 15).join(", ") + (l.length > 15 ? " i jeszcze " + ileOsob(l.length - 15) : "");
 const robilHTML = z => {
-  const r = ktoRobil(z), t = (klasa, opis, l) => l.length ? `<em class="${klasa}">${opis}: ${esc(l.slice(0, 15).join(", ") + (l.length > 15 ? " i jeszcze " + ileOsob(l.length - 15) : ""))}</em>` : "";
+  const r = ktoRobil(z), t = (klasa, opis, l) => l.length ? `<em class="${klasa}">${opis}: ${esc(wymien(l))}</em>` : "";
   const h = t("robione", "Zrobione", r.zrobione) + t("probowane", "Próbowane", r.proby) + t("spoza", "Spoza ligi", r.spoza);
   return h && `<span class="kto-robil">${h}</span>`;
 };
@@ -425,9 +427,11 @@ function skadWiem(){
   if(uczniowieBlad) return "Nie udało się wczytać uczniów, więc nie wiem, kto które zadanie robił. Odśwież stronę.";
   if(!robili) return "Sprawdzam, kto które zadanie już robił…";
   const liga = wybranaLiga(), bez = [...uczniowie.values()].filter(u => (!liga || u.liga === liga) && !u.szkopul).map(u => u.imie);
+  const nieznane = [...konta.values()].filter(u => (liga ? u.liga === liga : u.liga) && !u.blokada && !u.szkopul).map(u => u.imie);
   return (robiliBlad ? "Nie udało się wczytać części danych, więc przy niektórych zadaniach może brakować imion. " : "")
     + "Przy zadaniach widać, kto już je robił: według Szkopuła, odhaczonych zadań na listach postępów i wcześniejszych konkursów."
-    + (bez.length ? " Bez połączonego Szkopuła: " + bez.join(", ") + "." : "");
+    + (bez.length ? " Bez połączonego Szkopuła: " + bez.join(", ") + "." : "")
+    + (nieznane.length ? " Konta z zewnątrz, których zadań ze Szkopuła jeszcze nie znamy: " + wymien(nieznane) + ". Dopiszą się, gdy wejdą na /liga/ i połączą Szkopuł." : "");
 }
 
 function rysujWybrane(){

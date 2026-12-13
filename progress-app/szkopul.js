@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — połączenie ucznia ze Szkopułem (przez szkopul-proxy/worker.js)
 
-   Używają tego: liga.js i zadania-oi-oij.html (lista zrobionych zadań), liga/strona.js (wysyłanie i wyniki w konkursie), konta.js (adres proxy).
+   Używają tego: liga.js, liga/szkopul-konto.js i zadania-oi-oij.html (lista zrobionych zadań), liga/strona.js (wysyłanie i wyniki w konkursie), konta.js (adres proxy).
    HASŁO nie jest nigdzie zapisywane. Wraca po nim sesja, która zostaje tylko w przeglądarce ucznia —
    tam, gdzie jego hasz („Zapamiętaj mnie” → localStorage, inaczej tylko ta karta).
    ══════════════════════════════════════════════════════════════════ */
@@ -39,16 +39,53 @@ async function proxy(path, opts){
 /** Zapytanie w imieniu zalogowanego ucznia. Błąd z polem expired = trzeba zalogować się od nowa. */
 export const szkopul = (s, path, opts = {}) => proxy(path, { ...opts, headers: { "X-Szkopul-Session": s.session, "X-Szkopul-Csrf": s.csrf || "" } });
 
-/** Loguje i zapamiętuje sesję. */
-export async function zalogujSzkopul(hash, login, haslo){
+export const AUTO_SYNC_MS = 6 * 60 * 60 * 1000;      // przy wejściu na stronę odświeżamy zadania najwyżej co 6 godzin
+
+/** Loguje bez zapamiętywania: { session, csrf, login }. */
+export async function wejdzSzkopul(login, haslo){
   const d = await proxy("/login", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login, password: haslo })
   });
-  const s = { hash, session: d.session, csrf: d.csrf || "", login: d.username || login };
+  return { session: d.session, csrf: d.csrf || "", login: d.username || login };
+}
+/** Zapamiętuje sesję tam, gdzie jest hasz, więc najpierw saveStudentHash. */
+export function zapamietajSesje(hash, sesja){
+  const s = { ...sesja, hash };
   zapomnijSzkopul();
   try{ (localStorage.getItem("tol_uczen_hasz") ? localStorage : sessionStorage).setItem(SESJA_KEY, JSON.stringify(s)); }catch(e){}
   return s;
 }
+/** Loguje i zapamiętuje sesję. */
+export const zalogujSzkopul = async (hash, login, haslo) => zapamietajSesje(hash, await wejdzSzkopul(login, haslo));
+
+/* ─ dokument „szkopul” (opis pól w liga.js) ─ */
+
+const bezPowtorek = z => {
+  const zrobione = [...new Set(z.zrobione)], jest = new Set(zrobione);
+  return { ...z, zrobione, proby: [...new Set(z.proby)].filter(k => !jest.has(k)) };
+};
+/** Nowy dokument z listy publicznej. stare = poprzedni dokument albo null. */
+export async function pobierzListe(s, stare){
+  const { problems } = await szkopul(s, "/scores");
+  const lista = (Array.isArray(problems) ? problems : []).filter(p => p && typeof p.key === "string" && p.key);
+  const ok = p => p.status === "OK" || p.score >= 100, to = stare && stare.login === s.login ? stare : null;
+  // pusta odpowiedź przy koncie, które miało zadania, to błąd po drodze — nie kasujemy nią listy
+  if(!lista.length && to && to.zrobione.length + to.proby.length > 0)
+    throw new Error("Szkopuł oddał pustą listę zadań — zostaje poprzednia. Spróbuj później.");
+  // zadań spoza listy publicznej tu nie ma — zostają te, o których już wiemy
+  const ukr = new Set(to ? await kluczeUkrytych() : []), zost = t => t.filter(k => ukr.has(k));
+  return bezPowtorek({
+    login: s.login, sync: Date.now(), ukryte: to && to.ukryte || 0,
+    zrobione: [...lista.filter(ok).map(p => p.key), ...zost(to ? to.zrobione : [])],
+    proby: [...lista.filter(p => !ok(p)).map(p => p.key), ...zost(to ? to.proby : [])]
+  });
+}
+/** Dokument z dopisanymi wynikami zbadajUkryte(). */
+export const zUkrytymi = (z, { wyniki, komplet }) => bezPowtorek({
+  ...z, ukryte: komplet ? Date.now() : z.ukryte,
+  zrobione: [...z.zrobione, ...wyniki.filter(w => w.score >= 100).map(w => w.key)],
+  proby: [...z.proby, ...wyniki.filter(w => w.score < 100).map(w => w.key)]
+});
 
 /* ─ zadania spoza listy publicznej ─
    /scores czyta listę „rozwiązane” ze Szkopuła, a tam nie ma zadań ukrytych w bazie (np. OIJ VII–XI i XVII, OI XXIX), choć da się je

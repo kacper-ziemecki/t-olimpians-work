@@ -3,6 +3,7 @@
 
      /liga/           T-Olimpians League: konto, ligi, rundy i ranking (league.js)
      /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → zakończenie (zakonczenie.js) → podium i wyniki
+     /liga/?k=<id>&admin   to samo oczami admina (z ukrytym rankingiem), także gdy na tym komputerze jest zapisany hasz ucznia
 
    Zawodnik loguje się haszem (konto.js): uczeń tym z listy postępów, pozostali swoim z konta otwartego. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
    Skąd są wyniki:
@@ -20,7 +21,7 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu,
-  faza, poczatek, koniec, WERDYKTY, zgloszenia, plural, zegarek
+  faza, poczatek, koniec, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, plural, zegarek
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
@@ -28,13 +29,13 @@ import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
 import { wczytajTlo } from "/liga/tlo.js";
 import { ocen } from "/liga/sedzia.js";
-import { zeSzkopula, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
+import { zeSzkopula, zCodeforces, probneSzkopula } from "/liga/wyniki-zewnetrzne.js";
 import { trescSzkopula } from "/liga/tresc.js";
 import * as W from "/liga/widoki.js";
 
 const $ = s => document.querySelector(s);
 const tresc = $("#tresc");
-const ID = new URLSearchParams(location.search).get("k");
+const ADRES = new URLSearchParams(location.search), ID = ADRES.get("k");
 const spij = ms => new Promise(r => setTimeout(r, ms));
 
 let ja = null;               // zalogowany zawodnik (wejdz() w konto.js); null = admin
@@ -53,16 +54,21 @@ let zakladka = "zadania", wybrane = 0;
 let pokaz = null;            // trwająca prezentacja
 let final = null;            // trwające zakończenie
 let finalBylo = false;       // skończyło się samo albo ktoś je zamknął; potem tylko na życzenie
+let finalPusty = false;      // konkurs się skończył, ale nie było jeszcze czego pokazać; czekamy na wyniki
+let finalZamkniety = false;  // w tej rundzie jakieś zakończenie już się zamknęło
+let bylemWTrakcie = false;   // strona była otwarta podczas konkursu, więc należy się całe zakończenie, a nie samo podium
 let mrozenie = 0;            // kiedy ostatnio próbowaliśmy zamrozić skład
 let sprawdzane = "";         // klucz zadania, które jest właśnie wysyłane albo oceniane przez sędziego
 const czeka = new Set();     // zadania, dla których pytamy Szkopuł albo Codeforces o wynik
 const status = {};           // klucz zadania → { ton, tekst, log }
+let probne = {};             // nr zgłoszenia ze Szkopuła → { w, test } z testów przykładowych (gdy punkty są ukryte)
+const wyslane = {};          // klucz zadania → numer ostatniego zgłoszenia wysłanego stąd na Szkopuł
 
 /* ─ pamięć przeglądarki ─ */
 const czytaj = (n, d) => { try{ return JSON.parse(localStorage.getItem(n)) ?? d; }catch(e){ return d; } };
 const zapisz = (n, v) => { try{ localStorage.setItem(n, JSON.stringify(v)); }catch(e){} };
 const kodKey = klucz => "tol_kod_" + ID + "_" + klucz;
-const zglKey = () => "tol_zgl_" + ID + "_" + ja.idK;
+const zglKey = () => "tol_zgl_" + ID + "_" + ja.idK, probneKey = () => "tol_probne_" + ID + "_" + ja.idK;
 
 let dymekZegar = 0;
 function dymek(t){
@@ -85,6 +91,7 @@ const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. S
     const hash = savedStudentHash();
     await zegar;                                           // bez zegara serwera strona mogłaby na chwilę pokazać złą fazę
     if(!ID) return await (await import("/liga/league.js")).otworzLeague(hash);
+    if(ADRES.has("admin") && savedPanelId()) return otworz();
     if(hash && await zaloguj(hash)) return;
     if(savedPanelId()) return otworz();              // admin ogląda konkurs bez konta ucznia
     tresc.innerHTML = W.logowanie(ID);
@@ -95,7 +102,7 @@ async function zaloguj(hash){
   const u = await wejdz(hash, (u, przed) => { if(u.liga !== przed || u.blokada) location.reload(); });      // zmiana ligi w innej karcie przeglądarki
   if(!u) return false;
   if(u.blokada) komunikat("Konto zablokowane", "Administrator zablokował to konto.", "/liga/", "Wróć do ligi");
-  else{ ja = u; otworz(); }
+  else{ ja = u; probne = czytaj(probneKey(), {}); otworz(); }
   return true;
 }
 /* konto otwarte może założyć każdy, więc nie pokazujemy mu zdjęć uczniów */
@@ -143,6 +150,7 @@ function tik(){
     bylaFaza = f;
     if(f === "koniec"){
       zakladka = "ranking";
+      if(k.ukryjPunkty) for(const x in status) delete status[x];      // od teraz widać prawdziwe wyniki
       // zgłoszenia sprzed końca mogą się jeszcze oceniać
       if(przed === "trwa"){ setTimeout(() => sprawdzZewnetrzne(0), 3000); setTimeout(() => sprawdzZewnetrzne(0), 60000); }
     }
@@ -166,12 +174,19 @@ function tik(){
     przygotujFilmy(karty.slice(0, 4));
   }
   if(f === "trwa" && koniec(k) - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
-  if(final) final.tik();
-  else if(f === "koniec" && !finalBylo && zadania && wynikiSa && kartySa){
+  if(f === "trwa") bylemWTrakcie = true;
+  if(f === "koniec" && k.ukryjPunkty && ja && zadania && wynikiSa) oznaczPoKonkursie();
+  if(f !== "koniec"){                                            // także wtedy, gdy admin przedłużył skończony konkurs
+    finalBylo = finalPusty = finalZamkniety = false;
+    if(final) final.zamknij();
+  }else if(final) final.tik();
+  // w karcie w tle (ktoś siedzi na Szkopule) nic nie odtwarzamy: zakończenie rusza dopiero, gdy ktoś na nie patrzy
+  else if(!finalBylo && !finalPusty && !document.hidden && zadania && wynikiSa && kartySa){
     const p = przebieg(daneFinalu());
-    if(k.prez && sklad && t < koniec(k) + p.razem) zacznijFinal(koniec(k), "razem");
+    if(k.prez && sklad && t < koniec(k) + p.odPodium && !(finalZamkniety && !p.kroki.length)) zacznijFinal(koniec(k), "razem");
+    else if(p.kroki.length && bylemWTrakcie) zacznijFinal(t, "calosc");      // wspólny pokaz minął, zanim ktoś wrócił do karty
     else if(p.podium.length) zacznijFinal(t, "podium");          // ktoś zagląda później: od razu podium, całość pod guzikiem
-    else finalBylo = true;
+    else finalPusty = true;
   }
   for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
   const p = tresc.querySelector("[data-postep]");
@@ -180,7 +195,7 @@ function tik(){
 function zamknijPokaz(){ if(pokaz) pokaz.zamknij(); pokaz = null; }
 
 const daneFinalu = () => ({ k, zadania, ludzie: tablicaKonkursu(k, zadania, sklad, karty, wyniki), wyniki });
-function zacznijFinal(od, tryb){ final = zakonczenie(daneFinalu(), ja ? ja.idK : "", od, tryb, () => { final = null; finalBylo = true; }); }
+function zacznijFinal(od, tryb){ final = zakonczenie(daneFinalu(), ja ? ja.idK : "", od, tryb, bylo => { final = null; finalZamkniety = true; finalBylo = bylo; }); }
 
 /* zadania pobieramy dopiero po starcie (i od nowa, gdy admin coś w nich poprawi) */
 async function pobierzZadania(){
@@ -204,7 +219,7 @@ async function pobierzZadania(){
 /* wszystko, czego potrzebują widoki */
 const stan = f => ({
   k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: uczestnicy(sklad, karty), moje: zadania && ja ? moje() : [],
-  tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), kod: klucz => czytaj(kodKey(klucz), "")
+  tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
 
@@ -212,6 +227,7 @@ const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : mo
 function odswiez(calosc){
   if(!k) return;
   const f = faza(k);
+  finalPusty = false;
   if(f === "trwa" || f === "koniec") pobierzZadania();
   if(!zakladki(f).includes(zakladka)) zakladka = "ranking";
   if(final && zadania) final.dane(daneFinalu());
@@ -246,7 +262,7 @@ function ustawStatus(z, ton, tekst, log = ""){
 function dodajZgloszenie(nr, z, s){
   const l = czytaj(zglKey(), {});
   if(l[nr] || !(s.t >= poczatek(k) && s.t < koniec(k))) return false;
-  l[nr] = { k: z.k, t: s.t, w: s.w, p: s.p };
+  l[nr] = { k: z.k, t: s.t, w: s.w, p: s.p, ...(s.pr === undefined ? {} : { pr: s.pr }) };
   zapisz(zglKey(), l);
   dosylaj();
   return true;
@@ -264,24 +280,57 @@ async function dosylaj(){
   }catch(e){ console.error("Wynik:", e); dymek("Nie udało się zapisać wyniku. Próbuję ponownie."); }
   finally{ dosylanie = false; }
 }
+
+/* ─ ukryte punkty: do końca konkursu widać tylko wynik testów przykładowych ─ */
+
+const ukryte = () => punktyUkryte(k);
+const wynikProbny = s => s.w === "CE" ? { w: "CE" } : s.pr !== undefined ? { w: s.pr } : probne[s.nr] || null;
+/** Dociąga ze Szkopuła wynik testów przykładowych. ocenione = zgłoszenie ma już wynik końcowy, więc na wstępny nie ma co czekać. */
+async function pobierzProbne(nr, ocenione){
+  if(probne[nr]) return probne[nr];
+  try{
+    const w = await probneSzkopula(sesjaSzkopul(ja.hash), nr.slice(1)) || (ocenione ? { w: "" } : null);
+    if(w){ probne[nr] = w; zapisz(probneKey(), probne); }
+    return w;
+  }catch(e){ console.warn(e); return null; }
+}
+const statusProbny = (z, w) => ustawStatus(z, !w || !w.w ? "" : w.w === "OK" ? "ok" : "zle", W.opisProbny(w) + (w && w.w === "CE" ? ". Nie liczy się jako próba." : ""));
+
+/* zadanie zaliczone u nas: ta sama lista co w zadaniach tematycznych i zapis na koncie (konto/konto.js) */
+function oznaczZaliczone(id){
+  const s = czytaj("tolimpians:solved", []);
+  if(Array.isArray(s) && !s.includes(id)) zapisz("tolimpians:solved", [...s, id]);
+  dispatchEvent(new CustomEvent("tol:zrobione", { detail: { id } }));
+}
+/* przy ukrytych punktach ptaszek na innej stronie zdradziłby wynik, więc stawiamy go dopiero po konkursie */
+let oznaczone = false;
+function oznaczPoKonkursie(){
+  if(oznaczone) return;
+  oznaczone = true;
+  const s = czytaj("tolimpians:solved", []);
+  for(const id of new Set(moje().filter(x => x.w === "OK" && x.k.startsWith("tol:")).map(x => x.k.slice(4)))) if(!s.includes(id)) oznaczZaliczone(id);
+}
 const ILE = s => k.punktacja === "oi" ? s.p + " pkt" : WERDYKTY[s.w];
 
 /* ─ T-Olimpians: sędzia w przeglądarce ─ */
 
 const losowe = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
 async function wyslijTol(z, kod){
-  const t = teraz();
+  const t = teraz(), bezPunktow = ukryte();
+  let pr;                                                        // wynik testów przykładowych
   sprawdzane = z.k;
   ustawStatus(z, "trwa", "Kompilowanie…");
   try{
-    const r = await ocen(z, kod, { wszystkie: k.punktacja === "oi", postep: (i, n) => ustawStatus(z, "trwa", `Test ${i} z ${n}`) });
+    const r = await ocen(z, kod, {
+      wszystkie: k.punktacja === "oi", postep: (i, n) => { if(!bezPunktow) ustawStatus(z, "trwa", `Test ${i} z ${n}`); },
+      przyklady: bezPunktow ? w => { pr = w; ustawStatus(z, "trwa", W.opisProbny({ w }) + ". Zapisuję zgłoszenie…"); } : null
+    });
     sprawdzane = "";
-    dodajZgloszenie("t" + losowe(), z, { t, w: r.w, p: r.p });
-    if(r.w === "OK"){
+    dodajZgloszenie("t" + losowe(), z, { t, w: r.w, p: r.p, pr });
+    if(r.w !== "CE" && ukryte()) statusProbny(z, { w: pr });
+    else if(r.w === "OK"){
       ustawStatus(z, "ok", `Zaliczone, ${r.razem} ${plural(r.razem, "test", "testy", "testów")}${r.ms ? ", najwolniejszy " + r.ms + " ms" : ""}`);
-      const s = czytaj("tolimpians:solved", []);                         // ta sama lista co w zadaniach tematycznych
-      if(Array.isArray(s) && !s.includes(z.id)) zapisz("tolimpians:solved", [...s, z.id]);
-      dispatchEvent(new CustomEvent("tol:zrobione", { detail: { id: z.id } }));      // zapis na koncie: konto/konto.js
+      oznaczZaliczone(z.id);
     }else if(r.w === "CE") ustawStatus(z, "zle", "Błąd kompilacji. Nie liczy się jako próba.", r.log.slice(0, 4000));
     else ustawStatus(z, r.p ? "cz" : "zle", `${ILE(r)}. Test ${r.test} z ${r.razem}: ${WERDYKTY[r.w].toLowerCase()}`);
   }catch(e){
@@ -302,6 +351,7 @@ async function wyslijSzkopul(z, kod){
     f.append("file", new Blob([kod], { type: "text/x-c++src" }), "rozwiazanie.cpp");
     const { id } = await szkopul(sesjaSzkopul(ja.hash), "/submit/" + encodeURIComponent(z.id), { method: "POST", body: f });
     sprawdzane = "";
+    wyslane[z.k] = id;
     sprawdz(z, { nr: id || -1, kiedyWyslane: t, glosno: true });
   }catch(e){
     console.error("Szkopuł:", e);
@@ -326,10 +376,19 @@ async function sprawdz(z, { nr = null, kiedyWyslane, glosno = false } = {}){
       for(const s of zgl.sort((a, b) => a.t - b.t)) if(dodajZgloszenie(s.nr, z, s)) nowe = s;
       const widac = !nr || nr < 0 || zgl.some(s => s.nr === "s" + nr);
       if(!czekamy && (widac || i >= 4)) break;             // świeże zgłoszenie bywa na liście dopiero po chwili
-      ustawStatus(z, "trwa", ktos + " ocenia…");
+      if(ukryte()){                                        // testy przykładowe są gotowe wcześniej niż cała reszta
+        const w = z.z === "szkopul" && wyslane[z.k] ? await pobierzProbne("s" + wyslane[z.k]) : null;
+        if(w) statusProbny(z, w); else ustawStatus(z, "trwa", z.z === "szkopul" ? "Szkopuł sprawdza testy przykładowe…" : ktos + " ocenia…");
+      }else ustawStatus(z, "trwa", ktos + " ocenia…");
       await spij(i < 6 ? 2500 : 8000);
     }
-    if(nowe) ustawStatus(z, nowe.w === "OK" ? "ok" : nowe.p ? "cz" : "zle", nowe.w === "CE" ? "Błąd kompilacji. Nie liczy się jako próba." : `${ktos}: ${ILE(nowe)}`);
+    const l = ukryte() ? moje().filter(s => s.k === z.k) : [];
+    if(l.length){
+      if(z.z === "szkopul") for(const s of l.slice(-10)) if(s.w !== "CE") await pobierzProbne(s.nr, true);
+      if(nowe || glosno || status[z.k]) statusProbny(z, wynikProbny(l[l.length - 1]));
+      else odswiez();
+    }
+    else if(nowe) ustawStatus(z, nowe.w === "OK" ? "ok" : nowe.p ? "cz" : "zle", nowe.w === "CE" ? "Błąd kompilacji. Nie liczy się jako próba." : `${ktos}: ${ILE(nowe)}`);
     else if(status[z.k] && status[z.k].ton === "trwa") ustawStatus(z, "", moje().some(s => s.k === z.k) ? "Nie ma nowych zgłoszeń." : `Nie ma jeszcze zgłoszeń z czasu konkursu. Wyślij rozwiązanie i sprawdź ponownie.`);
   }catch(e){
     console.error("Wyniki:", e);

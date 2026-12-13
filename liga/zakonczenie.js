@@ -6,6 +6,7 @@
    Kto wejdzie na konkurs później, widzi od razu podium (tryb „podium”), a całość włącza sobie guzikiem „Podsumowanie rundy”.
    Tuż po konkursie, tak jak prezentacja startowa, wszystko wynika tylko z czasu serwera, więc wszyscy widzą to samo. Dane mogą się zmienić w trakcie
    (Szkopuł ocenia jeszcze zgłoszenia z ostatniej chwili) — wtedy przebieg liczy się od nowa, a obraz dalej zgadza się z zegarem.
+   Gdy karta jest w tle, strona.js czeka z otwarciem, aż ktoś do niej wróci, a otwarta prezentacja nie zamyka się, dopóki nikt jej nie widzi.
    ══════════════════════════════════════════════════════════════════ */
 
 import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
@@ -14,7 +15,7 @@ import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZ
 import { graj } from "/liga/muzyka.js";
 import { tlo } from "/liga/tlo.js";
 
-const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000;
+const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000, BEZ_PODIUM_MS = 6000;
 const KROK_MS = 1400, WYSCIG_MAX_MS = 80000;        // przy wielu zgłoszeniach kroki są krótsze, żeby całość się nie ciągnęła
 const WIERSZ_MIN = 34, WIERSZ_MAX = 84;
 
@@ -40,7 +41,7 @@ export function przebieg({ k, zadania, ludzie, wyniki }){
   const krok = Math.min(KROK_MS, WYSCIG_MAX_MS / Math.max(1, kroki.length));
   const wyscig = NAPIS_MS + WJAZD_MS, stop = wyscig + kroki.length * krok, podium = [...tablice.at(-1).values()].filter(x => x.suma > 0).slice(0, 3);
   const odPodium = kroki.length ? stop + STOP_MS : NAPIS_MS * 2;
-  return { kroki, tablice, krok, wyscig, stop, odPodium, podium: podium.map(x => ({ ...stan.get(x.id).u, miejsce: x.miejsce, suma: x.suma })), razem: odPodium + (podium.length ? PODIUM_MS : 0) };
+  return { kroki, tablice, krok, wyscig, stop, odPodium, podium: podium.map(x => ({ ...stan.get(x.id).u, miejsce: x.miejsce, suma: x.suma })), ilePodium: podium.length ? PODIUM_MS : kroki.length ? BEZ_PODIUM_MS : 0 };
 }
 
 const ogranicz = x => Math.max(0, Math.min(1, x)), plynnie = x => { x = ogranicz(x); return x * x * (3 - 2 * x); };
@@ -49,7 +50,7 @@ const miedzy = (a, b, u) => a + (b - a) * u;
 /** Otwiera prezentację. dane = { k, zadania, ludzie, wyniki }; od = chwila (czas serwera), od której ją liczymy.
     tryb: "razem" = na żywo po konkursie, sama się zamyka; "calosc" = na życzenie; "podium" = od razu podium.
     W dwóch ostatnich podium zostaje na ekranie, dopóki ktoś go nie zamknie.
-    Zwraca { dane(nowe), tik(), zamknij() }; poZamknieciu() woła się raz, gdy się skończy albo ktoś ją zamknie. */
+    Zwraca { dane(nowe), tik(), zamknij() }; poZamknieciu(było co pokazać?) woła się raz, gdy się skończy albo ktoś ją zamknie. */
 export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
   const k = dane.k, l = ligaOf(k.liga), icpc = k.punktacja === "icpc", dlugosc = k.minuty * 60000;
   const d = document.createElement("dialog");
@@ -77,8 +78,9 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
   function pokaz(co, klasa, html){
     if(co === widac) return false;
     widac = co;
-    calosc.hidden = klasa !== "podium" || tryb === "razem";
-    pomin.textContent = klasa === "podium" ? "Zobacz wyniki" : "Pomiń";
+    const koncowa = klasa === "podium" || klasa === "puste";
+    calosc.hidden = !koncowa || tryb === "razem";
+    pomin.textContent = koncowa ? "Zobacz wyniki" : "Pomiń";
     d.dataset.scena = klasa;
     scena.innerHTML = html();
     return true;
@@ -159,9 +161,14 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
   function rysuj(){
     const m = zegar() - od, mp = samoPodium ? m : m - P.odPodium;
     if(mp >= 0){
-      if(!P.podium.length || (tryb === "razem" && mp >= PODIUM_MS)) return d.close();
+      if(!P.kroki.length) return d.close();
+      if(tryb === "razem" && mp >= P.ilePodium){
+        if(!document.hidden) return d.close();
+        tryb = "calosc"; calosc.hidden = false;                         // nikt tego nie widział, więc końcówka poczeka na ekranie
+      }
       if(tryb !== "razem" && !samoPodium){ samoPodium = true; od += P.odPodium; }      // zostaje, więc późniejsze wyniki nie cofną go do tabeli
-      pokaz("podium" + P.podium.map(x => x.id + x.suma).join(), "podium", () => podiumHTML(mp));
+      if(P.podium.length) pokaz("podium" + P.podium.map(x => x.id + x.suma).join(), "podium", () => podiumHTML(mp));
+      else pokaz("puste", "puste", () => `<div class="fin-napis"><h2>Nikt nie zdobył punktów</h2></div>`);
     }else if(m < NAPIS_MS || !P.kroki.length) pokaz("napis", "napis", () => `<div class="fin-napis"><h2>Runda została zakończona</h2>${P.kroki.length ? "" : "<p>Nikt nie wysłał rozwiązania.</p>"}</div>`);
     else{
       if(pokaz("wyscig", "wyscig", tabelaHTML)) tab = null;
@@ -191,7 +198,7 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
     }
     if(b === calosc){ samoPodium = false; od = zegar(); rysuj(); d.focus(); }
   });
-  d.addEventListener("close", () => { cancelAnimationFrame(petla); muzyka.wycisz(); d.remove(); poZamknieciu(); }, { once: true });
+  d.addEventListener("close", () => { cancelAnimationFrame(petla); muzyka.wycisz(); d.remove(); poZamknieciu(P.kroki.length > 0); }, { once: true });
   klatka();
   return { dane: nowe, tik: () => { if(d.open) rysuj(); }, zamknij: () => { if(d.open) d.close(); } };
 }

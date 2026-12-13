@@ -7,20 +7,24 @@
    (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
 
    DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
-     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", ile, utworzono, wersja, prez, rating }
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", ile, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking }
+                                              ukryjPunkty = do końca konkursu uczestnik widzi tylko wynik testów przykładowych, a nie punkty,
+                                              ukryjRanking = ranking pokazuje się dopiero po konkursie (ukryte punkty zawsze go ukrywają);
                                               wersja rośnie z każdym zapisem w panelu;
                                               prez = długość prezentacji w ms, pojawia się razem ze składem;
                                               rating = kiedy admin naliczył rating (0 albo brak = jeszcze nie)
      training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
      training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…] }
-     training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p } } }
-                                              k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100
+     training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p, pr } } }
+                                              k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100,
+                                              pr = werdykt samych testów przykładowych (tylko zadania T-Olimpians przy ukrytych punktach)
      training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
      zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
 
    PRZEBIEG: start → prezentacja (prez) → zadania (minuty) → koniec. Wszystko liczy się z zegara serwera, nie ucznia.
 
    Nie ma własnego serwera: werdykty zapisuje przeglądarka ucznia, a baza nie pilnuje godziny odsłonięcia zadań.
+   Tak samo jest z ukrytymi punktami i rankingiem: wyniki są w bazie od razu (inaczej przepadłyby, gdy ktoś zamknie kartę), tylko strona ich nie pokazuje.
    To zabawa ligowa, a nie system odporny na kogoś, kto umie grzebać w narzędziach deweloperskich.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -75,9 +79,13 @@ export function czystyKonkurs(id, d){
   return {
     id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
     punktacja: d.punktacja === "icpc" ? "icpc" : "oi", ile: d.ile > 0 ? Math.floor(d.ile) : 0, utworzono: Number(d.utworzono) || 0,
-    prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0
+    prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0,
+    ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true
   };
 }
+/** Co widać w trakcie konkursu; po nim nic nie jest już ukryte. */
+export const punktyUkryte = (k, t = teraz()) => k.ukryjPunkty && t < koniec(k);
+export const rankingUkryty = (k, t = teraz()) => k.ukryjRanking && t < koniec(k);
 export const kluczZadania = z => z.z + ":" + z.id;
 export const ADRES = {
   tol: id => "/zadania-tematowe-app/zadania.html#" + id,
@@ -151,7 +159,7 @@ export function zgloszenia(k, d){
     .filter(([, s]) => s && typeof s.k === "string" && Number.isFinite(s.t) && s.t >= poczatek(k) && s.t < koniec(k))
     .map(([nr, s]) => {
       const p = Math.max(0, Math.min(100, Math.floor(Number(s.p) || 0)));
-      return { nr, k: s.k, t: s.t, p, w: p === 100 ? "OK" : WERDYKTY[s.w] && s.w !== "OK" ? s.w : "WA" };
+      return { nr, k: s.k, t: s.t, p, w: p === 100 ? "OK" : WERDYKTY[s.w] && s.w !== "OK" ? s.w : "WA", ...(typeof s.pr === "string" ? { pr: s.pr } : {}) };
     }).sort((a, b) => a.t - b.t);
 }
 /** Wynik za jedno zadanie: { p, proby (złe, przed najlepszą), t (od początku, ms), ok } albo null bez zgłoszeń. */

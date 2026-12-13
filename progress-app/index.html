@@ -1143,6 +1143,7 @@
   <section class="card" id="ligaOtwarta" hidden>
     <div class="lg-head"><h2>Liga i zawody</h2></div>
     <p class="zs-lead">Startuj w rundach na żywo i zdobywaj rating. Logujesz się tym samym haszem.</p>
+    <p class="zs-lead" id="szkOtwarte" hidden></p>
     <a class="btn-ghost" href="/liga/">Otwórz T-Olimpians League</a>
   </section>
 
@@ -1262,18 +1263,19 @@ import {
   deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  db, PROFILE_ID, parseHash, formatHash, profileRef, stronaRef, fetchProfile, itemsCollectionOf,
+  db, PROFILE_ID, parseHash, formatHash, profileRef, stronaRef, szkopulRef, fetchProfile, itemsCollectionOf,
   savedStudentHash, saveStudentHash, forgetStudentHash, takePreviewHash, endPreview
 } from "/progress-app/uczniowie.js";
 import {
   KIND_CAT, KIND_LABEL, kParseLink, itemKompRef, kResolve, kVideoKey, kTaskKey, kLinkKey, kSecStats, kStats,
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats,
-  dolaczStrone, kluczeNaStronie, kluczZLinku
+  dolaczStrone, elementSzkopul, kluczeNaStronie, kluczZLinku
 } from "/progress-app/postep.js";
 import { rysujStrone } from "/progress-app/strona.js";
 import "/konto/konto.js";
 import { openLiga, closeLiga, zapomnijSzkopul, polaczonySzkopul, profil, fakty, zapiszProfil, konta, zapiszKonto, odswiezKarte } from "/progress-app/liga.js";
+import { odswiezCicho, sesjaSzkopul, nazwySzkopula } from "/progress-app/szkopul.js";
 import { zablokujLige } from "/progress-app/blokada-ligi.js";
 import { otworzProfil, zamknijProfil, zrodloProfilu } from "/progress-app/profil.js";
 zrodloProfilu({ profil, fakty, zapiszProfil, konta, zapiszKonto });
@@ -1299,7 +1301,13 @@ let currentItems = [];               // lista z dołożonymi zadaniami ze strony
 let surowe = [];                     // sama lista z bazy
 let dokStrony = null;                // dokument „strona”: zadania zrobione na stronie (konto/konto.js); null = jeszcze się wczytuje
 let elStrony = null;                 // element „strona” do statystyk (postep.js → dolaczStrone)
-function przelicz(){ ({ items: currentItems, strona: elStrony } = dolaczStrone(surowe, dokStrony, kompData, cppData, ojData && ojData.byId)); }
+let dokSzkopul = null;               // dokument „szkopul”: zadania zrobione na Szkopule (liga.js); null = jeszcze się wczytuje
+let elSzkopul = null;                // element „szkopul” do statystyk (postep.js → elementSzkopul)
+let nazwySzk = null;                 // nazwy zadań ze Szkopuła; null = jeszcze nie ma
+function przelicz(){
+  elSzkopul = elementSzkopul(dokSzkopul, nazwySzk);
+  ({ items: currentItems, strona: elStrony } = dolaczStrone(surowe, dokStrony, kompData, cppData, ojData && ojData.byId, elSzkopul));
+}
 const STATS_PERIODS = ["d14", "w12", "m12"];           // 14 dni · 12 tygodni · 12 miesięcy
 let statsPeriod = (() => {
   try{ const v = localStorage.getItem("tol_stat_okres"); return STATS_PERIODS.includes(v) ? v : "d14"; }catch(e){ return "d14"; }
@@ -1516,7 +1524,7 @@ fetch("/network-data.json")
     if(itemsLoaded) renderProgressViews();
   });
 const kRes = ref => kResolve(ref, kompData);
-const completionEvents = items => allCompletionEvents(elStrony ? [...items, elStrony] : items, kompData, cppData);
+const completionEvents = items => allCompletionEvents([...items, elStrony, elSzkopul].filter(Boolean), kompData, cppData);
 const courseProgress = item => courseProgressOf(item, kompData, cppData);
 
 /* katalog kursu „C++ od podstaw” (lekcje, ich części i zadania) — pisze go lekcje-cpp-zadania/kursy.js */
@@ -2805,6 +2813,38 @@ function closeStrona(){
   if(unsubStrona) unsubStrona();
   unsubStrona = null; dokStrony = null; elStrony = null;
 }
+/* zadania ze Szkopuła: uczniowi dopisuje je liga.js, a kontu otwartemu (otwarte = true) robimy to tutaj, gdy połączyło Szkopuł na /liga/ */
+let unsubSzkopul = null, otwarte = false;
+function openSzkopul(hash, konto){
+  otwarte = konto;
+  let pierwsze = true;
+  unsubSzkopul = onSnapshot(szkopulRef(hash), snap => {
+    dokSzkopul = snap.data() || {};
+    if(dokSzkopul.daty && !nazwySzk) nazwySzkopula().then(m => { nazwySzk = m; if(session) pokazDane(); });
+    pokazDane();
+    rysujOtwarte();
+    if(pierwsze){ pierwsze = false; odswiezOtwarte(); }
+  }, err => { console.error("Zadania ze Szkopuła:", err); dokSzkopul = {}; pokazDane(); });
+}
+function closeSzkopul(){
+  if(unsubSzkopul) unsubSzkopul();
+  unsubSzkopul = null; dokSzkopul = null; elSzkopul = null; otwarte = false;
+}
+async function odswiezOtwarte(){
+  if(document.hidden || !session || session.preview || !otwarte || !dokSzkopul || !dokSzkopul.login) return;
+  const { hash } = session;
+  await odswiezCicho(hash, dokSzkopul, d => setDoc(szkopulRef(hash), d), () => !!session && session.hash === hash);
+  if(session && session.hash === hash) rysujOtwarte();
+}
+document.addEventListener("visibilitychange", odswiezOtwarte);
+addEventListener("focus", odswiezOtwarte);
+function rysujOtwarte(){
+  const el = document.getElementById("szkOtwarte"), d = dokSzkopul || {};
+  el.hidden = !otwarte || session.preview;
+  el.textContent = !d.login ? "Połącz tam też konto Szkopuł, a zadania zrobione na Szkopule policzą się tutaj w statystykach i aktywności."
+    : sesjaSzkopul(session.hash) ? `Zadania ze Szkopuła (${d.login}) same dochodzą do Twoich statystyk i aktywności.`
+    : "Na tym urządzeniu nie masz zalogowanego Szkopuła, więc nowe zadania nie dochodzą. Zaloguj się do niego na stronie T-Olimpians League.";
+}
 /* Podpina listę z kolekcji `path` (po zalogowaniu albo gdy admin przeniesie dane ucznia w inne miejsce).
    Dokument _profil leży w tej samej kolekcji co elementy listy, więc go pomijamy. */
 function openItems(path){
@@ -3239,8 +3279,8 @@ function renderHeatmap(items){
   const nums = [...hmByDay.keys()].map(hmDayNo).sort((a, b) => a - b);
   let best = 0, run = 0, prev = null;
   for(const x of nums){ run = (prev !== null && x === prev + 1) ? run + 1 : 1; best = Math.max(best, run); prev = x; }
-  const ile = kind => [...hmByDay.values()].flat().filter(e => e.kind === kind).length;
-  // na baner ucznia
+  // na baner ucznia; zadania znane tylko ze Szkopuła mają tam własną liczbę
+  const ile = kind => [...hmByDay.values()].flat().filter(e => e.kind === kind && !(e.klucz || "").startsWith("szk|")).length;
   aktywnosc = dokStrony ? { zadania: ile("zadanie"), tematy: ile("temat"), seria: best } : null;
   odswiezKarte();
   const active = new Set(nums);
@@ -3285,7 +3325,7 @@ function renderHmDay(){
     <div class="hm-day-head"><span><b>${esc(label)}</b> · ${evs.length ? "ukończone: " + evs.length : "nic nie ukończono"}</span>
       <button type="button" class="hm-day-x" data-hm="close">✕ Zamknij</button></div>
     ${evs.length ? `<ul>${evs.map(e => `<li><span class="tag ${e.kind}">${KIND_LABEL[e.kind] || e.kind}</span>
-      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && elStrony && elStrony.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}</span></li>`).join("")}</ul>`
+      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && elStrony && elStrony.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}${(e.klucz || "").startsWith("szk|") ? "<small> · Szkopuł</small>" : ""}</span></li>`).join("")}</ul>`
       : `<div class="none">Tego dnia nie ma odhaczonych zadań, materiałów ani tematów.</div>`}`;
 }
 function hmSelect(key){
@@ -3467,10 +3507,11 @@ async function signIn(hash, { remember = null, preview = false } = {}){
   applyProfile(profile);
   openStrona(hash);
   // konto otwarte (założone samemu na stronie Materiały albo w T-Olimpians League, liga/konto.js) ma ligę i baner na /liga/
-  const otwarte = profile.zrodlo === "liga";
-  document.getElementById("liga").hidden = otwarte;
-  document.getElementById("ligaOtwarta").hidden = !otwarte;
-  if(!otwarte) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: () => { renderAvatar(); zablokujLige(polaczonySzkopul() === false); } });
+  const zLigi = profile.zrodlo === "liga";
+  document.getElementById("liga").hidden = zLigi;
+  document.getElementById("ligaOtwarta").hidden = !zLigi;
+  openSzkopul(hash, zLigi);
+  if(!zLigi) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: () => { renderAvatar(); zablokujLige(polaczonySzkopul() === false); } });
   // profil na żywo: zmiana imienia, przeniesienie danych przez admina albo usunięcie ucznia
   unsubProfile = onSnapshot(profileRef(hash), (snap) => {
     if(!session || session.hash !== hash) return;
@@ -3490,6 +3531,7 @@ function signOut(text, isErr){
   unsubProfile = null;
   closeItems();
   closeStrona();
+  closeSzkopul();
   zamknijProfil();
   closeLiga();
   zablokujLige(false);

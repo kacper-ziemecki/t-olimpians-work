@@ -38,10 +38,15 @@
    to tylko jego zadania (bez „tematu”), a to samo zadanie w dwóch krokach kursu liczy się raz.
      { …, klucz }  „cz|<id>” albo „oij|<id>”, gdy to zadanie ze sprawdzarki T-Olimpians albo z OIJ. Takie zadanie
                    completionEvents liczy raz, choćby było w kilku kursach i na stronie (najwcześniejsza data).
+                   „szk|<id>” = zadanie znane tylko z konta Szkopuł ucznia. Każde zadanie z linkiem do Szkopuła też liczy się raz.
 
    ZADANIA ZE STRONY — to, co uczeń zaliczył w sprawdzarce albo odhaczył na stronie Materiały, leży osobno (dokument
    „strona”, opis w konto/konto.js). dolaczStrone() dokłada te zadania do kursów z listy, a z wszystkich razem robi
    jeszcze element typu „strona” — nie ma go na liście, ale liczy się do statystyk (także zadania spoza kursów).
+
+   ZADANIA ZE SZKOPUŁA — zrobione na 100 pkt na koncie Szkopuł ucznia (dokument „szkopul”, opis w liga.js i szkopul.js).
+   elementSzkopul() robi z nich element typu „szkopul”: liczy się do statystyk i mapy aktywności w dniu zrobienia,
+   ale niczego na liście nie odhacza.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const KOMP_VIDEO_HOSTS = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com/i;
@@ -416,6 +421,11 @@ export function kluczZLinku(url){
   if(!m) return "";
   try{ return cpKey.task(decodeURIComponent(m[1])); }catch(e){ return ""; }
 }
+/** link do zadania na Szkopule → „szk|<klucz zadania>” albo "" */
+export function kluczSzkopula(url){
+  const m = /szkopul\.edu\.pl\/problemset\/problem\/([\w=-]+)/.exec(String(url || ""));
+  return m ? "szk|" + m[1] : "";
+}
 const zKluczem = e => {
   const klucz = e.klucz || (e.kind === "zadanie" ? kluczZLinku(e.url) : "");
   return klucz ? { ...e, klucz } : e;
@@ -431,6 +441,10 @@ export function itemEvents(item, komp, cpp){
       const t = markTime(v);
       if(t) out.push({ t, kind: "zadanie", ...opisZadania(key, komp, cpp, item.oij), klucz: key });
     }
+    return out;
+  }
+  if(item.type === "szkopul"){
+    for(const [key, t] of Object.entries(kp)) out.push({ t, kind: "zadanie", ...opisSzkopula(key, komp, item.nazwy), klucz: key });
     return out;
   }
   const cref = itemCppRef(item);
@@ -503,11 +517,12 @@ export function itemEvents(item, komp, cpp){
 export function completionEvents(items, komp, cpp){
   const out = [], gdzie = new Map();
   for(const item of items || []) for(const surowe of itemEvents(item, komp, cpp)){
-    const e = zKluczem(surowe);
-    if(!e.klucz){ out.push(e); continue; }
-    const i = gdzie.get(e.klucz);
-    if(i === undefined){ gdzie.set(e.klucz, out.length); out.push(e); }
+    const e = zKluczem(surowe), klucze = [e.klucz, e.kind === "zadanie" && kluczSzkopula(e.url)].filter(Boolean);     // zadanie z OIJ ma oba
+    if(!klucze.length){ out.push(e); continue; }
+    let i = gdzie.get(klucze.find(k => gdzie.has(k)));
+    if(i === undefined){ i = out.length; out.push(e); }
     else if(e.t < out[i].t) out[i] = { ...out[i], t: e.t };
+    for(const k of klucze) if(!gdzie.has(k)) gdzie.set(k, i);
   }
   return out;
 }
@@ -537,10 +552,22 @@ function nazwaZKompendium(key, komp){
   if(!kompNazwy.has(komp)){
     const m = new Map();
     for(const c of komp) for(const t of (c && c.topics) || []) if(t && typeof t === "object")
-      for(const s of kSections(t)) for(const z of s.tasks){ const k = kluczZLinku(z.url); if(k && !m.has(k)) m.set(k, z.name); }
+      for(const s of kSections(t)) for(const z of s.tasks){ const k = kluczZLinku(z.url) || kluczSzkopula(z.url); if(k && !m.has(k)) m.set(k, z.name); }
     kompNazwy.set(komp, m);
   }
   return kompNazwy.get(komp).get(key) || "";
+}
+/* „szk|<id>” → { title, url } */
+const opisSzkopula = (key, komp, nazwy) => ({
+  title: (nazwy && nazwy.get(key.slice(4))) || nazwaZKompendium(key, komp) || "Zadanie ze Szkopuła",
+  url: "https://szkopul.edu.pl/problemset/problem/" + key.slice(4) + "/site/"
+});
+/** Dokument „szkopul” → element do statystyk dla completionEvents (nie do wyświetlania na liście). nazwy: Map z nazwySzkopula() albo null.
+ *  Zadania, których daty jeszcze nie znamy, nie mają tu wpisu. */
+export function elementSzkopul(dok, nazwy){
+  const kp = {};
+  for(const [id, t] of Object.entries(mapa(dok && dok.daty))) if(markTime(Math.abs(t))) kp["szk|" + id] = Math.abs(t);
+  return { id: "_szkopul", type: "szkopul", title: "Szkopuł", kp, nazwy };
 }
 /** klucz zadania ze strony → { title, url }. oij: Map(id → { nazwa, szkopul }) albo nic, gdy katalog się nie wczytał */
 export function opisZadania(key, komp, cpp, oij){
@@ -586,8 +613,9 @@ function pozycje(item, komp, cpp){
  *  items   te same elementy; zadania zrobione na stronie są odhaczone (kp), a zwykłe zadanie z linkiem i kurs zrobiony w całości wykonane
  *  strona  element typu „strona” ze wszystkimi zadaniami naraz — dodaj go do listy dla completionEvents, nie do wyświetlania.
  *          Zadanie bez daty bierze ją z listy, jeśli uczeń odhaczył je tam kiedyś sam. Inaczej liczy się w dniu dopisania do konta,
- *          a jego klucz trafia do strona.dopisane, żeby podpisać je jako zrobione wcześniej. */
-export function dolaczStrone(items, dok, komp, cpp, oij){
+ *          a jego klucz trafia do strona.dopisane, żeby podpisać je jako zrobione wcześniej.
+ *  szkopul: element z elementSzkopul() — zadanie z OIJ bez daty dostaje dzień, w którym padło na Szkopule */
+export function dolaczStrone(items, dok, komp, cpp, oij, szkopul){
   const zr = kluczeStrony(dok), strona = { id: "_strona", type: "strona", title: "Strona T-Olimpians", kp: zr, oij, dopisane: new Set() };
   if(!Object.keys(zr).length) return { items, strona };
   const miejsca = items.map(item => {
@@ -596,6 +624,8 @@ export function dolaczStrone(items, dok, komp, cpp, oij){
       if(zr[zad] && !markTime(zr[zad]) && markTime(t)) zr[zad] = t;
     return { item, proste, poz };
   });
+  if(szkopul && oij) for(const zad of Object.keys(zr)) if(zad.startsWith("oij|") && !markTime(zr[zad]))
+    zr[zad] = szkopul.kp[kluczSzkopula((oij.get(zad.slice(4)) || {}).szkopul)] || zr[zad];
   for(const [zad, t] of Object.entries(zr)) if(!markTime(t)){ strona.dopisane.add(zad); zr[zad] = typeof t === "number" && t < 0 ? -t : markTime(dok.t) || Date.now(); }
   return { strona, items: miejsca.map(({ item, proste, poz }) => {
     if(proste) return zr[proste] && !item.done ? { ...item, done: true, doneAt: markTime(zr[proste]) } : item;

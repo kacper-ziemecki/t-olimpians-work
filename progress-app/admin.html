@@ -409,10 +409,11 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PROFILE_ID, PANEL_ID_RE, LEGACY_ID_RE, parseHash, formatHash, maskHash, newHash,
-  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, panelIdFromKey, panelCollection,
+  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, szkopulRef, panelIdFromKey, panelCollection,
   panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
-import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, katalogOij, ileDopisanych } from "/progress-app/postep.js";
+import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, elementSzkopul, katalogOij, ileDopisanych } from "/progress-app/postep.js";
+import { czystyDok, nazwySzkopula } from "/progress-app/szkopul.js";
 import { idKarty, skasujKarty } from "/progress-app/baner.js";
 import { filmRef } from "/progress-app/film.js";
 import { zapiszKonto } from "/progress-app/konta.js";
@@ -566,16 +567,21 @@ fetch(OIJ_URL)
   .then(d => { oij = katalogOij(d); if(panelId) scheduleRender(); })
   .catch(e => console.error("Nie udało się wczytać zadań z OIJ:", e));
 
+/* …i nazwy zadań zrobionych na Szkopule */
+let nazwySzk = null;
+nazwySzkopula().then(m => { nazwySzk = m; if(panelId) scheduleRender(); });
+
 /* Statystyki jednego ucznia. „Ukończenia” (events) liczymy tak jak wykres na jego liście (postep.js):
    zwykłe zadanie/temat w chwili odhaczenia, a z kursów — każde odhaczone zadanie, film, artykuł i część lekcji osobno.
-   dok = dokument „strona”: zadania zrobione na stronie, same z siebie odhaczone w kursach (postep.js → dolaczStrone). */
-function studentStats(surowe, dok){
-  const { items, strona } = dolaczStrone(surowe, dok, komp, cpp, oij);
+   dok = dokument „strona”: zadania zrobione na stronie, same z siebie odhaczone w kursach (postep.js → dolaczStrone).
+   szk = dokument „szkopul”: zadania zrobione na Szkopule, same z siebie w ukończeniach. */
+function studentStats(surowe, dok, szk){
+  const szkopul = elementSzkopul(szk, nazwySzk), { items, strona } = dolaczStrone(surowe, dok, komp, cpp, oij, szkopul);
   const st = { total: items.length, done: 0, z: [0, 0], t: [0, 0], k: [0, 0], steps: [0, 0],
-               last: 0, week: 0, days: new Array(14).fill(0), events: completionEvents([...items, strona], komp, cpp), open: [], courses: [] };
+               last: 0, week: 0, days: new Array(14).fill(0), events: completionEvents([...items, strona, szkopul], komp, cpp), open: [], courses: [] };
   st.strona = Object.keys(strona.kp).length;
   st.dopisane = ileDopisanych(strona);
-  for(const t of Object.values(strona.kp)) st.last = Math.max(st.last, num(t));
+  for(const t of [...Object.values(strona.kp), ...Object.values(szkopul.kp)]) st.last = Math.max(st.last, num(t));
   const now = Date.now();
   for(const i of items){
     const bucket = i.type === "zadanie" ? st.z : i.type === "kurs" ? st.k : st.t;
@@ -622,6 +628,7 @@ function stopSub(hash){
   const s = subs.get(hash);
   if(s && s.unsub) s.unsub();
   if(s && s.unsubStrona) s.unsubStrona();
+  if(s && s.unsubSzkopul) s.unsubSzkopul();
   if(s && s.unsubOlimp) s.unsubOlimp();
   subs.delete(hash);
 }
@@ -633,11 +640,13 @@ function syncSubs(){
     const cur = subs.get(hash);
     if(cur && cur.path === path) continue;
     stopSub(hash);
-    const sub = { path, items: [], strona: null, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubOlimp: null };
+    const sub = { path, items: [], strona: null, szkopul: null, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubSzkopul: null, unsubOlimp: null };
     sub.unsubOlimp = onSnapshot(doc(db, ligaCollection(hash), "olimp"), snap => { sub.olimp = snap.data() || null; scheduleRender(); },
       err => console.error("Wyniki olimpiad, uczeń " + hash.slice(0, 4) + "…:", err));
     sub.unsubStrona = onSnapshot(stronaRef(hash), snap => { sub.strona = snap.data() || null; scheduleRender(); },
       err => console.error("Zadania ze strony, uczeń " + hash.slice(0, 4) + "…:", err));
+    sub.unsubSzkopul = onSnapshot(szkopulRef(hash), snap => { sub.szkopul = czystyDok(snap.data()); scheduleRender(); },
+      err => console.error("Zadania ze Szkopuła, uczeń " + hash.slice(0, 4) + "…:", err));
     sub.unsub = onSnapshot(collection(db, path), (snap) => {
       sub.items = snap.docs.filter(d => d.id !== PROFILE_ID).map(d => ({ id: d.id, ...d.data() }));
       sub.loaded = true;
@@ -703,7 +712,7 @@ function activeStudents(){
   for(const [hash, e] of roster){
     if(e.removedAt) continue;
     const sub = subs.get(hash);
-    const st = sub && sub.loaded ? studentStats(sub.items, sub.strona) : null;
+    const st = sub && sub.loaded ? studentStats(sub.items, sub.strona, sub.szkopul) : null;
     out.push({ hash, e, sub, st });
   }
   return out;
@@ -827,6 +836,11 @@ function courseHTML(c){
 
 /* wyniki z olimpiad (olimpiady/olimp.js): nazwisko wpisuje nauczyciel tutaj albo uczeń w oknie banera */
 const wynikiHTML = w => `<ul class="olimp">${w.map(x => `<li><b>${nazwaWyniku(x)}: ${miejsce(x)}</b> <span>${szczegoly(x)}</span></li>`).join("")}</ul>`;
+function szkopulHTML(s){
+  if(!s) return "uczeń nie połączył konta";
+  const n = s.zrobione.length;
+  return `${esc(s.login)}: ${n} ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}, ostatnio sprawdzone ${esc(fmtDate(s.sync))}`;
+}
 function olimpHTML(o){
   if(o === undefined) return "Ładowanie…";
   const imie = czysteImie(o && o.imie), w = wynikiZ(o), b = t => ` <button type="button" class="link" data-act="olimp">${t}</button>`;
@@ -904,6 +918,7 @@ function studentHTML({ hash, e, sub, st }){
             <button type="button" class="link" data-act="msg">kopiuj wiadomość dla ucznia</button></span></div>
           <div><span class="k">Dodany</span><span class="v">${esc(fmtDate(e.createdAt))}</span></div>
           ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.dopisane ? ` (w tym ${st.dopisane} zrobione wcześniej, liczone w dniu dopisania do konta)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
+          <div><span class="k">Szkopuł</span><span class="v">${szkopulHTML(sub && sub.szkopul)}</span></div>
           <div><span class="k">Dane</span><span class="v">${whereText(e)}</span></div>
           <div><span class="k">Olimpiady</span><span class="v">${olimpHTML(sub && sub.olimp)}</span></div>
         </div>

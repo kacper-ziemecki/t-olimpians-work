@@ -94,9 +94,16 @@ export async function wejdz(hash, zmiana = () => {}){
     };
     onSnapshot(collection(db, ligaCollection(hash)), s => {
       if(d && s.docChanges().every(z => z.doc.id === "strona")) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
-      d = Object.fromEntries(s.docs.map(x => [x.id, x.data()])); przelicz();
+      const samSzkopul = d && s.docChanges().every(z => ["strona", "szkopul"].includes(z.doc.id));
+      d = Object.fromEntries(s.docs.map(x => [x.id, x.data()]));
+      if(samSzkopul && gotowe){ u.dokumenty = { ...u.dokumenty, szkopul: d.szkopul }; return; }      // synchronizacja zadań: strona nie musi się przerysować
+      przelicz();
     }, zle);
-    if(u.otwarte) onSnapshot(kontoRef(u.idK), s => { konto = s.data() || {}; przelicz(); }, zle);
+    if(u.otwarte) onSnapshot(kontoRef(u.idK), s => {
+      const nowe = s.data() || {}, bez = k => JSON.stringify({ ...k, zadania: undefined }), tylkoZadania = gotowe && bez(nowe) === bez(konto);
+      konto = nowe;
+      if(tylkoZadania) u.zadania = konto.zadania || null; else przelicz();
+    }, zle);
   });
   return u;
 }

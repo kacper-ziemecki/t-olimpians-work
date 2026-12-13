@@ -92,7 +92,11 @@ export async function wejdz(hash, zmiana = () => {}){
       if(!u.blokada) dopiszKarte(hash, u.imie, u.dokumenty).catch(e => console.error("Karta:", e));
       ok();
     };
+    // Pierwsza odpowiedź bywa z pamięci podręcznej i ma tylko to, co strona już czytała (np. dokument „strona” z konto/konto.js), bez ligi.
+    // Wtedy po chwili liga „zmieniała się” z pustej na prawdziwą i strona konkursu przeładowywała się w kółko, więc czekamy na serwer.
+    const zSerwera = s => gotowe || !s.metadata || !s.metadata.fromCache;
     onSnapshot(collection(db, ligaCollection(hash)), s => {
+      if(!zSerwera(s)) return;
       if(d && s.docChanges().every(z => z.doc.id === "strona")) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
       const samSzkopul = d && s.docChanges().every(z => ["strona", "szkopul"].includes(z.doc.id));
       d = Object.fromEntries(s.docs.map(x => [x.id, x.data()]));
@@ -100,6 +104,7 @@ export async function wejdz(hash, zmiana = () => {}){
       przelicz();
     }, zle);
     if(u.otwarte) onSnapshot(kontoRef(u.idK), s => {
+      if(!zSerwera(s)) return;
       const nowe = s.data() || {}, bez = k => JSON.stringify({ ...k, zadania: undefined }), tylkoZadania = gotowe && bez(nowe) === bez(konto);
       konto = nowe;
       if(tylkoZadania) u.zadania = konto.zadania || null; else przelicz();

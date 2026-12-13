@@ -15,7 +15,7 @@ import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZ
 import { graj } from "/liga/muzyka.js";
 import { tlo } from "/liga/tlo.js";
 
-const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000, BEZ_PODIUM_MS = 6000;
+const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000, BEZ_PODIUM_MS = 10000;
 const KROK_MS = 1400, WYSCIG_MAX_MS = 80000;        // przy wielu zgłoszeniach kroki są krótsze, żeby całość się nie ciągnęła
 const WIERSZ_MIN = 34, WIERSZ_MAX = 84;
 
@@ -40,8 +40,9 @@ export function przebieg({ k, zadania, ludzie, wyniki }){
   }
   const krok = Math.min(KROK_MS, WYSCIG_MAX_MS / Math.max(1, kroki.length));
   const wyscig = NAPIS_MS + WJAZD_MS, stop = wyscig + kroki.length * krok, podium = [...tablice.at(-1).values()].filter(x => x.suma > 0).slice(0, 3);
-  const odPodium = kroki.length ? stop + STOP_MS : NAPIS_MS * 2;
-  return { kroki, tablice, krok, wyscig, stop, odPodium, podium: podium.map(x => ({ ...stan.get(x.id).u, miejsce: x.miejsce, suma: x.suma })), ilePodium: podium.length ? PODIUM_MS : kroki.length ? BEZ_PODIUM_MS : 0 };
+  // bez zgłoszeń tabela też się pokazuje: same zera, a zegar dobiega do końca; od razu dalej idzie tylko wtedy, gdy nie było nikogo
+  const odPodium = ludzie.length ? stop + STOP_MS : NAPIS_MS * 2;
+  return { kroki, tablice, krok, wyscig, stop, odPodium, podium: podium.map(x => ({ ...stan.get(x.id).u, miejsce: x.miejsce, suma: x.suma })), ilePodium: podium.length ? PODIUM_MS : BEZ_PODIUM_MS };
 }
 
 const ogranicz = x => Math.max(0, Math.min(1, x)), plynnie = x => { x = ogranicz(x); return x * x * (3 - 2 * x); };
@@ -161,15 +162,14 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
   function rysuj(){
     const m = zegar() - od, mp = samoPodium ? m : m - P.odPodium;
     if(mp >= 0){
-      if(!P.kroki.length) return d.close();
       if(tryb === "razem" && mp >= P.ilePodium){
         if(!document.hidden) return d.close();
         tryb = "calosc"; calosc.hidden = false;                         // nikt tego nie widział, więc końcówka poczeka na ekranie
       }
       if(tryb !== "razem" && !samoPodium){ samoPodium = true; od += P.odPodium; }      // zostaje, więc późniejsze wyniki nie cofną go do tabeli
       if(P.podium.length) pokaz("podium" + P.podium.map(x => x.id + x.suma).join(), "podium", () => podiumHTML(mp));
-      else pokaz("puste", "puste", () => `<div class="fin-napis"><h2>Nikt nie zdobył punktów</h2></div>`);
-    }else if(m < NAPIS_MS || !P.kroki.length) pokaz("napis", "napis", () => `<div class="fin-napis"><h2>Runda została zakończona</h2>${P.kroki.length ? "" : "<p>Nikt nie wysłał rozwiązania.</p>"}</div>`);
+      else pokaz("puste", "puste", () => `<div class="fin-napis"><h2>Nikt nie zdobył punktów</h2>${P.kroki.length ? "" : `<p>${dane.ludzie.length ? "Nikt nie wysłał rozwiązania." : "Nikt nie wystartował w tej rundzie."}</p>`}</div>`);
+    }else if(m < NAPIS_MS || !dane.ludzie.length) pokaz("napis", "napis", () => `<div class="fin-napis"><h2>Runda została zakończona</h2></div>`);
     else{
       if(pokaz("wyscig", "wyscig", tabelaHTML)) tab = null;
       wyscig(m);

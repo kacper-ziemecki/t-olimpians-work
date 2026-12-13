@@ -99,7 +99,8 @@ const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. S
 })();
 
 async function zaloguj(hash){
-  const u = await wejdz(hash, (u, przed) => { if(u.liga !== przed || u.blokada) location.reload(); });      // zmiana ligi w innej karcie przeglądarki
+  // zmiana ligi albo blokada w innej karcie przeglądarki; gdy liga dopiero się pojawiła, wystarczy przerysować
+  const u = await wejdz(hash, (u, przed) => { if((przed && u.liga !== przed) || u.blokada) location.reload(); else if(!przed && u.liga && k) odswiez(true); });
   if(!u) return false;
   if(u.blokada) komunikat("Konto zablokowane", "Administrator zablokował to konto.", "/liga/", "Wróć do ligi");
   else{ ja = u; probne = czytaj(probneKey(), {}); otworz(); }
@@ -182,9 +183,10 @@ function tik(){
   }else if(final) final.tik();
   // w karcie w tle (ktoś siedzi na Szkopule) nic nie odtwarzamy: zakończenie rusza dopiero, gdy ktoś na nie patrzy
   else if(!finalBylo && !finalPusty && !document.hidden && zadania && wynikiSa && kartySa){
-    const p = przebieg(daneFinalu());
+    const d = daneFinalu(), p = przebieg(d);
     if(k.prez && sklad && t < koniec(k) + p.odPodium && !(finalZamkniety && !p.kroki.length)) zacznijFinal(koniec(k), "razem");
-    else if(p.kroki.length && bylemWTrakcie) zacznijFinal(t, "calosc");      // wspólny pokaz minął, zanim ktoś wrócił do karty
+    // wspólny pokaz minął, zanim ktoś wrócił do karty; bez zgłoszeń też, ale tylko raz (potem czekamy już tylko na spóźnione wyniki)
+    else if(bylemWTrakcie && d.ludzie.length && (p.kroki.length || !finalZamkniety)) zacznijFinal(t, "calosc");
     else if(p.podium.length) zacznijFinal(t, "podium");          // ktoś zagląda później: od razu podium, całość pod guzikiem
     else finalPusty = true;
   }

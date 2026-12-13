@@ -1,3 +1,3 @@
 /* Zapisuje zbuduj.js. Nowa wersja = konta przy najbliższym wejściu sprawdzą swoje wyniki od nowa. */
-export const WERSJA = "5750c4d40e";
-export const EDYCJE = [["oi",27,3],["oi",28,3],["oi",29,3],["oi",30,3],["oi",31,3],["oi",32,3],["oi",33,3],["oi",34,1],["oij",14,2],["oij",15,3],["oij",16,3],["oij",17,3],["oij",18,3],["oij",19,3],["oij",20,3]];      // [olimpiada, edycja, ostatni etap w bazie]
+export const WERSJA = "42a7bbc715";
+export const EDYCJE = [["oi",27,3],["oi",28,3],["oi",29,3],["oi",30,3],["oi",31,3],["oi",32,3],["oi",33,3],["oi",34,1],["oij",14,2],["oij",15,3],["oij",16,3],["oij",17,3],["oij",18,3],["oij",19,3],["oij",20,3],["om",70,3],["om",71,3],["om",72,3],["om",73,3],["om",74,3],["om",75,3],["om",76,3],["om",77,3],["omj",14,3],["omj",15,3],["omj",16,3],["omj",17,3],["omj",18,3],["omj",19,3],["omj",20,3],["omj",21,3],["omj",22,1],["il",1,3],["il",2,3],["il",3,3],["il",4,3],["il",5,3],["il",6,3]];      // [olimpiada, edycja, ostatni etap w bazie]

@@ -1,15 +1,16 @@
 /* ══════════════════════════════════════════════════════════════════
-   Baza wyników OI i OIJ: pobiera oficjalne listy i składa z nich bazę.
+   Baza wyników OI, OIJ, OM, OMJ i InstaLogiku: pobiera oficjalne listy i składa z nich bazę.
 
      node olimpiady/zbuduj.js [folder bazy z nazwiskami] [--od-nowa]
 
-   Źródła: oi.edu.pl (HTML) i oij.edu.pl (HTML od XIX, wcześniej PDF → potrzebny pdftotext, jest w Git Bashu).
+   Źródła: oi.edu.pl (HTML) i oij.edu.pl (HTML od XIX, wcześniej PDF → potrzebny pdftotext, jest w Git Bashu),
+   a dla OM, OMJ i InstaLogiku osobny plik inne-listy.js.
    Co powstaje i dlaczego na stronę idzie plik bez nazwisk: README.md obok.
-   Nowa edycja: dopisz wiersz w LISTY i uruchom jeszcze raz z --od-nowa.
+   Nowa edycja: dopisz wiersz w LISTY (albo numer w inne-listy.js) i uruchom jeszcze raz z --od-nowa.
    ══════════════════════════════════════════════════════════════════ */
 
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
-const { klucz, kluczHasz } = require("./klucz.js");
+const { klucz, kluczHasz } = require("./klucz.js"), inneListy = require("./inne-listy.js");
 
 const NAZWISKA = path.resolve(process.argv.slice(2).find(a => !a.startsWith("--")) || path.join(__dirname, "..", "baza-olimpiad"));
 const ZRODLA = path.join(NAZWISKA, "zrodla"), OD_NOWA = process.argv.includes("--od-nowa");
@@ -24,16 +25,18 @@ const LISTY = [
   ...[15, 16, 17, 18].map(n => ["oij", n, [1, 2, 3].map(e => [e, oij(`oij${n}/etap${e}/wyniki.pdf`)])]),
   ...[19, 20].map(n => ["oij", n, [1, 2, 3].map(e => [e, oij(`oij${n}/etap${e}/wyniki/`)])])
 ];
-const rok = (ol, n) => ol === "oi" ? n + 1993 : n + 2006;      // rok, w którym kończy się edycja: XXX OI = 2023, XX OIJ = 2026
-const RZYM = n => ["", "X", "XX", "XXX", "XL"][Math.floor(n / 10)] + ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n % 10];
+const rok = (ol, n) => n + { oi: 1993, oij: 2006, om: 1949, omj: 2005, il: 2019 }[ol];      // rok, w którym kończy się edycja: XXX OI = 2023, XX OIJ = 2026
+const RZYM = n => ["", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC"][Math.floor(n / 10)] + ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n % 10];
 const WOJ = ["dolnośląskie", "kujawsko-pomorskie", "lubelskie", "lubuskie", "łódzkie", "małopolskie", "mazowieckie", "opolskie", "podkarpackie", "podlaskie", "pomorskie", "śląskie", "świętokrzyskie", "warmińsko-mazurskie", "wielkopolskie", "zachodniopomorskie", "zagranica"];
 
 /* ─ pobieranie ─ */
 
-async function plik(url){
+/* dalej = strona zawiera tylko adres właściwej treści: (html) → adres */
+async function plik(url, dalej){
   const f = path.join(ZRODLA, url.replace(/^https:\/\//, "").replace(/\/$/, "").replace(/[^\w.-]+/g, "_") + (url.endsWith(".pdf") ? "" : ".html"));
   if(OD_NOWA || !fs.existsSync(f)){
-    const r = await fetch(url);
+    let r = await fetch(url);
+    if(r.ok && dalej) r = await fetch(dalej(await r.text()));
     if(!r.ok) throw new Error(`${r.status} ${url}`);
     fs.writeFileSync(f, Buffer.from(await r.arrayBuffer()));
   }
@@ -121,7 +124,10 @@ function naMaksa(ol, n, w){
 /* Rok ukończenia 8. klasy z klasy na liście (przybliżony: w starym liceum po gimnazjum wychodzi rok później). Po nim odróżniamy imienników. */
 function rocznik(ol, klasa, r){
   const m = /(\d)\s*(\D*)/.exec(klasa || "");
+  if(ol === "il" || ol === "omj" && +m[1] > 3) return r + 8 - m[1];
+  if(ol === "omj") return r === 2019 ? r + 2 - m[1] : null;      // w XIV OMJ startowały jeszcze gimnazja
   if(!m || ol === "oij" && +m[1] < 4) return null;      // na listach OIJ „1” to klasa wpisana przez pomyłkę
+  if(ol === "om" && klasa > 8) return r + 8 - klasa;      // część list OM liczy klasy od 1 do 12
   return ol === "oij" || /sp/i.test(m[2]) || +m[1] > 5 ? r + 8 - m[1] : r - m[1];
 }
 /* Odległość dwóch napisów: wstawienie, usunięcie, zamiana litery albo przestawienie sąsiednich = 1 */
@@ -136,32 +142,43 @@ function odl(a, b){
 }
 /* Kto jest na liście etapu, musiał być na poprzedniej. Gdy go tam nie ma, a jest ktoś podobny, kto dalej nie przeszedł, to ta sama osoba z literówką: błędny zapis dostaje wszędzie klucz z późniejszej listy. */
 function literowki(teraz, przed, wszystkie, raport, opis){
+  const wsp = (a, b) => !a.woje || !b.woje || a.woje.some(v => b.woje.includes(v));
   const ma = new Set(przed.map(x => x.k)), tu = new Set(teraz.map(x => x.k));
   for(const x of teraz.filter(x => !ma.has(x.k))){
-    const pod = przed.filter(p => !tu.has(p.k) && odl(p.k, x.k) <= 2);
-    if(pod.length === 1){ const zly = pod[0].k; wszystkie.filter(w => w.k === zly && w.woj === pod[0].woj).forEach(w => w.k = x.k); raport.push(`  ${opis}: literówka na wcześniejszej liście, połączono (${x.imie} = ${pod[0].imie})`); }
+    const pod = przed.filter(p => !tu.has(p.k) && odl(p.k, x.k) <= 2 && (!x.miasto || x.miasto === p.miasto));
+    if(pod.length === 1){ const zly = pod[0].k; wszystkie.filter(w => w.k === zly && wsp(w, pod[0])).forEach(w => w.k = x.k); raport.push(`  ${opis}: literówka na wcześniejszej liście, połączono (${x.imie} = ${pod[0].imie})`); }
     else raport.push(`  ${opis}: nie ma na wcześniejszej liście: ${x.imie}`);
   }
 }
+const wspolne = (a, b) => !!a && !!b && a.some(v => b.includes(v));
+/* Ilu osób o tym imieniu i nazwisku można się spodziewać: liczba różnych nazwisk przy tym imieniu × liczba różnych imion przy tym nazwisku / wszyscy. */
+function popularnosc(klucze){
+  const im = {}, na = {};
+  for(const k of klucze){ const [a, b] = k.split(" "); im[a] = (im[a] || 0) + 1; na[b] = (na[b] || 0) + 1; }
+  return k => { const [a, b] = k.split(" "); return im[a] * na[b] / klucze.length; };
+}
+const CZESTE = .15;      // od tylu nazwisko uznajemy za popularne i bez wspólnego województwa startów nie łączymy
 function osoby(wyniki){
   const grupy = new Map(), kolej = [];
   for(const w of wyniki){ if(!grupy.has(w.k)) grupy.set(w.k, []); grupy.get(w.k).push(w); }
+  const ilu = popularnosc([...grupy.keys()]);
   for(const [k, g] of grupy){
+    const czeste = ilu(k) > CZESTE;
     // 1. starty: etapy jednej edycji to jedna osoba; dwóch imienników na jednej liście rozdziela województwo, a potem kolejność
     const starty = [];
     for(const w of [...g].sort((a, b) => a.rok - b.rok || a.ol.localeCompare(b.ol) || a.e - b.e)){
       const ok = starty.filter(s => s[0].ol === w.ol && s[0].n === w.n && !s.some(x => x.e === w.e));
-      const s = ok.length < 2 ? ok[0] : ok.find(s => s.at(-1).e === w.e - 1 && s.some(x => x.woj === w.woj)) || ok.find(s => s.at(-1).e === w.e - 1) || ok[0];
+      const s = ok.length < 2 ? ok[0] : (w.miasto && ok.find(s => s.some(x => x.miasto === w.miasto && x.klasa === w.klasa))) || ok.find(s => s.at(-1).e === w.e - 1 && s.some(x => wspolne(x.woje, w.woje))) || ok.find(s => s.at(-1).e === w.e - 1) || ok[0];
       if(s) s.push(w); else starty.push([w]);
     }
     // 2. starty z różnych lat: ta sama osoba, jeśli zgadza się rocznik; w tym samym województwie klasa może się mylić o więcej. Starty bez klasy na końcu.
-    const opis = starty.map(s => ({ s, ol: s[0].ol, n: s[0].n, rok: s[0].rok, woj: s.map(x => x.woj), r: (s.filter(x => x.rocznik !== null).at(-1) || { rocznik: null }).rocznik }));
+    const opis = starty.map(s => ({ s, ol: s[0].ol, n: s[0].n, rok: s[0].rok, woj: s.flatMap(x => x.woje || []), r: (s.filter(x => x.rocznik !== null).at(-1) || { rocznik: null }).rocznik }));
     const zbiory = [];
     for(const x of opis.sort((a, b) => (a.r === null) - (b.r === null) || a.rok - b.rok)){
       const to = z => z.some(y => y.woj.some(v => x.woj.includes(v)));
-      const ok = zbiory.filter(z => !z.some(y => y.ol === x.ol && y.n === x.n)).filter(z => {
+      const ok = zbiory.filter(z => !z.some(y => y.ol === x.ol && y.n === x.n) && (!czeste || to(z) || !x.woj.length)).filter(z => {
         const r = z.map(y => y.r).filter(y => y !== null);
-        return !r.length || r.every(y => x.r !== null ? Math.abs(y - x.r) <= (!to(z) ? 1 : z.some(y => Math.abs(y.rok - x.rok) <= 1) ? 3 : 2) : x.rok - y >= -6 && x.rok - y <= 5);
+        return !r.length || r.every(y => x.r !== null ? Math.abs(y - x.r) <= (!to(z) || czeste ? 1 : z.some(y => Math.abs(y.rok - x.rok) <= 1) ? 3 : 2) : x.rok - y >= -6 && x.rok - y <= 5);
       });
       const bliski = z => Math.min(...z.map(y => Math.abs(y.rok - x.rok)));
       const z = ok.sort((a, b) => to(b) - to(a) || bliski(a) - bliski(b))[0];
@@ -195,7 +212,7 @@ function osoby(wyniki){
           if(s !== x.suma) raport.push(`  ${opis}: suma kolumn ${s} ≠ ${x.suma} w wierszu ${nr}`);
         }
         const imie = x.imie.replace(/ \(.*\)$/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();      // „(Katowice)” przy imiennikach
-        const r = { k: klucz(imie), ol, n, e, rok: rok(ol, n), imie, woj: x.woj, klasa: x.klasa, rocznik: rocznik(ol, x.klasa, rok(ol, n)), miejsce: x.suma === null ? null : m + przed, suma: x.suma,
+        const r = { k: klucz(imie), ol, n, e, rok: rok(ol, n), imie, woje: x.woj ? [x.woj] : null, klasa: x.klasa, rocznik: rocznik(ol, x.klasa, rok(ol, n)), miejsce: x.suma === null ? null : m + przed, suma: x.suma,
           tytul: e === 3 ? x.tytul || "F" : o.tytuly ? x.tytul || "F" : "", maks: e === 1 ? naMaksa(ol, n, x) : "" };
         (naEtap[e] = naEtap[e] || []).push(r);
         wszystkie.push(r);
@@ -208,24 +225,38 @@ function osoby(wyniki){
     }
   }
 
+  const inne = {};
+  for(const x of await inneListy(plik, klucz, raport)){
+    const r = { ...x, k: klucz(x.imie), rok: rok(x.ol, x.n), rocznik: rocznik(x.ol, x.klasa, rok(x.ol, x.n)), maks: "" }, id = x.ol + " " + x.n;
+    if(!r.k){ raport.push(`  ${RZYM(x.n)} ${x.ol.toUpperCase()}: pominięto wiersz bez pełnego nazwiska`); continue; }
+    ((inne[id] = inne[id] || {})[x.e] = inne[id][x.e] || []).push(r);
+    wszystkie.push(r);
+  }
+  for(const [id, et] of Object.entries(inne)){
+    const opis = `${RZYM(+id.split(" ")[1])} ${id.split(" ")[0].toUpperCase()}`;
+    for(const e in et){ const tyt = {}; et[e].forEach(x => { if(x.tytul) tyt[x.tytul] = (tyt[x.tytul] || 0) + 1; }); raport.push(`${opis} etap ${e}: ${et[e].length} osób${Object.keys(tyt).length ? ", tytuły " + JSON.stringify(tyt) : ""}`); }
+    if(et[1] && et[3]) literowki(et[3], et[1], wszystkie.filter(x => x.ol + " " + x.n === id), raport, opis + " etap 3");
+  }
+
   const os = osoby(wszystkie), baza = {};
   os.sort((a, b) => a.k.localeCompare(b.k, "pl"));
   for(const o of os){
     o.wyniki.sort((a, b) => a.rok - b.rok || a.ol.localeCompare(b.ol) || a.e - b.e);
-    o.woj = o.wyniki.at(-1).woj;
+    const znane = o.wyniki.filter(x => x.woje), jedno = znane.filter(x => x.woje.length === 1);
+    o.woj = jedno.length ? jedno.at(-1).woje[0] : znane.length ? znane.at(-1).woje.join(" lub ") : "";
     o.imie = o.wyniki.reduce((a, x) => x.imie.length > a.length ? x.imie : a, "");
     const h = await kluczHasz(o.k);
     (baza[h] = baza[h] || []).push({ woj: o.woj, w: o.wyniki.map(x => [x.ol, x.n, x.e, x.miejsce || 0, x.suma === null ? -1 : x.suma, x.tytul, x.maks]) });
   }
-  const daty = LISTY.map(([ol, n, k]) => [ol, n, Math.max(...k.map(x => x[0]))]);
+  const daty = [...LISTY.map(([ol, n, k]) => [ol, n, Math.max(...k.map(x => x[0]))]), ...Object.entries(inne).map(([id, et]) => [id.split(" ")[0], +id.split(" ")[1], Math.max(...Object.keys(et))])];
   const haszy = Object.keys(baza).sort();
   const plikBazy = `{"osoby":{\n` + haszy.map(h => `"${h}":${JSON.stringify(baza[h])}`).join(",\n") + "\n}}\n";
   const wersja = require("crypto").createHash("sha256").update(plikBazy).digest("hex").slice(0, 10);
   fs.writeFileSync(path.join(__dirname, "baza.json"), plikBazy);
   fs.writeFileSync(path.join(__dirname, "wersja.js"), `/* Zapisuje zbuduj.js. Nowa wersja = konta przy najbliższym wejściu sprawdzą swoje wyniki od nowa. */\nexport const WERSJA = "${wersja}";\nexport const EDYCJE = ${JSON.stringify(daty)};      // [olimpiada, edycja, ostatni etap w bazie]\n`);
 
-  const TYT = { L1: "laureat I stopnia", L2: "laureat II stopnia", L3: "laureat III stopnia", FW: "finalista z wyróżnieniem", F: "finalista" };
-  const csv = [["imię i nazwisko", "województwo", "olimpiada", "edycja", "rok", "etap", "miejsce", "punkty", "tytuł"], ...os.flatMap(o => o.wyniki.map(x => [x.imie, x.woj, x.ol.toUpperCase(), RZYM(x.n), x.rok, x.e, x.miejsce || "", x.suma === null ? "" : x.suma, TYT[x.tytul] || ""]))];
+  const TYT = { L1: "laureat I stopnia", L2: "laureat II stopnia", L3: "laureat III stopnia", L4: "laureat IV stopnia", FW: "finalista z wyróżnieniem", F: "finalista" };
+  const csv = [["imię i nazwisko", "województwo", "olimpiada", "edycja", "rok", "etap", "miejsce", "punkty", "tytuł"], ...os.flatMap(o => o.wyniki.map(x => [x.imie, (x.woje || []).join(" lub "), x.ol.toUpperCase(), RZYM(x.n), x.rok, x.e, x.miejsce || "", x.suma === null ? "" : x.suma, TYT[x.tytul] || ""]))];
   fs.writeFileSync(path.join(NAZWISKA, "wyniki-oi-oij.csv"), "﻿" + csv.map(r => r.map(v => /[;"]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(";")).join("\r\n") + "\r\n");
   fs.writeFileSync(path.join(NAZWISKA, "osoby.json"), JSON.stringify(os.map(o => ({ imie: o.imie, wojewodztwo: o.woj, wyniki: o.wyniki.map(x => ({ olimpiada: x.ol.toUpperCase(), edycja: RZYM(x.n), rok: x.rok, etap: x.e, miejsce: x.miejsce, punkty: x.suma, tytul: TYT[x.tytul] || null })) })), null, 1));
   const imiennicy = haszy.filter(h => baza[h].length > 1).length;

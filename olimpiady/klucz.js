@@ -3,7 +3,7 @@
 
 /* Na listach ta sama osoba bywa raz Kubą, raz Jakubem. Tylko zdrobnienia jednego imienia: „Bartek” to i Bartosz, i Bartłomiej. */
 const ZDROBNIENIA = { ala: "alicja", ania: "anna", antek: "antoni", asia: "joanna", basia: "barbara", franek: "franciszek", gosia: "malgorzata", hania: "hanna", janek: "jan", jasiek: "jan",
-  kajtek: "kajetan", kasia: "katarzyna", krzysiek: "krzysztof", kuba: "jakub", maciek: "maciej", marysia: "maria", misza: "mikhail", stas: "stanislaw", stasiek: "stanislaw", tadek: "tadeusz", tomek: "tomasz", wojtek: "wojciech", zosia: "zofia", zuzia: "zuzanna" };
+  kajtek: "kajetan", kasia: "katarzyna", krzysiek: "krzysztof", kuba: "jakub", maciek: "maciej", marysia: "maria", misza: "mikhail", stas: "stanislaw", stasiek: "stanislaw", tadek: "tadeusz", tomek: "tomasz", witek: "witold", wojtek: "wojciech", zosia: "zofia", zuzia: "zuzanna" };
 
 export function klucz(imie){
   const s = String(imie || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[-–—]/g, " ").replace(/[^\p{L} ]/gu, "").trim().split(/\s+/).filter(Boolean);

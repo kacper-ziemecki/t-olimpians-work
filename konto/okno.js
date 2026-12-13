@@ -46,7 +46,7 @@ function wejscieHTML(){
       <p>Zobaczą go inni, jeśli wystartujesz w lidze, więc nie wpisuj imienia i nazwiska. Jeśli uczysz się w T-Olimpians, masz już konto: hasz dostaniesz od nauczyciela.</p>
       <label for="kontoImieNazwisko">Imię i nazwisko (nieobowiązkowe)</label>
       <input type="text" id="kontoImieNazwisko" name="imie" maxlength="60" autocomplete="name" spellcheck="false">
-      <p>Po nim znajdziemy Twoje wyniki z OI i OIJ i odblokujemy odznaki. Innym go nie pokazujemy.</p>${BLAD}
+      <p>Po nim znajdziemy Twoje wyniki z olimpiad i odblokujemy odznaki. Innym go nie pokazujemy.</p>${BLAD}
       <button class="btn btn-main">Stwórz konto</button></form>`}
     <p>Konto zostanie na tym komputerze, dopóki nie klikniesz „Wyloguj się”.</p>`;
 }

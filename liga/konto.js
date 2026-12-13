@@ -38,7 +38,7 @@ async function sprawdzNick(nick, idK = ""){
   return n;
 }
 
-/* Imię i nazwisko do wyników OI i OIJ (olimpiady/olimp.js). Gdy baza wyników się nie wczyta albo jest w niej kilka takich osób,
+/* Imię i nazwisko do wyników z olimpiad (olimpiady/olimp.js). Gdy baza wyników się nie wczyta albo jest w niej kilka takich osób,
    zapisujemy samo nazwisko: wyniki dojdą przy otwarciu edytora banera, a imiennik wybierze się tam sam. */
 async function wynikiDla(imie){
   if(!czysty(imie)) return null;

@@ -329,7 +329,7 @@
             <input type="text" id="nameInput" maxlength="60" autocomplete="off" placeholder="np. Kuba K.">
           </div>
           <div>
-            <label class="field-label" for="fullInput">Imię i nazwisko <span class="hint">(do wyników OI i OIJ)</span></label>
+            <label class="field-label" for="fullInput">Imię i nazwisko <span class="hint">(do wyników z olimpiad)</span></label>
             <input type="text" id="fullInput" maxlength="60" autocomplete="off" spellcheck="false" placeholder="np. Jakub Kowalski">
           </div>
           <div>
@@ -355,12 +355,12 @@
     </section>
 
     <section class="card">
-      <h2>Wyniki OI i OIJ</h2>
+      <h2>Wyniki z olimpiad</h2>
       <form class="olimp-form" id="olimpForm" novalidate>
         <input type="text" id="olimpInput" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Imię i nazwisko" aria-label="Imię i nazwisko">
         <button type="submit" class="btn-primary">Szukaj</button>
       </form>
-      <div id="olimpWynik" role="status" aria-live="polite">Oficjalne wyniki z ostatnich 7 lat. Wpisz dokładne imię i nazwisko.</div>
+      <div id="olimpWynik" role="status" aria-live="polite">Oficjalne wyniki OI, OIJ, OM, OMJ i InstaLogiku (edycje I–VI) z ostatnich lat. Wpisz dokładne imię i nazwisko.</div>
     </section>
 
     <section class="card">
@@ -831,7 +831,7 @@ function olimpHTML(o){
   if(o === undefined) return "Ładowanie…";
   const imie = czysteImie(o && o.imie), w = wynikiZ(o), b = t => ` <button type="button" class="link" data-act="olimp">${t}</button>`;
   if(!imie) return "brak imienia i nazwiska" + b("wpisz");
-  return `${esc(imie)}${o.nauczyciel ? "" : " (wpisane przez ucznia)"}` + b(o.nauczyciel ? "zmień" : "potwierdź albo zmień") + (w.length ? wynikiHTML(w) : "<br>nie ma go w wynikach z ostatnich 7 lat");
+  return `${esc(imie)}${o.nauczyciel ? "" : " (wpisane przez ucznia)"}` + b(o.nauczyciel ? "zmień" : "potwierdź albo zmień") + (w.length ? wynikiHTML(w) : "<br>nie ma go w wynikach olimpiad z ostatnich lat");
 }
 /** Zapisuje uczniowi imię i nazwisko razem z wynikami. Przy imiennikach pyta, który to. Zwraca zdanie do powiadomienia albo null, gdy zrezygnowano. */
 async function przypiszOlimp(hash, imie){
@@ -845,7 +845,7 @@ async function przypiszOlimp(hash, imie){
     odrzucone = !o;
   }
   await zapiszKonto(hash, "olimp", { ...dokument(imie, o, true), ...(odrzucone ? { odrzucone } : {}) });
-  return o ? "Zapisano, wyniki w OI i OIJ: " + o.wyniki.length : "Zapisano. W wynikach OI i OIJ nie ma tej osoby.";
+  return o ? "Zapisano, wyniki z olimpiad: " + o.wyniki.length : "Zapisano. W wynikach olimpiad nie ma tej osoby.";
 }
 
 function studentHTML({ hash, e, sub, st }){
@@ -905,7 +905,7 @@ function studentHTML({ hash, e, sub, st }){
           <div><span class="k">Dodany</span><span class="v">${esc(fmtDate(e.createdAt))}</span></div>
           ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.dopisane ? ` (w tym ${st.dopisane} zrobione wcześniej, liczone w dniu dopisania do konta)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
           <div><span class="k">Dane</span><span class="v">${whereText(e)}</span></div>
-          <div><span class="k">OI i OIJ</span><span class="v">${olimpHTML(sub && sub.olimp)}</span></div>
+          <div><span class="k">Olimpiady</span><span class="v">${olimpHTML(sub && sub.olimp)}</span></div>
         </div>
         <div class="det-actions">
           <button type="button" class="btn-sm" data-act="open">Otwórz listę ucznia ↗</button>
@@ -1176,7 +1176,7 @@ $("#students").addEventListener("click", async (ev) => {
     try{ await renameStudent(hash, name.slice(0, 60)); toast("Zapisano"); }
     catch(err){ console.error(err); toast("Nie udało się zmienić imienia.", true); }
   }else if(act === "olimp"){
-    const o = (subs.get(hash) || {}).olimp, imie = await ask({ title: "Imię i nazwisko ucznia", html: "<p>Po nim szukamy jego miejsc w OI i OIJ. Widzisz je tylko Ty i uczeń.</p>", input: { label: "Imię i nazwisko", value: czysteImie(o && o.imie), maxLength: 60 }, ok: "Zapisz" });
+    const o = (subs.get(hash) || {}).olimp, imie = await ask({ title: "Imię i nazwisko ucznia", html: "<p>Po nim szukamy jego wyników z olimpiad. Widzisz je tylko Ty i uczeń.</p>", input: { label: "Imię i nazwisko", value: czysteImie(o && o.imie), maxLength: 60 }, ok: "Zapisz" });
     if(!imie) return;
     try{ const t = await przypiszOlimp(hash, imie); if(t) toast(t); }
     catch(err){ console.error(err); toast(err && err.message === "Wpisz imię i nazwisko." ? err.message : "Nie udało się zapisać nazwiska.", true); }

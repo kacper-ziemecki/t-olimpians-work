@@ -110,7 +110,6 @@ function doMiejsca(){
 /* ═══ RYSOWANIE ═══ */
 
 function rysuj(){
-  document.body.classList.toggle("lw-gosc", !ja && !nowyHasz);      // telefon: pasek nie jeździ za formularzem (league.css)
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();

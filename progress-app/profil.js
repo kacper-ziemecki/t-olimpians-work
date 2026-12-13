@@ -302,7 +302,7 @@ function odznakiHTML(){
         const st = o.ewolucje ? [o, ...o.ewolucje] : [], cel = st.find(e => !odblokowana(e, f));      // cel = następny stopień ewolucji
         return `<button type="button" class="pf-odznaka" data-odznaka="${o.id}" aria-pressed="${na}" ${ok ? "" : "disabled"}>
           <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na && ok ? "<small>Na banerze</small>"
-          : ok ? !o.ile && g.lista.some(x => x.olimp) ? "<small>Tej nie sprawdzamy</small>" : "" : o.olimp ? `<small>${ile === null ? "Podaj imię i nazwisko" : o.brak || "Nie ma w wynikach"}</small>` : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
+          : ok ? "" : o.olimp ? `<small>${ile === null ? "Podaj imię i nazwisko" : o.brak || "Nie ma w wynikach"}</small>` : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
       }).join("")}</div></section>`).join("");
 }
 function statyHTML(){

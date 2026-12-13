@@ -1,11 +1,20 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — wyniki z innych serwisów: zgłoszenia ucznia ze Szkopuła i z Codeforces
 
-   Obie funkcje zwracają { zgl: [{ nr, t, w, p }], czekamy }: ocenione zgłoszenia do jednego zadania
+   zeSzkopula i zCodeforces zwracają { zgl: [{ nr, t, w, p }], czekamy }: ocenione zgłoszenia do jednego zadania
    (nr = stały numer, więc to samo zgłoszenie nie policzy się dwa razy) i to, czy coś jeszcze się ocenia.
    ══════════════════════════════════════════════════════════════════ */
 
 import { szkopul, czasPolski } from "/progress-app/szkopul.js";
+
+/** Wynik samych testów przykładowych zgłoszenia o numerze id: { w, test } (test = nazwa pierwszego złego testu) albo null, gdy Szkopuł jeszcze ich nie sprawdził.
+    Pobiera go funkcja netlify/functions/szkopul-probne.mjs, bo lista zgłoszeń pokazuje tylko wynik końcowy. */
+export async function probneSzkopula(sesja, id){
+  const r = await fetch("/api/szkopul-probne/" + encodeURIComponent(id), { headers: { "X-Szkopul-Session": sesja.session } });
+  if(!r.ok) throw new Error("Testy przykładowe: " + r.status);
+  const d = await r.json();
+  return d.czekamy ? null : { w: String(d.w || ""), test: ((d.testy || []).find(t => t.w !== "OK") || {}).nazwa || "" };
+}
 
 /** nr = zgłoszenie wysłane przed chwilą z naszej strony: liczy się nawet wtedy, gdy Szkopuł zapisał datę w nieznany sposób. */
 export async function zeSzkopula(sesja, klucz, { nr = null, kiedyWyslane = NaN } = {}){

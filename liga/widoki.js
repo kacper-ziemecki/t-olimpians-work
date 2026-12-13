@@ -25,6 +25,14 @@ export const logowanie = (k, blad = "") => `<section class="obudowa komunikat"><
 
 /* ─ konkurs ─ */
 
+const SEKRETY = {
+  punkty: "W trakcie konkursu zobaczysz tylko wynik testów przykładowych. Punkty poznasz po jego końcu.",
+  ranking: "Ranking jest ukryty do końca konkursu."
+};
+/** Co wolno pokazać o zgłoszeniu, gdy punkty są ukryte. w = { w, test } z testów przykładowych albo null, gdy ich nie znamy. */
+export const opisProbny = w => !w || !w.w ? "Wysłane" : w.w === "CE" ? WERDYKTY.CE : w.w === "OK" ? "Testy przykładowe zaliczone"
+  : `Testy przykładowe: ${(WERDYKTY[w.w] || "błąd").toLowerCase()}${w.test ? " (test " + w.test + ")" : ""}`;
+
 const szczegoly = k => esc(["Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–100 punktów za zadanie"].filter(Boolean).join(" · "));
 const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.liga).nazwa)}<div><h1>${esc(k.nazwa)}</h1><p>${szczegoly(k)}</p></div></div>`;
 const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ? ""
@@ -36,7 +44,7 @@ export function konkurs(s, zakladki, r){
       <div class="odliczanie" id="odliczanie" role="timer"></div>
       <p class="kiedy">Start: <b>${esc(kiedy(k.start))}</b></p>${gosc(s)}
       ${k.opis ? `<p class="opis">${esc(k.opis)}</p>` : ""}
-      <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li></ul></section>
+      <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li>${k.ukryjPunkty ? `<li>${SEKRETY.punkty}</li>` : ""}${k.ukryjRanking ? `<li>${SEKRETY.ranking}</li>` : ""}</ul></section>
     <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<a class="btn-ghost" href="${s.ja.otwarte ? "/liga/#baner" : "/progress-app/"}">Edytuj swój baner</a>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
   if(f === "sklad" || f === "prezentacja") return `<section class="obudowa">${glowka(k)}${gosc(s)}
       ${pusto(f === "prezentacja" ? `Trwa prezentacja uczestników. Zadania za <b data-zegar></b>` : s.moge ? "Zaczynamy…" : "Konkurs ruszy, gdy wejdzie pierwszy uczestnik.")}</section>`;
@@ -59,7 +67,7 @@ export function ruchome(s){
   const r = {};
   if(s.f === "przed" || s.zakladka === "uczestnicy") r.uczestnicy = uczestnicy(s);
   if(s.f === "trwa" || s.f === "koniec"){
-    if(s.zakladka === "ranking"){ r.ranking = ranking(s); if(s.f === "koniec") r.podium = podium(s); }
+    if(s.zakladka === "ranking"){ r.ranking = s.bezRankingu ? pusto(SEKRETY.ranking + " Wyniki i podium pokażą się zaraz po nim.") : ranking(s); if(s.f === "koniec") r.podium = podium(s); }
     if(s.zakladka === "zadania"){ r.litery = litery(s); r.moje = moje(s); }
   }
   return r;
@@ -96,8 +104,8 @@ function uczestnicy({ k, ja, ludzie, kartySa }){
 
 /* podium: banery trzech najlepszych */
 function podium(s){
-  const p = (s.tabela || []).filter(x => x.suma > 0).slice(0, 3);
-  return p.length ? `<section class="podium"><div class="tytul"><h2>Podium</h2><button type="button" class="btn-ghost" data-zakonczenie>Podsumowanie rundy</button></div>${trojkaHTML(p, s.ja ? s.ja.idK : "")}</section>` : "";
+  const t = s.tabela || [], p = t.filter(x => x.suma > 0).slice(0, 3);
+  return t.some(x => x.pola.some(Boolean)) ? `<section class="podium"><div class="tytul"><h2>Podium</h2><button type="button" class="btn-ghost" data-zakonczenie>Podsumowanie rundy</button></div>${p.length ? trojkaHTML(p, s.ja ? s.ja.idK : "") : pusto("Nikt nie zdobył punktów.")}</section>` : "";
 }
 
 const hm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
@@ -118,9 +126,14 @@ function ranking({ k, ja, zadania, tabela, bladZadan, rating }){
 
 /* ─ zadania ─ */
 
-function litery({ k, zadania, wybrane, moje }){
+function litery({ k, zadania, wybrane, moje, bezPunktow, probne }){
   return (zadania || []).map((z, i) => {
-    const w = zaZadanie(k, moje.filter(x => x.k === z.k));
+    const l = moje.filter(x => x.k === z.k), w = zaZadanie(k, l);
+    if(bezPunktow){
+      const o = l.length ? probne(l[l.length - 1]) : null;
+      return `<button type="button" role="tab" aria-selected="${i === wybrane}" data-zad="${i}" class="${o && o.w && o.w !== "OK" ? "zle" : ""}"><b>${z.lit}</b><span>${esc(z.nazwa)}</span>${
+        l.length ? `<small>${!o || !o.w ? "wysłane" : o.w === "OK" ? "przykładowe OK" : o.w === "CE" ? "błąd kompilacji" : "przykładowe źle"}</small>` : ""}</button>`;
+    }
     return `<button type="button" role="tab" aria-selected="${i === wybrane}" data-zad="${i}" class="${!w ? "" : w.ok ? "ok" : w.p && k.punktacja === "oi" ? "cz" : "zle"}"><b>${z.lit}</b><span>${esc(z.nazwa)}</span>${
       w ? `<small>${k.punktacja === "icpc" ? (w.ok ? "zaliczone" : w.proby + " " + plural(w.proby, "próba", "próby", "prób")) : w.p + " pkt"}</small>` : ""}</button>`;
   }).join("");
@@ -155,13 +168,14 @@ function wysylanie(s, z){
     <label for="szkL">Login na Szkopule</label><input type="text" id="szkL" name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <label for="szkH">Hasło do Szkopuła</label><input type="password" id="szkH" name="haslo" autocomplete="current-password" required>
     <button class="btn-primary">Zaloguj</button></form>`;
-  return edytor("Wyślij na Szkopuł") + `<p class="nota">Możesz też wysłać je prosto na Szkopule. <button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`;
+  return edytor("Wyślij na Szkopuł") + `<p class="nota">${s.bezPunktow ? "" : "Możesz też wysłać je prosto na Szkopule. "}<button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`;
 }
-function moje({ k, zadania, wybrane, moje, status }){
+function moje({ k, zadania, wybrane, moje, status, bezPunktow, probne }){
   const z = zadania && zadania[wybrane];
   if(!z) return "";
   const s = status[z.k], l = moje.filter(x => x.k === z.k).reverse();
   return `${s ? `<div class="status ${s.ton}" role="status">${s.ton === "trwa" ? "<i></i>" : ""}<span>${esc(s.tekst)}</span>${s.log ? `<pre>${esc(s.log)}</pre>` : ""}</div>` : ""}
-    ${l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => `<li class="${x.w === "OK" ? "ok" : x.p && k.punktacja === "oi" ? "cz" : "zle"}"><b>${WERDYKTY[x.w]}</b>${
+    ${bezPunktow ? (l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => { const w = probne(x); return `<li class="${!w || !w.w ? "" : w.w === "OK" ? "ok" : "zle"}"><b>${esc(opisProbny(w))}</b><time>${zegarek(x.t - poczatek(k))}</time></li>`; }).join("")}</ul>` : "") + `<p class="nota">${SEKRETY.punkty}</p>`
+      : l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => `<li class="${x.w === "OK" ? "ok" : x.p && k.punktacja === "oi" ? "cz" : "zle"}"><b>${WERDYKTY[x.w]}</b>${
       k.punktacja === "oi" && x.w !== "CE" ? `<span>${x.p} pkt</span>` : ""}<time>${zegarek(x.t - poczatek(k))}</time></li>`).join("")}</ul>` : ""}`;
 }

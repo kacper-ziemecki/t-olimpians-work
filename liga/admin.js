@@ -134,7 +134,7 @@ function lista(){
     const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
     return `<li><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
       <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile), stan].filter(Boolean).join(" · "))}</small></div>
-      <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
+      <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${k.ukryjRanking && f === "trwa" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
         <button type="button" class="btn-ghost" data-link="${k.id}">Kopiuj link</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
   // konta są niżej w osobnym miejscu: odświeżanie listy konkursów nie rysuje ich od nowa
@@ -370,6 +370,9 @@ async function edytor(k, kopia = false){
         <div><label for="eMin">Czas na zadania (min)</label><input type="number" id="eMin" min="5" max="20160" step="5" value="${k ? k.minuty : 120}"></div>
         <div class="szybkie" aria-label="Gotowe czasy">${[60, 90, 120, 180, 300].map(m => `<button type="button" class="kl" data-min="${m}">${ileTrwa(m)}</button>`).join("")}</div></div>
       <fieldset><legend>Punktacja</legend><div class="punktacja">${Object.entries(PUNKTACJE).map(([id, p]) => `<label><input type="radio" name="punktacja" value="${id}" ${id === pkt ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Co uczestnicy widzą w trakcie</legend><div class="punktacja">
+        <label><input type="checkbox" id="eBezPunktow" ${k && k.ukryjPunkty ? "checked" : ""}><span><b>Ukryj punkty</b>Po wysłaniu widać tylko wynik testów przykładowych. Punkty i ranking odsłonią się na koniec. Uwaga: Szkopuł i Codeforces dalej pokazują pełny wynik na swoich stronach.</span></label>
+        <label><input type="checkbox" id="eBezRankingu" ${k && k.ukryjRanking ? "checked" : ""}><span><b>Ukryj ranking</b>Nikt nie wie, kto prowadzi, aż do prezentacji na koniec. Ty widzisz ranking w panelu przez „Ranking na żywo”.</span></label></div></fieldset>
       <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
 
     <section class="obudowa"><h2>Zadania</h2><div id="wybrane"></div></section>
@@ -389,8 +392,16 @@ async function edytor(k, kopia = false){
       <p class="nota" id="skadWiem"></p>
       <div id="wyniki"></div></section>
     <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz konkurs"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
-  rysujLigi(); rysujWybrane(); rysujWyniki();
+  rysujLigi(); rysujWybrane(); rysujWyniki(); ustawUkrywanie();
   wczytajZrobione(moj);
+}
+/* w rankingu widać punkty, więc ukryte punkty ukrywają go zawsze */
+function ustawUkrywanie(){
+  const r = $("#eBezRankingu"), zmusza = $("#eBezPunktow").checked;
+  if(zmusza && !r.disabled) r.dataset.bylo = r.checked ? "1" : "";
+  if(!zmusza && r.disabled) r.checked = !!r.dataset.bylo;
+  else if(zmusza) r.checked = true;
+  r.disabled = zmusza;
 }
 const wybranaLiga = () => { const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
 
@@ -604,7 +615,7 @@ async function zapiszKonkurs(){
   if(ed.zadania.some(z => !z.nazwa.trim())) return info("Jedno z zadań nie ma nazwy.", true);
 
   const moj = ed, id = ed.id || noweId(nazwa), b = writeBatch(db), przycisk = $("#eZapisz");
-  const wspolne = { nazwa, minuty, opis, punktacja, ile: ed.zadania.length, wersja: teraz() };
+  const wspolne = { nazwa, minuty, opis, punktacja, ukryjPunkty: $("#eBezPunktow").checked, ukryjRanking: $("#eBezRankingu").checked, ile: ed.zadania.length, wersja: teraz() };
   przycisk.disabled = true;
   info("Zapisuję…");
   try{
@@ -699,6 +710,6 @@ tresc.addEventListener("input", e => {
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
   else if(t.tagName === "SELECT" && t.closest(".szukanie")){ szukaj[{ sSort: "sort", sEdOd: "edOd", sEdDo: "edDo" }[t.id]] = t.value; szukaj.ile = 30; rysujWyniki(); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }
-  else if(t.closest("#edytor")){ zmieniono(); if(t.name === "liga"){ rysujLigi(); rysujWybrane(); rysujWyniki(); } }
+  else if(t.closest("#edytor")){ zmieniono(); if(t.id === "eBezPunktow") ustawUkrywanie(); if(t.name === "liga"){ rysujLigi(); rysujWybrane(); rysujWyniki(); } }
 });
 tresc.addEventListener("keydown", e => { if(e.key === "Enter" && e.target.matches("#sTekst,#sOd,#sDo,[data-nazwa]")) e.preventDefault(); });      // Enter w wyszukiwarce nie zapisuje konkursu

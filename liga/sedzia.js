@@ -51,17 +51,30 @@ async function uruchom(kod, we){
 const limitMs = s => { const m = /([\d.,]+)\s*(ms)?/i.exec(s || ""); const v = m ? parseFloat(m[1].replace(",", ".")) : 1; return m && m[2] ? v : (v || 1) * 1000; };
 
 /** Ocenia rozwiązanie. wszystkie = punkty za każdy test (OI); inaczej stop na pierwszym błędzie (ICPC).
+    przyklady(werdykt) = podaj, gdy uczestnik ma widzieć tylko testy przykładowe: sprawdzamy je wtedy osobno, na początku; "" = zadanie ich nie ma.
     Zwraca { w, p, zaliczone, razem, test, ms, log }; brak sieci rzuca wyjątek (zgłoszenie się wtedy nie liczy). */
-export async function ocen(zad, kod, { wszystkie, postep }){
+export async function ocen(zad, kod, { wszystkie, postep, przyklady }){
   const r = await fetch("/zadania-tematowe-app/testy/" + zad.id + ".json");
   if(!r.ok) throw new Error("Nie udało się pobrać testów.");
   const testy = await r.json(), limit = limitMs(zad.czas);
+  const werdykt = (x, wy) => x.wolno || x.ms > limit ? "TLE" : x.kod ? "RE" : norma(x.wy) === norma(wy) ? "OK" : "WA";
+  const ce = x => ({ w: "CE", p: 0, zaliczone: 0, razem: testy.length, test: 0, ms: 0, log: x.ce });
   let w = "OK", zaliczone = 0, test = 0, ms = 0;
+  if(przyklady){
+    let pr = "";
+    for(const p of zad.przyklady){
+      const x = await uruchom(kod, p.we);
+      if(x.ce) return ce(x);
+      pr = werdykt(x, p.wy);
+      if(pr !== "OK") break;
+    }
+    przyklady(pr);
+  }
   for(let i = 0; i < testy.length; i++){
     postep(i + 1, testy.length);
     const x = await uruchom(kod, testy[i].input || "");
-    if(x.ce) return { w: "CE", p: 0, zaliczone: 0, razem: testy.length, test: 0, ms: 0, log: x.ce };
-    const tu = x.wolno || x.ms > limit ? "TLE" : x.kod ? "RE" : norma(x.wy) === norma(testy[i].output) ? "OK" : "WA";
+    if(x.ce) return ce(x);
+    const tu = werdykt(x, testy[i].output);
     ms = Math.max(ms, x.ms);
     if(tu === "OK"){ zaliczone++; continue; }
     if(w === "OK"){ w = tu; test = i + 1; }

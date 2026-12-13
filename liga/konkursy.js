@@ -182,11 +182,14 @@ export function uczestnicy(sklad, karty){
   const zdjecia = new Map(karty.map(x => [x.id, { baner: x.baner, film: x.film }]));
   return ranking(sklad.map(x => ({ id: x.id, data: () => ({ ...x, baner: "", film: "", ...zdjecia.get(x.id) }) })));
 }
-/** Tablica dla całego konkursu: skład i każdy, kto dołączył po starcie. */
+/** Czy ktoś wysłał w czasie konkursu choć jedno zgłoszenie (także z błędem kompilacji). */
+export const wystartowal = (k, wyniki, id) => zgloszenia(k, wyniki.get(id)).length > 0;
+/** Tablica dla całego konkursu: ze składu i spośród tych, co dołączyli po starcie, tylko osoby, które coś wysłały.
+    Kto nic nie wysłał, nie ma go w rankingu, w prezentacji zakończenia ani na podium (rating i tak liczy tylko startujących, rating.js). */
 export function tablicaKonkursu(k, zadania, sklad, karty, wyniki){
   const l = uczestnicy(sklad, karty), jest = new Set(l.map(x => x.id)), zLigi = new Map(karty.map(x => [x.id, x]));
   const spoza = [...wyniki.entries()].filter(([id]) => !jest.has(id)).map(([id, d]) => zLigi.get(id) || ranking([{ id, data: () => ({ nick: d.nick, liga: k.liga }) }])[0]);
-  return tablica(k, zadania, [...l, ...spoza], wyniki);
+  return tablica(k, zadania, [...l, ...spoza].filter(u => wystartowal(k, wyniki, u.id)), wyniki);
 }
 /** Tablica wyników. ludzie = [{ id, nick, liga… }], wyniki = Map(id → dokument). */
 export const tablica = (k, zadania, ludzie, wyniki) => ustawMiejsca(k, ludzie.map(u => ({ ...u, ...wierszTablicy(k, zadania, zgloszenia(k, wyniki.get(u.id))) })));

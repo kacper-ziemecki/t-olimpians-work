@@ -35,7 +35,7 @@ jest skrót SHA-256. Kto zna nazwisko, sprawdzi po nim wyniki (tak samo jak na s
 - Część finalistów jest na listach alfabetycznie, bez kolejności. Wtedy miejsce to `0`, a strona pokazuje „finalista”.
 - XIV OIJ nie miała III etapu, tytuły przyznano po II.
 - W XXXIII OI II etap to lista finalistów (miejsca 1–129), a po niej wyróżnieni (od 130).
-- OM i OMJ nie ogłaszają punktów za I etap, tylko listę zakwalifikowanych do II. Strona pokazuje „awans”, a odznaki „I etap OM na maksa” nie da się sprawdzić.
+- OM i OMJ nie ogłaszają punktów za I etap, tylko listę zakwalifikowanych do II. Strona pokazuje wtedy „awans”.
 - W OM finalistą jest każdy zakwalifikowany do finału. Laureaci mają stopnie I–IV, a miejsce liczymy z punktów.
 - LXXI OM i XV OMJ nie miały finału (pandemia), więc są z nich finaliści, ale nie ma laureatów.
 - Wyróżniony w XVI OMJ nie jest na liście finalistów, więc go nie liczymy.

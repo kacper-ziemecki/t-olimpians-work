@@ -55,8 +55,7 @@ export const ODZNAKI = [
     { id: "omj-laureat", nazwa: "Laureat OMJ", ile: 1, z: "omjLaureat", olimp: true },
     { id: "om-etap1", nazwa: "Przejście 1 etapu OM", ile: 1, z: "omEtap1", olimp: true },
     { id: "om-finalista", nazwa: "Finalista OM", ile: 1, z: "omFinal", olimp: true },
-    { id: "om-laureat", nazwa: "Laureat OM", ile: 1, z: "omLaureat", olimp: true },
-    { id: "om-etap1-max", nazwa: "I etap OM na maksa" }      // OM nie ogłasza punktów za I etap, więc tej nie ma jak sprawdzić
+    { id: "om-laureat", nazwa: "Laureat OM", ile: 1, z: "omLaureat", olimp: true }
   ] },
   { grupa: "InstaLogik", lista: [
     { id: "instalogik-finalista", nazwa: "Finalista InstaLogik", ile: 1, z: "ilFinal", olimp: true, brak: "Nie ma w wynikach edycji I–VI" },      // VII edycja nie ogłosiła nazwisk

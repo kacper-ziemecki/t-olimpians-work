@@ -5,25 +5,7 @@
    (nr = stały numer, więc to samo zgłoszenie nie policzy się dwa razy) i to, czy coś jeszcze się ocenia.
    ══════════════════════════════════════════════════════════════════ */
 
-import { szkopul } from "/progress-app/szkopul.js";
-
-/** Data ze Szkopuła („2026-12-12 14:46:11”, „12.12.2026 14:46”, „12 gru 2026 14:46”) to czas polski. Nieznany zapis → NaN. */
-export function czasPolski(txt){
-  const s = String(txt || ""), g = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
-  let d, r, m, dz;
-  if((d = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) [, r, m, dz] = d;
-  else if((d = /(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{4})/.exec(s))) [, dz, m, r] = d;
-  else if((d = /(\d{1,2})\s+([^\s\d,.]{3,})\.?,?\s+(\d{4})/.exec(s))){
-    [, dz, , r] = d;
-    m = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"].indexOf(d[2].slice(0, 3).toLowerCase()) + 1;
-  }
-  if(!g || !m) return NaN;
-  const utc = Date.UTC(r, m - 1, dz, g[1], g[2], g[3] || 0);
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Warsaw", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric"
-  }).formatToParts(utc).map(x => [x.type, +x.value]));
-  return utc - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utc);
-}
+import { szkopul, czasPolski } from "/progress-app/szkopul.js";
 
 /** nr = zgłoszenie wysłane przed chwilą z naszej strony: liczy się nawet wtedy, gdy Szkopuł zapisał datę w nieznany sposób. */
 export async function zeSzkopula(sesja, klucz, { nr = null, kiedyWyslane = NaN } = {}){

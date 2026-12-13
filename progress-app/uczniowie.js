@@ -88,6 +88,7 @@ export const studentCollection = hash => PREFIX + hash;
 export const legacyCollection = id => PREFIX + id;
 export const ligaCollection = hash => PREFIX + hash + "_liga";      // konto Szkopuł, liga i rating (liga.js)
 export const stronaRef = hash => doc(db, ligaCollection(hash), "strona");      // zadania zrobione na stronie (konto/konto.js)
+export const szkopulRef = hash => doc(db, ligaCollection(hash), "szkopul");    // zadania ze Szkopuła (liga.js)
 export const profileRef = hash => doc(db, studentCollection(hash), PROFILE_ID);
 
 /** Kolekcja z elementami listy ucznia: jego własna albo (uczeń ze starej strony) ta wskazana w profilu. */

@@ -13,10 +13,12 @@
    prosto do Szkopuła, a wraca sesja, która zostaje tylko w przeglądarce ucznia (szkopul.js).
 
    DANE — Firestore, kolekcja training_items_<hasz>_liga (ligaCollection w uczniowie.js):
-     szkopul  { login, zrobione: [klucz…], proby: [klucz…], sync, ukryte }
+     szkopul  { login, zrobione: [klucz…], proby: [klucz…], daty, sync, ukryte }
                 klucz = kawałek adresu https://szkopul.edu.pl/problemset/problem/<klucz>/site/,
                 ten sam co w zadania-oi.json i zadania-oij.json.
                 zrobione = 100 pkt, proby = wysłane, ale bez kompletu punktów.
+                daty = { klucz: ms } kiedy padło 100 pkt (znaki i braki opisuje szkopul.js). Z nich zadania ze Szkopuła
+                trafiają do statystyk i mapy aktywności ucznia, także w panelu admina (elementSzkopul w postep.js).
                 ukryte = kiedy ostatnio sprawdziliśmy zadania spoza listy publicznej Szkopuła (zbadajUkryte w szkopul.js)
                 Zadania na zawody dobieramy spoza zrobionych (i prób) wszystkich uczestników.
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
@@ -31,7 +33,7 @@ import { db, ligaCollection } from "/progress-app/uczniowie.js";
 import { LIGI, ligaOf, esc, czystyProfil, karta, faktyZ, idKarty, kartaLigiRef, skasujKarty } from "/progress-app/baner.js";
 import { film, filmRef, dokumentFilmu } from "/progress-app/film.js";
 import { KONTA, zapiszKonto as zapiszKontoW, odswiezKonta } from "/progress-app/konta.js";
-import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, pobierzListe, zbadajUkryte, zUkrytymi, AUTO_SYNC_MS, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
+import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, czystyDok, pobierzListe, dopiszDaty, bezDaty, zbadajUkryte, zUkrytymi, AUTO_SYNC_MS, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
 import { konkursyCol, czystyKonkurs, faza, koniec, teraz, ustawZegar, adresKonkursu, plural, ileZadan, ileTrwa, zaIle, zegarek } from "/liga/konkursy.js";
 export { zapomnijSzkopul };
 
@@ -46,7 +48,7 @@ let ucz = null;              // { hash, preview, imie(), aktywnosc(), zmiana() }
 let dane = null;             // { szkopul, liga, profil, cf, cc } z bazy; null = jeszcze się wczytuje
 let blad = "";               // komunikat pod formularzem / przy statusie
 let zajete = "";             // "login" | "sync" | "liga" — trwająca operacja
-let ukryte = null;           // { ile, z } — trwa sprawdzanie zadań spoza listy publicznej; nie blokuje reszty
+let ukryte = null;           // { co, ile, z } — trwa druga część synchronizacji (dociagnij); nie blokuje reszty
 let wybor = false;           // „Zmień ligę”
 let ponownie = false;        // formularz logowania mimo zapisanych danych (sesja wygasła)
 let unsub = null;
@@ -67,28 +69,31 @@ async function zapiszZadania(u, nowe){
   if(ucz === u && dane) dane.szkopul = nowe;
 }
 
-/* Druga część synchronizacji: zadania spoza listy publicznej, każde osobno. Trwa do minuty, więc idzie w tle. */
-async function pobierzUkryte(u, s, cicho){
-  if(ucz !== u || ukryte || u.preview || !dane || !dane.szkopul) return;
-  const moje = ukryte = { ile: 0, z: 0 };
+/* Druga część synchronizacji, o każde zadanie osobne pytanie: daty zrobionych i (poza) zadania spoza listy publicznej.
+   Za pierwszym razem trwa do paru minut, więc idzie w tle. */
+async function dociagnij(u, s, cicho, poza){
+  const dok = () => dane && dane.szkopul && dane.szkopul.login === s.login ? dane.szkopul : null;
+  if(ucz !== u || ukryte || u.preview || !dok() || !(poza || bezDaty(dok()).length)) return;
+  const moje = ukryte = { co: "Pobieram daty", ile: 0, z: 0 };
   const zyje = () => ucz === u && ukryte === moje;
+  const pytaj = sciezka => szkopul(s, sciezka), postep = (ile, z) => { moje.ile = ile; moje.z = z; if(zyje()) rysujMeta(); };
   rysujMeta();
   try{
-    const { wyniki, komplet } = await zbadajUkryte({
-      pytaj: sciezka => szkopul(s, sciezka), pomin: new Set(dane.szkopul.zrobione), zyje,
-      postep: (ile, z) => { moje.ile = ile; moje.z = z; if(zyje()) rysujMeta(); }
-    });
-    if(!zyje() || !dane || !dane.szkopul || dane.szkopul.login !== s.login) return;
+    await dopiszDaty({ wez: dok, zapisz: d => zapiszZadania(u, d), pytaj, postep, zyje });
+    if(!poza || !zyje() || !dok()) return;
+    moje.co = "Sprawdzam zadania";
+    const { wyniki, komplet } = await zbadajUkryte({ pytaj, pomin: new Set(dok().zrobione), zyje, postep });
+    if(!zyje() || !dok()) return;
     await zapiszZadania(u, zUkrytymi(dane.szkopul, { wyniki, komplet }));
     if(!komplet && !cicho && ucz === u) blad = "Nie udało się sprawdzić wszystkich zadań ze Szkopuła — kliknij „Synchronizuj” za kilka minut.";
   }catch(e){
     if(ucz !== u) return;
-    console.error("Szkopuł, zadania spoza listy:", e);
+    console.error("Szkopuł, daty i zadania spoza listy:", e);
     if(e.expired) zapomnijSzkopul();
     if(!cicho) blad = e.expired ? "Sesja Szkopuła wygasła, zanim sprawdziliśmy wszystkie zadania — kliknij „Synchronizuj” i zaloguj się ponownie." : komunikat(e);
   }finally{
     if(ukryte === moje) ukryte = null;
-    if(ucz === u && !zajete) rysuj();
+    if(ucz === u && !zajete){ if(cicho) rysujMeta(); else rysuj(); }
   }
 }
 
@@ -101,7 +106,7 @@ async function zaloguj(login, haslo){
     await pobierzZadania(u, s);
     if(ucz !== u) return;
     ponownie = false;
-    pobierzUkryte(u, s);
+    dociagnij(u, s, false, true);
   }catch(e){
     if(ucz !== u) return;
     console.error("Szkopuł:", e);
@@ -118,7 +123,7 @@ async function synchronizuj(cicho){
   blad = ""; zajete = "sync"; rysujMeta();
   try{
     await pobierzZadania(u, s);
-    if(ucz === u && (!cicho || Date.now() - dane.szkopul.ukryte > UKRYTE_CO_MS)) pobierzUkryte(u, s, cicho);
+    if(ucz === u) dociagnij(u, s, cicho, !cicho || Date.now() - dane.szkopul.ukryte > UKRYTE_CO_MS);
   }catch(e){
     if(ucz !== u) return;
     console.error("Szkopuł:", e);
@@ -127,9 +132,16 @@ async function synchronizuj(cicho){
       if(!cicho){ ponownie = true; blad = "Sesja Szkopuła wygasła — zaloguj się ponownie."; }
     }else if(!cicho) blad = komunikat(e);
   }finally{
-    if(ucz === u){ zajete = ""; rysuj(); }
+    if(ucz === u){ zajete = ""; if(cicho) rysujMeta(); else rysuj(); }
   }
 }
+/* uczeń wraca do karty, np. po wysłaniu zadania na Szkopule */
+function powrot(){
+  if(document.hidden || !ucz || ucz.preview || !dane || !dane.szkopul || ponownie || zajete || ukryte) return;
+  if(sesjaSzkopul(ucz.hash) && Date.now() - dane.szkopul.sync > AUTO_SYNC_MS) synchronizuj(true);
+}
+document.addEventListener("visibilitychange", powrot);
+addEventListener("focus", powrot);
 
 /* błędy Firestore są po angielsku — uczeń dostaje zdanie po polsku */
 const komunikat = e => e && e.code ? "Nie udało się zapisać danych — spróbuj ponownie." : (e && e.message) || "Coś poszło nie tak — spróbuj ponownie.";
@@ -185,21 +197,22 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
     const samo = ids => !pierwsze && snap.docChanges().every(z => ids.includes(z.doc.id));
     if(samo(["strona"])) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
     const d = Object.fromEntries(snap.docs.map(x => [x.id, x.data()]));
-    const s = d.szkopul, l = d.liga;
+    const l = d.liga, polaczony = !!(dane && dane.szkopul);
     const tab = v => Array.isArray(v) ? v : [];
     dane = {
-      szkopul: s && s.login ? { login: String(s.login), zrobione: tab(s.zrobione), proby: tab(s.proby), sync: Number(s.sync) || 0, ukryte: Number(s.ukryte) || 0 } : null,
+      szkopul: czystyDok(d.szkopul),
       liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null,
       profil: d.profil || null, cf: d.cf || null, cc: d.cc || null, olimp: d.olimp || null
     };
-    if(!zajete && !samo(["strona", "olimp", ...KONTA.map(k => k.id)])) rysuj();      // liczb z Codeforces i CodeChefa ani wyników z olimpiad tu nie widać, a ktoś może właśnie wpisywać hasło
+    if(polaczony && dane.szkopul && samo(["szkopul"])) rysujMeta();      // sama synchronizacja
+    else if(!zajete && !samo(["strona", "olimp", ...KONTA.map(k => k.id)])) rysuj();      // liczb z Codeforces i CodeChefa ani wyników z olimpiad tu nie widać, a ktoś może właśnie wpisywać hasło
     u.zmiana();
     odswiezKarte();
     if(pierwsze){
       pierwsze = false;
       if(!u.preview) odswiezKonta(dane, (id, k) => ucz === u ? zapiszKonto(id, k) : null);
       if(!u.preview && dane.szkopul && sesjaSzkopul(u.hash)
-        && (Date.now() - dane.szkopul.sync > AUTO_SYNC_MS || !dane.szkopul.ukryte)) synchronizuj(true);
+        && (Date.now() - dane.szkopul.sync > AUTO_SYNC_MS || !dane.szkopul.ukryte || bezDaty(dane.szkopul).length)) synchronizuj(true);
     }
   }, err => {
     if(ucz !== u) return;
@@ -314,10 +327,10 @@ function rysuj(){
 function rysujMeta(){
   const s = dane && dane.szkopul;
   if(!s || ponownie || zajete === "login"){ meta.innerHTML = ""; return; }
-  const n = s.zrobione.length;
+  const n = s.zrobione.length, sesja = ucz.preview || !!sesjaSzkopul(ucz.hash);
   const kiedy = s.sync ? new Date(s.sync).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-  meta.innerHTML = `<span>Szkopuł: <b>${esc(s.login)}</b> · <b>${n}</b> ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${kiedy ? " · " + esc(kiedy) : ""}</span>`
-    + (ucz.preview ? "" : `<button type="button" class="btn-ghost" data-lg="sync" ${zajete || ukryte ? "disabled" : ""}>${ukryte && ukryte.z ? `Sprawdzam zadania… ${ukryte.ile}/${ukryte.z}` : zajete === "sync" || ukryte ? "Synchronizowanie…" : "Synchronizuj"}</button>`);
+  meta.innerHTML = `<span>Szkopuł: <b>${esc(s.login)}</b> · <b>${n}</b> ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${kiedy ? " · " + esc(kiedy) : ""}${sesja ? "" : ". Zaloguj się ponownie, żeby nowe zadania dochodziły same."}</span>`
+    + (ucz.preview ? "" : `<button type="button" class="btn-ghost" data-lg="sync" ${zajete || ukryte ? "disabled" : ""}>${!sesja ? "Zaloguj do Szkopuła" : ukryte && ukryte.z ? `${ukryte.co}… ${ukryte.ile}/${ukryte.z}` : zajete === "sync" || ukryte ? "Synchronizowanie…" : "Synchronizuj"}</button>`);
 }
 
 const bladHTML = () => `<div class="lg-msg" role="alert">${esc(blad)}</div>`;
@@ -329,7 +342,8 @@ function logowanieHTML(){
       <div class="lg-login-t">
         <b>${ponownie ? "Zaloguj się ponownie do Szkopuła, żeby odświeżyć listę zadań." : "Aby wziąć udział w lidze T-Olimpians oraz zawodach, proszę zalogować się do konta Szkopuł."}</b>
         <p>Dzięki temu wiemy, które zadania masz już zrobione, i na konkursy wybieramy takie, których nikt z uczestników jeszcze nie robił.</p>
-        <p>Hasła nie zapisujemy. Służy tylko do jednorazowego zalogowania na Szkopule. Zapisujemy Twój login i listę zadań.</p>
+        <p>Zadania zrobione na Szkopule policzą się też w Twoich statystykach i aktywności, w dniu, w którym padło 100 punktów.</p>
+        <p>Hasła nie zapisujemy. Służy tylko do jednorazowego zalogowania na Szkopule. Zapisujemy Twój login i listę zadań z datami.</p>
       </div>
       <form id="lgForm">
         <label><span class="field-label">Login na Szkopule</span><input type="text" name="login" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required value="${esc(ponownie && dane.szkopul ? dane.szkopul.login : "")}"></label>

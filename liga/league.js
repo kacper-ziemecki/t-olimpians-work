@@ -12,7 +12,7 @@ import { getCountFromServer, getDocs, onSnapshot } from "https://www.gstatic.com
 import { formatHash, parseHash, saveStudentHash, forgetStudentHash } from "/progress-app/uczniowie.js";
 import { LIGI, MAX, ligaOf, esc, banerHTML, karta, czystyProfil, faktyZ, kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { zapiszKonto } from "/progress-app/konta.js";
-import { zapomnijSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
+import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
 import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
@@ -77,6 +77,9 @@ async function sprawdzSzkopul(){
   await odswiezSzkopul(u);
   if(ja === u && brakSzkopula(u) && !document.querySelector("dialog[open]")) polaczOkno();
 }
+const powrot = () => { if(!document.hidden && ja && !nowyHasz && !brakSzkopula(ja)) odswiezSzkopul(ja); };
+document.addEventListener("visibilitychange", powrot);
+addEventListener("focus", powrot);
 const polaczOkno = () => oknoSzkopula(ja, () => { dymek("Konto Szkopuł połączone"); rysuj(); odswiezSzkopul(ja); });
 /* zmiana w bazie: naliczony rating, zmiana ligi, blokada, nowy baner */
 function zmiana(u){
@@ -163,7 +166,7 @@ function mojeHTML(){
       <div class="lw-stan"><div class="naglowek">${ranga(l)}<div><h1>Liga ${l.nazwa}</h1><p>${l.url ? `<a href="${l.url}">${l.opis}</a>` : l.opis}</p></div></div>
         <dl class="lw-liczby"><div><dt>Rating</dt><dd>${f.rating}</dd></div><div><dt>Miejsce</dt><dd id="lwMiejsce">${miejsce()}</dd></div><div><dt>Rundy</dt><dd>${h.length}</dd></div></dl>
         ${wykresHTML(h)}
-        <div class="guziki">${brakSzkopula(ja) ? `<button type="button" class="btn-primary" data-szkopul>Połącz Szkopuł</button>` : ""}<a class="btn-ghost" href="#baner">Edytuj baner</a><button type="button" class="btn-ghost" data-pokaz-hasz>Pokaż hasz</button><button type="button" class="btn-ghost" data-wyloguj>Wyloguj</button></div>
+        <div class="guziki">${brakSzkopula(ja) ? `<button type="button" class="btn-primary" data-szkopul>Połącz Szkopuł</button>` : sesjaSzkopul(ja.hash) ? "" : `<button type="button" class="btn-ghost" data-szkopul>Zaloguj do Szkopuła</button>`}<a class="btn-ghost" href="#baner">Edytuj baner</a><button type="button" class="btn-ghost" data-pokaz-hasz>Pokaż hasz</button><button type="button" class="btn-ghost" data-wyloguj>Wyloguj</button></div>
         <div id="lwHasz" hidden>${haszHTML(ja.hash)}<button type="button" class="btn-ghost" data-kopiuj="${ja.hash}">Kopiuj</button></div></div></section>
     <div class="lw-dwa">${rundySekcja}
       <section class="obudowa"><h2>Ranking ligi</h2><div id="lwRanking">${rankingHTML()}</div></section></div>

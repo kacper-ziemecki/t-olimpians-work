@@ -35,7 +35,19 @@ html{scroll-padding-top:96px;}
 .lw-wejscie .blad:empty{display:none;}
 .lw-wejscie fieldset{width:100%;margin:10px 0 4px;padding:0;border:0;}
 .lw-wejscie legend{margin-bottom:10px;padding:0;}
-.lw-wybor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+/* zakładanie konta: trzy ponumerowane kroki */
+#nowe{counter-reset:krok;}
+.lw-krok{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0;}
+.lw-krok + .lw-krok{margin-top:14px;padding-top:22px;border-top:1px solid rgba(255,255,255,.07);}
+.lw-krok > legend{float:left;width:100%;display:flex;align-items:center;gap:10px;margin:0;font:700 19px/1.25 var(--display);letter-spacing:-.02em;}
+.lw-krok > legend::before{counter-increment:krok;content:counter(krok);display:grid;place-items:center;flex:none;width:30px;height:32px;padding-bottom:4px;border-radius:9px;
+  background:var(--k-c1);box-shadow:inset 0 -4px 0 var(--k-c3),inset 0 2px 0 var(--k-c4);color:var(--k-ci);font:700 15px/1 var(--mono);}
+.lw-wybor i{font-style:normal;}
+.lw-dlaczego{width:100%;}
+.lw-dlaczego summary{width:fit-content;color:var(--k-c4);font-weight:600;cursor:pointer;}
+.lw-dlaczego[open] summary{margin-bottom:10px;}
+.lw-potrzebne{margin-top:16px;font-size:14.5px;}
+.lw-wybor{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .lw-wybor label{position:relative;display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:15px;background:var(--k-plate);box-shadow:var(--wneka);font-size:14px;line-height:1.35;color:var(--k-ink2);cursor:pointer;}
 .lw-wybor input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
 .lw-wybor img{flex:none;width:58px;height:58px;}
@@ -101,10 +113,37 @@ html{scroll-padding-top:96px;}
   .lw-ja,.lw-kroki{grid-template-columns:minmax(0,1fr);}
   .lw-baner{width:min(100%,300px);margin-inline:auto;}
 }
+/* telefon u gościa: pasek nie jedzie za długim formularzem (z klawiaturą ekranową zasłaniałby pola) */
+@media (max-width:760px){
+  body.lw-gosc .pasek{position:relative;top:0;}
+  html:has(body.lw-gosc){scroll-padding-top:14px;}
+}
 @media (max-width:560px){
-  .lw-ligi{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px 10px 14px;}
-  .lw-liga img{width:96px;}
-  .lw-wybor{grid-template-columns:minmax(0,1fr);}
+  body{padding-inline:12px;}
+  .obudowa{padding:20px 16px;border-radius:22px;}
+  .lw-start{margin-top:4px;}
+  .lw-start p{margin:14px auto 22px;font-size:16.5px;}
+  .lw-start p.lw-potrzebne{margin:14px auto 0;font-size:14px;}
+  /* sześć lig w dwóch rzędach po trzy, żeby formularz nie był daleko */
+  .lw-ligi{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 8px 12px;border-radius:22px;}
+  .lw-liga{--kb:9px;padding:10px 4px 17px;border-radius:14px;box-shadow:inset 0 calc(-1*var(--kb)) 0 var(--b),inset 4px 0 0 var(--w),inset -4px 0 0 var(--w),inset 0 2px 0 var(--l),var(--drop);}
+  .lw-liga img{width:62px;}
+  .lw-liga b{margin-top:2px;font-size:15px;}
+  .lw-liga span{margin-top:3px;font-size:12px;line-height:1.3;}
+  .lw-liga small{padding-top:6px;min-height:0;font-size:11.5px;}
+  .lw-liga[aria-pressed=true]{--kb:5px;transform:translateY(4px);}
+  .lw-kroki{gap:16px;}
+  /* wybór ligi w formularzu: same klawisze, opisy są wyżej */
+  .lw-wybor{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .lw-wybor label{flex-direction:column;gap:4px;padding:8px 4px 10px;text-align:center;}
+  .lw-wybor img{width:46px;height:46px;}
+  .lw-wybor b{font-size:14.5px;}
+  .lw-wybor i{display:none;}
+  .lw-krok > legend{font-size:18px;}
+  .lw-wejscie form > .btn-primary,.lw-nowe .btn-primary,.lw-nowe .guziki > *{align-self:stretch;flex:1 1 0;}
+  .lw-nowe .guziki{align-self:stretch;}
+  .lw-hasz{flex-wrap:nowrap;gap:6px;width:100%;}
+  .lw-hasz b{flex:1 1 0;padding:10px 4px 12px;text-align:center;font-size:clamp(15px,4.8vw,20px);letter-spacing:.02em;}
   .lw-start .guziki > *{flex:1 1 200px;}
   .lw-liczby{gap:8px;} .lw-liczby div{padding:10px 11px 12px;} .lw-liczby dt{font-size:13px;}
   .lw-rundy a{flex-wrap:wrap;} .lw-rundy a > div{flex:1 1 calc(100% - 80px);} .lw-rundy a > span{margin-left:70px;}

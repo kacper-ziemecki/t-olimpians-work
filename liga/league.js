@@ -110,6 +110,7 @@ function doMiejsca(){
 /* ═══ RYSOWANIE ═══ */
 
 function rysuj(){
+  document.body.classList.toggle("lw-gosc", !ja && !nowyHasz);      // telefon: pasek nie jeździ za formularzem (league.css)
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();
@@ -123,7 +124,8 @@ const rundySekcja = `<section class="obudowa" id="rundy"><h2>Rundy</h2><div id="
 const goscHTML = () => `
   <section class="lw-start"><h1>T-Olimpians League</h1>
     <p>Sześć lig programistycznych, otwartych dla każdego. Wybierz poziom, startuj w rundach na żywo i zdobywaj rating.</p>
-    <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div></section>
+    <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div>
+    <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></section>
   ${ligiHTML(wybrana, "Ligi")}
   ${rundySekcja}
   <section class="obudowa"><h2>Jak to działa</h2><ol class="lw-kroki">
@@ -132,12 +134,14 @@ const goscHTML = () => `
     <li><b>Zdobywasz rating</b><p>Liczymy go jak na Codeforces. Ligę możesz zmienić, kiedy chcesz, a rating zostaje.</p></li></ol></section>
   <div class="lw-wejscie">
     <section class="obudowa" id="konto"><h2>Załóż konto</h2><form id="nowe" novalidate>
-      <label for="nNick">Nick</label><input type="text" id="nNick" name="nick" maxlength="${MAX.nick}" autocomplete="off" spellcheck="false" aria-describedby="nInfo">
-      <p class="nota" id="nInfo">Zobaczą go inni zawodnicy, więc nie wpisuj imienia i nazwiska.</p>
-      <label for="nImie">Imię i nazwisko (nieobowiązkowe)</label><input type="text" id="nImie" name="imie" maxlength="60" autocomplete="name" spellcheck="false" aria-describedby="iInfo">
-      <p class="nota" id="iInfo">Po nim znajdziemy Twoje wyniki z olimpiad i odblokujemy odznaki. Innym go nie pokazujemy.</p>
-      <fieldset><legend>Liga na start</legend><div class="lw-wybor">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === wybrana ? "checked" : ""}>${ranga(l)}<span><b>${l.nazwa}</b>${l.opis}</span></label>`).join("")}</div></fieldset>
-      <fieldset class="lw-szkopul"><legend>Konto Szkopuł</legend>${powodyHTML}${polaHTML(false)}</fieldset>
+      <fieldset class="lw-krok"><legend>Nick i imię</legend>
+        <label for="nNick">Nick</label><input type="text" id="nNick" name="nick" maxlength="${MAX.nick}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="nInfo">
+        <p class="nota" id="nInfo">Zobaczą go inni zawodnicy, więc nie wpisuj imienia i nazwiska.</p>
+        <label for="nImie">Imię i nazwisko (nieobowiązkowe)</label><input type="text" id="nImie" name="imie" maxlength="60" autocomplete="name" spellcheck="false" aria-describedby="iInfo">
+        <p class="nota" id="iInfo">Po nim znajdziemy Twoje wyniki z olimpiad i odblokujemy odznaki. Innym go nie pokazujemy.</p></fieldset>
+      <fieldset class="lw-krok"><legend>Liga na start</legend><p class="nota">Możesz ją później zmienić, rating zostaje.</p><div class="lw-wybor">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === wybrana ? "checked" : ""}>${ranga(l)}<span><b>${l.nazwa}</b><i>${l.opis}</i></span></label>`).join("")}</div></fieldset>
+      <fieldset class="lw-krok lw-szkopul"><legend>Konto Szkopuł</legend>
+        <details class="lw-dlaczego"${matchMedia("(max-width:560px)").matches ? "" : " open"}><summary>Po co nam Szkopuł?</summary>${powodyHTML}</details>${polaHTML(false)}</fieldset>
       <p class="blad" role="alert" data-blad></p><button class="btn-primary">Załóż konto</button></form></section>
     <section class="obudowa" id="hasz"><h2>Mam już hasz</h2><form id="wejscie" novalidate>
       <label for="hHasz">Twój hasz</label><input type="text" id="hHasz" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">

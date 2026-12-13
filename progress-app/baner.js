@@ -98,10 +98,11 @@ export const ODZNAKI = [
     ] }
   ] },
   { grupa: "Odblokowywane na T-Olimpians", auto: true, lista: [
-    { id: "szkopul-10", nazwa: "10 zadań na Szkopule", ile: 10, z: "szkopul", konto: "Szkopuł" },
-    { id: "szkopul-50", nazwa: "50 zadań na Szkopule", ile: 50, z: "szkopul", konto: "Szkopuł" },
-    { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul", konto: "Szkopuł" },
-    { id: "szkopul-200", nazwa: "200 zadań na Szkopule", ile: 200, z: "szkopul", konto: "Szkopuł" },
+    { id: "szkopul-10", nazwa: "10 zadań na Szkopule", ile: 10, z: "szkopul", konto: "Szkopuł", ewolucje: [
+      { id: "szkopul-50", nazwa: "50 zadań na Szkopule", ile: 50, z: "szkopul" },
+      { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul" },
+      { id: "szkopul-500", nazwa: "500 zadań na Szkopule", ile: 500, z: "szkopul" }
+    ] },
     { id: "seria-7", nazwa: "7 dni z rzędu", ile: 7, z: "seria" },
     { id: "seria-30", nazwa: "30 dni z rzędu", ile: 30, z: "seria" },
     { id: "seria-100", nazwa: "100 dni z rzędu", ile: 100, z: "seria" },
@@ -113,6 +114,9 @@ export const ODZNAKI = [
     { id: "runda-passa-2", nazwa: "Zwycięzca 2 rund pod rząd", ile: 2, z: "passa" }
   ] }
 ];
+/* dawne osobne odznaki: w profilu → podstawowe id ewolucji, na starej karcie szkopul-200 (już nie ma) → szkopul-100 */
+const W_PROFILU = { "szkopul-50": "szkopul-10", "szkopul-100": "szkopul-10", "szkopul-200": "szkopul-10" }, NA_KARCIE = { "szkopul-200": "szkopul-100" };
+const zamien = (v, m) => Array.isArray(v) ? v.map(id => m[id] || id).map((id, i, t) => t.indexOf(id) === i ? id : "") : v;      // ta sama odznaka dwa razy → drugi slot pusty
 const ODZNAKA = new Map(ODZNAKI.flatMap(g => g.lista).flatMap(o => [o, ...(o.ewolucje || [])]).map(o => [o.id, o]));
 export const odznakaOf = id => ODZNAKA.get(id) || null;
 export const odznakaUrl = id => `/img/odznaki/${id}.svg`;
@@ -184,7 +188,7 @@ export function czystyProfil(p, imie){
     nick: tekst(p.nick, MAX.nick) || tekst(String(imie || "").trim().split(/\s+/)[0], MAX.nick) || "Uczeń",
     kolor: KOLORY.some(k => k.id === p.kolor) ? p.kolor : "", ramka: ramkaOf(p.ramka) ? p.ramka : "",
     avatar: obraz(p.avatar), baner: obraz(p.baner), film: film(p.film),
-    odznaki: trzy(p.odznaki, odznakaOf), staty: trzy(p.staty, statOf),
+    odznaki: trzy(zamien(p.odznaki, W_PROFILU), odznakaOf), staty: trzy(p.staty, statOf),
     wart: Object.fromEntries(STATY.map(s => [s.id, tekst(w[s.id], s.tekst ? MAX.tekst : MAX.wart)]).filter(x => x[1])),
     wlasna: { n: tekst(wl.n, MAX.nazwa), w: tekst(wl.w, MAX.tekst) }
   };
@@ -202,7 +206,7 @@ export function czystaKarta(id, k){
   return {
     id, nick: tekst(k.nick, MAX.nick) || "Uczeń", kolor: KOLORY.some(x => x.id === k.kolor) ? k.kolor : "", ramka: ramkaOf(k.ramka) ? k.ramka : "", baner: obraz(k.baner), film: film(k.film),
     liga: ligaOf(k.liga) ? k.liga : "", rating: Math.round(liczba(k.rating)), t: liczba(k.t),
-    odznaki: (Array.isArray(k.odznaki) ? k.odznaki : []).filter(odznakaOf).slice(0, 3),
+    odznaki: (Array.isArray(k.odznaki) ? zamien(k.odznaki, NA_KARCIE) : []).filter(odznakaOf).slice(0, 3),
     staty: (Array.isArray(k.staty) ? k.staty : []).filter(s => s && typeof s === "object").map(s => ({ n: tekst(s.n, 40), w: tekst(s.w, MAX.tekst) })).filter(s => s.n && s.w).slice(0, 3)
   };
 }

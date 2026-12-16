@@ -333,19 +333,29 @@ const zamien = (tekst, liczba) => tekst
 
 function sekcjaHtml(rodzaj, lista) {
     const c = s[rodzaj];
+    /* Sekcja startuje zwinięta: widać nagłówek, pasek z liczbami i przycisk; wstęp, legenda i lista tematów są
+       w <details class="oe-rozwin">. Rozwija ją klik w przycisk, link do sekcji (#finalista-oij, zakładka u góry)
+       albo link do tematu (#oe-klucz) — skrypt okienka niżej. */
     return `<div id="${c.id}" class="oe-sekcja oe-${rodzaj}">
         <div class="section-header reveal">
             <span class="section-label">${esc(c.etykieta)}</span>
             <h2>${c.tytul}</h2>
-            ${c.wstep.map((p) => `<p>${zamien(p)}</p>`).join('\n            ')}
         </div>
         <div class="oe-pasek reveal">
             ${c.pasek.map((p) => `<div class="oe-pasek-pole"><b>${zamien(p.liczba)}</b><span>${zamien(p.opis, Number(zamien(p.liczba)))}</span></div>`).join('\n            ')}
         </div>
-        <p class="oe-legenda reveal"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania ${rodzaj === 'finalista' ? 'II etapu' : 'I i III etapu'}, w których był potrzebny${rodzaj === 'laureat' ? ' (przy dodatkach: zadania drużynowe, z obozu i próbne)' : ''}.</p>
+        <details class="oe-rozwin">
+        <summary class="oe-rozwin-btn"><span class="oe-rozwin-co"><span class="oe-gdy-zwiniete">Pokaż tematy i zadania</span><span class="oe-gdy-rozwiniete">Schowaj tematy i zadania</span></span><span class="oe-rozwin-ile">${liczbaTematow(lista.length)}</span><span class="oe-rozwin-strz" aria-hidden="true"></span></summary>
+        <div class="oe-rozwin-tresc">
+        <div class="section-header oe-wstep">
+            ${c.wstep.map((p) => `<p>${zamien(p)}</p>`).join('\n            ')}
+        </div>
+        <p class="oe-legenda"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania ${rodzaj === 'finalista' ? 'II etapu' : 'I i III etapu'}, w których był potrzebny${rodzaj === 'laureat' ? ' (przy dodatkach: zadania drużynowe, z obozu i próbne)' : ''}.</p>
         <div class="oe-katalog">
             ${grupyHtml(lista, rodzaj)}
         </div>
+        </div>
+        </details>
     </div>`;
 }
 
@@ -445,11 +455,21 @@ const okno = `<div id="oeOkno" class="topic-detail-overlay oe-okno">
         if (matchMedia('(max-width: 640px)').matches) {
             Array.prototype.forEach.call(document.querySelectorAll('.oe-kat'), function (d) { d.open = false; });
         }
+        /* zwinięte sekcje: rozwiń, gdy ktoś idzie do sekcji (link #finalista-oij / #laureat-oij, zakładka u góry
+           strony) albo do tematu w niej (#oe-klucz) */
+        function rozwin(el) { var s = el && el.closest('.oe-sekcja'), d = s && s.querySelector('.oe-rozwin'); if (d) d.open = true; }
+        document.addEventListener('click', function (e) {
+            var a = e.target.closest('a[href^="#"], [onclick*="scrollToSection"]');
+            var cel = a && (a.getAttribute('href') || a.getAttribute('onclick') || '').match(/(finalista|laureat)-oij/);
+            if (cel) rozwin(document.getElementById(cel[0]));
+        }, true);
+        if (/^#(finalista|laureat)-oij$/.test(location.hash)) rozwin(document.getElementById(location.hash.slice(1)));
         function zAdresu() {
             var m = location.hash.match(/^#oe-([\\w-]+)$/);
             if (!m || !wpis(m[1])) return;
             var kat = wpis(m[1]).closest('.oe-kat');
             if (kat) kat.open = true;
+            rozwin(wpis(m[1]));
             otworz(m[1]);
         }
         window.addEventListener('hashchange', zAdresu);

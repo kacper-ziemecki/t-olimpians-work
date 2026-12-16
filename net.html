@@ -945,6 +945,29 @@
         .oe-sekcja .section-header p { margin-bottom: 14px; }
         .oe-sekcja .section-header p:last-child { margin-bottom: 26px; }
         .oe-sekcja .section-header p a { color: var(--oe); }
+        /* sekcja zwinięta na start: pod paskiem z liczbami klawisz „Pokaż tematy i zadania”, reszta w <details class="oe-rozwin"> */
+        .oe-sekcja > .section-header h2 { margin-bottom: 22px; }
+        .oe-rozwin { margin-top: 18px; }
+        .oe-rozwin-btn {
+            --t: #3D4045; --w: #303236; --b: #26282B; --l: #474A50; --kb: 8px;
+            display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 20px 22px;
+            border-radius: 16px; cursor: pointer; list-style: none; user-select: none;
+            background: var(--t); color: #E9E5DB; font-weight: 700; font-size: 16px;
+            box-shadow: inset 0 calc(-1 * var(--kb)) 0 var(--b), inset 5px 0 0 var(--w), inset -5px 0 0 var(--w), inset 0 2px 0 var(--l), 0 2px 0 #121314, 0 12px 16px -8px rgba(0,0,0,.65);
+            transition: transform .1s, background-color .15s; -webkit-tap-highlight-color: transparent;
+        }
+        .oe-rozwin-btn::-webkit-details-marker { display: none; }
+        .oe-rozwin-btn:hover { background: color-mix(in srgb, var(--t) 91%, #fff); }
+        .oe-rozwin-btn:active { --kb: 3px; transform: translateY(5px); }
+        .oe-rozwin-btn:focus-visible { outline: 2px solid var(--oe); outline-offset: 3px; }
+        .oe-rozwin-co { flex: 1; }
+        .oe-rozwin-ile { font: 600 13px var(--font-mono); color: var(--oe); }
+        .oe-rozwin-strz { width: 11px; height: 11px; margin: 0 4px 4px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(45deg); transition: transform .2s; }
+        .oe-rozwin[open] .oe-rozwin-strz { transform: translateY(4px) rotate(-135deg); }
+        .oe-rozwin:not([open]) .oe-gdy-rozwiniete, .oe-rozwin[open] .oe-gdy-zwiniete { display: none; }
+        .oe-rozwin-tresc { padding-top: 26px; }
+        .oe-rozwin .oe-wstep { margin: 0; }
+        @media (prefers-reduced-motion: reduce) { .oe-rozwin-btn, .oe-rozwin-strz { transition: none; } }
         .oe-pasek {
             display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
             border: 1px solid var(--oe-brzeg); border-radius: var(--radius-lg);
@@ -2938,6 +2961,105 @@
         .compendium-topic-counts { opacity: 1; color: #BDB8AD; }
         .oe-wpis { color: #D2CDC2; }
     </style>
+
+    <style id="net-gora">
+/* ═══ Góra net.html w stylu materialy.html: nagłówek z wyspami, licznik w klawiszach, „Dlaczego” jako cztery klawisze ═══ */
+.ng-hero, .ng-dlaczego {
+ --g1:#3D4045;--g2:#303236;--g3:#26282B;--g4:#474A50;
+ --b1:#DCD6C8;--b2:#C3BCAD;--b3:#A9A293;--b4:#E7E2D6;--bi:#2A2723;--bi2:#6A6458;
+ --s1:#94A895;--s2:#7E927F;--s3:#697C6A;--s4:#A5B7A6;--si:#18201A;--si2:#2B382F;
+ --c1:#5A9E6C;--c2:#4B8A5C;--c3:#3D744D;--c4:#6DAE7E;--ci:#08170D;
+ --ink:#E9E5DB;--ink2:#A6A298;
+ --drop:0 2px 0 #121314,0 12px 16px -8px rgba(0,0,0,.65);--drop-in:0 1px 0 #121314,0 5px 8px -6px rgba(0,0,0,.6);
+ color:var(--ink);font-family:'DM Sans',system-ui,sans-serif}
+.ng-hero *, .ng-dlaczego *{box-sizing:border-box}
+.ng-hero :is(h1,h2,p,ul), .ng-dlaczego :is(h1,h2,p,ul){margin:0}
+.ng-hero ul, .ng-dlaczego ul{padding:0;list-style:none}
+.ng-ico{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ng-ico .f{fill:currentColor;stroke:none}
+/* te same marginesy co <main> na net.html (80 px, a do 900 px szerokości 24 px), żeby nagłówek i sekcje niżej zaczynały się w jednej linii */
+.ng-wrap{width:100%;max-width:1280px;margin:0 auto;padding-inline:80px}
+@media (max-width:900px){.ng-wrap{padding-inline:24px}}
+.ng-hero{position:relative;padding:calc(82px + clamp(36px,5vw,76px)) 0 clamp(20px,3vw,40px);container-type:inline-size}
+.ng-hero-grid{display:grid;gap:clamp(36px,4vw,64px);align-items:center}
+@container (min-width:1040px){.ng-hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.08fr)}}
+.ng-hero-text{container-type:inline-size}
+.ng-hero h1, .ng-dlaczego h2{font-family:Syne,system-ui,sans-serif;font-weight:700;letter-spacing:-.03em;line-height:1.04;color:var(--ink)}
+.ng-hero h1{font-size:clamp(38px,4.3vw,60px)}
+.ng-dlaczego h2{font-size:clamp(28px,3.1vw,42px)}
+.ng-zielony{color:var(--c4)}
+/* klawisz 3D: góra --t, ścianki --w, spód --b, światło --l */
+.ng-chip,.ng-btn,.ng-stats li,.ng-hw-et,.ng-nz,.ng-nz-ico{
+ --t:var(--g1);--w:var(--g2);--b:var(--g3);--l:var(--g4);--kb:10px;--ks:6px;--kt:3px;
+ background:var(--t);box-shadow:inset 0 calc(-1*var(--kb)) 0 var(--b),inset var(--ks) 0 0 var(--w),inset calc(-1*var(--ks)) 0 0 var(--w),inset 0 var(--kt) 0 var(--l),var(--drop);
+ transition:transform .1s,background-color .15s}
+.ng-chip,.ng-nz-1{--t:var(--b1);--w:var(--b2);--b:var(--b3);--l:var(--b4);color:var(--bi)}
+.ng-nz-2{--t:var(--s1);--w:var(--s2);--b:var(--s3);--l:var(--s4);color:var(--si)}
+.ng-btn-main{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)!important}
+.ng-chip{display:inline-flex;margin-bottom:28px!important;padding:8px 14px 13px;border-radius:11px;font:700 14px/1.3 'DM Sans',sans-serif;--kb:6px;--ks:4px;--kt:2px}
+.ng-lead{max-width:36em;margin:24px 0 36px!important;font-size:18px;line-height:1.62;color:var(--ink2)}
+.ng-lead strong{color:var(--ink)}
+.ng-actions{display:flex;flex-wrap:wrap;gap:16px}
+.ng-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:3px 24px 10px;border:0;border-radius:14px;font-size:16px;font-weight:700;text-decoration:none;white-space:nowrap;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ng-btn .ng-ico{width:20px;height:20px}
+.ng-btn:hover,.ng-hw:hover .ng-hw-et{background:color-mix(in srgb,var(--t) 91%,#fff)}
+.ng-btn:active{--kb:4px;--drop:var(--drop-in);transform:translateY(5px)}
+.ng-stats{display:flex;flex-wrap:wrap;gap:16px;margin-top:44px!important}
+.ng-stats li{display:flex;flex-direction:column;gap:4px;min-width:118px;padding:13px 18px 21px;border-radius:16px}
+.ng-stats b{font:700 30px/1 'JetBrains Mono',monospace;letter-spacing:-.04em;color:var(--ink)}
+.ng-stats span{font-size:13px;font-weight:700;color:var(--ink2)}
+@container (max-width:540px){.ng-stats{gap:10px}.ng-stats li{min-width:100px;padding-inline:14px}}
+/* trzy wyspy-miasta jak „archipelag” na materialy.html */
+.ng-archi{position:relative;height:clamp(420px,46vw,640px)}
+.ng-hw{position:absolute;display:grid;justify-items:center;width:46%;text-decoration:none;color:inherit}
+.ng-hw-1{left:0;top:12%}
+.ng-hw-2{right:0;top:0}
+.ng-hw-3{left:36%;bottom:0}
+.ng-hw .wy-svg{transition:transform .2s ease}
+.ng-hw:hover .wy-svg{transform:translateY(-6px)}
+.ng-hw-2 .wy-plyw,.ng-hw-2 .wy-cien{animation-delay:-2.4s}
+.ng-hw-3 .wy-plyw,.ng-hw-3 .wy-cien{animation-delay:-4.6s}
+.ng-hw-et{position:relative;z-index:3;display:inline-flex;align-items:center;gap:9px;margin-top:-16px;padding:6px 14px 12px 7px;border-radius:12px;font-size:14px;font-weight:700;white-space:nowrap;color:var(--ink);--kb:6px;--ks:4px;--kt:2px}
+.ng-hw-et b{display:grid;place-items:center;width:26px;height:26px;padding-bottom:3px;border-radius:8px;font:700 13px/1 'JetBrains Mono',monospace;background:var(--c1);color:var(--ci);box-shadow:inset 0 -4px 0 var(--c3),inset 0 2px 0 var(--c4)}
+.ng-archi .chmura{position:absolute;z-index:0;width:112px;height:34px;border-radius:999px;background:#292A2D;box-shadow:0 4px 0 #18191B;pointer-events:none}
+.ng-archi .chmura::before,.ng-archi .chmura::after{content:"";position:absolute;border-radius:50%;background:#292A2D}
+.ng-archi .chmura::before{width:50px;height:50px;left:18px;bottom:12px}
+.ng-archi .chmura::after{width:36px;height:36px;left:56px;bottom:14px}
+.ng-archi .ch1{left:44%;top:6%}.ng-archi .ch2{left:2%;top:2%;width:90px}.ng-archi .ch3{right:0;bottom:28%;width:96px}
+.ng-archi:not(:has(.wy-svg)){display:none}
+.ng-hero-grid:not(:has(.wy-svg)){grid-template-columns:minmax(0,1fr)}
+@container (max-width:1039px){.ng-archi{height:clamp(360px,76vw,600px);max-width:640px;width:100%;margin:0 auto}}
+/* telefon: wyspy większe i rozsunięte w pionie, podpisy mogą się zawinąć */
+@container (max-width:600px){.ng-archi{height:132vw}.ng-hw{width:60%}.ng-hw-1{top:27%}.ng-hw-2{top:0}.ng-hw-3{left:auto;right:6%;bottom:0}.ng-hw-et{max-width:100%;white-space:normal;font-size:13px}.ng-archi .ch3{display:none}}
+/* zakładki „Na tej stronie”: te same klawisze co wcześniej (.page-tabs z klawiatura.css), wyrównane do lewej */
+.ng-label{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px!important;font-size:15px;font-weight:700;color:var(--ink2)}
+.ng-label .ng-ico{width:20px;height:20px;color:var(--s1)}
+.ng-label-tabs{margin-top:clamp(28px,3vw,44px)!important;margin-bottom:14px!important}
+.ng-hero .page-tabs.ng-tabs{display:flex;flex-wrap:wrap;justify-content:flex-start;margin:0!important;padding:0}
+/* Dlaczego T-Olimpians */
+main > .ng-dlaczego{padding:clamp(40px,5vw,72px) 0 clamp(24px,3vw,40px);container-type:inline-size}
+.ng-sec-head{max-width:44em;margin-bottom:22px}
+.ng-manif{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 34px;margin-bottom:clamp(26px,3vw,38px)}
+.ng-manif p{font-size:16px;line-height:1.65;color:var(--ink2)}
+.ng-manif strong{color:var(--ink)}
+.ng-nz-lista{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.ng-nz{position:relative;display:flex;flex-direction:column;gap:4px;height:100%;padding:18px 20px 30px;border-radius:22px;color:var(--ink);--kb:13px;--ks:7px;--li:var(--ink2)}
+.ng-nz-1{--li:var(--bi2)}
+.ng-nz-2{--li:var(--si2)}
+.ng-nz-ico{display:grid;place-items:center;width:46px;height:48px;margin-bottom:12px;padding-bottom:5px;border-radius:12px;--kb:6px;--ks:4px;--kt:2px;--t:var(--g4);--w:var(--g2);--b:var(--g3);--l:#55585E;color:var(--ink)}
+.ng-nz-1 .ng-nz-ico{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
+.ng-nz-2 .ng-nz-ico{--t:var(--b1);--w:var(--b2);--b:var(--b3);--l:var(--b4);color:var(--bi)}
+.ng-nz-ico .ng-ico{width:22px;height:22px}
+.ng-nz-et{font:500 13px/1.2 'JetBrains Mono',monospace;color:var(--li)}
+.ng-nz b{font:700 19px/1.25 Syne,sans-serif;letter-spacing:-.02em}
+.ng-nz b{color:inherit}
+.ng-nz-1{color:var(--bi)}.ng-nz-2{color:var(--si)}
+.ng-nz-op{margin-top:6px;font-size:14.5px;line-height:1.55;color:var(--li)}
+@container (max-width:1120px){.ng-nz-lista{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:860px){.ng-manif{grid-template-columns:1fr;gap:12px}}
+@container (max-width:620px){.ng-nz-lista{grid-template-columns:1fr;gap:14px}}
+@media (prefers-reduced-motion:reduce){.ng-hw .wy-svg,.ng-btn{transition:none}}
+    </style>
 </head>
 <body>
 
@@ -2980,87 +3102,1951 @@
     </div>
 </nav>
 
-<!-- PAGE HERO -->
-<section class="page-hero">
-    <div class="hero-badge">Materiały · OI · OIJ · Finalista · Laureat</div>
-    <h1>Twoja droga do <span>laureata</span></h1>
-    <p>Kompletny zestaw materiałów, platform i tematów — wszystko czego potrzebujesz, by osiągnąć finalistę i laureata Olimpiady Informatycznej i OIJ.</p>
-    <div class="page-tabs">
+<!-- PAGE HERO: jak na materialy.html — tekst po lewej, trzy wyspy-miasta po prawej (rysuje je skrypt roadmapy) -->
+<svg class="ng-sprite" aria-hidden="true" style="display:none"><symbol id="ng-strzalka" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="ng-iskry" viewBox="0 0 24 24"><path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol><symbol id="ng-cel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle class="f" cx="12" cy="12" r="1.4"/></symbol><symbol id="ng-ludzie" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.4 2.8-5.6 6-5.6s5.6 2.2 6 5.6M16 4.8a3.2 3.2 0 0 1 0 6.3M21 20c-.3-2.6-1.6-4.5-3.8-5.3"/></symbol><symbol id="ng-graf" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="7.5" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8.3 6.5l7.3.8M7.2 8.1l3.7 7.8M16.8 9.6l-3.6 6.3"/></symbol><symbol id="ng-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="ng-mapa" viewBox="0 0 24 24"><path d="M9 4.5L3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5zM9 4.5v13M15 6.5v13"/></symbol><symbol id="ng-sciezka" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol></svg>
+<section class="ng-hero" id="start">
+    <div class="ng-wrap ng-hero-grid">
+        <div class="ng-hero-text">
+            <p class="ng-chip">Materiały · OI · OIJ · Finalista · Laureat</p>
+            <h1>Twoja droga do <span class="ng-zielony">laureata</span></h1>
+            <p class="ng-lead">Kompletny zestaw materiałów, platform i tematów — wszystko czego potrzebujesz, by osiągnąć <strong>finalistę i laureata</strong> Olimpiady Informatycznej i OIJ.</p>
+            <div class="ng-actions"><a class="ng-btn ng-btn-main" href="#roadmapa-oij">Zacznij od roadmapy <svg class="ng-ico" aria-hidden="true"><use href="#ng-strzalka"/></svg></a><a class="ng-btn" href="#kompendium"><svg class="ng-ico" aria-hidden="true"><use href="#ng-mapa"/></svg>Kompendium</a></div>
+            <ul class="ng-stats"><li><b>26</b><span>tematów roadmapy</span></li><li><b>13</b><span>platform</span></li><li><b>6</b><span>książek</span></li><li><b>11</b><span>konkursów</span></li></ul>
+        </div>
+        <nav class="ng-archi" aria-label="Twoja droga: roadmapa, laureat OIJ, laureat OI">
+            <span class="chmura ch1"></span><span class="chmura ch2"></span><span class="chmura ch3"></span>
+            <a class="ng-hw ng-hw-1" href="#roadmapa-oij"><div class="wy" data-hero="berlin"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div><span class="ng-hw-et"><b>1</b>Roadmapa algorytmów</span></a>
+            <a class="ng-hw ng-hw-2" href="#laureat-oij"><div class="wy" data-hero="rzym"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div><span class="ng-hw-et"><b>2</b>Laureat OIJ</span></a>
+            <a class="ng-hw ng-hw-3" href="#kompendium"><div class="wy" data-hero="tokio"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div><span class="ng-hw-et"><b>3</b>Laureat OI</span></a>
+        </nav>
+    </div>
+    <div class="ng-wrap">
+        <p class="ng-label ng-label-tabs"><svg class="ng-ico" aria-hidden="true"><use href="#ng-sciezka"/></svg><span>Na tej stronie</span></p>
+        <div class="page-tabs ng-tabs">
+            <button class="tab-btn" onclick="scrollToSection('roadmapa-oij')">Roadmapa OIJ</button>
         <button class="tab-btn" onclick="scrollToSection('finalista-oij')">Finalista OIJ</button>
-        <button class="tab-btn" onclick="scrollToSection('laureat-oij')">Laureat OIJ</button>
-        <button class="tab-btn active" onclick="scrollToSection('platformy')">Platformy</button>
-        <button class="tab-btn" onclick="scrollToSection('ksiazki')">Książki</button>
-        <button class="tab-btn" onclick="scrollToSection('konkursy')">Konkursy</button>
-        <button class="tab-btn" onclick="scrollToSection('kompendium')">Kompendium</button>
+            <button class="tab-btn" onclick="scrollToSection('laureat-oij')">Laureat OIJ</button>
+            <button class="tab-btn" onclick="scrollToSection('platformy')">Platformy</button>
+            <button class="tab-btn" onclick="scrollToSection('ksiazki')">Książki</button>
+            <button class="tab-btn" onclick="scrollToSection('konkursy')">Konkursy</button>
+            <button class="tab-btn" onclick="scrollToSection('kompendium')">Kompendium</button>
+        </div>
     </div>
 </section>
 
 <main>
 
-    <!-- ═══ MANIFESTO ═══ -->
-    <div class="manifesto-section">
-        <div class="manifesto-card reveal">
-            <div class="manifesto-inner">
-                <div class="manifesto-left">
-                    <span class="manifesto-label" data-nosnippet>Dlaczego T-Olimpians</span>
-                    <h2 class="manifesto-title">Jedna platforma<br>to za <span>mało</span></h2>
-                    <div class="manifesto-body">
-                        <p>Przekonaliśmy się o tym na własnej skórze — jako finaliści i laureaci OI i OIJ wiemy, ile czasu traci się na szukanie rozproszonych materiałów. Dlatego <strong>nie odkrywamy Ameryki na nowo.</strong></p>
-                        <p>Zamiast budować kolejny kurs od zera, zebraliśmy wszystko w jednym miejscu: sprawdzone tutoriale, zadania, kursy i artykuły — <strong>przefiltrowane wyłącznie pod olimpiadę.</strong></p>
-                        <p>Każdy finalista i laureat może tu dodawać nowe materiały i linkować to, co sam uznał za wartościowe. Nasz zespół weryfikuje każdy post, żeby jakość pozostała na najwyższym poziomie.</p>
-                    </div>
-                </div>
-                <div class="manifesto-right">
-                    <div class="manifesto-stat">
-                        <div class="manifesto-stat-icon">🎯</div>
-                        <div class="manifesto-stat-text">
-                            <div class="manifesto-stat-title">Zero zbędnych treści</div>
-                            <div class="manifesto-stat-desc">Każdy materiał jest sprawdzany pod kątem przydatności na OI i OIJ — żadnego wypełniacza.</div>
-                        </div>
-                    </div>
-                    <div class="manifesto-stat">
-                        <div class="manifesto-stat-icon">🤝</div>
-                        <div class="manifesto-stat-text">
-                            <div class="manifesto-stat-title">Tworzone przez olimpijczyków</div>
-                            <div class="manifesto-stat-desc">Finaliści i laureaci publikują tematy, które sami uznali za kluczowe na swojej drodze.</div>
-                        </div>
-                    </div>
-                    <div class="manifesto-stat">
-                        <div class="manifesto-stat-icon">🔗</div>
-                        <div class="manifesto-stat-text">
-                            <div class="manifesto-stat-title">Sieć, nie kolejny kurs</div>
-                            <div class="manifesto-stat-desc">Linkujemy najlepsze istniejące zasoby zamiast kopiować to, co już istnieje w lepszej formie.</div>
-                        </div>
-                    </div>
-                    <div class="manifesto-stat">
-                        <div class="manifesto-stat-icon">✅</div>
-                        <div class="manifesto-stat-text">
-                            <div class="manifesto-stat-title">Weryfikacja zespołu</div>
-                            <div class="manifesto-stat-desc">Każdy nowy post przechodzi review — tylko treści, które faktycznie pomagają wygrywać.</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <!-- ═══ DLACZEGO T-OLIMPIANS: jak „Narzędzia i filmy” na materialy.html ═══ -->
+    <section class="ng-dlaczego" aria-labelledby="ngDlaczegoT">
+        <div class="ng-sec-head">
+            <p class="ng-label"><svg class="ng-ico" aria-hidden="true"><use href="#ng-iskry"/></svg><span data-nosnippet>Dlaczego T-Olimpians</span></p>
+            <h2 id="ngDlaczegoT">Jedna platforma to za <span class="ng-zielony">mało</span></h2>
         </div>
-    </div>
+        <div class="ng-manif">
+            <p>Przekonaliśmy się o tym na własnej skórze — jako finaliści i laureaci OI i OIJ wiemy, ile czasu traci się na szukanie rozproszonych materiałów. Dlatego <strong>nie odkrywamy Ameryki na nowo.</strong></p>
+            <p>Zamiast budować kolejny kurs od zera, zebraliśmy wszystko w jednym miejscu: sprawdzone tutoriale, zadania, kursy i artykuły — <strong>przefiltrowane wyłącznie pod olimpiadę.</strong></p>
+            <p>Każdy finalista i laureat może tu dodawać nowe materiały i linkować to, co sam uznał za wartościowe. Nasz zespół weryfikuje każdy post, żeby jakość pozostała na najwyższym poziomie.</p>
+        </div>
+        <ul class="ng-nz-lista">
+            <li><div class="ng-nz ng-nz-1"><span class="ng-nz-ico"><svg class="ng-ico" aria-hidden="true"><use href="#ng-cel"/></svg></span><span class="ng-nz-et">Jakość</span><b>Zero zbędnych treści</b><span class="ng-nz-op">Każdy materiał jest sprawdzany pod kątem przydatności na OI i OIJ — żadnego wypełniacza.</span></div></li>
+            <li><div class="ng-nz ng-nz-2"><span class="ng-nz-ico"><svg class="ng-ico" aria-hidden="true"><use href="#ng-ludzie"/></svg></span><span class="ng-nz-et">Społeczność</span><b>Tworzone przez olimpijczyków</b><span class="ng-nz-op">Finaliści i laureaci publikują tematy, które sami uznali za kluczowe na swojej drodze.</span></div></li>
+            <li><div class="ng-nz"><span class="ng-nz-ico"><svg class="ng-ico" aria-hidden="true"><use href="#ng-graf"/></svg></span><span class="ng-nz-et">Sieć zasobów</span><b>Sieć, nie kolejny kurs</b><span class="ng-nz-op">Linkujemy najlepsze istniejące zasoby zamiast kopiować to, co już istnieje w lepszej formie.</span></div></li>
+            <li><div class="ng-nz"><span class="ng-nz-ico"><svg class="ng-ico" aria-hidden="true"><use href="#ng-check"/></svg></span><span class="ng-nz-et">Weryfikacja</span><b>Weryfikacja zespołu</b><span class="ng-nz-op">Każdy nowy post przechodzi review — tylko treści, które faktycznie pomagają wygrywać.</span></div></li>
+        </ul>
+    </section>
 
-    <!-- ═══ C++ BANNER ═══ -->
-    <div class="cpp-banner reveal">
-        <a href="materialy.html" class="cpp-banner-inner">
-            <div class="cpp-banner-icon">⚙️</div>
-            <div class="cpp-banner-text">
-                <div class="cpp-banner-label">Materiały C++</div>
-                <div class="cpp-banner-title">Zacznij od <span>C++</span></div>
-                <div class="cpp-banner-desc">Aby uczyć się algorytmów i zaawansowanych struktur danych, musisz opanować C++ na zaawansowanym poziomie — znajdziesz tu wszystkie potrzebne materiały.</div>
-                <div class="cpp-banner-tags">
-                    <span class="cpp-banner-tag">C++ Podstawy</span>
-                    <span class="cpp-banner-tag">STL</span>
-                    <span class="cpp-banner-tag">Struktury danych</span>
+    <!-- ═══ ROADMAPA: ALGORYTMY NA FINALISTĘ OIJ (wyspy-miasta Berlin · Rzym · Tokio; generator roadmapa-propozycje/buduj.js, styl „miasta”) ═══ -->
+    <style id="roadmapa-oij-styl">
+/* ═══ Roadmapa „finalista OIJ” — klawisze i wyspy jak na materialy.html ═══ */
+#roadmapa-oij, #rmOkno {
+ --g1:#3D4045;--g2:#303236;--g3:#26282B;--g4:#474A50;
+ --b1:#DCD6C8;--b2:#C3BCAD;--b3:#A9A293;--b4:#E7E2D6;--bi:#2A2723;--bi2:#6A6458;
+ --s1:#94A895;--s2:#7E927F;--s3:#697C6A;--s4:#A5B7A6;--si:#18201A;
+ --c1:#5A9E6C;--c2:#4B8A5C;--c3:#3D744D;--c4:#6DAE7E;--ci:#08170D;
+ --ink:#E9E5DB;--ink2:#A6A298;--ink3:#8A867D;--plate:#202123;--case:#2A2B2E;
+ --drop:0 2px 0 #121314,0 12px 16px -8px rgba(0,0,0,.65);
+ --drop-in:0 1px 0 #121314,0 5px 8px -6px rgba(0,0,0,.6);
+ --plateSh:inset 0 3px 0 rgba(0,0,0,.4);
+}
+main > #roadmapa-oij{position:relative;margin-top:40px;padding:clamp(22px,3.2vw,44px);background:var(--k-case);border-radius:30px;box-shadow:var(--k-case-sh);container-type:inline-size;scroll-margin-top:90px}
+#roadmapa-oij *, #rmOkno *{box-sizing:border-box}
+#roadmapa-oij :is(ol,ul){list-style:none;margin:0;padding:0}
+#roadmapa-oij :is(h3,p){margin:0}
+#roadmapa-oij [id^="rm-"]{scroll-margin-top:96px}
+#roadmapa-oij .ico, #rmOkno .ico{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#roadmapa-oij .ico .f{fill:currentColor;stroke:none}
+.rm-head p{max-width:780px}
+/* chmury: na obudowie sekcji jaśniejsze niż na tle strony */
+#roadmapa-oij .chmura,#roadmapa-oij .chmura::before,#roadmapa-oij .chmura::after{background:#34363A}
+#roadmapa-oij .chmura{box-shadow:0 4px 0 #222326}
+
+/* klawisz 3D: góra --t, ścianki --w, spód --b, światło --l, grubość --kb */
+.rm-key{--t:var(--g1);--w:var(--g2);--b:var(--g3);--l:var(--g4);--kb:10px;--ks:6px;--kt:3px;background:var(--t);border:0;color:var(--ink);
+ box-shadow:inset 0 calc(-1*var(--kb)) 0 var(--b),inset var(--ks) 0 0 var(--w),inset calc(-1*var(--ks)) 0 0 var(--w),inset 0 var(--kt) 0 var(--l),var(--drop);
+ transition:transform .1s,background-color .15s;-webkit-tap-highlight-color:transparent}
+.rm-bone{--t:var(--b1);--w:var(--b2);--b:var(--b3);--l:var(--b4);color:var(--bi)}
+.rm-sage{--t:var(--s1);--w:var(--s2);--b:var(--s3);--l:var(--s4);color:var(--si)}
+.rm-green{--t:var(--c1);--w:var(--c2);--b:var(--c3);--l:var(--c4);color:var(--ci)}
+:is(button,a).rm-key{cursor:pointer;font:inherit;text-decoration:none}
+:is(button,a).rm-key:hover,.rm-t.hl{background:color-mix(in srgb,var(--t) 91%,#fff)}
+:is(button,a).rm-key:active{--kb:4px;--drop:var(--drop-in);transform:translateY(5px)}
+.rm-plate{background:var(--k-plate);border-radius:24px;box-shadow:var(--plateSh)}
+
+/* kafel tematu (jak kafel lekcji na materialy.html) */
+.rm-t{display:grid;grid-template-columns:auto minmax(0,1fr);gap:13px;align-items:start;width:100%;height:100%;padding:12px 15px 22px 12px;border-radius:18px;text-align:left}
+.rm-nr{display:grid;place-items:center;width:44px;height:47px;padding-bottom:5px;border-radius:12px;font:700 15px/1 'JetBrains Mono',monospace;--kb:6px;--ks:4px;--kt:2px}
+.rm-t.hl .rm-nr{--t:var(--s1);--w:var(--s2);--b:var(--s3);--l:var(--s4);color:var(--si)}
+.rm-tx{display:block;min-width:0}
+.rm-tt{display:block;padding-top:2px;font:700 16px/1.28 Syne,sans-serif;letter-spacing:-.015em;color:var(--ink)}
+.rm-op{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font-size:13.5px;line-height:1.45;color:var(--ink2)}
+.rm-wkr{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font:500 11.5px/1.2 'JetBrains Mono',monospace;color:var(--s4);opacity:.85}
+.rm-wkr .ico{width:13px;height:13px}
+
+/* znaczek działu (jak etap-chip) */
+.rm-chip{display:inline-flex;align-items:center;gap:9px;padding:5px 15px 11px 6px;border-radius:12px;font-size:14px;font-weight:700;--kb:6px;--ks:4px;--kt:2px}
+.rm-chip-ico{display:grid;place-items:center;width:28px;height:28px;padding-bottom:3px;border-radius:8px;background:var(--s1);color:var(--si);box-shadow:inset 0 -4px 0 var(--s3),inset 0 2px 0 var(--s4)}
+.rm-chip-ico .ico{width:17px;height:17px}
+
+/* udział w 55 zadaniach */
+.rm-waga{display:flex;align-items:center;gap:12px;max-width:380px;margin-top:12px;font:500 13px/1.2 'JetBrains Mono',monospace;color:var(--s4)}
+.rm-waga b{color:var(--ink)}
+.rm-waga-t{white-space:nowrap}
+.rm-pasek{position:relative;flex:1;height:9px;border-radius:99px;background:var(--k-plate);box-shadow:inset 0 2px 0 rgba(0,0,0,.45);overflow:hidden}
+.rm-pasek i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--c1);box-shadow:inset 0 -2px 0 var(--c3)}
+
+/* legenda działów */
+.rm-legenda{display:flex;flex-wrap:wrap;gap:12px 10px;margin-top:24px}
+.rm-legenda a{display:inline-flex;align-items:center;gap:8px;padding:7px 13px 13px 11px;border-radius:12px;font-size:14px;font-weight:700;--kb:6px;--ks:4px;--kt:2px}
+.rm-legenda a .ico{width:16px;height:16px;color:var(--s4)}
+.rm-legenda small{padding:2px 7px;border-radius:6px;background:var(--k-plate);font:600 11.5px/1.3 'JetBrains Mono',monospace;color:var(--ink2)}
+
+/* pionki: podświetlenie z kafla; liczby na pionkach dwucyfrowe */
+.pin.hl .pin-in{transform:translateY(-5px)}
+.pin.hl{--pin-top:var(--s1);--pin-bok:var(--s3);--pin-num:var(--si)}
+.wy{position:relative}
+
+/* okienko „Temat jeszcze nie dokończony” */
+.rm-okno{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;padding:20px}
+.rm-okno[hidden]{display:none}
+.rm-okno-tlo{position:absolute;inset:0;background:rgba(10,10,12,.62)}
+.rm-okno-karta{position:relative;width:min(440px,100%);padding:30px 28px 28px;border-radius:26px;background:var(--k-case);box-shadow:var(--k-case-sh);text-align:center;color:var(--ink);animation:rmWjazd .18s ease-out}
+@keyframes rmWjazd{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+.rm-okno-ico{display:inline-grid;place-items:center;width:58px;height:60px;padding-bottom:7px;border-radius:15px;--kb:7px;--ks:4px;--kt:2px}
+.rm-okno-ico .ico{width:28px;height:28px}
+.rm-okno-dzial{margin:18px 0 0;font:600 12.5px/1.3 'JetBrains Mono',monospace;color:var(--s4)}
+.rm-okno h3{margin:8px 0 0;font:700 25px/1.12 Syne,sans-serif;letter-spacing:-.03em}
+.rm-okno-txt{margin:12px 0 0;font-size:15.5px;line-height:1.6;color:var(--ink2)}
+.rm-okno-txt b{color:var(--ink)}
+.rm-okno-ok{margin-top:22px;padding:11px 26px 19px;border-radius:14px;font-weight:700;font-size:15.5px}
+@media (prefers-reduced-motion:reduce){.rm-okno-karta{animation:none}#roadmapa-oij :is(.wy-plyw,.wy-cien,.chmura){animation:none!important}}
+
+/* ── z materialy.html: wyspy, pionki, chmury ── */
+.wy{--iz-top:#5F7D61;--iz-top2:#5A785C;--iz-lip-l:#506D52;--iz-lip-r:#456047;
+ --iz-bok-l:#A39C8C;--iz-bok-r:#857F71;--iz-rowek-l:#958E7F;--iz-rowek-r:#787265;
+ --iz-sp1-l:#4A4D52;--iz-sp1-r:#3D4045;--iz-sp2-l:#3D4045;--iz-sp2-r:#323438;--iz-sp3-l:#303236;--iz-sp3-r:#27292C;
+ --iz-dr:#CFC8B9;--iz-dr-e:#9C9587;--iz-dr-pas:rgba(42,39,35,.3);--iz-przej:#5A9E6C;
+ --iz-ig:#3F7550;--iz-ig-c:#335F41;--iz-st:#5A9E6C;--iz-st-c:#4B8A5C;--iz-li:#7E927F;--iz-li-c:#697C6A;--iz-ku:#94A895;--iz-ku-c:#7E927F;--iz-kr:#5A9E6C;--iz-kr-c:#4B8A5C;--iz-pien:#6A6458;--iz-cien:rgba(0,0,0,.2);
+ --iz-sn:#E7E2D6;--iz-sn-c:#C3BCAD;--iz-ka:#8E9196;--iz-ka-c:#6E7176;--iz-kw1:#E7E2D6;--iz-kw2:#A5B7A6;
+ --iz-gora:#7E8187;--iz-gora-c:#616469;--iz-woda:#577676;--iz-woda-b:#86A3A0;
+ --iz-sc:#DCD6C8;--iz-sc-c:#B3AC9D;--iz-dach:#5E6E60;--iz-dach-c:#4B584D;--iz-drzwi:#474A50;--iz-ok:#3D4045;--iz-ok-on:#E2D8B6;
+ --iz-lat-a:#DCD6C8;--iz-lat-b:#5A9E6C;--iz-lat-okno:#E2D8B6;--iz-lat-dach:#303236;
+ --iz-slup:#8E9196;--iz-lampka:#E2D8B6;--iz-flaga:#5A9E6C;
+ position:relative;z-index:1;display:grid;justify-items:center}
+.wy[data-biom="gory"]{--iz-top:#67806A;--iz-top2:#627B65;--iz-lip-l:#57705A;--iz-lip-r:#4B624E;--iz-dr:#D6D1C6;--iz-dr-e:#A29C90}
+.wy[data-biom="miasto"]{--iz-top:#6B746D;--iz-top2:#666F68;--iz-lip-l:#5C655E;--iz-lip-r:#515953;--iz-dr:#3A3D42;--iz-dr-e:#25272A;--iz-dr-pas:rgba(233,229,219,.62)}
+.iz-top{fill:var(--iz-top)}.iz-top2{fill:var(--iz-top2)}
+.iz-bl-t{fill:var(--iz-lip-l)}.iz-br-t{fill:var(--iz-lip-r)}
+.iz-bl{fill:var(--iz-bok-l)}.iz-br{fill:var(--iz-bok-r)}.iz-bl-g{fill:var(--iz-rowek-l)}.iz-br-g{fill:var(--iz-rowek-r)}
+.iz-sp1{fill:var(--iz-sp1-l)}.iz-sp1-c{fill:var(--iz-sp1-r)}.iz-sp2{fill:var(--iz-sp2-l)}.iz-sp2-c{fill:var(--iz-sp2-r)}.iz-sp3{fill:var(--iz-sp3-l)}.iz-sp3-c{fill:var(--iz-sp3-r)}
+.iz-dr{fill:var(--iz-dr)}.iz-dr-e{fill:var(--iz-dr-e)}
+.iz-dr-pas{fill:none;stroke:var(--iz-dr-pas);stroke-width:2.2;stroke-dasharray:7 9;stroke-linecap:round;stroke-linejoin:round}
+.iz-przej{fill:none;stroke:var(--iz-przej);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:0 99999}
+.iz-ig{fill:var(--iz-ig)}.iz-ig-c{fill:var(--iz-ig-c)}.iz-st{fill:var(--iz-st)}.iz-st-c{fill:var(--iz-st-c)}.iz-li{fill:var(--iz-li)}.iz-li-c{fill:var(--iz-li-c)}
+.iz-ku{fill:var(--iz-ku)}.iz-ku-c{fill:var(--iz-ku-c)}.iz-kr{fill:var(--iz-kr)}.iz-kr-c{fill:var(--iz-kr-c)}.iz-pien{fill:var(--iz-pien)}.iz-cien{fill:var(--iz-cien)}
+.iz-sn{fill:var(--iz-sn)}.iz-sn-c{fill:var(--iz-sn-c)}.iz-ka{fill:var(--iz-ka)}.iz-ka-c{fill:var(--iz-ka-c)}.iz-kw1{fill:var(--iz-kw1)}.iz-kw2{fill:var(--iz-kw2)}
+.iz-gora{fill:var(--iz-gora)}.iz-gora-c{fill:var(--iz-gora-c)}.iz-woda{fill:var(--iz-woda)}.iz-woda-b{fill:var(--iz-woda-b)}
+.iz-sc{fill:var(--iz-sc)}.iz-sc-c{fill:var(--iz-sc-c)}.iz-dach{fill:var(--iz-dach)}.iz-dach-c{fill:var(--iz-dach-c)}.iz-drzwi{fill:var(--iz-drzwi)}
+.iz-ok{fill:var(--iz-ok)}.iz-ok.on{fill:var(--iz-ok-on)}
+.bud1{--bt:#DCD6C8;--bl:#C3BCAD;--br:#A9A293}
+.bud2{--bt:#94A895;--bl:#7E927F;--br:#697C6A}
+.bud3{--bt:#5D6066;--bl:#4A4D52;--br:#3D4045}
+.iz-bud-t{fill:var(--bt)}.iz-bud-l{fill:var(--bl)}.iz-bud-r{fill:var(--br)}
+.iz-lat-a{fill:var(--iz-lat-a)}.iz-lat-b{fill:var(--iz-lat-b)}.iz-lat-okno{fill:var(--iz-lat-okno)}.iz-lat-dach{fill:var(--iz-lat-dach)}.iz-swiatlo,.iz-blask{display:none}
+.iz-slup{fill:none;stroke:var(--iz-slup);stroke-width:1.8;stroke-linecap:round}.iz-lampka{fill:var(--iz-lampka)}
+
+/* pionki lekcji na ścieżce: małe klawisze z kości; zaliczone zielone, bieżący z szałwii */
+.pin{--pin-top:var(--b4);--pin-bok:var(--b3);--pin-num:var(--bi);cursor:pointer}
+.pin-cien{fill:rgba(0,0,0,.3)}
+.pin-in{transition:transform .16s ease}
+.pin:hover .pin-in,.pin.hl .pin-in{transform:translateY(-5px)}
+.pin:active .pin-in{transform:translateY(1px);transition-duration:.05s}
+.pin-bok{fill:var(--pin-bok)}
+.pin-top{fill:var(--pin-top)}
+.pin-num{font:700 11px 'JetBrains Mono',monospace;text-anchor:middle;fill:var(--pin-num)}
+.pin-ok{display:none;fill:none;stroke:var(--ci);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pin-maszt{fill:none;stroke:#8E9196;stroke-width:2.2;stroke-linecap:round}
+.pin-flaga{fill:var(--iz-flaga)}
+.pin.zrob{--pin-top:var(--c4);--pin-bok:var(--c3)}
+.pin.zrob .pin-num{display:none}
+.pin.zrob .pin-ok{display:inline}
+.pin.teraz{--pin-top:var(--s1);--pin-bok:var(--s3);--pin-num:var(--si)}
+.pin-spr .pin-num{font-size:10px}
+
+/* wyspa unosi się (transform na własnej warstwie), cień pod nią oddycha; animacje tylko na ekranie (.gra) */
+.wy-plyw{position:relative;max-width:100%;animation:plyw 7s ease-in-out infinite alternate;animation-play-state:paused;will-change:transform}
+.wy-svg{display:block;max-width:100%;height:auto;overflow:visible}
+.wy-cien{display:block;width:46%;height:24px;margin-top:-4px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);animation:cien 7s ease-in-out infinite alternate;animation-play-state:paused}
+@keyframes plyw{from{transform:translateY(0)}to{transform:translateY(-12px)}}
+@keyframes cien{from{transform:scale(1);opacity:1}to{transform:scale(.86);opacity:.7}}
+.gra .wy-plyw,.gra .wy-cien,.gra .chmura,.gra .tu{animation-play-state:running}
+.tu{position:absolute;z-index:3;left:calc(var(--x) * 1%);top:calc(var(--y) * 1%);display:flex;align-items:center;gap:6px;padding:5px 12px 10px 8px;border-radius:10px;font-size:12.5px;font-weight:700;white-space:nowrap;--kb:5px;--ks:3px;--kt:2px;pointer-events:none;transform:translate(-50%,calc(-100% - 12px));animation:tuSkok 1.6s ease-in-out infinite;animation-play-state:paused}
+.tu::after{content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;margin-left:-5.5px;background:var(--b3);border-radius:2px;transform:rotate(45deg);z-index:-1}
+.tu .ico{width:15px;height:15px;color:var(--c3)}
+@keyframes tuSkok{from{transform:translate(-50%,calc(-100% - 12px))}50%{transform:translate(-50%,calc(-100% - 18px))}to{transform:translate(-50%,calc(-100% - 12px))}}
+
+/* chmury: matowe, w kolorze obudowy, z grubością */
+.chmura{position:absolute;z-index:0;width:112px;height:34px;border-radius:999px;background:#292A2D;box-shadow:0 4px 0 #18191B;pointer-events:none;animation:dryf 26s ease-in-out infinite alternate;animation-play-state:paused}
+.chmura::before,.chmura::after{content:"";position:absolute;border-radius:50%;background:#292A2D}
+.chmura::before{width:50px;height:50px;left:18px;bottom:12px}
+.chmura::after{width:36px;height:36px;left:56px;bottom:14px}
+@keyframes dryf{from{transform:translateX(-18px)}to{transform:translateX(18px)}}
+.ch1{left:44%;top:6%;animation-duration:31s}
+.ch2{left:2%;top:4%;width:90px;animation-duration:24s;animation-delay:-8s}
+.ch3{right:0;bottom:30%;width:96px;animation-duration:28s;animation-delay:-14s}
+.etap-art .c1{left:-2%;top:16%;animation-delay:-5s}
+.etap-art .c2{right:0;top:52%;width:86px;animation-duration:33s;animation-delay:-17s}
+.etap-prawo .etap-art .c1{left:auto;right:4%;top:10%}
+.etap-prawo .etap-art .c2{right:auto;left:0}
+
+
+/* ── Archipelag ── */
+.v1{--kol:calc(25% - 14px);margin-top:34px}
+.v1-start{display:flex;justify-content:flex-start;padding-left:calc(var(--kol) - 110px)}
+.v1-start a{display:inline-flex;align-items:center;gap:8px;padding:9px 16px 16px 12px;border-radius:13px;font-weight:700;font-size:15px;--kb:7px;--ks:4px;--kt:2px}
+.v1-etap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:start}
+.v1-art{position:sticky;top:100px;display:grid;justify-items:center;padding:8px 0 4px}
+.v1-prawo .v1-art{order:2}
+.v1-art .c1{left:-2%;top:16%;animation-delay:-5s}
+.v1-art .c2{right:0;top:52%;width:86px;animation-duration:33s;animation-delay:-17s}
+.v1-prawo .v1-art .c1{left:auto;right:4%;top:10%}
+.v1-prawo .v1-art .c2{right:auto;left:0}
+.v1-tresc{padding-top:22px}
+.v1-tytul{margin-top:18px!important;font:700 clamp(27px,2.7vw,36px)/1.08 Syne,sans-serif;letter-spacing:-.03em;color:var(--ink)}
+.v1-meta{margin-top:8px!important;font-size:15.5px;color:var(--ink2)}
+.v1-meta b{color:var(--ink)}
+.v1-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px;margin-top:24px!important}
+.v1-jeden{grid-template-columns:minmax(0,1fr)}
+.v1-meta-etap .v1-tresc{align-self:center;padding-top:0}
+a.v1-meta-karta{text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
+#roadmapa-oij a.v1-meta-karta:hover{background:color-mix(in srgb,var(--t) 91%,#fff)}
+#roadmapa-oij a.v1-meta-karta:active{--kb:4px;transform:translateY(4px)}
+.v1-meta-go .ico{width:22px;height:22px;color:var(--c4);transition:transform .2s}
+.v1-meta-karta:hover .v1-meta-go .ico{transform:translateX(3px)}
+.v1-meta-karta{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:18px 20px 28px;border-radius:20px}
+.v1-meta-ico{display:grid;place-items:center;width:54px;height:56px;padding-bottom:6px;border-radius:14px;--kb:6px;--ks:4px;--kt:2px}
+.v1-meta-ico .ico{width:26px;height:26px}
+.v1-meta-karta small{display:block;font:600 12px 'JetBrains Mono',monospace;color:var(--s4)}
+.v1-meta-karta b{display:block;font:700 24px/1.1 Syne,sans-serif;letter-spacing:-.02em}
+.v1-meta-karta span span{display:block;margin-top:6px;font-size:14px;line-height:1.5;color:var(--ink2)}
+.v1-most{position:relative;height:118px}
+.v1-most::before,.v1-most::after{content:"";position:absolute;border:0 dotted #44474C}
+.v1-most-start{height:54px}
+.v1-most-start::before{left:calc(var(--kol) - 2.5px);top:10px;bottom:0;border-left-width:5px}
+.v1-most-p::before{left:calc(var(--kol) - 2.5px);width:calc(50% - var(--kol) + 2.5px);top:0;height:calc(50% + 2.5px);border-left-width:5px;border-bottom-width:5px;border-bottom-left-radius:30px}
+.v1-most-p::after{left:50%;right:calc(var(--kol) - 2.5px);top:calc(50% - 2.5px);bottom:0;border-top-width:5px;border-right-width:5px;border-top-right-radius:30px}
+.v1-most-l::before{right:calc(var(--kol) - 2.5px);width:calc(50% - var(--kol) + 2.5px);top:0;height:calc(50% + 2.5px);border-right-width:5px;border-bottom-width:5px;border-bottom-right-radius:30px}
+.v1-most-l::after{right:50%;left:calc(var(--kol) - 2.5px);top:calc(50% - 2.5px);bottom:0;border-top-width:5px;border-left-width:5px;border-top-left-radius:30px}
+@container (max-width:1100px){.v1-lista{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:820px){
+ .v1-etap{grid-template-columns:1fr;gap:10px}
+ .v1-art{position:relative;top:auto}
+ .v1-prawo .v1-art{order:0}
+ .v1-tresc{padding-top:0}
+ .v1-lista{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v1-jeden{grid-template-columns:minmax(0,1fr)}
+ .v1-start{justify-content:center;padding-left:0}
+ .v1-most{height:60px}
+ .v1-most::before{left:calc(50% - 2.5px)!important;right:auto!important;width:0!important;top:0!important;bottom:0;height:auto!important;border-width:0 0 0 5px!important;border-radius:0!important}
+ .v1-most::after{display:none}
+}
+@container (max-width:560px){.v1-lista{grid-template-columns:minmax(0,1fr)}#roadmapa-oij .chmura{display:none}}
+/* ── Berlin → Rzym → Tokio: wyspy-miasta ze skalnym spodem ── */
+#roadmapa-oij .v1-miejsce{margin-top:2px!important;font:600 12px 'JetBrains Mono',monospace;color:var(--s4);text-align:center}
+#roadmapa-oij .v1-miejsce:empty{display:none}
+#roadmapa-oij .wm-svg .pin.hl{--pin-top:var(--c4);--pin-bok:var(--c3);--pin-num:var(--ci)}
+#roadmapa-oij.rm-piny-ciemne .wm-svg .pin{--pin-top:#3D4045;--pin-bok:#26282B;--pin-num:#E9E5DB}
+#roadmapa-oij.rm-piny-ciemne .wm-svg .pin.hl{--pin-top:var(--c4);--pin-bok:var(--c3);--pin-num:var(--ci)}
+    </style>
+    <svg id="rmIkony" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<symbol id="i-strzalka" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-strzalka-dol" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="i-zewn" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+<symbol id="i-kod" viewBox="0 0 24 24"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
+<symbol id="i-ludzie" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.4-3.4 2.8-5.6 6-5.6s5.6 2.2 6 5.6M16 4.8a3.2 3.2 0 0 1 0 6.3M21 20c-.3-2.6-1.6-4.5-3.8-5.3"/></symbol>
+<symbol id="i-yt" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path class="f" d="M10 9.2v5.6l4.8-2.8z"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+<symbol id="i-cel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle class="f" cx="12" cy="12" r="1.4"/></symbol>
+<symbol id="i-flaga" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h11.5l-2.4 4 2.4 4H5.5"/></symbol>
+<symbol id="i-puchar" viewBox="0 0 24 24"><path d="M8 21h8M12 16.5V21M7 4h10v5a5 5 0 0 1-10 0zM7 6H4.2v1.3A3.2 3.2 0 0 0 7 10.5M17 6h2.8v1.3a3.2 3.2 0 0 1-2.8 3.2"/></symbol>
+<symbol id="i-drzewo" viewBox="0 0 24 24"><path d="M12 3l5.5 7.5H14l4.5 6.5h-13l4.5-6.5H6.5zM12 17v4"/></symbol>
+<symbol id="i-gora" viewBox="0 0 24 24"><path d="M2.5 20l6.5-11 4 6.4 2.6-3.6 5.9 8.2zM7 13.4l2-1.4 1.8 1.4"/></symbol>
+<symbol id="i-miasto" viewBox="0 0 24 24"><path d="M3 21h18M4.5 21V10h5.5v11M10 21V4h7.5v17M17.5 21v-7.5h3V21M13 8h1.5M13 11.5h1.5M13 15h1.5M7 13.5h.5M7 17h.5"/></symbol>
+<symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11.5M9 12h11.5M9 18h11.5M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="i-plik" viewBox="0 0 24 24"><path d="M14 3H6.5a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M10 12.5l-2 2.2 2 2.3M14 12.5l2 2.2-2 2.3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-mapa" viewBox="0 0 24 24"><path d="M9 4.5L3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5zM9 4.5v13M15 6.5v13"/></symbol>
+<symbol id="i-ogien" viewBox="0 0 24 24"><path d="M12 3c.8 3.2 5.5 5.2 5.5 10.2a5.5 5.5 0 0 1-11 0c0-2.4 1.1-4 2.3-5 .1 2.1 1.1 3.3 2.3 3.3.2-3.3-1-5.5.9-8.5z"/></symbol>
+<symbol id="i-blysk" viewBox="0 0 24 24"><path d="M13.5 2.5L4.5 14h7l-1 7.5 9-11.5h-7z"/></symbol>
+<symbol id="i-lisc" viewBox="0 0 24 24"><path d="M5 19.5C5 11 10.5 5 20 4.5 19.5 14 14 19.5 5.5 19.5M5 19.5l7.5-7.5"/></symbol>
+<symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8"/></symbol>
+<symbol id="i-graf" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="7.5" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8.3 6.5l7.3.8M7.2 8.1l3.7 7.8M16.8 9.6l-3.6 6.3"/></symbol>
+<symbol id="i-przedzialy" viewBox="0 0 24 24"><rect x="3" y="3.5" width="18" height="4.5" rx="1.5"/><rect x="3" y="10" width="8.5" height="4.5" rx="1.5"/><rect x="12.5" y="10" width="8.5" height="4.5" rx="1.5"/><path d="M3.5 18.5h3M8.5 18.5h3M12.5 18.5h3M17.5 18.5h3"/></symbol>
+<symbol id="i-siatka" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/><path class="f" d="M15.5 15.5h4.3v4.3h-4.3z"/></symbol>
+<symbol id="i-cyrkiel" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M11 6.8L5.5 20M13 6.8L18.5 20M7.6 15h8.8"/></symbol>
+<symbol id="i-fala" viewBox="0 0 24 24"><path d="M2.5 9c2.4 0 2.4-2 4.8-2s2.4 2 4.8 2 2.4-2 4.8-2 2.4 2 4.6 2M2.5 15c2.4 0 2.4-2 4.8-2s2.4 2 4.8 2 2.4-2 4.8-2 2.4 2 4.6 2"/></symbol>
+<symbol id="i-iskry" viewBox="0 0 24 24"><path d="M12 3.5l1.6 4.9 4.9 1.6-4.9 1.6L12 16.5l-1.6-4.9L5.5 10l4.9-1.6zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+<symbol id="i-ksiazki" viewBox="0 0 24 24"><path d="M4.5 19.5v-14A2 2 0 0 1 6.5 3.5h13v14h-13a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13"/></symbol>
+<symbol id="i-kalendarz" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.8-6 6.8-11.4a6.8 6.8 0 0 0-13.6 0C5.2 15 12 21 12 21z"/><circle cx="12" cy="9.6" r="2.4"/></symbol>
+<symbol id="i-zegar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="i-miecze" viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5L13 3h3v3l-3.5 3.5M5 14l2 2M3 18l3-3 3 3-3 3z"/></symbol>
+<symbol id="i-sciezka" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/></symbol><symbol id="i-schowaj" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M12 6l6 6-6 6"/></symbol><symbol id="i-wysun" viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M12 6l-6 6 6 6"/></symbol><symbol id="i-mieszaj" viewBox="0 0 24 24"><path d="M3 17h3.2c1.4 0 2.6-.7 3.4-1.8l4.8-6.4c.8-1.1 2-1.8 3.4-1.8H21M18 4l3 3-3 3M3 7h3.2c1.4 0 2.6.7 3.4 1.8l.9 1.2M13.5 14l.9 1.2c.8 1.1 2 1.8 3.4 1.8H21M18 14l3 3-3 3"/></symbol>
+</svg>
+    <section id="roadmapa-oij" class="rm-zmienne rm-v1 rm-piny-ciemne" aria-labelledby="rmTytul">
+        <div class="section-header rm-head">
+            <span class="section-label">Roadmapa · finalista OIJ</span>
+            <h2 id="rmTytul">Roadmapa algorytmów na <span>finalistę OIJ</span></h2>
+            <p>Tematy po kolei: od sum prefiksowych do grafów. Idź dział po dziale — przy każdym widać, ile z <strong>55 zadań</strong>, na których oparliśmy tę listę, wymaga właśnie tego działu. Kliknij temat albo pionek na wyspie.</p>
+        </div>
+        <ul class="rm-legenda "><li><a class="rm-key" href="#rm-pref"><svg class="ico" aria-hidden="true"><use href="#i-przedzialy"/></svg>Prefiksy<small>11</small></a></li><li><a class="rm-key" href="#rm-bin"><svg class="ico" aria-hidden="true"><use href="#i-lupa"/></svg>Binsearch<small>6</small></a></li><li><a class="rm-key" href="#rm-met"><svg class="ico" aria-hidden="true"><use href="#i-blysk"/></svg>Metody<small>15</small></a></li><li><a class="rm-key" href="#rm-mat"><svg class="ico" aria-hidden="true"><use href="#i-siatka"/></svg>Matematyka<small>8</small></a></li><li><a class="rm-key" href="#rm-dp"><svg class="ico" aria-hidden="true"><use href="#i-iskry"/></svg>DP<small>5</small></a></li><li><a class="rm-key" href="#rm-graf"><svg class="ico" aria-hidden="true"><use href="#i-graf"/></svg>Grafy<small>8</small></a></li><li><a class="rm-key" href="#rm-geo"><svg class="ico" aria-hidden="true"><use href="#i-cyrkiel"/></svg>Geometria<small>2</small></a></li></ul>
+        <div class="v1">
+            <div class="v1-start"><a class="rm-key rm-green" href="materialy.html"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Start: C++ z Mapy nauki</a></div>
+            <div class="v1-most v1-most-start" aria-hidden="true"></div>
+            <section class="v1-etap" id="rm-pref" aria-labelledby="rmT-pref">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="dolina" data-dz="pref"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-przedzialy"/></svg></span>Dział 1 · Prefiksy</p>
+                    <h3 class="v1-tytul" id="rmT-pref">Prefiksy i sufiksy</h3>
+                    <p class="v1-meta"><b>3 tematy</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>11</b> z 55 zadań · 20%</span><span class="rm-pasek"><i style="width:20%"></i></span></p>
+                    <ol class="v1-lista"><li><button type="button" class="rm-key rm-t" data-t="pref-1"><span class="rm-key rm-bone rm-nr">01</span><span class="rm-tx"><span class="rm-tt">Sumy prefiksowe</span><span class="rm-op">Suma dowolnego przedziału w O(1) po jednym przejściu tablicy</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="pref-2"><span class="rm-key rm-bone rm-nr">02</span><span class="rm-tx"><span class="rm-tt">Tablice różnicowe</span><span class="rm-op">Dodawanie liczby do całego przedziału w O(1), wynik jednym przejściem</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="pref-3"><span class="rm-key rm-bone rm-nr">03</span><span class="rm-tx"><span class="rm-tt">Minima i maksima prefiksowe</span><span class="rm-op">Najmniejsza i największa wartość na każdym prefiksie i sufiksie</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
                 </div>
-            </div>
-            <div class="cpp-banner-cta">Przejdź do materiałów →</div>
-        </a>
+            </section>
+            <div class="v1-most v1-most-p" aria-hidden="true"></div>
+<section class="v1-etap v1-prawo" id="rm-bin" aria-labelledby="rmT-bin">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="gory" data-dz="bin"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-lupa"/></svg></span>Dział 2 · Binsearch</p>
+                    <h3 class="v1-tytul" id="rmT-bin">Wyszukiwanie binarne</h3>
+                    <p class="v1-meta"><b>3 tematy</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>6</b> z 55 zadań · 11%</span><span class="rm-pasek"><i style="width:11%"></i></span></p>
+                    <ol class="v1-lista"><li><button type="button" class="rm-key rm-t" data-t="bin-4"><span class="rm-key rm-bone rm-nr">04</span><span class="rm-tx"><span class="rm-tt">Wyszukiwanie binarne na ℤ</span><span class="rm-op">Na liczbach całkowitych i w posortowanej tablicy: lower_bound i upper_bound</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="bin-5"><span class="rm-key rm-bone rm-nr">05</span><span class="rm-tx"><span class="rm-tt">Wyszukiwanie binarne na ℝ</span><span class="rm-op">Na liczbach rzeczywistych: stała liczba kroków zamiast warunku l &lt; r</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="bin-6"><span class="rm-key rm-bone rm-nr">06</span><span class="rm-tx"><span class="rm-tt">Wyszukiwanie binarne po wyniku</span><span class="rm-op">Zgadujemy odpowiedź i sprawdzamy, czy da się ją osiągnąć</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
+                </div>
+            </section>
+            <div class="v1-most v1-most-l" aria-hidden="true"></div>
+<section class="v1-etap" id="rm-met" aria-labelledby="rmT-met">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="miasto" data-dz="met"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-blysk"/></svg></span>Dział 3 · Metody</p>
+                    <h3 class="v1-tytul" id="rmT-met">Metody</h3>
+                    <p class="v1-meta"><b>3 tematy</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>15</b> z 55 zadań · 27%</span><span class="rm-pasek"><i style="width:27%"></i></span></p>
+                    <ol class="v1-lista"><li><button type="button" class="rm-key rm-t" data-t="met-7"><span class="rm-key rm-bone rm-nr">07</span><span class="rm-tx"><span class="rm-tt">Dwa wskaźniki / gąsienica</span><span class="rm-op">Dwa indeksy idą tylko do przodu, więc całe przejście to O(n)</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="met-8"><span class="rm-key rm-bone rm-nr">08</span><span class="rm-tx"><span class="rm-tt">Algorytmy zachłanne</span><span class="rm-op">Najlepszy wybór w każdym kroku — i dowód, że to wystarczy</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="met-9"><span class="rm-key rm-bone rm-nr">09</span><span class="rm-tx"><span class="rm-tt">Suma harmoniczna</span><span class="rm-op">Pętla po wielokrotnościach: n/1 + n/2 + … + n/n to O(n log n)</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
+                </div>
+            </section>
+            <div class="v1-most v1-most-p" aria-hidden="true"></div>
+<section class="v1-etap v1-prawo" id="rm-mat" aria-labelledby="rmT-mat">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="dolina" data-dz="mat"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-siatka"/></svg></span>Dział 4 · Matematyka</p>
+                    <h3 class="v1-tytul" id="rmT-mat">Matematyka</h3>
+                    <p class="v1-meta"><b>4 tematy</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>8</b> z 55 zadań · 15%</span><span class="rm-pasek"><i style="width:15%"></i></span></p>
+                    <ol class="v1-lista"><li><button type="button" class="rm-key rm-t" data-t="mat-10"><span class="rm-key rm-bone rm-nr">10</span><span class="rm-tx"><span class="rm-tt">NWW i NWD</span><span class="rm-op">Algorytm Euklidesa, NWW przez NWD i ich własności</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="mat-11"><span class="rm-key rm-bone rm-nr">11</span><span class="rm-tx"><span class="rm-tt">Systemy liczbowe</span><span class="rm-op">Zamiana między systemami, zapis binarny i operacje na cyfrach</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="mat-12"><span class="rm-key rm-bone rm-nr">12</span><span class="rm-tx"><span class="rm-tt">Rozkład na czynniki pierwsze</span><span class="rm-op">Dzielenie do √n, liczba i suma dzielników</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="mat-13"><span class="rm-key rm-bone rm-nr">13</span><span class="rm-tx"><span class="rm-tt">Sito i test pierwszości</span><span class="rm-op">Sito Eratostenesa i sprawdzanie pierwszości w O(√n)</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
+                </div>
+            </section>
+            <div class="v1-most v1-most-l" aria-hidden="true"></div>
+<section class="v1-etap" id="rm-dp" aria-labelledby="rmT-dp">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="gory" data-dz="dp"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-iskry"/></svg></span>Dział 5 · DP</p>
+                    <h3 class="v1-tytul" id="rmT-dp">Programowanie dynamiczne</h3>
+                    <p class="v1-meta"><b>1 temat</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>5</b> z 55 zadań · 9%</span><span class="rm-pasek"><i style="width:9%"></i></span></p>
+                    <ol class="v1-lista v1-jeden"><li><button type="button" class="rm-key rm-t" data-t="dp-14"><span class="rm-key rm-bone rm-nr">14</span><span class="rm-tx"><span class="rm-tt">DP — podstawy</span><span class="rm-op">Stan, przejście i kolejność liczenia na pierwszych klasycznych zadaniach</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
+                </div>
+            </section>
+            <div class="v1-most v1-most-p" aria-hidden="true"></div>
+<section class="v1-etap v1-prawo" id="rm-graf" aria-labelledby="rmT-graf">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="miasto" data-dz="graf"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-graf"/></svg></span>Dział 6 · Grafy</p>
+                    <h3 class="v1-tytul" id="rmT-graf">Grafy</h3>
+                    <p class="v1-meta"><b>11 tematów</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>8</b> z 55 zadań · 15%</span><span class="rm-pasek"><i style="width:15%"></i></span></p>
+                    <ol class="v1-lista"><li><button type="button" class="rm-key rm-t" data-t="graf-15"><span class="rm-key rm-bone rm-nr">15</span><span class="rm-tx"><span class="rm-tt">Grafy: wstęp</span><span class="rm-op">Wierzchołki i krawędzie — czym jest graf i jak go zauważyć w treści zadania</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-16"><span class="rm-key rm-bone rm-nr">16</span><span class="rm-tx"><span class="rm-tt">Grafy: typy</span><span class="rm-op">Skierowane, nieskierowane, ważone, drzewa i DAG-i</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-17"><span class="rm-key rm-bone rm-nr">17</span><span class="rm-tx"><span class="rm-tt">Grafy: zapisywanie</span><span class="rm-op">Listy sąsiedztwa, macierz sąsiedztwa i lista krawędzi</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-18"><span class="rm-key rm-bone rm-nr">18</span><span class="rm-tx"><span class="rm-tt">Grafy: własności i słownictwo</span><span class="rm-op">Stopień, ścieżka, cykl, spójność i składowe</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-19"><span class="rm-key rm-bone rm-nr">19</span><span class="rm-tx"><span class="rm-tt">DFS</span><span class="rm-op">Przeszukiwanie w głąb: rekurencja, tablica odwiedzonych, składowe spójności</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-20"><span class="rm-key rm-bone rm-nr">20</span><span class="rm-tx"><span class="rm-tt">DFS: sprawdzanie dwudzielności</span><span class="rm-op">Kolorowanie grafu na dwa kolory w trakcie DFS</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-21"><span class="rm-key rm-bone rm-nr">21</span><span class="rm-tx"><span class="rm-tt">DFS: wykrywanie cyklu</span><span class="rm-op">Cykl w grafie nieskierowanym i skierowanym (trzy kolory)</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-22"><span class="rm-key rm-bone rm-nr">22</span><span class="rm-tx"><span class="rm-tt">DFS: sortowanie topologiczne</span><span class="rm-op">Kolejność wierzchołków DAG-u zgodna z kierunkiem krawędzi</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-23"><span class="rm-key rm-bone rm-nr">23</span><span class="rm-tx"><span class="rm-tt">BFS</span><span class="rm-op">Przeszukiwanie wszerz i najkrótsze ścieżki w grafie bez wag</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-24"><span class="rm-key rm-bone rm-nr">24</span><span class="rm-tx"><span class="rm-tt">Drzewa: zapisywanie</span><span class="rm-op">Tablica 2i+1, wskaźniki na dzieci i drzewo jako graf</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li><li><button type="button" class="rm-key rm-t" data-t="graf-25"><span class="rm-key rm-bone rm-nr">25</span><span class="rm-tx"><span class="rm-tt">Graf funkcyjny i cykle permutacji</span><span class="rm-op">Z każdego wierzchołka wychodzi jedna krawędź: cykle i ogony</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
+                </div>
+            </section>
+            <div class="v1-most v1-most-l" aria-hidden="true"></div>
+<section class="v1-etap" id="rm-geo" aria-labelledby="rmT-geo">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="dolina" data-dz="geo"><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <p class="rm-key rm-bone rm-chip"><span class="rm-chip-ico"><svg class="ico" aria-hidden="true"><use href="#i-cyrkiel"/></svg></span>Dział 7 · Geometria</p>
+                    <h3 class="v1-tytul" id="rmT-geo">Geometria</h3>
+                    <p class="v1-meta"><b>1 temat</b> · numery jak na pionkach</p>
+                    <p class="rm-waga"><span class="rm-waga-t"><b>2</b> z 55 zadań · 4%</span><span class="rm-pasek"><i style="width:4%"></i></span></p>
+                    <ol class="v1-lista v1-jeden"><li><button type="button" class="rm-key rm-t" data-t="geo-26"><span class="rm-key rm-bone rm-nr">26</span><span class="rm-tx"><span class="rm-tt">Metryki: Manhattan i euklidesowa</span><span class="rm-op">Odległości |dx| + |dy| oraz √(dx² + dy²) i kiedy której użyć</span><span class="rm-wkr"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg>w przygotowaniu</span></span></button></li></ol>
+                </div>
+            </section>
+            <div class="v1-most v1-most-p" aria-hidden="true"></div>
+            <section class="v1-etap v1-prawo v1-meta-etap" id="rm-meta" aria-label="Kolejny krok: laureat OIJ">
+                <div class="v1-art"><span class="chmura c1" aria-hidden="true"></span><span class="chmura c2" aria-hidden="true"></span><div class="wy" data-biom="meta" data-meta><div class="wy-plyw"></div><span class="wy-cien" aria-hidden="true"></span></div></div>
+                <div class="v1-tresc">
+                    <a class="rm-key v1-meta-karta" href="#laureat-oij"><span class="rm-key rm-green v1-meta-ico"><svg class="ico" aria-hidden="true"><use href="#i-puchar"/></svg></span><span><small>Kolejny krok</small><b>Laureat OIJ</b><span>Masz już wszystkie 26 tematów na finalistę. Teraz algorytmy na laureata — z I i III etapu — niżej na tej stronie.</span></span><span class="v1-meta-go"><svg class="ico" aria-hidden="true"><use href="#i-strzalka"/></svg></span></a>
+                </div>
+            </section>
+        </div>
+    </section>
+    <div class="rm-okno rm-zmienne" id="rmOkno" hidden>
+    <div class="rm-okno-tlo" data-zamknij></div>
+    <div class="rm-okno-karta" role="dialog" aria-modal="true" aria-labelledby="rmOknoT">
+        <span class="rm-key rm-sage rm-okno-ico"><svg class="ico" aria-hidden="true"><use href="#i-zegar"/></svg></span>
+        <p class="rm-okno-dzial"></p>
+        <h3 id="rmOknoT">Temat jeszcze nie dokończony</h3>
+        <p class="rm-okno-txt"><b class="rm-okno-temat"></b> — lekcja z tego tematu jest w przygotowaniu. Zajrzyj tu wkrótce!</p>
+        <button type="button" class="rm-key rm-green rm-okno-ok" data-zamknij>Rozumiem</button>
     </div>
+</div>
+    <script>
+/* ─── WYSPY-MIASTA: kwadratowe makiety miast w izometrii (Tokio, Nowy Jork, Rzym, Berlin, Londyn) ───
+   Rysowane w przeglądarce jak wyspy z materialy.html (ta sama siatka: i w prawo-dół, j w lewo-dół, z w górę),
+   ale to płaskie płyty z ulicami, wodą i zabytkami zamiast latających skał. Bryły są w 3D: każda ściana
+   dostaje kolor z kierunku światła (z lewej góry), a niewidoczne ściany są pomijane.
+   Ulica idzie wężykiem rzędami j = tyl+1, tyl+3, … — na niej stoją pionki tematów; zabytki stoją z tyłu (j ≤ tyl). */
+(function () {
+    'use strict';
+    const TW = 48, TH = 24, ZH = 22;
+    const SF = 33.94 / 22;           // tyle jednostek z ma promień kuli o promieniu 1 pola (żeby była okrągła)
+    const P = (i, j, z = 0) => [((i - j) * TW) / 2, ((i + j) * TH) / 2 - z * ZH];
+    const r1 = (v) => Math.round(v * 10) / 10;
+    let BB = null;
+    // tryb „więcej detali”: osobny los, żeby układ wyspy był taki sam jak bez detali
+    let DET = false, RG = Math.random;
+    const ext = (x, y) => {
+        if (!BB) return;
+        if (x < BB.x0) BB.x0 = x;
+        if (x > BB.x1) BB.x1 = x;
+        if (y < BB.y0) BB.y0 = y;
+        if (y > BB.y1) BB.y1 = y;
+    };
+    const sp = (a) => a.map(([x, y]) => { ext(x, y); return r1(x) + ',' + r1(y); }).join(' ');
+    const pr = (a) => sp(a.map((p) => P(p[0], p[1], p[2] || 0)));
+    function los(seed) {
+        let a = seed >>> 0;
+        return () => {
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    // ── kolory ──
+    const hx = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
+    const doHex = (a) => '#' + a.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+    const jas = (c, f) => doHex(hx(c).map((v) => v * f));
+    const mix = (a, b, t) => { const A = hx(a), C = hx(b); return doHex(A.map((v, k) => v + (C[k] - v) * t)); };
+
+    // ── ściany 3D: kolor z normalnej, pomijanie tylnych ścian ──
+    const V = [1, 1, 24 / 22];                      // kierunek do kamery
+    const L = (() => { const l = [-0.25, 0.6, 1], n = Math.hypot(...l); return l.map((v) => v / n); })();
+    const F_TOP = 0.68 + 0.32 * L[2];
+    function newell(a) {
+        let x = 0, y = 0, z = 0;
+        for (let k = 0; k < a.length; k++) {
+            const p = a[k], q = a[(k + 1) % a.length];
+            x += (p[1] - q[1]) * (p[2] + q[2]);
+            y += (p[2] - q[2]) * (p[0] + q[0]);
+            z += (p[0] - q[0]) * (p[1] + q[1]);
+        }
+        return [x, y, z];
+    }
+    const srodek = (a) => { const s = [0, 0, 0]; a.forEach((p) => { s[0] += p[0]; s[1] += p[1]; s[2] += p[2] || 0; }); return s.map((v) => v / a.length); };
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    // jasność ściany o normalnej n (bez znaku: n skierowana na zewnątrz)
+    function cien(n) {
+        const e = [n[0], n[1], n[2] / 0.85], l = Math.hypot(...e) || 1;
+        return (0.68 + 0.32 * Math.max(0, dot(e, L) / l)) / F_TOP;
+    }
+    function sciana(a, kol, c, op) {
+        a = a.map((p) => [p[0], p[1], p[2] || 0]);
+        let n = newell(a);
+        if (dot(n, n) < 1e-14) return '';
+        const vis = () => dot(n, V) > 1e-9;
+        if (c) {
+            const m = srodek(a), w = dot([m[0] - c[0], m[1] - c[1], m[2] - c[2]], n);
+            if (Math.abs(w) < 1e-9) { if (!vis()) n = n.map((v) => -v); }
+            else if (w < 0) n = n.map((v) => -v);
+            if (!vis()) return '';
+        } else if (!vis()) n = n.map((v) => -v);
+        const k = jas(kol, cien(n));
+        return `<polygon points="${pr(a)}" fill="${k}"${op ? ` fill-opacity="${op}"` : ` stroke="${k}" stroke-width=".6" stroke-linejoin="round"`}/>`;
+    }
+    // płaski wielokąt bez cieniowania (kolor dokładnie taki, jak podany)
+    const plaski = (a, kol, z = 0, extra = '') => `<polygon points="${pr(a.map((p) => [p[0], p[1], p[2] ?? z]))}" fill="${kol}"${extra}/>`;
+    const linia = (a, kol, w = 1, extra = '') => `<polyline points="${pr(a)}" fill="none" stroke="${kol}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+
+    // ── bryły (dopisują się do bufora B) ──
+    let B = '';
+    function loft(A, za, C, zc, kol, o = {}) {
+        const a = A.map(([i, j]) => [i, j, za]), b = C.map(([i, j]) => [i, j, zc]);
+        const c = o.c || srodek(a.concat(b));
+        for (let k = 0; k < a.length; k++) {
+            const k2 = (k + 1) % a.length;
+            B += sciana([a[k], a[k2], b[k2], b[k]], (o.boki && o.boki[k]) || o.bok || kol, c, o.op);
+        }
+        if (!o.bezGory) B += sciana(b, o.gora || kol, c, o.op);
+    }
+    const prost = (i0, j0, i1, j1) => [[i0, j0], [i1, j0], [i1, j1], [i0, j1]];
+    const kw = (ci, cj, h, hj = h) => prost(ci - h, cj - hj, ci + h, cj + hj);
+    const kolo = (ci, cj, r, n = 16, rot = 0) => Array.from({ length: n }, (_, k) => { const t = rot + (k / n) * Math.PI * 2; return [ci + r * Math.cos(t), cj + r * Math.sin(t)]; });
+    const pudlo = (i0, j0, i1, j1, z0, z1, kol, o) => loft(prost(i0, j0, i1, j1), z0, prost(i0, j0, i1, j1), z1, kol, o);
+    // bryła obrotowa: prof = [[promień, z, kolor odcinka?], …] od dołu
+    function obrot(ci, cj, prof, kol, n = 16, o = {}) {
+        for (let k = 0; k + 1 < prof.length; k++) {
+            const [ra, za, ka] = prof[k], [rb, zb] = prof[k + 1];
+            if (zb === za && rb === ra) continue;
+            const A = ra > 1e-6 ? kolo(ci, cj, ra, n, o.rot) : Array(n).fill([ci, cj]);
+            const C = rb > 1e-6 ? kolo(ci, cj, rb, n, o.rot) : Array(n).fill([ci, cj]);
+            loft(A, za, C, zb, ka || kol, { bezGory: rb < 1e-6, op: o.op });
+        }
+    }
+    const kopulaProf = (z0, r, sp = 0.95, kroki = 6) => Array.from({ length: kroki + 1 }, (_, k) => { const f = (k / kroki) * Math.PI / 2; return [k === kroki ? 0 : r * Math.cos(f), z0 + r * SF * sp * Math.sin(f)]; });
+    const kopula = (ci, cj, z0, r, kol, sp, n = 18) => obrot(ci, cj, kopulaProf(z0, r, sp), kol, n);
+    function kula(ci, cj, zc, r, kol, n = 16) {
+        const prof = [];
+        for (let k = 0; k <= 8; k++) { const f = -Math.PI / 2 + (k / 8) * Math.PI; prof.push([k === 0 || k === 8 ? 0 : r * Math.cos(f), zc + r * SF * Math.sin(f)]); }
+        obrot(ci, cj, prof, kol, n);
+    }
+    // dach czterospadowy: podstawa prostokąt na wysokości z, kalenica wzdłuż dłuższego boku
+    function dach(i0, j0, i1, j1, z, h, kol, okap = 0.08) {
+        i0 -= okap; j0 -= okap; i1 += okap; j1 += okap;
+        const w = i1 - i0, d = j1 - j0, cz = (i0 + i1) / 2, cj = (j0 + j1) / 2;
+        const top = w >= d ? [[i0 + d / 2, cj], [i1 - d / 2, cj], [i1 - d / 2, cj], [i0 + d / 2, cj]] : [[cz, j0 + w / 2], [cz, j0 + w / 2], [cz, j1 - w / 2], [cz, j1 - w / 2]];
+        loft(prost(i0, j0, i1, j1), z, top, z + h, kol, { bezGory: true, c: [cz, cj, z] });
+    }
+    // dach dwuspadowy z kalenicą wzdłuż osi 'i' albo 'j' (szczyty jaśniejsze — kolor sciany)
+    function dwuspad(i0, j0, i1, j1, z, h, kol, os = 'i', kolSzczyt) {
+        const cz = (i0 + i1) / 2, cj = (j0 + j1) / 2, c = [cz, cj, z + h / 3];
+        const a = [[i0, j0, z], [i1, j0, z], [i1, j1, z], [i0, j1, z]];
+        const k1 = os === 'i' ? [i0, cj, z + h] : [cz, j0, z + h], k2 = os === 'i' ? [i1, cj, z + h] : [cz, j1, z + h];
+        const s = kolSzczyt || kol;
+        if (os === 'i') {
+            B += sciana([a[0], a[1], k2, k1], kol, c) + sciana([a[3], a[2], k2, k1], kol, c) + sciana([a[0], a[3], k1], s, c) + sciana([a[1], a[2], k2], s, c);
+        } else {
+            B += sciana([a[0], a[3], k2, k1], kol, c) + sciana([a[1], a[2], k2, k1], kol, c) + sciana([a[0], a[1], k1], s, c) + sciana([a[3], a[2], k2], s, c);
+        }
+    }
+    // ściany prostopadłościanu jako funkcje (u, v) ∈ [0,1]² → punkt 3D (u w prawo na ekranie, v w górę)
+    const twJ = (i0, i1, j, z0, z1) => (u, v) => [i0 + (i1 - i0) * u, j, z0 + (z1 - z0) * v];
+    const twI = (j0, j1, i, z0, z1) => (u, v) => [i, j1 - (j1 - j0) * u, z0 + (z1 - z0) * v];
+    const naScianie = (f, uv, kol, extra = '') => plaski(uv.map(([u, v]) => f(u, v)), kol, 0, extra);
+    // siatka okien na ścianie
+    function okna(f, rz, kol, barwa, o = {}) {
+        const mu = o.mu ?? 0.22, mv = o.mv ?? 0.28, R = o.R, zap = o.zap || barwa;
+        let s = '';
+        for (let r = 0; r < rz; r++) for (let k = 0; k < kol; k++) {
+            const u0 = (k + mu / 2) / kol, u1 = (k + 1 - mu / 2) / kol, v0 = (r + mv / 2 + (o.dol || 0)) / (rz + (o.dol || 0) + (o.gora || 0)), v1 = (r + 1 - mv / 2 + (o.dol || 0)) / (rz + (o.dol || 0) + (o.gora || 0));
+            s += naScianie(f, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], R && R() < (o.ile ?? 0.18) ? zap : barwa);
+        }
+        B += s;
+    }
+    // pionowe pasy (np. żebra wieżowca)
+    function pasy(f, n, kol, w = 0.8, v0 = 0, v1 = 1) {
+        for (let k = 1; k < n; k++) { const u = k / n; B += linia([f(u, v0), f(u, v1)], kol, w); }
+    }
+    // poziome pasy (kondygnacje)
+    function pietra(f, n, kol, w = 0.8) {
+        for (let k = 1; k < n; k++) { const v = k / n; B += linia([f(0, v), f(1, v)], kol, w); }
+    }
+    // łuk (otwór, okno, brama) na ścianie
+    function luk(f, u0, u1, v0, v1, kol, wys = 0.35) {
+        const vt = v1 - (v1 - v0) * wys, uc = (u0 + u1) / 2, hu = (u1 - u0) / 2;
+        const uv = [[u0, v0], [u0, vt]];
+        for (let k = 1; k < 8; k++) { const t = Math.PI - (k / 8) * Math.PI; uv.push([uc + hu * Math.cos(t), vt + (v1 - vt) * Math.sin(t)]); }
+        uv.push([u1, vt], [u1, v0]);
+        B += naScianie(f, uv, kol);
+    }
+    // okrągła tarcza (zegar) na ścianie
+    function tarcza(f, uc, vc, ru, rv, kol, obw) {
+        const uv = Array.from({ length: 16 }, (_, k) => { const t = (k / 16) * Math.PI * 2; return [uc + ru * Math.cos(t), vc + rv * Math.sin(t)]; });
+        B += naScianie(f, uv, kol, obw ? ` stroke="${obw}" stroke-width="1"` : '');
+    }
+
+    // ── małe obiekty rysowane na płasko (drzewa, latarnie) ──
+    const ell = (x, y, rx, ry, kol, extra = '') => { ext(x - rx, y - ry); ext(x + rx, y + ry); return `<ellipse cx="${r1(x)}" cy="${r1(y)}" rx="${r1(rx)}" ry="${r1(ry)}" fill="${kol}"${extra}/>`; };
+    const kolko = (x, y, r, kol, extra = '') => ell(x, y, r, r, kol, extra);
+    function drzewo(i, j, typ, M, s = 1) {
+        const [x, y] = P(i, j);
+        const [jas1, ciem] = M.drzewo;
+        const pien = M.pien || '#6A5A4A';
+        let o = ell(x + 2 * s, y + 1, 9 * s, 3.8 * s, 'rgba(0,0,0,.18)');
+        if (typ === 'kula' || typ === 'wisnia') {
+            const [a, b] = typ === 'wisnia' ? ['#EDB3C8', '#DC92AE'] : [jas1, ciem];
+            o += `<rect x="${r1(x - 1.6 * s)}" y="${r1(y - 10 * s)}" width="${r1(3.2 * s)}" height="${r1(10 * s)}" rx="1" fill="${pien}"/>`;
+            o += kolko(x, y - 17 * s, 9.5 * s, b) + kolko(x - 2 * s, y - 19 * s, 7.4 * s, a);
+            if (typ === 'wisnia') o += kolko(x + 5 * s, y - 13 * s, 4.6 * s, b) + kolko(x - 6 * s, y - 13 * s, 4.2 * s, a);
+        } else if (typ === 'iglak' || typ === 'snieg') {
+            const g = typ === 'snieg' ? ['#5F8A72', '#4D7560'] : [jas1, ciem];
+            o += `<rect x="${r1(x - 1.4 * s)}" y="${r1(y - 6 * s)}" width="${r1(2.8 * s)}" height="${r1(6 * s)}" fill="${pien}"/>`;
+            for (const [y0, w, h] of [[-5, 9, 13], [-13, 7.2, 12], [-20, 5.4, 11]]) {
+                o += `<path d="M${r1(x - w * s)} ${r1(y + y0 * s)}L${r1(x)} ${r1(y + (y0 - h) * s)}L${r1(x + w * s)} ${r1(y + y0 * s)}z" fill="${g[1]}"/><path d="M${r1(x - w * s)} ${r1(y + y0 * s)}L${r1(x)} ${r1(y + (y0 - h) * s)}L${r1(x)} ${r1(y + y0 * s)}z" fill="${g[0]}"/>`;
+                if (typ === 'snieg') o += `<path d="M${r1(x - w * 0.55 * s)} ${r1(y + (y0 - h * 0.45) * s)}L${r1(x)} ${r1(y + (y0 - h) * s)}L${r1(x + w * 0.55 * s)} ${r1(y + (y0 - h * 0.45) * s)}L${r1(x)} ${r1(y + (y0 - h * 0.6) * s)}z" fill="#F3F6F9"/>`;
+            }
+            ext(x - 10 * s, y - 32 * s);
+        } else if (typ === 'cyprys') {
+            o += ell(x, y - 15 * s, 4.6 * s, 15 * s, '#3E6A47') + ell(x - 1.3 * s, y - 16 * s, 2.8 * s, 12.5 * s, '#4E7D56');
+        } else if (typ === 'pinia') {
+            o += `<path d="M${r1(x)} ${r1(y)}V${r1(y - 18 * s)}" stroke="${pien}" stroke-width="${r1(2.4 * s)}"/>`;
+            o += ell(x, y - 21 * s, 13 * s, 6 * s, '#557F47') + ell(x - 2 * s, y - 23 * s, 10 * s, 4.4 * s, '#6B9659');
+        } else if (typ === 'krzak') {
+            o += ell(x, y - 5 * s, 7 * s, 5.6 * s, ciem) + ell(x - 1.4 * s, y - 6 * s, 5.2 * s, 4.2 * s, jas1);
+        }
+        return o;
+    }
+    const WYS_DRZ = { kula: 29, wisnia: 29, iglak: 33, snieg: 33, cyprys: 31, pinia: 28, krzak: 11 };
+    function latarnia(i, j, kol = '#8E9196', swiatlo = '#F2E6B8') {
+        const [x, y] = P(i, j);
+        ext(x - 3, y - 26);
+        return `<path d="M${r1(x)} ${r1(y)}v-22" stroke="${kol}" stroke-width="1.6" stroke-linecap="round"/>` + kolko(x, y - 23, 2.4, swiatlo);
+    }
+    // samochód / autobus / tramwaj jako małe bryły
+    function auto(i, j, kier, kol, typ = 'auto') {
+        const dl = typ === 'bus' ? 0.42 : typ === 'tram' ? 0.6 : 0.24, sz = typ === 'auto' ? 0.12 : 0.13;
+        const h = typ === 'bus' ? 0.5 : typ === 'tram' ? 0.32 : 0.14;
+        const [a0, a1, b0, b1] = kier === 'i' ? [i - dl, i + dl, j - sz, j + sz] : [i - sz, i + sz, j - dl, j + dl];
+        pudlo(a0, b0, a1, b1, 0.02, 0.02 + h, kol);
+        if (typ === 'auto') {
+            const [c0, c1, d0, d1] = kier === 'i' ? [i - dl * 0.55, i + dl * 0.35, j - sz * 0.8, j + sz * 0.8] : [i - sz * 0.8, i + sz * 0.8, j - dl * 0.55, j + dl * 0.35];
+            pudlo(c0, d0, c1, d1, 0.02 + h, 0.02 + h + 0.1, mix(kol, '#FFFFFF', 0.25));
+        } else {
+            const f = kier === 'i' ? twJ(a0, a1, b1, 0.02, 0.02 + h) : twI(b0, b1, a1, 0.02, 0.02 + h);
+            const g = kier === 'i' ? twI(b0, b1, a1, 0.02, 0.02 + h) : twJ(a0, a1, b1, 0.02, 0.02 + h);
+            const rz = typ === 'bus' ? 2 : 1;
+            for (let r = 0; r < rz; r++) { B += naScianie(f, [[0.06, 0.25 + r * 0.42], [0.94, 0.25 + r * 0.42], [0.94, 0.48 + r * 0.42], [0.06, 0.48 + r * 0.42]].map(([u, v]) => [u, typ === 'tram' ? v + 0.15 : v]), '#3A4048'); }
+            B += naScianie(g, [[0.15, 0.45], [0.85, 0.45], [0.85, 0.8], [0.15, 0.8]], '#3A4048');
+        }
+    }
+    function lodka(i, j, kier, kol = '#F2F0EA') {
+        const dl = 0.3, sz = 0.1;
+        const kad = kier === 'i' ? [[i - dl, j - sz], [i + dl * 0.6, j - sz], [i + dl, j], [i + dl * 0.6, j + sz], [i - dl, j + sz]] : [[i - sz, j - dl], [i + sz, j - dl], [i + sz, j + dl * 0.6], [i, j + dl], [i - sz, j + dl * 0.6]];
+        loft(kad, -0.14, kad, -0.02, '#8A6A52', { gora: kol });
+        const [a, b] = kier === 'i' ? [i - 0.15, j] : [i, j - 0.15];
+        pudlo(a - 0.07, b - 0.06, a + 0.07, b + 0.06, -0.02, 0.1, kol);
+    }
+
+    // ── pionek tematu (jak na materialy.html) ──
+    function pionek(cx, cy, p) {
+        const rx = 14, ry = rx * 0.52, h = 8;
+        ext(cx - rx - 3, cy - h - ry - 6); ext(cx + rx + 5, cy + ry + 5);
+        return `<a class="pin" ${p.atr || ''}><ellipse class="pin-cien" cx="${r1(cx + 2)}" cy="${r1(cy + 3)}" rx="${r1(rx + 3)}" ry="${r1(ry + 2.2)}"/><g class="pin-in"><path class="pin-bok" d="M${r1(cx - rx)} ${r1(cy - h)}v${h}a${rx} ${r1(ry)} 0 0 0 ${2 * rx} 0v-${h}z"/><ellipse class="pin-top" cx="${r1(cx)}" cy="${r1(cy - h)}" rx="${rx}" ry="${r1(ry)}"/><text class="pin-num" x="${r1(cx)}" y="${r1(cy - h + 4.2)}">${p.napis}</text><path class="pin-ok" d="M${r1(cx - 5.5)} ${r1(cy - h + 0.4)}l3.6 3.2 6.6-6.2"/></g></a>`;
+    }
+
+    const ZAB = {};      // zabytki: { w, d, woda?, park?, f(i, j, z, M, R) } — f rysuje do bufora B
+    const MIASTA = {};   // miasta: paleta + wyspy
+
+    // ── drobiazgi trybu „więcej detali” ──
+    const KWIATY = ['#E58FB0', '#F2D27A', '#E9E5DB', '#C9A3E8', '#E07A6A'];
+    const LUDZIE = ['#C8503E', '#3F6FA5', '#E0B341', '#5A9E6C', '#E9E5DB', '#7A5A8E', '#2F3238', '#D98E5C'];
+    function ludzik(x, y, kol) {
+        ext(x - 3, y - 10);
+        return ell(x + 1, y + 0.4, 2.2, 0.9, 'rgba(0,0,0,.18)') + `<path d="M${r1(x - 0.9)} ${r1(y)}v-3.2M${r1(x + 0.9)} ${r1(y)}v-3.2" stroke="#3A3D42" stroke-width="1.1"/>` + ell(x, y - 5, 1.7, 2.3, kol) + kolko(x, y - 8.3, 1.2, '#E3C4A2');
+    }
+    const DROBNE = [
+        { h: 14, plac: true, f: (i, j, M) => { // fontanna
+            const ci = i + 0.5, cj = j + 0.5;
+            obrot(ci, cj, [[0.36, 0, '#D4CEC2'], [0.36, 0.1], [0, 0.1]], '#D4CEC2', 16);
+            B += plaski(kolo(ci, cj, 0.3, 16), M.woda || '#7FB0D3', 0.1);
+            obrot(ci, cj, [[0.05, 0.1, '#D4CEC2'], [0.05, 0.3], [0.12, 0.3], [0.12, 0.34], [0, 0.34]], '#D4CEC2', 10);
+            const [x, y] = P(ci, cj, 0.34); B += ell(x, y - 3, 2.2, 3, '#DCEBF5');
+        } },
+        { h: 10, plac: true, park: true, f: (i, j, M) => { // klomb z kwiatami
+            const a = i + 0.25, b = j + 0.3;
+            pudlo(a, b, a + 0.5, b + 0.36, 0, 0.1, '#BDB6A8', { gora: '#6E9E5E' });
+            for (let n = 0; n < 6; n++) { const [x, y] = P(a + 0.06 + RG() * 0.38, b + 0.06 + RG() * 0.24, 0.1); B += ell(x, y - 1, 1.6, 1.1, KWIATY[Math.floor(RG() * KWIATY.length)]); }
+        } },
+        { h: 10, plac: true, park: true, f: (i, j) => { // ławka
+            const a = i + 0.3 + RG() * 0.2, b = j + 0.4;
+            pudlo(a, b, a + 0.34, b + 0.1, 0.07, 0.1, '#9C7A55');
+            pudlo(a, b - 0.02, a + 0.34, b + 0.01, 0.1, 0.2, '#8A6A4A');
+            B += linia([[a + 0.03, b + 0.08, 0], [a + 0.03, b + 0.08, 0.07]], '#4A4D52', 1) + linia([[a + 0.31, b + 0.08, 0], [a + 0.31, b + 0.08, 0.07]], '#4A4D52', 1);
+        } },
+        { h: 16, plac: true, f: (i, j) => { // kiosk z markizą
+            const a = i + 0.35, b = j + 0.35, k = MARKIZY_D[Math.floor(RG() * MARKIZY_D.length)];
+            pudlo(a, b, a + 0.3, b + 0.26, 0, 0.32, '#E2DCCD');
+            B += naScianie(twJ(a, a + 0.3, b + 0.26, 0, 0.32), [[0.1, 0.25], [0.9, 0.25], [0.9, 0.7], [0.1, 0.7]], '#9DB4C4');
+            B += plaski([[a - 0.02, b + 0.26, 0.36], [a + 0.32, b + 0.26, 0.36], [a + 0.32, b + 0.36, 0.28], [a - 0.02, b + 0.36, 0.28]], k);
+            pudlo(a - 0.02, b - 0.02, a + 0.32, b + 0.28, 0.32, 0.37, k);
+        } },
+        { h: 12, plac: true, f: (i, j, M) => { // zaparkowane auta
+            if (!M.auta) return;
+            auto(i + 0.32, j + 0.5, 'j', M.auta[Math.floor(RG() * M.auta.length)]);
+            auto(i + 0.68, j + 0.5, 'j', M.auta[Math.floor(RG() * M.auta.length)]);
+            B += linia([[i + 0.5, j + 0.2, 0.01], [i + 0.5, j + 0.8, 0.01]], '#F2EFE8', 0.8);
+        } },
+        { h: 13, plac: true, park: true, f: (i, j) => { // ludzie na placu
+            let s = '';
+            const n = 2 + Math.floor(RG() * 3), pk = [];
+            for (let k = 0; k < n; k++) pk.push([i + 0.15 + RG() * 0.7, j + 0.15 + RG() * 0.7]);
+            pk.sort((p, q) => p[0] + p[1] - q[0] - q[1]).forEach(([a, b]) => { const [x, y] = P(a, b); s += ludzik(x, y, LUDZIE[Math.floor(RG() * LUDZIE.length)]); });
+            return s;
+        } },
+    ];
+    const MARKIZY_D = ['#C8503E', '#3F7A5A', '#D9A441', '#4A6FA5'];
+
+    /* ═════════ WYSPA ═════════
+       o = { W, D, tyl, seed, droga, rzeka: 'rzedy' | [i0, i1], wody: [[i0,j0,i1,j1]], parki: [[i0,j0,i1,j1]],
+             zabytki: [{ t, i, j, … }], przystanki } */
+    function wyspa(o, M) {
+        const { W, D } = o;
+        const tyl = o.tyl ?? 2;
+        const R = los(o.seed || 7);
+        DET = !!o.detale;
+        RG = los((o.seed || 7) * 7919 + 13);
+        BB = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        const kl = (i, j) => i + ',' + j;
+
+        // ── ulica wężykiem ──
+        const sciezka = [], wyjscie = [], rzedy = [];
+        let ostDir = 1;
+        if (o.droga !== false) {
+            for (let j = tyl + 1; j <= D - 2; j += 2) rzedy.push(j);
+            let dir = 1;
+            rzedy.forEach((j, r) => {
+                const a = dir > 0 ? 1 : W - 2, b = dir > 0 ? W - 2 : 1;
+                for (let i = a; dir > 0 ? i <= b : i >= b; i += dir) sciezka.push([i, j]);
+                if (r < rzedy.length - 1) sciezka.push([b, j + 1]);
+                ostDir = dir;
+                dir = -dir;
+            });
+        }
+        const ost = sciezka[sciezka.length - 1];
+        if (ost) {
+            if (ostDir > 0) wyjscie.push([W - 1, ost[1]]);
+            else for (let j = ost[1] + 1; j < D; j++) wyjscie.push([ost[0], j]);
+        }
+        const cala = ost ? [[0, rzedy[0]], ...sciezka, ...wyjscie] : [];
+        const droga = new Set(cala.map(([i, j]) => kl(i, j)));
+
+        // ── zabytki, woda, parki ──
+        const zajete = new Set(), woda = new Set(), park = new Set();
+        const zab = (o.zabytki || []).map((z) => {
+            const d = ZAB[z.t];
+            if (!d) throw new Error('Brak zabytku ' + z.t);
+            const w = z.w ?? d.w, dd = z.d ?? d.d;
+            for (let i = z.i; i < z.i + w; i++) for (let j = z.j; j < z.j + dd; j++) {
+                zajete.add(kl(i, j));
+                if (d.park || z.park) park.add(kl(i, j));
+            }
+            (d.woda ? d.woda(z, w, dd) : []).forEach(([i, j]) => woda.add(kl(i, j)));
+            return Object.assign({}, z, { def: d, w, d: dd });
+        });
+        if (o.rzeka === 'rzedy' && ost) for (let j = tyl + 1; j < D; j++) if (!rzedy.includes(j)) for (let i = 0; i < W; i++) woda.add(kl(i, j));
+        if (Array.isArray(o.rzeka)) for (let i = o.rzeka[0]; i <= o.rzeka[1]; i++) for (let j = 0; j < D; j++) woda.add(kl(i, j));
+        (o.wody || []).forEach(([i0, j0, i1, j1]) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) woda.add(kl(i, j)); });
+        (o.parki || []).forEach(([i0, j0, i1, j1]) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!woda.has(kl(i, j))) park.add(kl(i, j)); });
+        // pod zabytkiem jest ląd, chyba że zabytek sam stoi na wodzie (most)
+        zab.forEach((z) => {
+            const wl = new Set((z.def.woda ? z.def.woda(z, z.w, z.d) : []).map(([a, b]) => kl(a, b)));
+            for (let i = z.i; i < z.i + z.w; i++) for (let j = z.j; j < z.j + z.d; j++) if (!wl.has(kl(i, j))) woda.delete(kl(i, j)); else woda.add(kl(i, j));
+        });
+
+        // ── przystanki (pionki) równo po ulicy, nie na zakrętach ──
+        const przyst = ost ? o.przystanki || [] : [];
+        const Lp = sciezka.length;
+        const zakret = (k) => {
+            const a = cala[k], b = cala[k + 1], c = cala[k + 2];
+            if (!a || !c) return false;
+            return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) !== 0;
+        };
+        const uzyte = new Set();
+        const idx = przyst.map((_, n) => {
+            const k0 = przyst.length === 1 ? Math.floor((Lp - 1) / 2) : Math.round((n * (Lp - 1)) / (przyst.length - 1));
+            for (const d of [0, -1, 1, -2, 2]) {
+                const k = k0 + d;
+                if (k >= 0 && k < Lp && !zakret(k) && !uzyte.has(k)) { uzyte.add(k); return k; }
+            }
+            uzyte.add(k0);
+            return k0;
+        });
+        const piny = idx.map((k) => sciezka[k]);
+        const pinSet = new Set(piny.map(([i, j]) => kl(i, j)));
+        // najwyższy obiekt (px) na polu (a, b), żeby nie zasłaniał pionków
+        const hmax = (a, b) => {
+            let m = Infinity;
+            for (const [i, j] of piny) {
+                const dd = a + b - (i + j), c = Math.abs(a - b - (i - j));
+                if (dd >= 1 && c <= 1) m = Math.min(m, dd * 12 - 7 + (c === 1 ? 6 : 0));
+            }
+            for (const [i, j] of cala) {
+                const dd = a + b - (i + j), c = Math.abs(a - b - (i - j));
+                if (dd >= 1 && c <= 1) m = Math.min(m, dd * 12 + 10 + (c === 1 ? 8 : 0));
+            }
+            // przed zabytkiem (w jego pasie na ekranie) tylko niska zabudowa, żeby był widoczny
+            for (const z of zab) {
+                const lo = z.i - (z.j + z.d), hi = z.i + z.w - z.j, c = a - b;
+                if (c <= lo - 1 || c >= hi + 1) continue;
+                const dd = Math.max(0, a - (z.i + z.w - 1)) + Math.max(0, b - (z.j + z.d - 1));
+                if (dd >= 1 && (a >= z.i + z.w || b >= z.j + z.d)) m = Math.min(m, Math.max(12, dd * 13));
+            }
+            return m;
+        };
+
+        // ═══ grunt ═══
+        let G = '';
+        const T = M.T ?? 0.95, T1 = 0.24;
+        const cs = [W / 2, D / 2, -T / 2];
+        // spód: skała zwężająca się w trójkąt ku punktowi bliżej przodu wyspy (jak na materialy.html)
+        let SP = '';
+        if (M.spodSkala) {
+            const ci = W * 0.72, cj = D * 0.72, g = Math.max(1, (W + D) / 15);
+            const S = ([i, j], s, z) => [ci + (i - ci) * s, cj + (j - cj) * s, z];
+            const pasy = [[-T, 1], [-T - 1.2 * g, 0.8], [-T - 2.4 * g, 0.52]];
+            const czub = [ci, cj, -T - 4.4 * g];
+            const K = M.spodSkala;
+            for (const e of [{ a: [W, 0], b: [W, D], c: 1 }, { a: [0, D], b: [W, D], c: 0 }]) {
+                for (let k = 0; k + 1 < pasy.length; k++) {
+                    const [za, sa] = pasy[k], [zb, sb] = pasy[k + 1];
+                    SP += `<polygon points="${pr([S(e.a, sa, za), S(e.b, sa, za), S(e.b, sb, zb), S(e.a, sb, zb)])}" fill="${K[k][e.c]}" stroke="${K[k][e.c]}" stroke-width=".6" stroke-linejoin="round"/>`;
+                }
+                const [zc, sc] = pasy[pasy.length - 1];
+                SP += `<polygon points="${pr([S(e.a, sc, zc), S(e.b, sc, zc), czub])}" fill="${K[2][e.c]}" stroke="${K[2][e.c]}" stroke-width=".6" stroke-linejoin="round"/>`;
+                if (DET) {
+                    // pęknięcia w skale: zygzaki od krawędzi pasa w dół
+                    for (let n = 0; n < 4; n++) {
+                        const t = 0.12 + RG() * 0.76, k = Math.floor(RG() * 2);
+                        const p = (s, z, tt) => S([e.a[0] + (e.b[0] - e.a[0]) * tt, e.a[1] + (e.b[1] - e.a[1]) * tt], s, z);
+                        const [za, sa] = pasy[k], [zb, sb] = pasy[k + 1];
+                        const t2 = t + (RG() - 0.5) * 0.12, zm = (za + zb) / 2, sm = (sa + sb) / 2;
+                        SP += `<polyline points="${pr([p(sa, za, t), p(sm, zm, t2), p(sb, zb, t2 + (RG() - 0.5) * 0.1)])}" fill="none" stroke="${K[2][1]}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>`;
+                    }
+                    // kamyki pod pasami
+                    for (let n = 0; n < 3; n++) {
+                        const t = 0.15 + RG() * 0.7, [za, sa] = pasy[1];
+                        const q = P(...S([e.a[0] + (e.b[0] - e.a[0]) * t, e.a[1] + (e.b[1] - e.a[1]) * t], sa, za));
+                        SP += ell(q[0], q[1] - 1, 2.6 + RG() * 2, 1.4, K[0][0]);
+                    }
+                }
+            }
+            if (DET) {
+                // małe skalne wysepki unoszące się obok spodu (wierzch w kolorze gruntu)
+                const kg = M.barwa ? M.barwa(M.grunt.toUpperCase()) : M.grunt;
+                const kt = M.barwa ? M.barwa(jas(M.brzeg, 0.95).toUpperCase()) : jas(M.brzeg, 0.95);
+                for (const [x0, y0, z0, s] of [[W * 0.3, D + 0.45, -T - 1.7 * g, 0.3 + RG() * 0.08], [W + 0.45, D * 0.3, -T - 2.5 * g, 0.24 + RG() * 0.06]]) {
+                    const A = [x0 - s, y0 - s, z0], Bq = [x0 + s, y0 - s, z0], C = [x0 + s, y0 + s, z0], Dq = [x0 - s, y0 + s, z0];
+                    const tip = [x0 + s * 0.3, y0 + s * 0.3, z0 - s * 4.2], t1 = 0.22;
+                    const pod = (p) => [p[0], p[1], p[2] - t1];
+                    SP += `<polygon points="${pr([Dq, C, pod(C), pod(Dq)])}" fill="${kt}"/><polygon points="${pr([C, Bq, pod(Bq), pod(C)])}" fill="${jas(kt, 0.85)}"/>`;
+                    SP += `<polygon points="${pr([pod(Dq), pod(C), tip])}" fill="${K[0][0]}"/><polygon points="${pr([pod(C), pod(Bq), tip])}" fill="${K[1][1]}"/>`;
+                    SP += `<polygon points="${pr([A, Bq, C, Dq])}" fill="${kg}"/>`;
+                }
+            }
+        }
+        B = '';
+        // boki płyty: górny pas (krawędź gruntu) i podstawa
+        B += sciana([[0, D, 0], [W, D, 0], [W, D, -T1], [0, D, -T1]], M.brzeg, cs);
+        B += sciana([[0, D, -T1], [W, D, -T1], [W, D, -T], [0, D, -T]], M.spod, cs);
+        B += sciana([[W, 0, 0], [W, D, 0], [W, D, -T1], [W, 0, -T1]], M.brzeg, cs);
+        B += sciana([[W, 0, -T1], [W, D, -T1], [W, D, -T], [W, 0, -T]], M.spod, cs);
+        if (M.rowek) {
+            const zr = -T * 0.6;
+            B += plaski([[0, D, zr], [W, D, zr], [W, D, zr - 0.06], [0, D, zr - 0.06]], jas(M.spod, 0.88));
+            B += plaski([[W, 0, zr], [W, D, zr], [W, D, zr - 0.06], [W, 0, zr - 0.06]], jas(M.spod, 0.75));
+        }
+        // przekrój wody na bokach
+        for (let i = 0; i < W; i++) if (woda.has(kl(i, D - 1))) B += plaski([[i, D, -0.14], [i + 1, D, -0.14], [i + 1, D, -0.62], [i, D, -0.62]], jas(M.woda, 0.86));
+        for (let j = 0; j < D; j++) if (woda.has(kl(W - 1, j))) B += plaski([[W, j, -0.14], [W, j + 1, -0.14], [W, j + 1, -0.62], [W, j, -0.62]], jas(M.woda, 0.72));
+        // wierzch: płyty chodnika w szachownicę
+        for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+            if (woda.has(kl(i, j))) continue;
+            B += plaski(prost(i, j, i + 1, j + 1), park.has(kl(i, j)) ? ((i + j) % 2 ? M.trawa : M.trawa2 || M.trawa) : ((i + j) % 2 ? M.grunt : M.grunt2));
+        }
+        // woda: tafla trochę niżej, nabrzeża tam, gdzie widać ściankę
+        for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+            if (!woda.has(kl(i, j))) continue;
+            B += plaski(prost(i, j, i + 1, j + 1), M.woda, -0.14);
+            if (R() < 0.7) { const u = i + 0.2 + R() * 0.4, v = j + 0.25 + R() * 0.5; B += linia([[u, v, -0.14], [u + 0.22, v, -0.14]], M.wodaJ, 1.4); }
+            if (DET) for (let n = 0; n < 2; n++) { const u = i + 0.1 + RG() * 0.6, v = j + 0.1 + RG() * 0.8; B += linia([[u, v, -0.14], [u + 0.12, v, -0.14]], M.wodaJ, 1); }
+        }
+        for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+            if (!woda.has(kl(i, j))) continue;
+            if (j > 0 && !woda.has(kl(i, j - 1))) B += sciana([[i, j, 0], [i + 1, j, 0], [i + 1, j, -0.14], [i, j, -0.14]], M.nabrzeze, [i + 0.5, j - 0.5, -0.07]);
+            if (i > 0 && !woda.has(kl(i - 1, j))) B += sciana([[i, j, 0], [i, j + 1, 0], [i, j + 1, -0.14], [i, j, -0.14]], M.nabrzeze, [i - 0.5, j + 0.5, -0.07]);
+        }
+        if (DET) for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+            const q = kl(i, j);
+            if (woda.has(q)) continue;
+            if (park.has(q)) {
+                // kwiaty i ścieżki w parku
+                if (RG() < 0.5) for (let n = 0; n < 5; n++) { const [x, y] = P(i + 0.15 + RG() * 0.7, j + 0.15 + RG() * 0.7); B += ell(x, y, 1.3, 0.9, KWIATY[Math.floor(RG() * KWIATY.length)]); }
+                if (RG() < 0.25) B += linia([[i + 0.05, j + 0.5, 0.01], [i + 0.5, j + 0.45, 0.01], [i + 0.95, j + 0.55, 0.01]], M.chodnik, 2.2);
+            } else if (!droga.has(q) && RG() < 0.5) {
+                // fugi płyt chodnika
+                B += linia([[i + 0.5, j, 0.004], [i + 0.5, j + 1, 0.004]], jas(M.grunt, 0.93), 0.6) + linia([[i, j + 0.5, 0.004], [i + 1, j + 0.5, 0.004]], jas(M.grunt, 0.93), 0.6);
+            }
+        }
+        // grunt pod zabytkami (sadzawki, place)
+        zab.forEach((z) => { if (z.def.grunt) z.def.grunt(z.i, z.j, z, M, R); });
+
+        // ── ulica ──
+        const wR = 0.27;
+        const lin = ost ? [[0, rzedy[0] + 0.5], ...sciezka.map(([i, j]) => [i + 0.5, j + 0.5]), ostDir > 0 ? [W, ost[1] + 0.5] : [ost[0] + 0.5, D]] : [];
+        const odcinki = [];
+        for (let k = 0; k + 1 < lin.length; k++) odcinki.push([lin[k], lin[k + 1]]);
+        // mosty pod ulicą (pole ulicy na wodzie)
+        cala.forEach(([i, j], k) => {
+            if (!woda.has(kl(i, j))) return;
+            const a = cala[k - 1] || [i - 1, j], b = cala[k + 1] || (k === cala.length - 1 && ostDir > 0 ? [i + 1, j] : [i, j + 1]);
+            const wzdI = a[1] === j && b[1] === j;
+            const m = wR + 0.1;
+            if (wzdI) {
+                pudlo(i - 0.02, j + 0.5 - m, i + 1.02, j + 0.5 + m, -0.3, 0.02, M.most);
+                luk(twJ(i, i + 1, j + 0.5 + m, -0.3, 0.02), 0.15, 0.85, 0, 0.75, jas(M.woda, 0.7), 0.9);
+            } else {
+                pudlo(i + 0.5 - m, j - 0.02, i + 0.5 + m, j + 1.02, -0.3, 0.02, M.most);
+                luk(twI(j, j + 1, i + 0.5 + m, -0.3, 0.02), 0.15, 0.85, 0, 0.75, jas(M.woda, 0.6), 0.9);
+            }
+        });
+        const pas = (w, kol, z = 0.021) => odcinki.forEach(([a, b]) => {
+            const i0 = Math.min(a[0], b[0]) - w, i1 = Math.max(a[0], b[0]) + w, j0 = Math.min(a[1], b[1]) - w, j1 = Math.max(a[1], b[1]) + w;
+            B += plaski(prost(Math.max(0, i0), Math.max(0, j0), Math.min(W, i1), Math.min(D, j1)), kol, z);
+        });
+        pas(wR + 0.07, M.chodnik);
+        pas(wR, M.droga, 0.022);
+        if (M.pas) B += linia(lin.map(([i, j]) => [i, j, 0.03]), M.pas, 1.1, ' stroke-dasharray="5 6" opacity=".8"');
+        // barierki mostów
+        cala.forEach(([i, j], k) => {
+            if (!woda.has(kl(i, j))) return;
+            const a = cala[k - 1] || [i - 1, j], b = cala[k + 1] || [i, j + 1];
+            const wzdI = a[1] === j && b[1] === j, m = wR + 0.09;
+            if (wzdI) { B += linia([[i, j + 0.5 + m, 0.12], [i + 1, j + 0.5 + m, 0.12]], jas(M.most, 1.1), 1.4) + linia([[i, j + 0.5 - m, 0.12], [i + 1, j + 0.5 - m, 0.12]], jas(M.most, 1.1), 1.4); }
+            else { B += linia([[i + 0.5 + m, j, 0.12], [i + 0.5 + m, j + 1, 0.12]], jas(M.most, 1.1), 1.4) + linia([[i + 0.5 - m, j, 0.12], [i + 0.5 - m, j + 1, 0.12]], jas(M.most, 1.1), 1.4); }
+        });
+        // pasy dla pieszych przy zakrętach
+        if (M.zebry || DET) {
+            for (let k = 1; k + 1 < lin.length; k++) {
+                const a = lin[k - 1], b = lin[k], c = lin[k + 1];
+                if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) === 0) continue;
+                for (const s of [a, c]) {
+                    const di = Math.sign(s[0] - b[0]), dj = Math.sign(s[1] - b[1]);
+                    const ci = b[0] + di * (wR + 0.14), cj = b[1] + dj * (wR + 0.14);
+                    for (let t = -2; t <= 2; t++) {
+                        const q = t * 0.11;
+                        const rect = di ? prost(ci - 0.08, cj + q - 0.035, ci + 0.08, cj + q + 0.035) : prost(ci + q - 0.035, cj - 0.08, ci + q + 0.035, cj + 0.08);
+                        B += plaski(rect, M.zebra || '#F2EFE8', 0.03);
+                    }
+                }
+            }
+        }
+        G = B;
+
+        // ═══ obiekty (malarz: od tyłu, klucz = i + j) ═══
+        const obj = [];
+        zab.forEach((z) => {
+            B = '';
+            z.def.f(z.i, z.j, z, M, R);
+            obj.push({ k: z.i + z.j + (z.w + z.d) / 2 + (z.k || 0), r: [z.i, z.j, z.i + z.w, z.j + z.d], s: B });
+        });
+        // wypełnienie wolnych pól
+        const wolne = [];
+        for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+            const q = kl(i, j);
+            if (droga.has(q) || woda.has(q) || zajete.has(q)) continue;
+            wolne.push([i, j]);
+        }
+        wolne.forEach(([i, j]) => {
+            const lim = hmax(i, j);
+            const wPark = park.has(kl(i, j));
+            const tylne = j <= tyl;
+            let lista = wPark ? M.park : tylne ? M.tyl : M.niskie;
+            if (o.wypelnienie && o.wypelnienie[tylne ? 'tyl' : 'niskie']) lista = o.wypelnienie[tylne ? 'tyl' : 'niskie'];
+            let ok = lista.filter((x) => x.h <= lim);
+            if (!ok.length && tylne) ok = (o.wypelnienie && o.wypelnienie.niskie || M.niskie).filter((x) => x.h <= lim);
+            if (!ok.length || R() < (wPark ? 0.12 : tylne ? 0.08 : 0.3)) {
+                if (!wPark && lim > 22 && R() < 0.4) obj.push({ k: i + j + 1, r: [i, j, i + 1, j + 1], s: latarnia(i + 0.2 + R() * 0.2, j + 0.25 + R() * 0.3, M.latarnia) });
+                if (DET && lim >= 12) {
+                    const lista2 = DROBNE.filter((x) => (wPark ? x.park : x.plac) && x.h <= lim);
+                    if (lista2.length) { B = ''; const s = lista2[Math.floor(RG() * lista2.length)].f(i, j, M) || ''; obj.push({ k: i + j + 1, r: [i, j, i + 1, j + 1], s: B + s }); }
+                }
+                return;
+            }
+            const x = ok[Math.floor(R() * ok.length)];
+            B = '';
+            const s = x.f(i, j, M, R, lim) || '';
+            obj.push({ k: i + j + 1, r: [i, j, i + 1, j + 1], s: B + s });
+        });
+        // auta na ulicy (z dala od pionków)
+        if (M.auta && ost) sciezka.forEach(([i, j], k) => {
+            if (pinSet.has(kl(i, j)) || zakret(k) || woda.has(kl(i, j)) || R() > (o.ruch ?? 0.4)) return;
+            const prev = cala[k], kier = prev && prev[1] === j ? 'i' : 'j';
+            const typ = M.typy ? M.typy[Math.floor(R() * M.typy.length)] : 'auto';
+            B = '';
+            auto(kier === 'i' ? i + 0.5 : i + 0.5 + (R() < 0.5 ? -0.13 : 0.13), kier === 'i' ? j + 0.5 + (R() < 0.5 ? -0.13 : 0.13) : j + 0.5, kier, M.auta[Math.floor(R() * M.auta.length)], typ);
+            obj.push({ k: i + j + 1.01, r: [i, j, i + 1, j + 1], s: B });
+        });
+        // detale ulicy: przechodnie na chodnikach i latarnie co kilka pól
+        if (DET && ost) sciezka.forEach(([i, j], k) => {
+            const q = kl(i, j);
+            if (pinSet.has(q) || woda.has(q)) return;
+            const prev = cala[k], kier = prev && prev[1] === j ? 'i' : 'j';
+            let s = '';
+            const ile = RG() < 0.55 ? 1 + Math.floor(RG() * 2) : 0;
+            for (let n = 0; n < ile; n++) {
+                const t = 0.15 + RG() * 0.7, str = RG() < 0.5 ? -1 : 1, e = 0.5 + str * (wR + 0.05);
+                const [x, y] = kier === 'i' ? P(i + t, j + e) : P(i + e, j + t);
+                s += ludzik(x, y, LUDZIE[Math.floor(RG() * LUDZIE.length)]);
+            }
+            if (!zakret(k) && k % 3 === 1) { const e = 0.5 + (wR + 0.06); s += kier === 'i' ? latarnia(i + 0.5, j + e, M.latarnia) : latarnia(i + e, j + 0.5, M.latarnia); }
+            if (s) obj.push({ k: i + j + 1.015, r: [i, j, i + 1, j + 1], s });
+        });
+        // łódki
+        if (M.lodki) for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
+            if (!woda.has(kl(i, j)) || droga.has(kl(i, j)) || R() > 0.16) continue;
+            B = '';
+            const kier = woda.has(kl(i + 1, j)) || woda.has(kl(i - 1, j)) ? 'i' : 'j';
+            lodka(i + 0.5, j + 0.5, kier, M.lodki);
+            obj.push({ k: i + j + 1, r: [i, j, i + 1, j + 1], s: B });
+        }
+        // pionki
+        piny.forEach(([i, j], n) => {
+            const [cx, cy] = P(i + 0.5, j + 0.5, woda.has(kl(i, j)) ? 0.02 : 0);
+            obj.push({ k: i + j + 1.02, r: [i, j, i + 1, j + 1], s: pionek(cx, cy, przyst[n]) });
+        });
+        const kolejne = porzadek(obj);
+
+        const pad = 6;
+        const VB = [BB.x0 - pad, BB.y0 - pad, BB.x1 - BB.x0 + 2 * pad, BB.y1 - BB.y0 + 2 * pad];
+        BB = null;
+        const sk = o.skala ?? 1;
+        const pm = (s) => (M.barwa ? przemaluj(s, M.barwa) : s);
+        return {
+            svg: `<svg class="wy-svg wm-svg" viewBox="${VB.map(r1).join(' ')}" width="${Math.round(VB[2] * sk)}" height="${Math.round(VB[3] * sk)}" aria-hidden="true" focusable="false"><g class="wm-spod">${SP}</g><g class="wm-grunt">${pm(G)}</g><g class="wm-obiekty">${pm(kolejne.map((x) => x.s).join(''))}</g></svg>`,
+            szer: Math.round(VB[2] * sk),
+        };
+    }
+
+    /* kolejność malowania: prostokąt A idzie przed B, jeśli leży za nim (mniejsze i albo j przy wspólnym pasie);
+       sortowanie topologiczne, remisy po kluczu k (suma i + j) */
+    function porzadek(obj) {
+        const n = obj.length, przed = Array.from({ length: n }, () => []), st = new Array(n).fill(0);
+        const za = (A, C) => {
+            const ni = A[0] < C[2] && C[0] < A[2], nj = A[1] < C[3] && C[1] < A[3];
+            return (A[2] <= C[0] && (nj || A[3] <= C[1])) || (A[3] <= C[1] && ni);
+        };
+        for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (x !== y && za(obj[x].r, obj[y].r)) { przed[x].push(y); st[y]++; }
+        const wyn = [], uz = new Array(n).fill(false);
+        while (wyn.length < n) {
+            let b = -1;
+            for (let x = 0; x < n; x++) if (!uz[x] && st[x] === 0 && (b < 0 || obj[x].k < obj[b].k)) b = x;
+            if (b < 0) for (let x = 0; x < n; x++) if (!uz[x] && (b < 0 || obj[x].k < obj[b].k)) b = x;
+            uz[b] = true; wyn.push(obj[b]);
+            for (const y of przed[b]) st[y]--;
+        }
+        return wyn;
+    }
+
+    const polaSciezki = (W, D, tyl) => {
+        const rz = D - 2 >= tyl + 1 ? Math.floor((D - 2 - (tyl + 1)) / 2) + 1 : 0;
+        return rz ? rz * (W - 2) + rz - 1 : 0;
+    };
+
+    /* rysuj(wy, miasto, nr | 'meta', przystanki) — wstawia makietę do .wy i zwraca { miejsce } */
+    /* ── style (warianty kolorów): nadpisania palety miasta + przemalowanie każdego koloru #rrggbb ── */
+    const hsl = (h) => {
+        const [r, g, b] = hx(h).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+        if (!d) return [0, 0, l];
+        const s = d / (1 - Math.abs(2 * l - 1));
+        const hh = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return [hh * 60, s, l];
+    };
+    const zHsl = (h, s, l) => {
+        s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+        const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+        const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+        return doHex([r + m, g + m, b + m].map((v) => v * 255));
+    };
+    const luma = (h) => { const [r, g, b] = hx(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+    function przemaluj(s, f) {
+        const pam = {};
+        return s.replace(/#[0-9a-fA-F]{6}\b/g, (h) => pam[h] || (pam[h] = f(h.toUpperCase())));
+    }
+    const rodzaj = (h) => {
+        const [hh, s, l] = hsl(h);
+        if (s > 0.22 && hh >= 65 && hh <= 170) return 'ziel';
+        if (s > 0.2 && hh > 180 && hh <= 235 && l > 0.45) return l > 0.68 ? 'szklo' : 'nieb';
+        if (s > 0.42 && (hh < 22 || hh > 335)) return 'czer';
+        if (s > 0.3 && hh >= 30 && hh <= 62 && l > 0.68) return 'swiatlo';
+        if (s > 0.25 && hh > 290 && hh <= 345) return 'roz';
+        return 'inny';
+    };
+    const SKALA_GRAFIT = [['#4A4D52', '#3D4045'], ['#3D4045', '#323438'], ['#303236', '#27292C']];
+    const STYLE = {
+        miasta: { spodSkala: SKALA_GRAFIT, T: 1.2, rowek: true },
+        przygaszone: { spodSkala: SKALA_GRAFIT, T: 1.2, rowek: true, barwa: (h) => { const [a, s, l] = hsl(h); return zHsl(a, s * 0.5, 0.1 + l * 0.82); } },
+        kosc: { spodSkala: SKALA_GRAFIT, T: 1.2, rowek: true, barwa: (h) => {
+            const r = rodzaj(h), L = luma(h);
+            if (r === 'ziel') return zHsl(137, 0.27, 0.3 + L * 0.4);
+            if (r === 'nieb') return zHsl(178, 0.16, 0.3 + L * 0.38);
+            if (r === 'szklo') return zHsl(200, 0.1, 0.3 + L * 0.58);
+            if (r === 'czer') return zHsl(14, 0.38, 0.3 + L * 0.5);
+            if (r === 'roz') return zHsl(140, 0.2, 0.45 + L * 0.35);
+            return zHsl(42, 0.17, 0.3 + L * 0.6);
+        } },
+        zielona: { spodSkala: SKALA_GRAFIT, T: 1.4, rowek: true,
+            M: (M) => ({ grunt: '#5F7D61', grunt2: '#5A785C', brzeg: '#506D52', spod: '#A39C8C', droga: '#CFC8B9', chodnik: '#9C9587', pas: '#9C9587', zebra: '#E7E2D6', trawa: '#6E8F70', trawa2: '#698A6B', nabrzeze: '#8E8778', woda: '#577676', wodaJ: '#86A3A0', most: '#B3AC9D' }),
+            barwa: (h) => { const r = rodzaj(h), [a, s, l] = hsl(h); if (r === 'nieb' && l > 0.6 && s < 0.5) return zHsl(205, s * 0.35, l * 0.9); return zHsl(a, s * 0.6, l * 0.95); } },
+        grafit: { spodSkala: SKALA_GRAFIT, T: 1.2, rowek: true,
+            M: (M) => ({ grunt: '#6E7178', grunt2: '#6A6D74', brzeg: '#5C5F66', spod: '#8E8A80', droga: '#3A3D42', chodnik: '#868990', pas: '#B9B4A8', zebra: '#CFC9BB', nabrzeze: '#5C5F66' }),
+            barwa: (h) => {
+                const r = rodzaj(h), L = luma(h);
+                if (r === 'swiatlo') return '#E2D8B6';
+                if (r === 'ziel') return zHsl(137, 0.27, 0.28 + L * 0.36);
+                if (r === 'nieb') return zHsl(185, 0.14, 0.3 + L * 0.3);
+                if (r === 'szklo') return zHsl(205, 0.12, 0.22 + L * 0.42);
+                if (r === 'czer') return zHsl(10, 0.42, 0.3 + L * 0.35);
+                if (r === 'roz') return zHsl(140, 0.22, 0.4 + L * 0.3);
+                return zHsl(220, 0.05, 0.2 + L * 0.42);
+            } },
+    };
+
+    /* rysuj(wy, miasto, nr | 'meta', przystanki, { styl, wyspa }) — wstawia makietę do .wy i zwraca { miejsce }
+       wyspa: własna konfiguracja zamiast M.wyspy[nr] (pola nadpisują) */
+    function rysuj(wy, miasto, nr, przystanki, opc = {}) {
+        const M0 = MIASTA[miasto];
+        if (!wy || !M0) return null;
+        const st = STYLE[opc.styl] || {};
+        const M = Object.assign({}, M0, st, st.M ? st.M(M0) : {});
+        const baza = nr === 'meta' ? M0.meta : M0.wyspy[nr];
+        const o = Object.assign({ skala: 1.25 }, baza, opc.wyspa || {}, { przystanki: przystanki || [] });
+        const n = o.przystanki.length;
+        if (n && o.droga !== false) while (polaSciezki(o.W, o.D, o.tyl ?? 2) < n * 2.2 && o.W + o.D < 34) { if (o.W <= o.D) o.W++; else o.D += 2; }
+        const w = wyspa(o, M);
+        (wy.querySelector('.wy-plyw') || wy).insertAdjacentHTML('afterbegin', w.svg);
+        return { miejsce: o.miejsce || '' };
+    }
+
+    window.TOLMiasta = { rysuj, ZAB, MIASTA, STYLE };
+
+        /* ═════════ ZABYTKI I MIASTA (wklejane do środka miasta.js) ═════════ */
+    // ściana czworokątna jako funkcja (u, v): a = lewy dół, b = prawy dół, c = prawy góra, d = lewy góra
+    const quadF = (a, b, c, d) => (u, v) => [0, 1, 2].map((k) => (1 - u) * (1 - v) * (a[k] || 0) + u * (1 - v) * (b[k] || 0) + u * v * (c[k] || 0) + (1 - u) * v * (d[k] || 0));
+    const widoczna = (a, c) => sciana(a, '#000000', c) !== '';
+    // ── detale (tryb „więcej detali”): parter ze sklepami i markizami, dachy z klimatyzatorami, zbiornikami, antenami ──
+    const MARKIZY = ['#C8503E', '#3F7A5A', '#D9A441', '#4A6FA5', '#E9E5DB', '#8E4A5E'];
+    function parter(i0, j0, i1, j1, hp, kol, szyba = '#9DB4C4') {
+        const sciany = [[twJ(i0, i1, j1, 0, hp), i1 - i0, 'j'], [twI(j0, j1, i1, 0, hp), j1 - j0, 'i']];
+        for (const [f, dl, os] of sciany) {
+            B += naScianie(f, [[0, 0], [1, 0], [1, 1], [0, 1]], jas(kol, 0.78));
+            const n = Math.max(1, Math.round(dl / 0.26));
+            okna(f, 1, n, szyba, { mu: 0.28, mv: 0.34 });
+            const ud = 0.5 + (RG() - 0.5) * 0.4;
+            B += naScianie(f, [[ud - 0.05, 0], [ud + 0.05, 0], [ud + 0.05, 0.72], [ud - 0.05, 0.72]], '#3A3D42');
+            if (RG() < 0.65) {
+                const a = MARKIZY[Math.floor(RG() * MARKIZY.length)], g = hp * 0.98, d = hp * 0.72;
+                B += os === 'j'
+                    ? plaski([[i0 + 0.03, j1, g], [i1 - 0.03, j1, g], [i1 - 0.03, j1 + 0.09, d], [i0 + 0.03, j1 + 0.09, d]], a)
+                    : plaski([[i1, j0 + 0.03, g], [i1, j1 - 0.03, g], [i1 + 0.09, j1 - 0.03, d], [i1 + 0.09, j0 + 0.03, d]], jas(a, 0.86));
+            }
+        }
+    }
+    function dachDetale(i0, j0, i1, j1, h, kol) {
+        const w = i1 - i0, d = j1 - j0;
+        if (w < 0.3 || d < 0.3) return;
+        if (RG() < 0.16) { // ogródek na dachu
+            B += plaski(prost(i0 + 0.08, j0 + 0.08, i1 - 0.08, j1 - 0.08), '#7FA36B', h + 0.005);
+            for (let k = 0; k < 3; k++) { const [x, y] = P(i0 + 0.15 + RG() * (w - 0.3), j0 + 0.15 + RG() * (d - 0.3), h); B += ell(x, y - 2, 3.2, 2.4, '#5E8A4E'); }
+            return;
+        }
+        const n = 1 + Math.floor(RG() * 3);
+        const rzeczy = [];
+        for (let k = 0; k < n; k++) rzeczy.push([i0 + 0.12 + RG() * (w - 0.3), j0 + 0.12 + RG() * (d - 0.3)]);
+        rzeczy.sort((p, q) => p[0] + p[1] - q[0] - q[1]).forEach(([a, b]) => {
+            const t = RG();
+            if (t < 0.22 && h > 0.8) { obrot(a + 0.06, b + 0.06, [[0.08, h, '#8A6A52'], [0.08, h + 0.22], [0.09, h + 0.22, '#6E5442'], [0, h + 0.32]], '#8A6A52', 10); }
+            else if (t < 0.4) { B += linia([[a + 0.05, b + 0.05, h], [a + 0.05, b + 0.05, h + 0.55]], '#8E9196', 0.9) + linia([[a - 0.03, b + 0.05, h + 0.42], [a + 0.13, b + 0.05, h + 0.42]], '#8E9196', 0.8); }
+            else { pudlo(a, b, a + 0.12, b + 0.09, h, h + 0.08, '#B9BDC2'); B += linia([[a + 0.02, b + 0.09, h + 0.04], [a + 0.1, b + 0.09, h + 0.04]], '#8E9196', 0.6); }
+        });
+    }
+    // szklany wieżowiec
+    function szklo(i0, j0, i1, j1, h, kol = '#A3BDD5', o = {}) {
+        pudlo(i0, j0, i1, j1, 0, h, kol, { gora: o.gora || '#C3CDD6' });
+        const fJ = twJ(i0, i1, j1, 0, h), fI = twI(j0, j1, i1, 0, h), n = Math.max(2, Math.round(h / 0.3));
+        pietra(fJ, n, mix(kol, '#FFFFFF', 0.5), 0.7);
+        pietra(fI, n, mix(kol, '#FFFFFF', 0.35), 0.7);
+        pasy(fJ, Math.max(2, Math.round((i1 - i0) / 0.22)), jas(kol, 0.86), 0.5);
+        pasy(fI, Math.max(2, Math.round((j1 - j0) / 0.22)), jas(kol, 0.86), 0.5);
+        if (DET) {
+            const fJ0 = twJ(i0, i1, j1, 0, 0.26), fI0 = twI(j0, j1, i1, 0, 0.26);
+            B += naScianie(fJ0, [[0, 0], [1, 0], [1, 1], [0, 1]], jas(kol, 0.62)) + naScianie(fI0, [[0, 0], [1, 0], [1, 1], [0, 1]], jas(kol, 0.55));
+            B += naScianie(fJ0, [[0.42, 0], [0.58, 0], [0.58, 0.75], [0.42, 0.75]], '#2F3238');
+            pudlo(i0 - 0.02, j0 - 0.02, i1 + 0.02, j1 + 0.02, h, h + 0.05, '#D6DCE2');
+        }
+        if (o.dach !== false) { const ci = (i0 + i1) / 2, cj = (j0 + j1) / 2, s = Math.min(i1 - i0, j1 - j0) * 0.22; pudlo(ci - s, cj - s, ci + s, cj + s, h + (DET ? 0.05 : 0), h + 0.18, '#B9C0C8'); }
+        if (DET) {
+            const ci = (i0 + i1) / 2, cj = (j0 + j1) / 2;
+            if (h > 2.6 && RG() < 0.5) B += linia([[ci, cj, h + 0.18], [ci, cj, h + 0.18 + 0.5 + RG() * 0.5]], '#C9CED4', 1);
+            pudlo(i0 + 0.08, j1 - 0.2, i0 + 0.2, j1 - 0.1, h + 0.05, h + 0.12, '#B9BDC2');
+        }
+    }
+    // kamienica / blok z oknami
+    function blok(i0, j0, i1, j1, h, kol, o = {}) {
+        pudlo(i0, j0, i1, j1, 0, h, kol, { gora: o.gora });
+        if (o.okna !== false) {
+            const rz = Math.max(1, Math.round(h / (o.pietro || 0.4)));
+            const okno = o.okno || '#5E6B79';
+            const kj = Math.max(1, Math.round((i1 - i0) / (o.szer || 0.2))), ki = Math.max(1, Math.round((j1 - j0) / (o.szer || 0.2)));
+            const opt = { R: o.R, zap: o.zap || '#F2E3B0', ile: o.ile ?? 0.15, mu: o.mu ?? 0.4, mv: o.mv ?? 0.42, dol: o.dol || 0 };
+            okna(twJ(i0, i1, j1, 0, h), rz, kj, okno, opt);
+            okna(twI(j0, j1, i1, 0, h), rz, ki, jas(okno, 0.88), opt);
+        }
+        if (DET && h > 0.6 && !o.bezParteru) parter(i0, j0, i1, j1, Math.min(0.3, h * 0.3), kol, o.szyba);
+        if (DET && !o.dach) { pudlo(i0 - 0.025, j0 - 0.025, i1 + 0.025, j1 + 0.025, h, h + 0.045, jas(kol, 1.07), { gora: o.gora }); dachDetale(i0, j0, i1, j1, h + 0.045, kol); }
+        if (o.dach === 'cztero') dach(i0, j0, i1, j1, h, o.hd || 0.32, o.kolDach, o.okap ?? 0.06);
+        if (o.dach === 'dwu') dwuspad(i0 - 0.04, j0 - 0.04, i1 + 0.04, j1 + 0.04, h, o.hd || 0.32, o.kolDach, o.os || 'i', kol);
+    }
+    // pierścienie (poziome linie) na walcu — tylko przednia połowa
+    function pierscienie(ci, cj, r, z0, z1, krok, kol, w = 0.7) {
+        for (let z = z0; z <= z1 + 1e-6; z += krok) {
+            const a = [];
+            for (let k = 0; k <= 12; k++) { const t = -Math.PI / 4 + (k / 12) * Math.PI; a.push([ci + r * Math.cos(t), cj + r * Math.sin(t), z]); }
+            B += linia(a, kol, w);
+        }
+    }
+    // pionowe linie na kopule / walcu (żebra), przednia połowa
+    function zebra(ci, cj, prof, n, kol, w = 0.6) {
+        for (let k = 0; k < n; k++) {
+            const t = -Math.PI / 4 + ((k + 0.5) / n) * Math.PI;
+            B += linia(prof.map(([r, z]) => [ci + r * Math.cos(t), cj + r * Math.sin(t), z]), kol, w);
+        }
+    }
+    // bryła wyciągnięta wzdłuż j z wielokąta w płaszczyźnie (i, z)
+    function wzdluzJ(poly, j0, j1, kol) {
+        const a = poly.map(([i, z]) => [i, j0, z]), b = poly.map(([i, z]) => [i, j1, z]);
+        const c = srodek(a.concat(b));
+        B += sciana(a, kol, c) + sciana(b, kol, c);
+        for (let k = 0; k < poly.length; k++) { const k2 = (k + 1) % poly.length; B += sciana([a[k], a[k2], b[k2], b[k]], kol, c); }
+    }
+    const punkt4 = (ci, cj) => [[ci, cj], [ci, cj], [ci, cj], [ci, cj]];
+    const iglica = (ci, cj, z0, z1, kol, r = 0.06) => obrot(ci, cj, [[r, z0], [0, z1]], kol, 8);
+    const flaga = (ci, cj, z, kol) => {
+        B += linia([[ci, cj, z], [ci, cj, z + 0.75]], '#8E9196', 1.1);
+        kol.forEach((k, n) => { B += plaski([[ci, cj, z + 0.75 - n * 0.1], [ci + 0.32, cj, z + 0.75 - n * 0.1], [ci + 0.32, cj, z + 0.65 - n * 0.1], [ci, cj, z + 0.65 - n * 0.1]], k); });
+    };
+
+    // ═════════════ TOKIO ═════════════
+    ZAB.tokyoTower = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, H = 8.4;
+        const s = (z) => 0.1 + 0.78 * Math.pow(1 - z / H, 2.1);
+        const CZ = '#C8442F', BI = '#ECE7DC';
+        const seg = (za, zb, kol, luki) => {
+            loft(kw(ci, cj, s(za)), za, kw(ci, cj, s(zb)), zb, kol, { bezGory: true });
+            const sa = s(za), sb = s(zb);
+            const fJ = quadF([ci - sa, cj + sa, za], [ci + sa, cj + sa, za], [ci + sb, cj + sb, zb], [ci - sb, cj + sb, zb]);
+            const fI = quadF([ci + sa, cj + sa, za], [ci + sa, cj - sa, za], [ci + sb, cj - sb, zb], [ci + sb, cj + sb, zb]);
+            for (const f of [fJ, fI]) {
+                if (luki) luk(f, 0.16, 0.84, 0, 0.82, '#4A4C52', 0.75);
+                B += linia([f(0, 0), f(1, 1)], jas(kol, 0.74), 0.7) + linia([f(1, 0), f(0, 1)], jas(kol, 0.74), 0.7);
+            }
+        };
+        seg(0, 1.2, CZ, true); seg(1.2, 2.2, CZ); seg(2.2, 2.9, BI);
+        pudlo(ci - s(2.9) - 0.12, cj - s(2.9) - 0.12, ci + s(2.9) + 0.12, cj + s(2.9) + 0.12, 2.9, 3.35, BI);
+        pietra(twJ(ci - s(2.9) - 0.12, ci + s(2.9) + 0.12, cj + s(2.9) + 0.12, 2.9, 3.35), 2, '#5E7186', 1.4);
+        pietra(twI(cj - s(2.9) - 0.12, cj + s(2.9) + 0.12, ci + s(2.9) + 0.12, 2.9, 3.35), 2, '#52637A', 1.4);
+        seg(3.35, 4.7, CZ); seg(4.7, 5.6, BI); seg(5.6, 6.4, CZ);
+        pudlo(ci - s(6.4) - 0.07, cj - s(6.4) - 0.07, ci + s(6.4) + 0.07, cj + s(6.4) + 0.07, 6.4, 6.7, BI);
+        seg(6.7, 7.5, BI); seg(7.5, H, CZ);
+        obrot(ci, cj, [[0.07, H, BI], [0.06, H + 0.7, CZ], [0.05, H + 1.3, BI], [0.04, H + 1.8, CZ], [0, H + 2.1]], BI, 8);
+    } };
+    ZAB.skytree = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, BI = '#E1E6EC', SZ = '#7F97B2';
+        pudlo(ci - 0.78, cj - 0.78, ci + 0.78, cj + 0.78, 0, 0.28, '#C2C7CE');
+        obrot(ci, cj, [[0.56, 0.28], [0.34, 1.1], [0.27, 4], [0.24, 6.25], [0.5, 6.3, SZ], [0.5, 7.0, BI], [0.23, 7.05], [0.2, 9.1], [0.36, 9.15, SZ], [0.36, 9.5, BI], [0.14, 9.55], [0.1, 11.1], [0.05, 12.1], [0, 12.5]], BI, 18);
+        // kratownica: zygzak po przodzie trzonu
+        const a = [];
+        for (let z = 1.1, s = -1; z <= 6.2; z += 0.42, s = -s) { const r = 0.34 - ((z - 1.1) / 5.1) * 0.1; a.push([ci + s * r * 0.7, cj + s * -r * 0.7 + r * 0.7 * 1.4, z]); }
+        B += linia(a, '#A8B6C6', 0.7);
+    } };
+    ZAB.pagoda = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1;
+        pudlo(ci - 0.82, cj - 0.82, ci + 0.82, cj + 0.82, 0, 0.2, '#BDB6A8');
+        let z = 0.2;
+        for (let k = 0; k < 5; k++) {
+            const b = 0.44 - 0.05 * k;
+            pudlo(ci - b, cj - b, ci + b, cj + b, z, z + 0.48, '#B9432F', { bezGory: true });
+            okna(twJ(ci - b, ci + b, cj + b, z, z + 0.48), 1, 3, '#E9DCC0', { mu: 0.5, mv: 0.45 });
+            okna(twI(cj - b, cj + b, ci + b, z, z + 0.48), 1, 3, '#D6C8AC', { mu: 0.5, mv: 0.45 });
+            loft(kw(ci, cj, b + 0.36), z + 0.48, kw(ci, cj, b * 0.5), z + 0.84, '#4B5563');
+            z += 0.84;
+        }
+        obrot(ci, cj, [[0.05, z, '#C9A54E'], [0.05, z + 1.3], [0, z + 1.42]], '#C9A54E', 8);
+        for (let k = 0; k < 5; k++) obrot(ci, cj, [[0.11, z + 0.2 + k * 0.22], [0.11, z + 0.25 + k * 0.22], [0, z + 0.25 + k * 0.22]], '#C9A54E', 10);
+    } };
+    ZAB.brama = { w: 2, d: 1, f(i, j) {
+        pudlo(i + 0.25, j + 0.3, i + 1.75, j + 0.75, 0, 0.95, '#B53A2B');
+        luk(twJ(i + 0.25, i + 1.75, j + 0.75, 0, 0.95), 0.36, 0.64, 0, 0.8, '#4A2E28', 0.3);
+        dach(i + 0.25, j + 0.3, i + 1.75, j + 0.75, 0.95, 0.5, '#4A525E', 0.2);
+        const [x, y] = P(i + 1, j + 0.82, 0.42);
+        B += ell(x, y, 7, 9, '#C63B2E') + ell(x, y - 8.5, 5, 1.6, '#2F3033') + ell(x, y + 8.5, 5, 1.6, '#2F3033') + `<path d="M${r1(x - 6)} ${r1(y)}h12" stroke="#8E2A20" stroke-width="1"/>`;
+    } };
+    ZAB.fuji = { w: 3, d: 2, f(i, j) {
+        const G = '#7F8FB8', S = '#F1F2F4';
+        obrot(i + 1.5, j + 1, [[1.5, 0, G], [1.08, 1.1, G], [0.7, 2.2, G], [0.46, 2.85, S], [0.16, 3.45, S], [0.08, 3.5, S], [0, 3.52]], G, 22);
+    } };
+    ZAB.torii = { w: 1, d: 1, f(i, j) {
+        const ci = i + 0.5, cj = j + 0.5, C = '#C8432F';
+        pudlo(ci - 0.34, cj - 0.04, ci - 0.26, cj + 0.04, 0, 1.0, C);
+        pudlo(ci + 0.26, cj - 0.04, ci + 0.34, cj + 0.04, 0, 1.0, C);
+        pudlo(ci - 0.4, cj - 0.03, ci + 0.4, cj + 0.03, 0.72, 0.8, C);
+        pudlo(ci - 0.44, cj - 0.05, ci + 0.44, cj + 0.05, 0.92, 1.0, C);
+        pudlo(ci - 0.52, cj - 0.07, ci + 0.52, cj + 0.07, 1.0, 1.1, '#2F3033');
+    } };
+    ZAB.shinkansen = { w: 8, d: 1, f(i, j, z) {
+        const i1 = i + z.w;
+        for (let x = i + 0.6; x < i1; x += 1.6) pudlo(x - 0.12, j + 0.38, x + 0.12, j + 0.62, 0, 1.0, '#C3C6CA');
+        pudlo(i, j + 0.2, i1, j + 0.8, 1.0, 1.22, '#D9DBDE');
+        pudlo(i + 0.3, j + 0.3, i1 - 1.1, j + 0.7, 1.22, 1.62, '#F3F2EE');
+        wzdluzJ([[i1 - 1.1, 1.22], [i1 - 0.3, 1.22], [i1 - 0.22, 1.3], [i1 - 1.1, 1.62]], j + 0.3, j + 0.7, '#F3F2EE');
+        B += linia([[i + 0.3, j + 0.7, 1.36], [i1 - 0.5, j + 0.7, 1.36]], '#3D62A6', 2.2);
+        B += linia([[i + 0.4, j + 0.7, 1.5], [i1 - 1.2, j + 0.7, 1.5]], '#4A5560', 1.6, ' stroke-dasharray="4 3"');
+    } };
+    ZAB.szklo = { w: 2, d: 2, f(i, j, z) { szklo(i + 0.12, j + 0.12, i + z.w - 0.12, j + z.d - 0.12, z.h || 3, z.kol); } };
+    ZAB.blok = { w: 2, d: 1, f(i, j, z, M, R) { blok(i + 0.1, j + 0.1, i + z.w - 0.1, j + z.d - 0.1, z.h || 2, z.kol || '#C9C6C0', { R, gora: z.gora, okno: z.okno, dach: z.dach, kolDach: z.kolDach }); } };
+    ZAB.tokio109 = { w: 1, d: 1, f(i, j) {
+        const ci = i + 0.5, cj = j + 0.5;
+        obrot(ci, cj, [[0.42, 0], [0.42, 2.7], [0.36, 2.75], [0, 2.75]], '#CDD3DA', 18);
+        pierscienie(ci, cj, 0.42, 0.3, 2.6, 0.33, '#8E9DAE', 0.8);
+        B += plaski([[ci + 0.15, cj + 0.38, 2.2], [ci + 0.39, cj + 0.15, 2.2], [ci + 0.39, cj + 0.15, 2.6], [ci + 0.15, cj + 0.38, 2.6]], '#D9534F');
+    } };
+    ZAB.ogrodJP = { w: 3, d: 2, park: true, grunt(i, j, z, M) {
+        const st = kolo(i + 1.5, j + 1, 0.72, 16).map(([a, b]) => [i + 1.5 + (a - i - 1.5) * 1.3, b]);
+        B += plaski(st, M.nabrzeze, 0.02) + plaski(st.map(([a, b]) => [i + 1.5 + (a - i - 1.5) * 0.92, j + 1 + (b - j - 1) * 0.9]), M.woda, 0.01);
+    }, f(i, j, z, M) {
+        const a = [];
+        for (let k = 0; k <= 8; k++) { const t = k / 8; a.push([i + 1.5, j + 0.25 + t * 1.5, 0.05 + Math.sin(t * Math.PI) * 0.35]); }
+        B += linia(a, '#C8432F', 3.4) + linia(a.map(([x, y, q]) => [x, y, q + 0.15]), '#C8432F', 1.2);
+        B += drzewo(i + 0.35, j + 0.4, 'wisnia', M, 0.9) + drzewo(i + 2.65, j + 0.5, 'wisnia', M, 1) + drzewo(i + 2.6, j + 1.6, 'krzak', M);
+        pudlo(i + 0.3, j + 1.45, i + 0.46, j + 1.61, 0, 0.32, '#B8B2A6');
+        dach(i + 0.3, j + 1.45, i + 0.46, j + 1.61, 0.32, 0.12, '#8E8A82', 0.06);
+    } };
+
+    // ═════════════ NOWY JORK ═════════════
+    const SNIEG = '#EEF1F4';
+    ZAB.empire = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, K = '#CDC6B8';
+        for (const [z0, z1, h] of [[0, 1, 0.92], [1, 4.4, 0.7], [4.4, 6.3, 0.5], [6.3, 7.1, 0.34], [7.1, 7.7, 0.22]]) {
+            pudlo(ci - h, cj - h, ci + h, cj + h, z0, z1, K, { gora: SNIEG });
+            pasy(twJ(ci - h, ci + h, cj + h, z0, z1), Math.round((2 * h) / 0.13), '#8F98A4', 0.9, 0.05, 0.95);
+            pasy(twI(cj - h, cj + h, ci + h, z0, z1), Math.round((2 * h) / 0.13), '#858E9A', 0.9, 0.05, 0.95);
+        }
+        obrot(ci, cj, [[0.13, 7.7], [0.1, 8.5], [0.06, 8.6], [0.035, 9.7], [0, 10.2]], '#D8D2C6', 10);
+    } };
+    ZAB.oneWTC = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, a = 0.78, b = 0.58, z1 = 1.0, zt = 9.0, K = '#9CB5CF';
+        pudlo(ci - a, cj - a, ci + a, cj + a, 0, z1, '#7D93AE', { bezGory: true });
+        const Bq = [[ci - a, cj - a], [ci + a, cj - a], [ci + a, cj + a], [ci - a, cj + a]];
+        const T = [[ci, cj - b], [ci + b, cj], [ci, cj + b], [ci - b, cj]];
+        const c = [ci, cj, (z1 + zt) / 2];
+        for (let k = 0; k < 4; k++) {
+            const k2 = (k + 1) % 4, kp = (k + 3) % 4;
+            B += sciana([[...Bq[k], z1], [...Bq[k2], z1], [...T[k], zt]], K, c);
+            B += sciana([[...T[kp], zt], [...Bq[k], z1], [...T[k], zt]], mix(K, '#FFFFFF', 0.12), c);
+        }
+        B += sciana(T.map((p) => [...p, zt]), '#C9D3DD', c);
+        obrot(ci, cj, [[0.09, zt], [0.07, zt + 0.5], [0.03, zt + 0.6], [0.02, zt + 2.6], [0, zt + 2.8]], '#DDE2E8', 8);
+    } };
+    ZAB.liberty = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, G = '#7DB4A1';
+        const gw = Array.from({ length: 16 }, (_, k) => { const t = Math.PI / 16 + (k / 16) * Math.PI * 2, r = k % 2 ? 0.6 : 0.95; return [ci + r * Math.cos(t), cj + r * Math.sin(t)]; });
+        loft(gw, 0, gw, 0.32, '#D3CDC1', { gora: SNIEG });
+        pudlo(ci - 0.36, cj - 0.36, ci + 0.36, cj + 0.36, 0.32, 1.45, '#CFC7B6');
+        okna(twJ(ci - 0.36, ci + 0.36, cj + 0.36, 0.32, 1.45), 1, 1, '#B5AC99', { mu: 0.5, mv: 0.4 });
+        okna(twI(cj - 0.36, cj + 0.36, ci + 0.36, 0.32, 1.45), 1, 1, '#A9A08C', { mu: 0.5, mv: 0.4 });
+        pudlo(ci - 0.42, cj - 0.42, ci + 0.42, cj + 0.42, 1.45, 1.58, '#D8D1C2', { gora: SNIEG });
+        pudlo(ci - 0.27, cj - 0.27, ci + 0.27, cj + 0.27, 1.58, 1.72, '#C9C0AE');
+        pudlo(ci - 0.17, cj + 0.04, ci - 0.08, cj + 0.14, 2.25, 2.6, '#6FA592');
+        obrot(ci, cj, [[0.2, 1.72], [0.17, 2.5], [0.12, 2.95], [0.06, 3.05], [0, 3.06]], G, 10);
+        kula(ci, cj, 3.17, 0.075, G, 10);
+        const [hx0, hy0] = P(ci, cj, 3.17);
+        for (let k = -2; k <= 2; k++) B += `<path d="M${r1(hx0)} ${r1(hy0 - 2)}l${r1(k * 2.2)} -5" stroke="${G}" stroke-width="1.1" stroke-linecap="round"/>`;
+        B += linia([[ci + 0.06, cj + 0.02, 2.82], [ci + 0.13, cj + 0.02, 3.55]], '#6FA592', 3.2);
+        const [tx, ty] = P(ci + 0.13, cj + 0.02, 3.62);
+        B += `<path d="M${r1(tx - 2.4)} ${r1(ty + 2)}h4.8l-1 3h-2.8z" fill="#C9A54E"/>` + ell(tx, ty - 1, 2.4, 3.4, '#E8BE4F');
+    } };
+    ZAB.brooklyn = { w: 6, d: 2, woda: (z) => { const a = []; for (let i = z.i + 2; i <= z.i + 3; i++) for (let j = z.j; j < z.j + 2; j++) a.push([i, j]); return a; }, f(i, j, z) {
+        const cj = j + 1, x1 = i + 1.7, x2 = i + 4.3, i1 = i + z.w, K = '#B8A588';
+        const lina = (jj) => {
+            const a = [[i, jj, 1.2]];
+            for (let t = 0; t <= 1.0001; t += 0.1) a.push([i + t * (x1 - i), jj, 1.2 + 1.7 * t * t]);
+            for (let t = 0; t <= 1.0001; t += 0.05) a.push([x1 + t * (x2 - x1), jj, 2.9 - 1.5 * 4 * t * (1 - t)]);
+            for (let t = 0; t <= 1.0001; t += 0.1) a.push([x2 + t * (i1 - x2), jj, 2.9 - 1.7 * t * (2 - t)]);
+            let s = linia(a, '#6E655A', 1.2);
+            for (let x = x1 + 0.25; x < x2 - 0.1; x += 0.25) { const t = (x - x1) / (x2 - x1); s += linia([[x, jj, 1.18], [x, jj, 2.9 - 6 * t * (1 - t)]], '#8A8072', 0.5); }
+            return s;
+        };
+        const wieza = (x) => {
+            pudlo(x - 0.18, cj - 0.42, x + 0.18, cj + 0.42, -0.14, 3.0, K, { gora: SNIEG });
+            const f = twI(cj - 0.42, cj + 0.42, x + 0.18, -0.14, 3.0);
+            luk(f, 0.12, 0.44, 0.45, 0.84, '#5D5548', 0.4);
+            luk(f, 0.56, 0.88, 0.45, 0.84, '#5D5548', 0.4);
+            pudlo(x - 0.22, cj - 0.46, x + 0.22, cj + 0.46, 2.92, 3.08, '#C7B597', { gora: SNIEG });
+        };
+        const pomost = (a, b) => pudlo(a, cj - 0.26, b, cj + 0.26, 1.0, 1.18, '#9C8F7C', { gora: '#B3BAC2' });
+        B += lina(cj - 0.3);
+        pomost(i, x1 - 0.18); wieza(x1); pomost(x1 + 0.18, x2 - 0.18); wieza(x2); pomost(x2 + 0.18, i1);
+        B += lina(cj + 0.3);
+    } };
+    ZAB.times = { w: 2, d: 2, f(i, j, z, M, R) {
+        const EKR = ['#E58FB0', '#7FB6E6', '#F2D27A', '#9BE0C1', '#C9A3E8', '#F29B7A'];
+        const bud = (i0, j0, i1, j1, h) => {
+            pudlo(i0, j0, i1, j1, 0, h, '#7B828D', { gora: SNIEG });
+            okna(twJ(i0, i1, j1, 0, h), Math.round(h / 0.3), Math.round((i1 - i0) / 0.16), '#5A616B', { mu: 0.45, mv: 0.5, R, ile: 0.25, zap: '#F2E3B0' });
+            okna(twI(j0, j1, i1, 0, h), Math.round(h / 0.3), Math.round((j1 - j0) / 0.16), '#525962', { mu: 0.45, mv: 0.5, R, ile: 0.25, zap: '#F2E3B0' });
+            for (const f of [twJ(i0, i1, j1, 0, h), twI(j0, j1, i1, 0, h)]) for (let k = 0; k < 2; k++) {
+                const v0 = 0.12 + R() * 0.5, u0 = 0.08 + R() * 0.3;
+                B += naScianie(f, [[u0, v0], [u0 + 0.55, v0], [u0 + 0.55, v0 + 0.22], [u0, v0 + 0.22]], EKR[Math.floor(R() * EKR.length)]);
+            }
+        };
+        bud(i + 0.1, j + 0.1, i + 1.0, j + 1.0, 3.3);
+        bud(i + 1.05, j + 0.1, i + 1.9, j + 0.95, 2.4);
+        bud(i + 0.1, j + 1.05, i + 1.9, j + 1.9, 1.6);
+    } };
+    ZAB.centralPark = { w: 4, d: 2, park: true, grunt(i, j, z, M) {
+        const st = kolo(i + 2, j + 1, 0.62, 18).map(([a, b]) => [i + 2 + (a - i - 2) * 1.7, b]);
+        B += plaski(st, '#C9D5DE', 0.02) + plaski(st.map(([a, b]) => [i + 2 + (a - i - 2) * 0.9, j + 1 + (b - j - 1) * 0.86]), '#BFD9EA', 0.025);
+        B += linia([[i + 1.3, j + 0.9, 0.03], [i + 2.3, j + 1.1, 0.03]], '#E6F0F7', 1.2);
+    }, f(i, j, z, M) {
+        for (const [a, b, s] of [[0.3, 0.3, 1], [0.35, 1.6, 0.9], [3.7, 0.35, 1], [3.6, 1.65, 0.85], [1.2, 0.2, 0.8], [2.9, 1.85, 0.8]]) B += drzewo(i + a, j + b, 'snieg', M, s);
+    } };
+    ZAB.flatiron = { w: 2, d: 2, f(i, j) {
+        const poly = [[i + 0.15, j + 0.15], [i + 1.85, j + 0.15], [i + 1.85, j + 0.4], [i + 0.4, j + 1.85], [i + 0.15, j + 1.85]];
+        const h = 3.3, K = '#D6C9B2';
+        loft(poly, 0, poly, h, K, { gora: SNIEG });
+        const c = [i + 0.8, j + 0.8, h / 2];
+        for (let k = 0; k < poly.length; k++) {
+            const a = poly[k], b = poly[(k + 1) % poly.length];
+            if (!widoczna([[...a, 0], [...b, 0], [...b, h], [...a, h]], c)) continue;
+            const f = quadF([...a, 0], [...b, 0], [...b, h], [...a, h]);
+            okna(f, 10, Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.17)), '#8F8A80', { mu: 0.45, mv: 0.45 });
+        }
+    } };
+    ZAB.brownstones = { w: 3, d: 1, f(i, j, z, M, R) {
+        const KOL = ['#8E5B48', '#9B6A52', '#7F5242', '#A0705A'];
+        for (let k = 0; k < z.w; k++) {
+            blok(i + k + 0.06, j + 0.15, i + k + 0.94, j + 0.85, 1.1 + (k % 2) * 0.25, KOL[k % 4], { gora: SNIEG, okno: '#E8E1D6', R, ile: 0.2, zap: '#F2D98E', szer: 0.28 });
+            pudlo(i + k + 0.4, j + 0.85, i + k + 0.6, j + 0.98, 0, 0.18, '#7A6A5E', { gora: SNIEG });
+        }
+    } };
+
+    // ═════════════ RZYM ═════════════
+    const TRAW = '#E2CBA3', TERR = '#C4613B';
+    ZAB.koloseum = { w: 3, d: 3, f(i, j) {
+        const ci = i + 1.5, cj = j + 1.5, R0 = 1.38, N = 24, h = 2.2, K = '#D8B88B';
+        const p = kolo(ci, cj, R0, N), c = [ci, cj, h / 2];
+        for (let k = 0; k < N; k++) {
+            const a = [...p[k], 0], b = [...p[(k + 1) % N], 0], q = [...p[(k + 1) % N], h], d = [...p[k], h];
+            const s = sciana([a, b, q, d], K, c);
+            if (!s) continue;
+            B += s;
+            const f = quadF(a, b, q, d);
+            for (const [v0, v1] of [[0.04, 0.27], [0.33, 0.56], [0.62, 0.84]]) luk(f, 0.2, 0.8, v0, v1, '#8F6E4D', 0.45);
+        }
+        B += plaski(kolo(ci, cj, R0, N), '#E6CBA0', h);
+        B += plaski(kolo(ci, cj, 1.02, N), '#9C7B57', h);
+        B += plaski(kolo(ci, cj, 0.82, N), '#B79670', h);
+        B += plaski(kolo(ci + 0.06, cj + 0.06, 0.55, N), '#CDAF85', h);
+    } };
+    ZAB.panteon = { w: 2, d: 3, f(i, j) {
+        const ci = i + 1, cr = j + 1.0;
+        obrot(ci, cr, [[0.82, 0, '#C69C74'], [0.82, 1.25, '#BDB3A3'], [0.88, 1.25], [0.88, 1.38], [0.8, 1.38]], '#C69C74', 20);
+        kopula(ci, cr, 1.38, 0.8, '#BDB5A6', 0.72, 20);
+        zebra(ci, cr, kopulaProf(1.38, 0.8, 0.72), 5, '#A69E90', 0.6);
+        const [ox, oy] = P(ci, cr, 1.38 + 0.8 * SF * 0.72);
+        B += ell(ox, oy, 3.4, 1.7, '#5E574E');
+        pudlo(i + 0.3, j + 1.75, i + 1.7, j + 2.25, 0, 1.15, '#D4C4A6');
+        for (let k = 0; k < 6; k++) obrot(i + 0.34 + k * 0.264, j + 2.72, [[0.07, 0], [0.07, 1.05], [0, 1.05]], '#E6DCC9', 8);
+        pudlo(i + 0.25, j + 1.75, i + 1.75, j + 2.85, 1.05, 1.25, '#E1D5BE');
+        dwuspad(i + 0.25, j + 1.75, i + 1.75, j + 2.85, 1.25, 0.4, '#B8A58A', 'j', '#E6DAC4');
+    } };
+    ZAB.swPiotr = { w: 3, d: 2, f(i, j) {
+        const ci = i + 1.5, cd = j + 0.72;
+        pudlo(i + 0.6, j + 0.15, i + 2.4, j + 1.25, 0, 1.55, '#DED2BB');
+        obrot(ci, cd, [[0.56, 1.55, '#E6DCC8'], [0.56, 2.25, '#D8CCB5'], [0.62, 2.25], [0.62, 2.35], [0.56, 2.35]], '#E6DCC8', 20);
+        zebra(ci, cd, [[0.57, 1.6], [0.57, 2.2]], 8, '#C2B59C', 0.9);
+        kopula(ci, cd, 2.35, 0.56, '#9CADBD', 1.0, 20);
+        zebra(ci, cd, kopulaProf(2.35, 0.56, 1.0), 6, '#8597A9', 0.6);
+        const zt = 2.35 + 0.56 * SF;
+        obrot(ci, cd, [[0.1, zt - 0.05, '#E6DCC8'], [0.1, zt + 0.25, '#9CADBD'], [0.13, zt + 0.25], [0, zt + 0.42]], '#E6DCC8', 10);
+        B += linia([[ci, cd, zt + 0.42], [ci, cd, zt + 0.66]], '#C9A54E', 1.4);
+        pudlo(i + 0.1, j + 1.25, i + 2.9, j + 1.9, 0, 1.45, '#E4D9C3');
+        pasy(twJ(i + 0.1, i + 2.9, j + 1.9, 0, 1.45), 12, '#C7BBA4', 1.1, 0.05, 0.8);
+        luk(twJ(i + 0.1, i + 2.9, j + 1.9, 0, 1.45), 0.45, 0.55, 0, 0.5, '#8E826E', 0.4);
+        pudlo(i + 0.1, j + 1.25, i + 2.9, j + 1.9, 1.45, 1.6, '#EAE1CE');
+        for (let k = 0; k < 9; k++) { const [x, y] = P(i + 0.3 + k * 0.3, j + 1.9, 1.6); B += kolko(x, y - 2, 1.6, '#F0E9DA'); }
+    } };
+    ZAB.trevi = { w: 3, d: 2, grunt(i, j) {
+        const a = [[i + 0.3, j + 0.86]];
+        for (let k = 0; k <= 12; k++) { const t = (k / 12) * Math.PI; a.push([i + 1.5 - 1.2 * Math.cos(t), j + 0.86 + 0.95 * Math.sin(t)]); }
+        a.push([i + 2.7, j + 0.86]);
+        B += plaski(a.map(([x, y]) => [i + 1.5 + (x - i - 1.5) * 1.06, j + 0.86 + (y - j - 0.86) * 1.08]), '#D6CAB4', 0.05);
+        B += plaski(a, '#7DCFD4', 0.03);
+        B += linia([[i + 1.0, j + 1.3, 0.04], [i + 1.6, j + 1.4, 0.04]], '#B4E6E8', 1.3);
+    }, f(i, j, z, M, R) {
+        blok(i, j, i + 3, j + 0.85, 1.75, '#E5DAC5', { okno: '#9C8F7B', R, ile: 0, pietro: 0.5, szer: 0.25, mu: 0.5, mv: 0.5 });
+        const f = twJ(i, i + 3, j + 0.85, 0, 1.75);
+        B += naScianie(f, [[0.36, 0], [0.64, 0], [0.64, 1], [0.36, 1]], '#EDE4D2');
+        pasy(f, 18, '#CFC2AA', 1, 0.05, 0.85);
+        luk(f, 0.43, 0.57, 0.12, 0.8, '#C9BBA3', 0.4);
+        const [x, y] = P(i + 1.5, j + 0.86, 0.4);
+        B += kolko(x, y, 3.2, '#F4EFE5') + ell(x - 9, y + 6, 6, 3, '#EDE6D8') + ell(x + 9, y + 6, 6, 3, '#EDE6D8');
+        pudlo(i, j, i + 3, j + 0.85, 1.75, 1.95, '#EAE1CE');
+    } };
+    ZAB.forum = { w: 3, d: 2, f(i, j) {
+        pudlo(i + 0.1, j + 0.1, i + 2.9, j + 1.9, 0, 0.14, '#CBBDA4');
+        const kol = (x, y, h) => obrot(x, y, [[0.075, 0.14], [0.075, 0.14 + h], [0, 0.14 + h]], '#E6DFD2', 8);
+        const lista = [[0.5, 0.5, 1.35], [0.85, 0.5, 1.35], [1.2, 0.5, 1.35], [2.3, 0.55, 0.8], [2.55, 1.25, 1.05], [1.25, 1.45, 0.45], [0.55, 1.5, 0.6]];
+        lista.sort((a, b) => a[0] + a[1] - b[0] - b[1]).forEach(([a, b, h], n) => {
+            kol(i + a, j + b, h);
+            if (n === 2) pudlo(i + 0.38, j + 0.4, i + 1.32, j + 0.6, 1.49, 1.66, '#DDD2BE');
+        });
+        pudlo(i + 1.75, j + 0.25, i + 2.05, j + 0.95, 0.14, 0.7, '#C9B79A');
+        luk(twI(j + 0.25, j + 0.95, i + 2.05, 0.14, 0.7), 0.25, 0.75, 0, 0.75, '#8F7A5E', 0.4);
+    } };
+    ZAB.aniol = { w: 3, d: 3, f(i, j) {
+        const ci = i + 1.5, cj = j + 1.5;
+        pudlo(ci - 1.35, cj - 1.35, ci + 1.35, cj + 1.35, 0, 0.45, '#B99573', { gora: '#C9A882' });
+        obrot(ci, cj, [[1.0, 0.45, '#C7A27C'], [1.0, 1.55, '#B99573'], [1.05, 1.55], [1.05, 1.65], [0, 1.65]], '#C7A27C', 22);
+        blok(ci - 0.42, cj - 0.42, ci + 0.42, cj + 0.42, 0.6, '#D9BE98', { okno: '#8C7356', mu: 0.5, mv: 0.5, pietro: 0.3 });
+        B = B.replace(/(<polygon points="[^"]*" fill="#D9BE98[^>]*>)/, '$1');
+        dach(ci - 0.42, cj - 0.42, ci + 0.42, cj + 0.42, 0.6, 0.25, TERR, 0.05);
+        // budynek na szczycie stoi na 1.65 — podnosimy go przez osobne rysowanie
+    } };
+    // Zamek Świętego Anioła: górna część na bębnie (blok wyżej niż 0)
+    ZAB.aniol.f = function (i, j) {
+        const ci = i + 1.5, cj = j + 1.5;
+        pudlo(ci - 1.35, cj - 1.35, ci + 1.35, cj + 1.35, 0, 0.45, '#B99573', { gora: '#C9A882' });
+        obrot(ci, cj, [[1.0, 0.45, '#C7A27C'], [1.0, 1.55, '#B99573'], [1.05, 1.55], [1.05, 1.65], [0, 1.65]], '#C7A27C', 22);
+        pudlo(ci - 0.42, cj - 0.42, ci + 0.42, cj + 0.42, 1.65, 2.25, '#D9BE98');
+        okna(twJ(ci - 0.42, ci + 0.42, cj + 0.42, 1.65, 2.25), 2, 4, '#8C7356', { mu: 0.5, mv: 0.5 });
+        okna(twI(cj - 0.42, cj + 0.42, ci + 0.42, 1.65, 2.25), 2, 4, '#7E674C', { mu: 0.5, mv: 0.5 });
+        dach(ci - 0.42, cj - 0.42, ci + 0.42, cj + 0.42, 2.25, 0.25, TERR, 0.05);
+        B += linia([[ci, cj, 2.5], [ci, cj, 2.95]], '#7B6A55', 1.6);
+        const [x, y] = P(ci, cj, 3.0);
+        B += kolko(x, y, 2.4, '#8A7A62') + `<path d="M${r1(x - 6)} ${r1(y + 1)}l5 -4M${r1(x + 6)} ${r1(y + 1)}l-5 -4" stroke="#8A7A62" stroke-width="1.4"/>`;
+    };
+    ZAB.obelisk = { w: 1, d: 1, f(i, j) {
+        const ci = i + 0.5, cj = j + 0.5;
+        pudlo(ci - 0.24, cj - 0.24, ci + 0.24, cj + 0.24, 0, 0.35, '#CFC3AE');
+        loft(kw(ci, cj, 0.09), 0.35, kw(ci, cj, 0.06), 2.6, '#D9CDB6');
+        loft(kw(ci, cj, 0.06), 2.6, punkt4(ci, cj), 2.8, '#D9CDB6', { bezGory: true });
+    } };
+    ZAB.kosciol = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cd = j + 0.95;
+        pudlo(i + 0.25, j + 0.35, i + 1.75, j + 1.75, 0, 1.0, '#E3D6BF');
+        obrot(ci, cd, [[0.42, 1.0, '#E8DDC8'], [0.42, 1.38], [0, 1.38]], '#E8DDC8', 16);
+        kopula(ci, cd, 1.38, 0.44, '#A8B3BC', 0.95, 16);
+        obrot(ci, cd, [[0.08, 1.38 + 0.44 * SF * 0.95 - 0.03, '#E8DDC8'], [0.08, 2.18], [0, 2.3]], '#E8DDC8', 8);
+        pudlo(i + 0.55, j + 1.75, i + 1.45, j + 1.95, 0, 0.75, '#EADFCB');
+        dwuspad(i + 0.55, j + 1.75, i + 1.45, j + 1.95, 0.75, 0.25, '#B9A68A', 'j', '#EEE5D4');
+        pasy(twJ(i + 0.55, i + 1.45, j + 1.95, 0, 0.75), 5, '#CFC2AA', 1);
+    } };
+
+    // ═════════════ BERLIN ═════════════
+    ZAB.fernsehturm = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1;
+        loft(kolo(ci, cj, 0.85, 6, Math.PI / 6), 0, kolo(ci, cj, 0.6, 6, Math.PI / 6), 0.34, '#D9D7D1');
+        obrot(ci, cj, [[0.27, 0.34], [0.2, 6.0]], '#E6E4DF', 14, {});
+        kula(ci, cj, 6.85, 0.62, '#BCC3CC', 20);
+        loft(kolo(ci, cj, 0.64, 20), 6.62, kolo(ci, cj, 0.64, 20), 6.92, '#5E6E82', { bezGory: true });
+        const prof = [[0.13, 7.6, '#E6E4DF'], [0.13, 8.5]];
+        let k = 0;
+        for (let z = 8.5; z < 10.4; z += 0.3, k++) prof.push([0.08 - z * 0.003, z, k % 2 ? '#ECE9E2' : '#C8402F']);
+        prof.push([0, 10.6]);
+        obrot(ci, cj, prof, '#E6E4DF', 10);
+    } };
+    ZAB.brandenburg = { w: 3, d: 1, f(i, j) {
+        const K = '#DCCBA6';
+        pudlo(i, j + 0.08, i + 3, j + 0.92, 0, 0.12, '#C9B994');
+        for (const jj of [0.2, 0.66]) for (let k = 0; k < 6; k++) { const x = i + 0.25 + k * 0.5; pudlo(x - 0.07, j + jj, x + 0.07, j + jj + 0.14, 0.12, 1.25, K); }
+        pudlo(i + 0.08, j + 0.12, i + 2.92, j + 0.88, 1.25, 1.5, '#D6C49E');
+        pietra(twJ(i + 0.08, i + 2.92, j + 0.88, 1.25, 1.5), 2, '#BFAE88', 0.8);
+        pudlo(i + 0.55, j + 0.2, i + 2.45, j + 0.8, 1.5, 1.72, '#D1BF99');
+        pudlo(i + 1.1, j + 0.3, i + 1.9, j + 0.7, 1.72, 1.84, '#CDBB95');
+        pudlo(i + 1.25, j + 0.4, i + 1.75, j + 0.6, 1.84, 2.02, '#6C9A84');
+        const [x, y] = P(i + 1.5, j + 0.5, 2.02);
+        B += `<path d="M${r1(x)} ${r1(y)}v-11" stroke="#6C9A84" stroke-width="1.8"/>` + kolko(x, y - 12, 1.8, '#6C9A84') + `<path d="M${r1(x - 5)} ${r1(y - 1)}q5 -6 10 0" fill="none" stroke="#5F8C77" stroke-width="2"/>`;
+    } };
+    ZAB.reichstag = { w: 3, d: 2, f(i, j, z, M, R) {
+        const K = '#D3C29E';
+        const wieza = (x, y) => { pudlo(x - 0.28, y - 0.28, x + 0.28, y + 0.28, 0, 1.55, '#CBB892'); okna(twJ(x - 0.28, x + 0.28, y + 0.28, 0, 1.55), 3, 2, '#7E7462', { mu: 0.5, mv: 0.5 }); okna(twI(y - 0.28, y + 0.28, x + 0.28, 0, 1.55), 3, 2, '#736A59', { mu: 0.5, mv: 0.5 }); };
+        wieza(i + 0.3, j + 0.3); wieza(i + 2.7, j + 0.3);
+        blok(i + 0.15, j + 0.15, i + 2.85, j + 1.85, 1.25, K, { okno: '#7E7462', R, ile: 0, pietro: 0.42, szer: 0.22, mu: 0.5, mv: 0.5 });
+        kopula(i + 1.5, j + 1, 1.25, 0.6, '#A7C7D9', 0.82, 20);
+        zebra(i + 1.5, j + 1, kopulaProf(1.25, 0.6, 0.82), 7, '#6F8EA2', 0.6);
+        pudlo(i + 0.95, j + 1.62, i + 2.05, j + 1.92, 0, 1.25, '#DDCDAA');
+        pasy(twJ(i + 0.95, i + 2.05, j + 1.92, 0, 1.25), 6, '#B9A680', 1.2, 0, 0.85);
+        dwuspad(i + 0.95, j + 1.62, i + 2.05, j + 1.92, 1.25, 0.32, '#B9A680', 'j', '#E0D1B0');
+        wieza(i + 0.3, j + 1.7); wieza(i + 2.7, j + 1.7);
+        flaga(i + 2.7, j + 1.7, 1.55, ['#2C2C2C', '#C8402F', '#E2B83F']);
+    } };
+    ZAB.dom = { w: 3, d: 2, f(i, j, z, M, R) {
+        const Z = '#6E9E88', K = '#C7B18A';
+        const wieza = (x, y) => { pudlo(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 0, 1.75, '#CDB894'); kopula(x, y, 1.75, 0.2, Z, 1.1, 10); iglica(x, y, 1.75 + 0.2 * SF * 1.1, 2.35, '#C9A54E', 0.035); };
+        wieza(i + 0.4, j + 0.45); wieza(i + 2.6, j + 0.45);
+        blok(i + 0.15, j + 0.25, i + 2.85, j + 1.75, 1.35, K, { okno: '#7D6F57', R, ile: 0, pietro: 0.5, szer: 0.3, mu: 0.55, mv: 0.45 });
+        obrot(i + 1.5, j + 1.0, [[0.56, 1.35, '#C9B48D'], [0.56, 1.85], [0, 1.85]], K, 18);
+        kopula(i + 1.5, j + 1.0, 1.85, 0.6, Z, 1.05, 20);
+        zebra(i + 1.5, j + 1.0, kopulaProf(1.85, 0.6, 1.05), 6, '#5C8975', 0.6);
+        const zt = 1.85 + 0.6 * SF * 1.05;
+        obrot(i + 1.5, j + 1.0, [[0.09, zt - 0.05, '#C9A54E'], [0.09, zt + 0.25], [0, zt + 0.45]], '#C9A54E', 8);
+        luk(twJ(i + 0.15, i + 2.85, j + 1.75, 0, 1.35), 0.42, 0.58, 0, 0.6, '#7D6F57', 0.4);
+        wieza(i + 0.4, j + 1.6); wieza(i + 2.6, j + 1.6);
+    } };
+    ZAB.siegessaule = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, ZL = '#D6B04A';
+        obrot(ci, cj, [[0.62, 0, '#A65C4B'], [0.62, 0.45, '#C7B28C'], [0.5, 0.45], [0.5, 0.95, '#D3BF97'], [0.55, 0.95], [0.55, 1.05], [0.17, 1.05], [0.15, 4.2, '#D3BF97'], [0.2, 4.2], [0.2, 4.35], [0, 4.35]], '#D3BF97', 18);
+        for (const z of [2.0, 2.8, 3.5]) loft(kolo(ci, cj, 0.19, 14), z, kolo(ci, cj, 0.19, 14), z + 0.12, ZL, { bezGory: true });
+        obrot(ci, cj, [[0.09, 4.35, ZL], [0.06, 4.85], [0, 4.92]], ZL, 10);
+        const [x, y] = P(ci, cj, 4.7);
+        B += `<path d="M${r1(x - 1)} ${r1(y)}l-8 -7 3 9zM${r1(x + 1)} ${r1(y)}l8 -7 -3 9z" fill="${ZL}"/>` + kolko(x, y - 6, 1.8, ZL);
+    } };
+    ZAB.mur = { w: 4, d: 1, f(i, j, z, M, R) {
+        const KOL = ['#E0729A', '#F0C24F', '#6FB6E0', '#86C98A', '#B48BE0', '#F08A5A'];
+        const i1 = i + z.w - 0.1;
+        pudlo(i + 0.1, j + 0.42, i1, j + 0.58, 0, 0.75, '#D5D3CD');
+        const f = twJ(i + 0.1, i1, j + 0.58, 0, 0.75), n = Math.round((i1 - i - 0.1) / 0.32);
+        for (let k = 0; k < n; k++) {
+            const u0 = k / n + 0.01, u1 = (k + 1) / n - 0.01, h = 0.35 + R() * 0.5;
+            B += naScianie(f, [[u0, 0.06], [u1, 0.06], [u1, 0.06 + h * 0.7], [(u0 + u1) / 2, 0.06 + h], [u0, 0.06 + h * 0.8]], KOL[Math.floor(R() * KOL.length)]);
+            if (R() < 0.6) B += naScianie(f, [[u0 + 0.02, 0.3], [u1 - 0.03, 0.42], [u0 + 0.03, 0.55]], KOL[Math.floor(R() * KOL.length)]);
+        }
+    } };
+    ZAB.checkpoint = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1;
+        for (const [a, b] of [[-0.55, -0.3], [-0.55, 0.0], [-0.55, 0.3], [0.55, -0.3], [0.55, 0.0], [0.55, 0.3]]) pudlo(ci + a - 0.12, cj + b - 0.13, ci + a + 0.12, cj + b + 0.13, 0, 0.16, '#CDBE98');
+        pudlo(ci - 0.25, cj - 0.25, ci + 0.25, cj + 0.25, 0, 0.6, '#F1EFEA');
+        okna(twJ(ci - 0.25, ci + 0.25, cj + 0.25, 0, 0.6), 1, 2, '#8FA3B5', { mu: 0.4, mv: 0.5, dol: 0.6 });
+        okna(twI(cj - 0.25, cj + 0.25, ci + 0.25, 0, 0.6), 1, 2, '#8296A8', { mu: 0.4, mv: 0.5, dol: 0.6 });
+        pudlo(ci - 0.3, cj - 0.3, ci + 0.3, cj + 0.3, 0.6, 0.66, '#E2DED6');
+        B += linia([[ci + 0.5, cj + 0.55, 0], [ci + 0.5, cj + 0.55, 1.4]], '#8E9196', 1.4);
+        B += plaski([[ci + 0.2, cj + 0.55, 1.1], [ci + 0.8, cj + 0.55, 1.1], [ci + 0.8, cj + 0.55, 1.45], [ci + 0.2, cj + 0.55, 1.45]], '#F4F2EC', 0, ' stroke="#2F3033" stroke-width=".8"');
+    } };
+
+    // ═════════════ LONDYN ═════════════
+    const PIA = '#C9A06A';
+    ZAB.bigben = { w: 1, d: 1, f(i, j) {
+        const ci = i + 0.5, cj = j + 0.5;
+        pudlo(ci - 0.3, cj - 0.3, ci + 0.3, cj + 0.3, 0, 4.0, PIA);
+        pasy(twJ(ci - 0.3, ci + 0.3, cj + 0.3, 0, 4.0), 4, '#A8834F', 0.8, 0.03, 0.97);
+        pasy(twI(cj - 0.3, cj + 0.3, ci + 0.3, 0, 4.0), 4, '#9C784A', 0.8, 0.03, 0.97);
+        pudlo(ci - 0.36, cj - 0.36, ci + 0.36, cj + 0.36, 4.0, 4.85, '#CFA670');
+        for (const f of [twJ(ci - 0.36, ci + 0.36, cj + 0.36, 4.0, 4.85), twI(cj - 0.36, cj + 0.36, ci + 0.36, 4.0, 4.85)]) {
+            tarcza(f, 0.5, 0.52, 0.36, 0.38, '#F1ECDF', '#5A4A36');
+            B += linia([f(0.5, 0.52), f(0.5, 0.82)], '#2F2A24', 1.1) + linia([f(0.5, 0.52), f(0.7, 0.5)], '#2F2A24', 1.1);
+        }
+        pudlo(ci - 0.33, cj - 0.33, ci + 0.33, cj + 0.33, 4.85, 5.35, PIA);
+        for (const f of [twJ(ci - 0.33, ci + 0.33, cj + 0.33, 4.85, 5.35), twI(cj - 0.33, cj + 0.33, ci + 0.33, 4.85, 5.35)]) { luk(f, 0.15, 0.45, 0.1, 0.85, '#5A4A36', 0.4); luk(f, 0.55, 0.85, 0.1, 0.85, '#5A4A36', 0.4); }
+        loft(kw(ci, cj, 0.35), 5.35, punkt4(ci, cj), 6.75, '#3F4654', { bezGory: true });
+        B += linia([[ci, cj, 6.75], [ci, cj, 7.15]], '#C9A54E', 1.4);
+        for (const [a, b] of [[-0.33, 0.33], [0.33, 0.33], [0.33, -0.33]]) B += linia([[ci + a, cj + b, 4.85], [ci + a, cj + b, 5.25]], '#C9A54E', 1.2);
+    } };
+    ZAB.parlament = { w: 3, d: 1, f(i, j, z) {
+        const i1 = i + z.w, K = '#C79F6B';
+        pudlo(i + 0.05, j + 0.2, i1 - 0.05, j + 0.85, 0, 1.2, K);
+        pasy(twJ(i + 0.05, i1 - 0.05, j + 0.85, 0, 1.2), Math.round(z.w / 0.12), '#A9834F', 0.8, 0.05, 0.92);
+        pasy(twI(j + 0.2, j + 0.85, i1 - 0.05, 0, 1.2), 5, '#9C784A', 0.8, 0.05, 0.92);
+        dwuspad(i + 0.05, j + 0.2, i1 - 0.05, j + 0.85, 1.2, 0.32, '#5A606B', 'i', K);
+        for (let x = i + 0.25; x < i1 - 0.1; x += 0.35) { const [a, b] = P(x, j + 0.85, 1.2); B += `<path d="M${r1(a - 1.6)} ${r1(b)}l1.6 -8 1.6 8z" fill="#B88F5B"/>`; }
+        const x = i1 - 0.45;
+        pudlo(x - 0.32, j + 0.2, x + 0.32, j + 0.84, 0, 2.6, K);
+        pasy(twJ(x - 0.32, x + 0.32, j + 0.84, 0, 2.6), 4, '#A9834F', 0.8, 0.03, 0.97);
+        pasy(twI(j + 0.2, j + 0.84, x + 0.32, 0, 2.6), 4, '#9C784A', 0.8, 0.03, 0.97);
+        for (const [a, b] of [[x - 0.32, j + 0.84], [x + 0.32, j + 0.84], [x + 0.32, j + 0.2]]) { const [p, q] = P(a, b, 2.6); B += `<path d="M${r1(p - 2)} ${r1(q)}l2 -10 2 10z" fill="#B88F5B"/>`; }
+        flaga(x, j + 0.52, 2.6, ['#2E4A8A', '#E9E5DB', '#C8372D']);
+    } };
+    ZAB.towerBridge = { w: 6, d: 2, woda: (z) => { const a = []; for (let i = z.i + 2; i <= z.i + 3; i++) for (let j = z.j; j < z.j + 2; j++) a.push([i, j]); return a; }, f(i, j, z) {
+        const cj = j + 1, x1 = i + 1.7, x2 = i + 4.3, i1 = i + z.w, K = '#CDBB9A', N = '#7FA3CC';
+        const lancuch = (jj, a, b, z0, z1) => { const p = []; for (let t = 0; t <= 1.0001; t += 0.1) p.push([a + (b - a) * t, jj, z0 + (z1 - z0) * (1 - Math.pow(1 - t, 1.8))]); return linia(p, N, 2.4); };
+        const wieza = (x) => {
+            pudlo(x - 0.3, cj - 0.42, x + 0.3, cj + 0.42, -0.14, 2.55, K);
+            const f = twI(cj - 0.42, cj + 0.42, x + 0.3, -0.14, 2.55), g = twJ(x - 0.3, x + 0.3, cj + 0.42, -0.14, 2.55);
+            for (const v of [0.45, 0.7]) { luk(f, 0.2, 0.42, v, v + 0.14, '#6B6252', 0.4); luk(f, 0.58, 0.8, v, v + 0.14, '#6B6252', 0.4); luk(g, 0.32, 0.68, v, v + 0.14, '#6B6252', 0.4); }
+            luk(f, 0.25, 0.75, 0, 0.3, '#5E6E80', 0.5);
+            for (const [a, b] of [[-0.3, -0.42], [0.3, -0.42]]) { loft(kw(x + a, cj + b, 0.09), 2.55, punkt4(x + a, cj + b), 3.0, '#778BA6', { bezGory: true }); }
+            loft(prost(x - 0.3, cj - 0.42, x + 0.3, cj + 0.42), 2.55, [[x, cj - 0.1], [x, cj - 0.1], [x, cj + 0.1], [x, cj + 0.1]], 3.3, '#778BA6', { bezGory: true });
+            for (const [a, b] of [[-0.3, 0.42], [0.3, 0.42]]) { loft(kw(x + a, cj + b, 0.09), 2.55, punkt4(x + a, cj + b), 3.0, '#778BA6', { bezGory: true }); }
+        };
+        const pomost = (a, b) => pudlo(a, cj - 0.28, b, cj + 0.28, 0.85, 1.0, '#8A8F96', { gora: '#5F646C' });
+        B += lancuch(cj - 0.3, x1 - 0.3, i, 2.1, 1.0);
+        pomost(i, x1 - 0.3); wieza(x1);
+        pomost(x1 + 0.3, x2 - 0.3);
+        pudlo(x1 + 0.3, cj - 0.2, x2 - 0.3, cj + 0.2, 2.12, 2.36, '#8BAFD6');
+        pietra(twJ(x1 + 0.3, x2 - 0.3, cj + 0.2, 2.12, 2.36), 2, '#6F93BD', 0.8);
+        wieza(x2); pomost(x2 + 0.3, i1);
+        B += lancuch(cj - 0.3, x2 + 0.3, i1, 2.1, 1.0);
+        B += lancuch(cj + 0.3, x1 - 0.3, i, 2.1, 1.0) + lancuch(cj + 0.3, x2 + 0.3, i1, 2.1, 1.0);
+    } };
+    ZAB.oko = { w: 3, d: 2, f(i, j) {
+        const ci = i + 1.5, cj = j + 1, zc = 2.7, Rr = 1.3, K = 1.25;
+        const pt = (t, r = Rr) => [ci + r * Math.cos(t), cj, zc + K * r * Math.sin(t)];
+        pudlo(ci - 0.9, cj - 0.6, ci + 0.2, cj + 0.6, 0, 0.12, '#C8CCD1');
+        B += linia([[ci, cj, zc], [ci - 0.9, cj - 0.5, 0.1]], '#9AA5B1', 2.6);
+        const rim = Array.from({ length: 49 }, (_, k) => pt((k / 48) * Math.PI * 2));
+        B += linia(rim, '#E4E8EC', 2.6) + linia(Array.from({ length: 49 }, (_, k) => pt((k / 48) * Math.PI * 2, Rr * 0.9)), '#C8D0D8', 1);
+        for (let k = 0; k < 16; k++) B += linia([[ci, cj, zc], pt((k / 16) * Math.PI * 2, Rr * 0.9)], '#BFC8D2', 0.5);
+        for (let k = 0; k < 24; k++) { const [x, y] = P(...pt((k / 24) * Math.PI * 2, Rr * 1.06)); B += ell(x, y, 2.6, 2.1, '#F4F6F8', ' stroke="#7FA3C8" stroke-width=".6"'); }
+        const [hx0, hy0] = P(ci, cj, zc);
+        B += kolko(hx0, hy0, 3, '#9AA5B1');
+        B += linia([[ci, cj, zc], [ci - 0.9, cj + 0.5, 0.1]], '#9AA5B1', 2.6);
+    } };
+    ZAB.stPaul = { w: 3, d: 2, f(i, j, z, M, R) {
+        const cx = i + 1.75, cd = j + 1;
+        const wieza = (x, y) => { pudlo(x - 0.17, y - 0.17, x + 0.17, y + 0.17, 0, 1.9, '#E2DDD1'); luk(twJ(x - 0.17, x + 0.17, y + 0.17, 0, 1.9), 0.25, 0.75, 0.62, 0.85, '#8E8A80', 0.4); kopula(x, y, 1.9, 0.17, '#A3ABB3', 1.3, 10); iglica(x, y, 1.9 + 0.17 * SF * 1.3, 2.5, '#C9A54E', 0.03); };
+        wieza(i + 0.4, j + 0.45);
+        blok(i + 0.2, j + 0.55, i + 2.8, j + 1.45, 1.15, '#DCD6C9', { okno: '#8E8A80', R, ile: 0, pietro: 0.55, szer: 0.32, mu: 0.55, mv: 0.45 });
+        dwuspad(i + 0.2, j + 0.55, i + 2.8, j + 1.45, 1.15, 0.28, '#9BA3AB', 'i', '#E2DDD1');
+        obrot(cx, cd, [[0.6, 1.15, '#E6E1D6'], [0.6, 1.75, '#D6D0C3'], [0.66, 1.75], [0.66, 1.85, '#E6E1D6'], [0.55, 1.85], [0.55, 2.05], [0, 2.05]], '#E6E1D6', 20);
+        zebra(cx, cd, [[0.61, 1.2], [0.61, 1.7]], 10, '#BDB6A8', 1);
+        kopula(cx, cd, 2.05, 0.58, '#A3ABB3', 0.95, 20);
+        zebra(cx, cd, kopulaProf(2.05, 0.58, 0.95), 7, '#8C949C', 0.6);
+        const zt = 2.05 + 0.58 * SF * 0.95;
+        obrot(cx, cd, [[0.1, zt - 0.05, '#E6E1D6'], [0.1, zt + 0.3], [0, zt + 0.42]], '#E6E1D6', 8);
+        kula(cx, cd, zt + 0.5, 0.05, '#C9A54E', 8);
+        wieza(i + 0.4, j + 1.55);
+    } };
+    ZAB.shard = { w: 2, d: 2, f(i, j) {
+        const ci = i + 1, cj = j + 1, K = '#AFC3D4';
+        loft(kw(ci, cj, 0.8), 0, kw(ci, cj, 0.08), 9.0, K, { bezGory: true });
+        const fJ = quadF([ci - 0.8, cj + 0.8, 0], [ci + 0.8, cj + 0.8, 0], [ci + 0.08, cj + 0.08, 9], [ci - 0.08, cj + 0.08, 9]);
+        const fI = quadF([ci + 0.8, cj + 0.8, 0], [ci + 0.8, cj - 0.8, 0], [ci + 0.08, cj - 0.08, 9], [ci + 0.08, cj + 0.08, 9]);
+        pietra(fJ, 18, '#CBD8E3', 0.6); pietra(fI, 18, '#BFCEDB', 0.6);
+        B += linia([fJ(0.5, 0), fJ(0.5, 1)], '#93AABF', 0.8) + linia([fI(0.5, 0), fI(0.5, 1)], '#8AA1B6', 0.8);
+        for (const [a, b] of [[-0.08, 0.08], [0.08, 0.08], [0.08, -0.08]]) B += linia([[ci + a, cj + b, 9.0], [ci + a * 0.5, cj + b * 0.5, 9.8]], '#AFC3D4', 1.2);
+    } };
+    ZAB.gherkin = { w: 1, d: 1, f(i, j) {
+        const ci = i + 0.5, cj = j + 0.5, prof = [];
+        for (let k = 0; k <= 10; k++) { const z = (k / 10) * 3.4; const r = 0.42 * Math.sqrt(Math.max(0, 1 - Math.pow((z - 1.3) / 2.15, 2))); prof.push([k === 10 ? 0 : Math.max(r, 0.05), z]); }
+        prof[0][0] = 0.34;
+        obrot(ci, cj, prof, '#7E9FB8', 18);
+        for (let k = 0; k < 7; k++) { const t = -Math.PI / 4 + (k / 7) * Math.PI; B += linia(prof.map(([r, z], n) => [ci + r * Math.cos(t + n * 0.12), cj + r * Math.sin(t + n * 0.12), z]), '#5F7F98', 0.6); }
+    } };
+    ZAB.obserwatorium = { w: 2, d: 2, f(i, j, z, M, R) {
+        blok(i + 0.25, j + 0.4, i + 1.75, j + 1.6, 0.85, '#B9664E', { okno: '#EEE7DA', R, ile: 0, pietro: 0.42, szer: 0.28, mu: 0.5, mv: 0.45 });
+        pudlo(i + 0.2, j + 0.35, i + 1.8, j + 1.65, 0.85, 0.95, '#E2DACB');
+        obrot(i + 1.2, j + 0.95, [[0.34, 0.95, '#E2DACB'], [0.34, 1.2], [0, 1.2]], '#E2DACB', 14);
+        kopula(i + 1.2, j + 0.95, 1.2, 0.36, '#5D6470', 0.9, 16);
+        B += linia([[i + 0.5, j + 1.3, 0.95], [i + 0.5, j + 1.3, 1.85]], '#8E9196', 1.2);
+        const [x, y] = P(i + 0.5, j + 1.3, 1.7);
+        B += kolko(x, y, 3.2, '#C8372D');
+    } };
+    ZAB.buckingham = { w: 4, d: 2, f(i, j, z, M, R) {
+        const K = '#E2DCCD';
+        blok(i + 0.1, j + 0.2, i + 3.9, j + 1.3, 1.25, K, { okno: '#7D7A72', R, ile: 0, pietro: 0.42, szer: 0.2, mu: 0.5, mv: 0.45 });
+        pudlo(i + 0.1, j + 0.2, i + 3.9, j + 1.3, 1.25, 1.36, '#EAE5D8');
+        pudlo(i + 1.5, j + 1.3, i + 2.5, j + 1.45, 0, 1.36, '#E8E2D4');
+        pasy(twJ(i + 1.5, i + 2.5, j + 1.45, 0, 1.25), 6, '#C9C2B2', 1.1, 0.05, 0.9);
+        dwuspad(i + 1.5, j + 1.3, i + 2.5, j + 1.45, 1.36, 0.22, '#C9C2B2', 'j', '#EEE9DD');
+        flaga(i + 2, j + 0.75, 1.36, ['#2E4A8A', '#C8372D', '#E9E5DB']);
+        // pomnik Wiktorii przed pałacem
+        obrot(i + 3.4, j + 1.7, [[0.2, 0, '#F0ECE2'], [0.2, 0.3], [0.1, 0.3], [0.08, 0.75], [0, 0.75]], '#F0ECE2', 10);
+        kula(i + 3.4, j + 1.7, 0.86, 0.07, '#D6B04A', 8);
+    } };
+    ZAB.budka = { w: 1, d: 1, f(i, j) { budka(i + 0.5, j + 0.5); } };
+    function budka(ci, cj) {
+        pudlo(ci - 0.09, cj - 0.09, ci + 0.09, cj + 0.09, 0, 0.5, '#C8372D', { gora: '#A82C24' });
+        okna(twJ(ci - 0.09, ci + 0.09, cj + 0.09, 0, 0.5), 3, 2, '#E9C7BF', { mu: 0.35, mv: 0.35, dol: 0.5 });
+        okna(twI(cj - 0.09, cj + 0.09, ci + 0.09, 0, 0.5), 3, 2, '#D6B3AB', { mu: 0.35, mv: 0.35, dol: 0.5 });
+    }
+
+    // ═════════════ WYPEŁNIACZE (małe budynki, drzewa) ═════════════
+    const losW = (R, a, b) => a + R() * (b - a);
+    const DRZ = (typ, s = 1) => ({ h: Math.round(WYS_DRZ[typ] * s), f: (i, j, M, R) => drzewo(i + 0.5 + losW(R, -0.12, 0.12), j + 0.5 + losW(R, -0.12, 0.12), typ, M, s) });
+    const LISC = (kol) => ({ h: 22, f: (i, j, M, R) => { const m = losW(R, 0.12, 0.2); blok(i + m, j + m, i + 1 - m, j + 1 - m, losW(R, 0.42, 0.5), kol.sciana, { okno: kol.okno, R, mu: 0.5, mv: 0.5, pietro: 0.25, ile: 0.1, gora: kol.gora, dach: kol.dach, kolDach: kol.kolDach, hd: 0.26 }); } });
+    const WYS = (h0, h1, kol, opt = {}) => ({ h: Math.round(h1 * 22 + 12), f: (i, j, M, R) => {
+        const m = losW(R, 0.08, 0.16), h = losW(R, h0, h1);
+        if (opt.szklo) szklo(i + m, j + m, i + 1 - m, j + 1 - m, h, kol[Math.floor(R() * kol.length)]);
+        else blok(i + m, j + m, i + 1 - m, j + 1 - m, h, kol[Math.floor(R() * kol.length)], Object.assign({ R }, opt));
+    } });
+    const DOM_JP = { h: 20, f: (i, j, M, R) => { const a = losW(R, 0.12, 0.2); pudlo(i + a, j + a, i + 1 - a, j + 1 - a, 0, 0.5, '#C9A47A'); okna(twJ(i + a, i + 1 - a, j + 1 - a, 0, 0.5), 1, 2, '#EFE8D6', { mu: 0.3, mv: 0.5 }); okna(twI(j + a, j + 1 - a, i + 1 - a, 0, 0.5), 1, 2, '#DDD3BE', { mu: 0.3, mv: 0.5 }); dach(i + a, j + a, i + 1 - a, j + 1 - a, 0.5, 0.3, '#4D5765', 0.1); } };
+    const AUTOMAT = { h: 10, f: (i, j, M, R) => { const x = i + 0.5, y = j + 0.5; pudlo(x - 0.16, y - 0.07, x + 0.16, y + 0.07, 0, 0.36, R() < 0.5 ? '#E06A5A' : '#6FA6D8'); okna(twJ(x - 0.16, x + 0.16, y + 0.07, 0, 0.36), 2, 3, '#F4F2EC', { mu: 0.3, mv: 0.4 }); } };
+    const BUDKA = { h: 12, f: (i, j, M, R) => budka(i + 0.5 + losW(R, -0.2, 0.2), j + 0.5 + losW(R, -0.2, 0.2)) };
+    const SLUP = { h: 12, f: (i, j) => { obrot(i + 0.5, j + 0.5, [[0.1, 0, '#6E9E88'], [0.1, 0.45], [0.13, 0.45], [0.13, 0.52], [0, 0.6]], '#6E9E88', 10); } };
+    const RZYM_DOM = (h0, h1) => ({ h: Math.round(h1 * 22 + 12), f: (i, j, M, R) => { const m = losW(R, 0.08, 0.16), h = losW(R, h0, h1); blok(i + m, j + m, i + 1 - m, j + 1 - m, h, ['#E2AC72', '#D98E5C', '#E8C089', '#E6B98F'][Math.floor(R() * 4)], { okno: '#6C7B5E', R, ile: 0, mu: 0.55, mv: 0.5, pietro: 0.3, szer: 0.25, dach: 'cztero', kolDach: TERR, hd: 0.24 }); } });
+
+    // ═════════════ MIASTA ═════════════
+    MIASTA.tokio = {
+        grunt: '#D7D2C6', grunt2: '#D1CCBF', brzeg: '#CBC4B5', spod: '#8E7E6B', droga: '#5C6068', chodnik: '#E4E0D6', pas: '#E9E5DB', zebra: '#F2EFE8', zebry: true,
+        trawa: '#9DBF86', trawa2: '#94B87D', woda: '#7FB0D3', wodaJ: '#AACDE5', nabrzeze: '#B8B0A2', most: '#C9C3B8', drzewo: ['#8FBF7A', '#6E9E5E'], latarnia: '#8E9196',
+        auta: ['#E8C547', '#7FB6E6', '#E07A6A', '#F2F2EE', '#9BC59A'], lodki: '#F2F0EA',
+        tyl: [WYS(2.2, 4.4, ['#A3BDD5', '#B5C7D6', '#9DB3C9'], { szklo: true }), WYS(1.2, 2.2, ['#DAD5CB', '#CFCAC0'], { okno: '#6F8296' }), DOM_JP, DRZ('wisnia')],
+        niskie: [DOM_JP, DRZ('wisnia'), DRZ('krzak'), AUTOMAT, DRZ('kula', 0.8)],
+        park: [DRZ('wisnia'), DRZ('wisnia', 0.8), DRZ('kula'), DRZ('krzak')],
+        wyspy: [
+            { W: 8, D: 7, tyl: 2, seed: 3, miejsce: 'Tokio · Shibuya', zabytki: [{ t: 'szklo', i: 0, j: 0, w: 2, d: 2, h: 4.6 }, { t: 'tokio109', i: 3, j: 1 }, { t: 'szklo', i: 5, j: 0, w: 2, d: 2, h: 3.4, kol: '#B1C6D8' }] },
+            { W: 8, D: 7, tyl: 2, seed: 8, miejsce: 'Tokio · Minato', zabytki: [{ t: 'tokyoTower', i: 3, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 15, miejsce: 'Tokio · Asakusa', parki: [[0, 0, 2, 0]], zabytki: [{ t: 'pagoda', i: 5, j: 0 }, { t: 'brama', i: 1, j: 1 }] },
+            { W: 8, D: 7, tyl: 2, seed: 21, miejsce: 'Tokio · Marunouchi', zabytki: [{ t: 'shinkansen', i: 0, j: 0, w: 8 }, { t: 'szklo', i: 1, j: 1, w: 2, d: 2, h: 3.8 }, { t: 'szklo', i: 5, j: 1, w: 2, d: 2, h: 2.9, kol: '#9DB3C9' }] },
+            { W: 8, D: 5, tyl: 2, seed: 30, miejsce: 'Fudżi', parki: [[0, 0, 1, 2], [6, 0, 7, 1]], zabytki: [{ t: 'fuji', i: 2, j: 0 }, { t: 'torii', i: 6, j: 2 }] },
+            { W: 10, D: 10, tyl: 3, seed: 37, miejsce: 'Tokio · Sumida', rzeka: [3, 3], zabytki: [{ t: 'skytree', i: 6, j: 0 }, { t: 'szklo', i: 0, j: 0, w: 2, d: 2, h: 3.4 }, { t: 'szklo', i: 8, j: 1, w: 2, d: 2, h: 2.6, kol: '#B1C6D8' }] },
+            { W: 8, D: 5, tyl: 2, seed: 44, miejsce: 'Tokio · Ueno', parki: [[0, 0, 7, 0], [0, 1, 2, 2]], zabytki: [{ t: 'ogrodJP', i: 3, j: 0 }, { t: 'torii', i: 1, j: 1 }] },
+        ],
+        meta: { W: 6, D: 5, tyl: 4, droga: false, seed: 50, miejsce: 'Tokio', parki: [[0, 2, 2, 4]], zabytki: [{ t: 'fuji', i: 0, j: 0 }, { t: 'tokyoTower', i: 3, j: 1 }] },
+    };
+    MIASTA.nowyjork = {
+        grunt: '#E6EAEE', grunt2: '#E1E6EB', brzeg: '#DCE2E8', spod: '#97A3B1', droga: '#8C95A1', chodnik: '#F3F6F8', pas: '#EEF2F6', trawa: '#F4F7F9', trawa2: '#EEF2F6',
+        woda: '#93BBD8', wodaJ: '#C6DDEC', nabrzeze: '#B9C1CA', most: '#B9A58A', drzewo: ['#6F9A80', '#557E66'], latarnia: '#8E9196',
+        auta: ['#E8C13A', '#E8C13A', '#C9CFD6', '#E8C13A', '#8FA6C2'], lodki: '#F2F4F6',
+        tyl: [WYS(2.6, 4.6, ['#C3C0BA', '#B9B6B0', '#CFCBC3'], { gora: SNIEG, okno: '#6B7480', zap: '#F2E3B0', ile: 0.2 }), WYS(2.4, 4.2, ['#9DB3C9', '#A9BDD1'], { szklo: true }), WYS(0.9, 1.3, ['#8E5B48', '#9B6A52'], { gora: SNIEG, okno: '#E8E1D6', szer: 0.28 })],
+        niskie: [WYS(0.55, 0.7, ['#8E5B48', '#9B6A52', '#7F5242'], { gora: SNIEG, okno: '#E8E1D6', szer: 0.28, pietro: 0.3 }), DRZ('snieg'), DRZ('snieg', 0.75)],
+        park: [DRZ('snieg'), DRZ('snieg', 0.8)],
+        wyspy: [
+            { W: 8, D: 7, tyl: 2, seed: 4, miejsce: 'Nowy Jork · Times Square', zabytki: [{ t: 'times', i: 3, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 9, miejsce: 'Nowy Jork · Midtown', zabytki: [{ t: 'empire', i: 3, j: 0 }] },
+            { W: 8, D: 7, tyl: 1, seed: 14, miejsce: 'Nowy Jork · Brooklyn', rzeka: [3, 4], zabytki: [{ t: 'brooklyn', i: 1, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 22, miejsce: 'Nowy Jork · Central Park', zabytki: [{ t: 'centralPark', i: 2, j: 0 }, { t: 'szklo', i: 0, j: 0, w: 2, d: 1, h: 3.6, kol: '#A9BDD1' }, { t: 'blok', i: 6, j: 0, w: 2, d: 1, h: 3.2, kol: '#C3C0BA', gora: SNIEG }] },
+            { W: 8, D: 5, tyl: 2, seed: 29, miejsce: 'Statua Wolności', wody: [[0, 0, 7, 2]], zabytki: [{ t: 'liberty', i: 3, j: 0 }] },
+            { W: 10, D: 10, tyl: 3, seed: 36, miejsce: 'Nowy Jork · Lower Manhattan', zabytki: [{ t: 'oneWTC', i: 6, j: 0 }, { t: 'brownstones', i: 1, j: 3, w: 3 }, { t: 'szklo', i: 0, j: 0, w: 2, d: 2, h: 3.2, kol: '#9DB3C9' }] },
+            { W: 8, D: 5, tyl: 2, seed: 41, miejsce: 'Nowy Jork · Flatiron', zabytki: [{ t: 'flatiron', i: 3, j: 0 }, { t: 'brownstones', i: 0, j: 2, w: 3 }] },
+        ],
+        meta: { W: 6, D: 5, tyl: 4, droga: false, seed: 52, miejsce: 'Nowy Jork', wody: [[0, 0, 2, 4]], zabytki: [{ t: 'liberty', i: 0, j: 2 }, { t: 'empire', i: 3, j: 0 }] },
+    };
+    MIASTA.rzym = {
+        grunt: '#DCCDB4', grunt2: '#D6C7AD', brzeg: '#CDBCA0', spod: '#7C6A56', droga: '#A69A8B', chodnik: '#E8DCC6', pas: null,
+        trawa: '#A3BA7E', trawa2: '#9AB276', woda: '#6DB8C2', wodaJ: '#A6DDE2', nabrzeze: '#BCA98C', most: '#CDBB9D', drzewo: ['#7FA765', '#5E8A4E'], latarnia: '#7B6A55',
+        auta: ['#E8C547', '#F2F2EE', '#C8503E', '#7FB6E6'], lodki: '#EFE8DA',
+        tyl: [RZYM_DOM(0.8, 1.4), DRZ('pinia'), DRZ('cyprys')],
+        niskie: [RZYM_DOM(0.42, 0.55), DRZ('cyprys', 0.8), DRZ('pinia', 0.8), DRZ('krzak')],
+        park: [DRZ('pinia'), DRZ('cyprys'), DRZ('krzak')],
+        wyspy: [
+            { W: 8, D: 7, tyl: 2, seed: 5, miejsce: 'Rzym · Koloseum', parki: [[0, 0, 1, 1]], zabytki: [{ t: 'koloseum', i: 4, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 11, miejsce: 'Rzym · Panteon', zabytki: [{ t: 'panteon', i: 3, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 17, miejsce: 'Watykan', zabytki: [{ t: 'swPiotr', i: 2, j: 0 }, { t: 'obelisk', i: 6, j: 1 }] },
+            { W: 8, D: 7, tyl: 2, seed: 23, miejsce: 'Rzym · Fontanna di Trevi', zabytki: [{ t: 'trevi', i: 3, j: 0 }] },
+            { W: 8, D: 5, tyl: 2, seed: 31, miejsce: 'Forum Romanum', parki: [[0, 0, 1, 2], [5, 0, 7, 2]], zabytki: [{ t: 'forum', i: 2, j: 0 }] },
+            { W: 10, D: 10, tyl: 3, seed: 38, miejsce: 'Rzym · Tybr', rzeka: [4, 4], zabytki: [{ t: 'aniol', i: 6, j: 0 }] },
+            { W: 8, D: 5, tyl: 2, seed: 45, miejsce: 'Rzym · Piazza del Popolo', zabytki: [{ t: 'obelisk', i: 3, j: 1 }, { t: 'kosciol', i: 0, j: 0 }, { t: 'kosciol', i: 5, j: 0 }] },
+        ],
+        meta: { W: 5, D: 5, tyl: 4, droga: false, seed: 53, miejsce: 'Rzym', parki: [[0, 0, 0, 4]], zabytki: [{ t: 'koloseum', i: 1, j: 1 }] },
+    };
+    MIASTA.berlin = {
+        grunt: '#D4D3CE', grunt2: '#CECDC7', brzeg: '#C6C5BE', spod: '#76726B', droga: '#5F636A', chodnik: '#E3E2DD', pas: '#E9E5DB',
+        trawa: '#97BB82', trawa2: '#8EB37A', woda: '#77AACB', wodaJ: '#A7C9DF', nabrzeze: '#B6B2A8', most: '#BDB6A8', drzewo: ['#8DBE78', '#6C9D5D'], latarnia: '#7E8187',
+        auta: ['#E8C547', '#D9DCE0', '#7A8FA6', '#B75A4A'], typy: ['auto', 'auto', 'tram'], lodki: '#F2F0EA',
+        tyl: [WYS(2.0, 3.0, ['#C5C7C8', '#BABDBF'], { okno: '#6E7882', pietro: 0.3, szer: 0.16 }), WYS(1.1, 1.4, ['#D9CBB3', '#E0D3BD', '#CFC0A6'], { okno: '#7D7262', dach: 'cztero', kolDach: '#B5543F', hd: 0.3 }), WYS(2.4, 3.6, ['#A9BDD1'], { szklo: true })],
+        niskie: [LISC({ sciana: '#D9CBB3', okno: '#7D7262', dach: 'cztero', kolDach: '#B5543F' }), DRZ('kula'), DRZ('krzak'), SLUP],
+        park: [DRZ('kula'), DRZ('krzak'), DRZ('kula', 0.85)],
+        wyspy: [
+            { W: 8, D: 7, tyl: 2, seed: 6, miejsce: 'Berlin · Alexanderplatz', zabytki: [{ t: 'fernsehturm', i: 4, j: 0 }, { t: 'blok', i: 0, j: 0, w: 2, d: 1, h: 4.2, kol: '#C9CBCC' }] },
+            { W: 8, D: 7, tyl: 2, seed: 12, miejsce: 'Berlin · Brama Brandenburska', parki: [[0, 0, 7, 0]], zabytki: [{ t: 'brandenburg', i: 2, j: 1 }] },
+            { W: 8, D: 7, tyl: 2, seed: 18, miejsce: 'Berlin · Reichstag', parki: [[0, 2, 7, 2]], zabytki: [{ t: 'reichstag', i: 3, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 24, miejsce: 'Berlin · Wyspa Muzeów', rzeka: [1, 1], zabytki: [{ t: 'dom', i: 4, j: 0 }] },
+            { W: 8, D: 5, tyl: 2, seed: 32, miejsce: 'Berlin · Tiergarten', parki: [[0, 0, 7, 2], [0, 3, 7, 4]], zabytki: [{ t: 'siegessaule', i: 3, j: 0 }] },
+            { W: 10, D: 10, tyl: 3, seed: 39, miejsce: 'Berlin · nad Szprewą', rzeka: 'rzedy', zabytki: [{ t: 'mur', i: 1, j: 3, w: 5 }, { t: 'blok', i: 7, j: 0, w: 2, d: 2, h: 3.4, kol: '#C5C7C8' }] },
+            { W: 8, D: 5, tyl: 2, seed: 46, miejsce: 'Berlin · Checkpoint Charlie', zabytki: [{ t: 'checkpoint', i: 3, j: 1 }] },
+        ],
+        meta: { W: 5, D: 4, tyl: 3, droga: false, seed: 54, miejsce: 'Berlin', parki: [[0, 0, 4, 1]], zabytki: [{ t: 'brandenburg', i: 1, j: 2 }, { t: 'fernsehturm', i: 3, j: 0 }] },
+    };
+    MIASTA.londyn = {
+        grunt: '#D3D0C7', grunt2: '#CDC9BF', brzeg: '#C4BFB3', spod: '#6E685F', droga: '#575B63', chodnik: '#E2DFD7', pas: '#E9E5DB',
+        trawa: '#8FB77C', trawa2: '#86AE73', woda: '#78A8C8', wodaJ: '#A8C8DE', nabrzeze: '#B3ADA1', most: '#B7B0A3', drzewo: ['#8BBA76', '#6A985A'], latarnia: '#4E5258',
+        auta: ['#C8372D', '#C8372D', '#2F3238', '#D9DCE0'], typy: ['auto', 'bus', 'auto'], lodki: '#F2F0EA',
+        tyl: [WYS(1.0, 1.4, ['#A9664B', '#B57156', '#9C5E46'], { okno: '#EEE7DA', szer: 0.26, dach: 'dwu', kolDach: '#5F6670', hd: 0.26 }), WYS(2.0, 3.2, ['#D6D1C6', '#CBC5B9'], { okno: '#6E7882' }), WYS(2.6, 3.8, ['#9FB5C8', '#AFC3D4'], { szklo: true })],
+        niskie: [LISC({ sciana: '#A9664B', okno: '#EEE7DA', dach: 'cztero', kolDach: '#5F6670' }), BUDKA, DRZ('kula'), DRZ('krzak')],
+        park: [DRZ('kula'), DRZ('krzak'), DRZ('kula', 0.85)],
+        wyspy: [
+            { W: 8, D: 7, tyl: 2, seed: 7, miejsce: 'Londyn · Westminster', rzeka: 'rzedy', zabytki: [{ t: 'bigben', i: 0, j: 1 }, { t: 'parlament', i: 1, j: 1, w: 6 }] },
+            { W: 8, D: 7, tyl: 1, seed: 13, miejsce: 'Londyn · Tower Bridge', rzeka: [3, 4], zabytki: [{ t: 'towerBridge', i: 1, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 19, miejsce: 'Londyn · London Eye', wody: [[0, 2, 7, 2]], zabytki: [{ t: 'oko', i: 3, j: 0 }] },
+            { W: 8, D: 7, tyl: 2, seed: 25, miejsce: 'Londyn · Katedra św. Pawła', zabytki: [{ t: 'stPaul', i: 3, j: 0 }] },
+            { W: 8, D: 5, tyl: 2, seed: 33, miejsce: 'Londyn · Pałac Buckingham', parki: [[0, 0, 1, 2], [6, 0, 7, 2]], zabytki: [{ t: 'buckingham', i: 2, j: 0 }, { t: 'budka', i: 1, j: 2 }] },
+            { W: 10, D: 10, tyl: 3, seed: 40, miejsce: 'Londyn · City', rzeka: [4, 4], zabytki: [{ t: 'shard', i: 6, j: 0 }, { t: 'gherkin', i: 2, j: 1 }, { t: 'szklo', i: 0, j: 0, w: 2, d: 1, h: 2.6, kol: '#AFC3D4' }] },
+            { W: 8, D: 5, tyl: 2, seed: 47, miejsce: 'Londyn · Greenwich', parki: [[0, 0, 7, 2]], zabytki: [{ t: 'obserwatorium', i: 3, j: 0 }] },
+        ],
+        meta: { W: 5, D: 4, tyl: 3, droga: false, seed: 55, miejsce: 'Londyn', zabytki: [{ t: 'bigben', i: 0, j: 0 }, { t: 'parlament', i: 1, j: 1, w: 4 }] },
+    };
+
+})();
+
+    </script>
+    <script>
+(function () {
+    'use strict';
+    const TEMATY = {"pref-1":{"n":"Sumy prefiksowe","d":"Dział 1 · Prefiksy i sufiksy","num":"01"},"pref-2":{"n":"Tablice różnicowe","d":"Dział 1 · Prefiksy i sufiksy","num":"02"},"pref-3":{"n":"Minima i maksima prefiksowe","d":"Dział 1 · Prefiksy i sufiksy","num":"03"},"bin-4":{"n":"Wyszukiwanie binarne na ℤ","d":"Dział 2 · Wyszukiwanie binarne","num":"04"},"bin-5":{"n":"Wyszukiwanie binarne na ℝ","d":"Dział 2 · Wyszukiwanie binarne","num":"05"},"bin-6":{"n":"Wyszukiwanie binarne po wyniku","d":"Dział 2 · Wyszukiwanie binarne","num":"06"},"met-7":{"n":"Dwa wskaźniki / gąsienica","d":"Dział 3 · Metody","num":"07"},"met-8":{"n":"Algorytmy zachłanne","d":"Dział 3 · Metody","num":"08"},"met-9":{"n":"Suma harmoniczna","d":"Dział 3 · Metody","num":"09"},"mat-10":{"n":"NWW i NWD","d":"Dział 4 · Matematyka","num":"10"},"mat-11":{"n":"Systemy liczbowe","d":"Dział 4 · Matematyka","num":"11"},"mat-12":{"n":"Rozkład na czynniki pierwsze","d":"Dział 4 · Matematyka","num":"12"},"mat-13":{"n":"Sito i test pierwszości","d":"Dział 4 · Matematyka","num":"13"},"dp-14":{"n":"DP — podstawy","d":"Dział 5 · Programowanie dynamiczne","num":"14"},"graf-15":{"n":"Grafy: wstęp","d":"Dział 6 · Grafy","num":"15"},"graf-16":{"n":"Grafy: typy","d":"Dział 6 · Grafy","num":"16"},"graf-17":{"n":"Grafy: zapisywanie","d":"Dział 6 · Grafy","num":"17"},"graf-18":{"n":"Grafy: własności i słownictwo","d":"Dział 6 · Grafy","num":"18"},"graf-19":{"n":"DFS","d":"Dział 6 · Grafy","num":"19"},"graf-20":{"n":"DFS: sprawdzanie dwudzielności","d":"Dział 6 · Grafy","num":"20"},"graf-21":{"n":"DFS: wykrywanie cyklu","d":"Dział 6 · Grafy","num":"21"},"graf-22":{"n":"DFS: sortowanie topologiczne","d":"Dział 6 · Grafy","num":"22"},"graf-23":{"n":"BFS","d":"Dział 6 · Grafy","num":"23"},"graf-24":{"n":"Drzewa: zapisywanie","d":"Dział 6 · Grafy","num":"24"},"graf-25":{"n":"Graf funkcyjny i cykle permutacji","d":"Dział 6 · Grafy","num":"25"},"geo-26":{"n":"Metryki: Manhattan i euklidesowa","d":"Dział 7 · Geometria","num":"26"}};
+    const sek = document.getElementById('roadmapa-oij');
+    const okno = document.getElementById('rmOkno');
+    let skad = null;
+    function otworz(id) {
+        const t = TEMATY[id];
+        if (!t) return;
+        okno.querySelector('.rm-okno-dzial').textContent = t.d;
+        okno.querySelector('.rm-okno-temat').textContent = t.n;
+        skad = document.activeElement;
+        okno.hidden = false;
+        document.documentElement.classList.add('rm-okno-otwarte');
+        okno.querySelector('.rm-okno-ok').focus();
+    }
+    function zamknij() {
+        okno.hidden = true;
+        document.documentElement.classList.remove('rm-okno-otwarte');
+        if (skad && skad.focus) skad.focus();
+    }
+    sek.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-t]');
+        if (el) { e.preventDefault(); otworz(el.dataset.t); }
+    });
+    okno.addEventListener('click', (e) => { if (e.target.closest('[data-zamknij]')) zamknij(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !okno.hidden) zamknij(); });
+
+    let hl = null;
+    function zaznacz(id) {
+        if (id === hl) return;
+        if (hl) sek.querySelectorAll('[data-t="' + hl + '"]').forEach((el) => el.classList.remove('hl'));
+        hl = id;
+        if (hl) sek.querySelectorAll('[data-t="' + hl + '"]').forEach((el) => el.classList.add('hl'));
+    }
+    sek.addEventListener('pointerover', (e) => { const el = e.target.closest('[data-t]'); zaznacz(el ? el.dataset.t : null); });
+    sek.addEventListener('pointerleave', () => zaznacz(null));
+    sek.addEventListener('focusin', (e) => { const el = e.target.closest('[data-t]'); zaznacz(el ? el.dataset.t : null); });
+
+    // wyspy unoszą się tylko, gdy są na ekranie (klasa .gra)
+    window.rmGra = function () {
+        const wyspy = sek.querySelectorAll('.wy');
+        if (!('IntersectionObserver' in window)) { wyspy.forEach((w) => w.classList.add('gra')); return; }
+        const obs = new IntersectionObserver((wp) => wp.forEach((w) => w.target.classList.toggle('gra', w.isIntersecting)), { rootMargin: '80px' });
+        wyspy.forEach((w) => obs.observe(w));
+    };
+})();
+</script>
+    <script>
+    (function () {
+    'use strict';
+    if (!window.TOLMiasta) return;
+    const DZ = [{"k":"pref","biom":"dolina","wyspa":{"W":7,"D":7,"tyl":1,"seed":11,"staw":true,"domy":1,"kesy":2},"t":[{"id":"pref-1","num":"01","n":"Sumy prefiksowe"},{"id":"pref-2","num":"02","n":"Tablice różnicowe"},{"id":"pref-3","num":"03","n":"Minima i maksima prefiksowe"}]},{"k":"bin","biom":"gory","wyspa":{"W":7,"D":8,"tyl":2,"seed":23,"gory":3,"kesy":2},"t":[{"id":"bin-4","num":"04","n":"Wyszukiwanie binarne na ℤ"},{"id":"bin-5","num":"05","n":"Wyszukiwanie binarne na ℝ"},{"id":"bin-6","num":"06","n":"Wyszukiwanie binarne po wyniku"}]},{"k":"met","biom":"miasto","wyspa":{"W":8,"D":7,"tyl":1,"seed":37,"kesy":2},"t":[{"id":"met-7","num":"07","n":"Dwa wskaźniki / gąsienica"},{"id":"met-8","num":"08","n":"Algorytmy zachłanne"},{"id":"met-9","num":"09","n":"Suma harmoniczna"}]},{"k":"mat","biom":"dolina","wyspa":{"W":8,"D":7,"tyl":1,"seed":53,"staw":true,"domy":2,"kesy":2},"t":[{"id":"mat-10","num":"10","n":"NWW i NWD"},{"id":"mat-11","num":"11","n":"Systemy liczbowe"},{"id":"mat-12","num":"12","n":"Rozkład na czynniki pierwsze"},{"id":"mat-13","num":"13","n":"Sito i test pierwszości"}]},{"k":"dp","biom":"gory","wyspa":{"W":6,"D":6,"tyl":1,"seed":61,"gory":2,"staw":true,"kesy":2},"t":[{"id":"dp-14","num":"14","n":"DP — podstawy"}]},{"k":"graf","biom":"miasto","wyspa":{"W":11,"D":10,"tyl":2,"seed":71,"kesy":3},"t":[{"id":"graf-15","num":"15","n":"Grafy: wstęp"},{"id":"graf-16","num":"16","n":"Grafy: typy"},{"id":"graf-17","num":"17","n":"Grafy: zapisywanie"},{"id":"graf-18","num":"18","n":"Grafy: własności i słownictwo"},{"id":"graf-19","num":"19","n":"DFS"},{"id":"graf-20","num":"20","n":"DFS: sprawdzanie dwudzielności"},{"id":"graf-21","num":"21","n":"DFS: wykrywanie cyklu"},{"id":"graf-22","num":"22","n":"DFS: sortowanie topologiczne"},{"id":"graf-23","num":"23","n":"BFS"},{"id":"graf-24","num":"24","n":"Drzewa: zapisywanie"},{"id":"graf-25","num":"25","n":"Graf funkcyjny i cykle permutacji"}]},{"k":"geo","biom":"dolina","wyspa":{"W":6,"D":6,"tyl":1,"seed":83,"domy":1,"kesy":2},"t":[{"id":"geo-26","num":"26","n":"Metryki: Manhattan i euklidesowa"}]}];
+    function rmPiny(d) { return d.t.map((t) => ({ napis: t.num, atr: 'data-t="' + t.id + '" data-dz="' + d.k + '" tabindex="-1"' })); }
+    const sek = document.getElementById('roadmapa-oij');
+    const SKLAD = [["berlin",0],["rzym",0],["tokio",1],["berlin",2],["rzym",4],["tokio",5],["berlin",1,{"D":5}]];
+    const podpisz = (wy, wynik) => { const p = wy && wy.parentNode.querySelector('.v1-miejsce'); if (p && wynik) p.textContent = wynik.miejsce; };
+    DZ.forEach((d, i) => {
+        const wy = sek.querySelector('.wy[data-dz="' + d.k + '"]'), [m, nr, nad] = SKLAD[i];
+        podpisz(wy, TOLMiasta.rysuj(wy, m, nr, rmPiny(d), { styl: 'miasta', wyspa: Object.assign({ detale: false }, nad) }));
+    });
+    /* trzy wyspy w nagłówku strony (jak archipelag na materialy.html): pierwsze trzy z SKLAD, bez pionków */
+    document.querySelectorAll('.ng-archi .wy[data-hero]').forEach((wy, i) => { const [m, nr, nad] = SKLAD[i]; TOLMiasta.rysuj(wy, m, nr, [], { styl: 'miasta', wyspa: Object.assign({ detale: false }, nad) }); });
+    const meta = sek.querySelector('.wy[data-meta]');
+    podpisz(meta, TOLMiasta.rysuj(meta, 'rzym', 'meta', [], { styl: 'miasta', wyspa: {"detale":false,"W":7,"D":5,"tyl":4,"droga":false,"seed":61,"miejsce":"Berlin · Rzym · Tokio","zabytki":[{"t":"fernsehturm","i":0,"j":0},{"t":"tokyoTower","i":5,"j":0},{"t":"koloseum","i":2,"j":2}]} }));
+    window.rmGra();
+    })();
+    </script>
 
     <!-- ═══ OIJ: ALGORYTMY NA FINALISTĘ I LAUREATA ═══ -->
     <!-- OIJ-ETAPY:START — generowane przez node zadania-oij/algorytmy-etapy.js, nie edytuj ręcznie -->
@@ -3068,8 +5054,6 @@
         <div class="section-header reveal">
             <span class="section-label">OIJ · II etap · finalista</span>
             <h2>Algorytmy i struktury danych na <span>finalistę OIJ</span></h2>
-            <p>Od XVII edycji (2022/23) tytuł finalisty dostaje każdy, kto awansuje do III etapu, więc decyduje o nim II etap. Poniżej są wszystkie algorytmy i struktury danych, bez których nie da się zdobyć 100 pkt w co najmniej jednym punktowanym zadaniu II etapu — z OIJ i z jej dawnych edycji: OIG i MOI.</p>
-            <p>W okienku każdego tematu są zagadnienia, które pomagają go zrozumieć, i zadania z II etapu, w których był potrzebny. Zadanie otwiera się na Szkopule, więc od razu możesz je rozwiązać. Zadania próbne są na końcu listy: nie dają punktów, więc nie decydują o tym, w której sekcji jest temat. Odznaka „tylko OIG / MOI” znaczy, że w punktowanych zadaniach II etapu temat był dotąd potrzebny tylko w dawnej OIG lub MOI (do 2018/19), a w OIJ jeszcze nie.</p>
         </div>
         <div class="oe-pasek reveal">
             <div class="oe-pasek-pole"><b>42</b><span>tematy potrzebne w punktowanych zadaniach II etapu</span></div>
@@ -3077,7 +5061,14 @@
             <div class="oe-pasek-pole"><b>34</b><span>z nich to zadania OIJ XIV–XX</span></div>
             <div class="oe-pasek-pole"><b>20</b><span>edycji: OIG I–XI, MOI XII–XIII i OIJ XIV–XX</span></div>
         </div>
-        <p class="oe-legenda reveal"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania II etapu, w których był potrzebny.</p>
+        <details class="oe-rozwin">
+        <summary class="oe-rozwin-btn"><span class="oe-rozwin-co"><span class="oe-gdy-zwiniete">Pokaż tematy i zadania</span><span class="oe-gdy-rozwiniete">Schowaj tematy i zadania</span></span><span class="oe-rozwin-ile">42 tematy</span><span class="oe-rozwin-strz" aria-hidden="true"></span></summary>
+        <div class="oe-rozwin-tresc">
+        <div class="section-header oe-wstep">
+            <p>Od XVII edycji (2022/23) tytuł finalisty dostaje każdy, kto awansuje do III etapu, więc decyduje o nim II etap. Poniżej są wszystkie algorytmy i struktury danych, bez których nie da się zdobyć 100 pkt w co najmniej jednym punktowanym zadaniu II etapu — z OIJ i z jej dawnych edycji: OIG i MOI.</p>
+            <p>W okienku każdego tematu są zagadnienia, które pomagają go zrozumieć, i zadania z II etapu, w których był potrzebny. Zadanie otwiera się na Szkopule, więc od razu możesz je rozwiązać. Zadania próbne są na końcu listy: nie dają punktów, więc nie decydują o tym, w której sekcji jest temat. Odznaka „tylko OIG / MOI” znaczy, że w punktowanych zadaniach II etapu temat był dotąd potrzebny tylko w dawnej OIG lub MOI (do 2018/19), a w OIJ jeszcze nie.</p>
+        </div>
+        <p class="oe-legenda"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania II etapu, w których był potrzebny.</p>
         <div class="oe-katalog">
             <details class="oe-kat reveal" open>
                 <summary class="oe-kat-gora"><span class="oe-kat-nazwa">Podstawowe techniki</span><span class="oe-kat-ile">14 tematów</span><span class="oe-kat-przelacz" aria-hidden="true"></span></summary>
@@ -3745,14 +5736,14 @@
                 </ul>
             </details>
         </div>
+        </div>
+        </details>
     </div>
 
     <div id="laureat-oij" class="oe-sekcja oe-laureat">
         <div class="section-header reveal">
             <span class="section-label">OIJ · I i III etap · laureat</span>
             <h2>Algorytmy i struktury danych na <span>laureata OIJ</span></h2>
-            <p>Laureat musi umieć wszystko z sekcji <a href="#finalista-oij">na finalistę</a> i do tego tematy poniżej. To algorytmy i struktury danych z zadań III etapu (finału) i I etapu, które nie były potrzebne w żadnym punktowanym zadaniu II etapu.</p>
-            <p>Na końcu niektórych grup są dodatki ze złotą odznaką: tematy potrzebne tylko w zawodach drużynowych OIG, na letnim obozie treningowym OIJ albo w zadaniach próbnych, za które nie ma punktów. W punktowanych zadaniach zawodów indywidualnych jeszcze nie były potrzebne, ale warto je znać, jeśli celujesz w czołówkę. Odznaka „tylko OIG / MOI” znaczy tu, że w punktowanych zadaniach I i III etapu temat był dotąd potrzebny tylko w dawnej OIG lub MOI.</p>
         </div>
         <div class="oe-pasek reveal">
             <div class="oe-pasek-pole"><b>42</b><span>tematy z I i III etapu, które nie były potrzebne w II etapie</span></div>
@@ -3760,7 +5751,14 @@
             <div class="oe-pasek-pole"><b>10</b><span>dodatków z zawodów drużynowych, obozu i zadań próbnych</span></div>
             <div class="oe-pasek-pole"><b>94</b><span>tematy razem z sekcją na finalistę</span></div>
         </div>
-        <p class="oe-legenda reveal"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania I i III etapu, w których był potrzebny (przy dodatkach: zadania drużynowe, z obozu i próbne).</p>
+        <details class="oe-rozwin">
+        <summary class="oe-rozwin-btn"><span class="oe-rozwin-co"><span class="oe-gdy-zwiniete">Pokaż tematy i zadania</span><span class="oe-gdy-rozwiniete">Schowaj tematy i zadania</span></span><span class="oe-rozwin-ile">52 tematy</span><span class="oe-rozwin-strz" aria-hidden="true"></span></summary>
+        <div class="oe-rozwin-tresc">
+        <div class="section-header oe-wstep">
+            <p>Laureat musi umieć wszystko z sekcji <a href="#finalista-oij">na finalistę</a> i do tego tematy poniżej. To algorytmy i struktury danych z zadań III etapu (finału) i I etapu, które nie były potrzebne w żadnym punktowanym zadaniu II etapu.</p>
+            <p>Na końcu niektórych grup są dodatki ze złotą odznaką: tematy potrzebne tylko w zawodach drużynowych OIG, na letnim obozie treningowym OIJ albo w zadaniach próbnych, za które nie ma punktów. W punktowanych zadaniach zawodów indywidualnych jeszcze nie były potrzebne, ale warto je znać, jeśli celujesz w czołówkę. Odznaka „tylko OIG / MOI” znaczy tu, że w punktowanych zadaniach I i III etapu temat był dotąd potrzebny tylko w dawnej OIG lub MOI.</p>
+        </div>
+        <p class="oe-legenda"><span class="oe-legenda-klik">Kliknij temat</span>, żeby otworzyć jego okienko. Liczba przy temacie to punktowane zadania I i III etapu, w których był potrzebny (przy dodatkach: zadania drużynowe, z obozu i próbne).</p>
         <div class="oe-katalog">
             <details class="oe-kat reveal" open>
                 <summary class="oe-kat-gora"><span class="oe-kat-nazwa">Podstawowe techniki</span><span class="oe-kat-ile">8 tematów</span><span class="oe-kat-przelacz" aria-hidden="true"></span></summary>
@@ -4578,6 +6576,8 @@
                 </ul>
             </details>
         </div>
+        </div>
+        </details>
     </div>
 
     <details class="oe-metoda reveal">
@@ -4685,11 +6685,21 @@
         if (matchMedia('(max-width: 640px)').matches) {
             Array.prototype.forEach.call(document.querySelectorAll('.oe-kat'), function (d) { d.open = false; });
         }
+        /* zwinięte sekcje: rozwiń, gdy ktoś idzie do sekcji (link #finalista-oij / #laureat-oij, zakładka u góry
+           strony) albo do tematu w niej (#oe-klucz) */
+        function rozwin(el) { var s = el && el.closest('.oe-sekcja'), d = s && s.querySelector('.oe-rozwin'); if (d) d.open = true; }
+        document.addEventListener('click', function (e) {
+            var a = e.target.closest('a[href^="#"], [onclick*="scrollToSection"]');
+            var cel = a && (a.getAttribute('href') || a.getAttribute('onclick') || '').match(/(finalista|laureat)-oij/);
+            if (cel) rozwin(document.getElementById(cel[0]));
+        }, true);
+        if (/^#(finalista|laureat)-oij$/.test(location.hash)) rozwin(document.getElementById(location.hash.slice(1)));
         function zAdresu() {
             var m = location.hash.match(/^#oe-([\w-]+)$/);
             if (!m || !wpis(m[1])) return;
             var kat = wpis(m[1]).closest('.oe-kat');
             if (kat) kat.open = true;
+            rozwin(wpis(m[1]));
             otworz(m[1]);
         }
         window.addEventListener('hashchange', zAdresu);

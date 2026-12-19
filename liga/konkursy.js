@@ -162,6 +162,9 @@ export function zgloszenia(k, d){
       return { nr, k: s.k, t: s.t, p, w: p === 100 ? "OK" : WERDYKTY[s.w] && s.w !== "OK" ? s.w : "WA", ...(typeof s.pr === "string" ? { pr: s.pr } : {}) };
     }).sort((a, b) => a.t - b.t);
 }
+/** Czy wynik b tego samego zgłoszenia ma zastąpić a. Wygrywa wyższy, więc zgłoszenie zapisane za wcześnie (0 pkt w trakcie oceniania) poprawia się,
+    a dwa urządzenia z różnym stanem nie nadpisują się w kółko. */
+export const lepszyWynik = (a, b) => !a || (Number(b.p) || 0) > (Number(a.p) || 0);
 /** Wynik za jedno zadanie: { p, proby (złe, przed najlepszą), t (od początku, ms), ok } albo null bez zgłoszeń. */
 export function zaZadanie(k, zgl){
   const l = zgl.filter(s => s.w !== "CE");

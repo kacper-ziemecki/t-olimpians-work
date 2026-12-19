@@ -4105,6 +4105,7 @@ async function szkWatchSubmission(szkKey, submissionId){
         const list = (data && data.submissions) || [];
         const rec = list.find(s => submissionId && s.id === submissionId) || list[0];
         if (!rec || !rec.status || rec.status === "?") continue;   // wciąż w kolejce
+        if (/^INI/.test(rec.status) && typeof rec.score !== "number") continue;   // gotowe tylko testy wstępne
 
         delete szkPending[szkKey];
         if (typeof rec.score === "number") {

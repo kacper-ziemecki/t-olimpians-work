@@ -121,8 +121,10 @@ export function czasPolski(txt){
   }).formatToParts(utc).map(x => [x.type, +x.value]));
   return utc - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utc);
 }
-/* punkty ocenionego zgłoszenia albo null */
-const punkty = r => !r || !r.status || r.status === "?" || r.status === "SE" ? null : typeof r.score === "number" ? r.score : r.status === "OK" ? 100 : 0;
+/** Punkty ocenionego zgłoszenia albo null, gdy Szkopuł jeszcze je ocenia.
+    INI_OK i INI_ERR = gotowe są tylko testy wstępne; dopóki nie ma przy nich punktów, wynik końcowy dopiero powstaje (to nie jest 0 pkt!). */
+export const punkty = r => !r || !r.status || r.status === "?" || r.status === "SE" ? null
+  : typeof r.score === "number" ? r.score : r.status === "OK" ? 100 : /^INI/.test(r.status) ? null : 0;
 /** Czas pierwszego zgłoszenia na 100 pkt (ms) albo 0. */
 export function kiedyZrobione(submissions){
   const t = (Array.isArray(submissions) ? submissions : []).filter(r => punkty(r) >= 100).map(r => czasPolski(r.date)).filter(Number.isFinite);

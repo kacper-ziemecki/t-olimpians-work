@@ -21,7 +21,7 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, plural, zegarek
+  faza, poczatek, koniec, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
@@ -132,14 +132,16 @@ function otworz(){
   setInterval(tik, 200);
   setInterval(dosylaj, 5000);
   addEventListener("focus", () => sprawdzZewnetrzne(20000));
+  setInterval(() => { if(k && faza(k) === "trwa") sprawdzZewnetrzne(CO_ILE_MS - 5000); }, CO_ILE_MS);
 }
 
 const moge = () => !!ja && (ja.liga === k.liga || !!(sklad && sklad.some(x => x.id === ja.idK)));
 /** Moje zgłoszenia: z bazy i te, które jeszcze czekają w przeglądarce na dosłanie. */
 function moje(){
   if(!ja) return [];
-  const d = wyniki.get(ja.idK);
-  return zgloszenia(k, { zgl: { ...czytaj(zglKey(), {}), ...(d && d.zgl) } });
+  const d = wyniki.get(ja.idK), zgl = { ...(d && d.zgl) };
+  for(const [nr, s] of Object.entries(czytaj(zglKey(), {}))) if(lepszyWynik(zgl[nr], s)) zgl[nr] = s;
+  return zgloszenia(k, { zgl });
 }
 
 let bylaFaza = "", filmyOd = 30000 + Math.random() * 60000;
@@ -265,17 +267,17 @@ function ustawStatus(z, ton, tekst, log = ""){
 }
 function dodajZgloszenie(nr, z, s){
   const l = czytaj(zglKey(), {});
-  if(l[nr] || !(s.t >= poczatek(k) && s.t < koniec(k))) return false;
+  if(!lepszyWynik(l[nr], s) || !(s.t >= poczatek(k) && s.t < koniec(k))) return false;
   l[nr] = { k: z.k, t: s.t, w: s.w, p: s.p, ...(s.pr === undefined ? {} : { pr: s.pr }) };
   zapisz(zglKey(), l);
   dosylaj();
   return true;
 }
-/* wszystko, czego jeszcze nie ma w bazie */
+/* wszystko, czego jeszcze nie ma w bazie albo co jest tam z gorszym wynikiem */
 let dosylanie = false;
 async function dosylaj(){
-  if(!ja || !k || dosylanie || !moge()) return;
-  const d = wyniki.get(ja.idK), brak = Object.fromEntries(Object.entries(czytaj(zglKey(), {})).filter(([nr]) => !(d && d.zgl && d.zgl[nr])));
+  if(!ja || !k || !wynikiSa || dosylanie || !moge()) return;      // bez stanu bazy stary zapis z tej przeglądarki nadpisałby lepszy wynik
+  const d = wyniki.get(ja.idK), brak = Object.fromEntries(Object.entries(czytaj(zglKey(), {})).filter(([nr, s]) => lepszyWynik(d && d.zgl && d.zgl[nr], s)));
   if(!Object.keys(brak).length) return;
   dosylanie = true;
   try{
@@ -374,9 +376,17 @@ async function sprawdz(z, { nr = null, kiedyWyslane, glosno = false } = {}){
   const ktos = z.z === "cf" ? "Codeforces" : "Szkopuł";
   if(glosno) ustawStatus(z, "trwa", nr ? "Wysłane. Szkopuł ocenia…" : "Sprawdzam…");
   try{
-    let nowe = null;
+    let nowe = null, trwa = false, bledy = 0;
     for(let i = 0; i < 50; i++){
-      const { zgl, czekamy } = await (z.z === "cf" ? zCodeforces(ja.cf, z.id) : zeSzkopula(sesjaSzkopul(ja.hash), z.id, { nr, kiedyWyslane }));
+      let odp;
+      try{ odp = await (z.z === "cf" ? zCodeforces(ja.cf, z.id) : zeSzkopula(sesjaSzkopul(ja.hash), z.id, { nr, kiedyWyslane })); bledy = 0; }
+      catch(e){                                            // chwilowy błąd sieci nie może zgubić zgłoszenia
+        if(e.expired || ++bledy > 3) throw e;
+        await spij(3000);
+        continue;
+      }
+      const { zgl, czekamy } = odp;
+      trwa = czekamy;
       for(const s of zgl.sort((a, b) => a.t - b.t)) if(dodajZgloszenie(s.nr, z, s)) nowe = s;
       const widac = !nr || nr < 0 || zgl.some(s => s.nr === "s" + nr);
       if(!czekamy && (widac || i >= 4)) break;             // świeże zgłoszenie bywa na liście dopiero po chwili
@@ -392,6 +402,7 @@ async function sprawdz(z, { nr = null, kiedyWyslane, glosno = false } = {}){
       if(nowe || glosno || status[z.k]) statusProbny(z, wynikProbny(l[l.length - 1]));
       else odswiez();
     }
+    else if(trwa) ustawStatus(z, "", ktos + " długo ocenia. Odśwież stronę za kilka minut, a wynik się dopisze.");
     else if(nowe) ustawStatus(z, nowe.w === "OK" ? "ok" : nowe.p ? "cz" : "zle", nowe.w === "CE" ? "Błąd kompilacji. Nie liczy się jako próba." : `${ktos}: ${ILE(nowe)}`);
     else if(status[z.k] && status[z.k].ton === "trwa") ustawStatus(z, "", moje().some(s => s.k === z.k) ? "Nie ma nowych zgłoszeń." : `Nie ma jeszcze zgłoszeń z czasu konkursu. Wyślij rozwiązanie i sprawdź ponownie.`);
   }catch(e){
@@ -399,11 +410,23 @@ async function sprawdz(z, { nr = null, kiedyWyslane, glosno = false } = {}){
     bladZewnetrzny(z, e, glosno || (status[z.k] && status[z.k].ton === "trwa"));
   }finally{ czeka.delete(z.k); }
 }
-let ostatnio = 0;
+/* Kto wysyła prosto na Szkopule, może nie wrócić do tej karty aż do końca rundy, więc pytamy też same z siebie. */
+const CO_ILE_MS = 120000;
+let ostatnio = 0, odlozone = 0;
+/** Pyta o wszystkie zadania bez kompletu punktów, najwyżej raz na odstep ms; za wczesna prośba czeka na swoją kolej, a nie przepada.
+    Po konkursie też, aż admin naliczy rating: kto zamknął kartę przed wynikiem, uzupełni go przy następnym wejściu. */
 function sprawdzZewnetrzne(odstep){
-  if(!k || !zadania || !moge() || Date.now() - ostatnio < odstep || !["trwa", "koniec"].includes(faza(k)) || teraz() > koniec(k) + 600000) return;
+  if(!k || !zadania || !moge() || !["trwa", "koniec"].includes(faza(k))) return;
+  const pozno = teraz() > koniec(k) + 600000;
+  if(pozno && (k.rating || ostatnio > 0 && Date.now() - ostatnio < 600000)) return;
+  const zostalo = ostatnio + odstep - Date.now();
+  if(zostalo > 0){
+    odlozone ||= setTimeout(() => { odlozone = 0; sprawdzZewnetrzne(0); }, zostalo);
+    return;
+  }
   ostatnio = Date.now();
-  zadania.filter(z => z.z === "cf" ? ja.cf : z.z === "szkopul" && sesjaSzkopul(ja.hash))
+  const gotowe = new Set(ukryte() ? [] : moje().filter(s => s.p === 100).map(s => s.k));      // przy ukrytych punktach pominięcie zdradziłoby wynik
+  zadania.filter(z => !gotowe.has(z.k) && (z.z === "cf" ? ja.cf : z.z === "szkopul" && sesjaSzkopul(ja.hash)))
     .forEach((z, i) => setTimeout(() => sprawdz(z), i * 2100));                // Codeforces przyjmuje jedno pytanie na 2 s
 }
 

@@ -5,7 +5,7 @@
    (nr = stały numer, więc to samo zgłoszenie nie policzy się dwa razy) i to, czy coś jeszcze się ocenia.
    ══════════════════════════════════════════════════════════════════ */
 
-import { szkopul, czasPolski } from "/progress-app/szkopul.js";
+import { szkopul, czasPolski, punkty } from "/progress-app/szkopul.js";
 
 /** Wynik samych testów przykładowych zgłoszenia o numerze id: { w, test } (test = nazwa pierwszego złego testu) albo null, gdy Szkopuł jeszcze ich nie sprawdził.
     Pobiera go funkcja netlify/functions/szkopul-probne.mjs, bo lista zgłoszeń pokazuje tylko wynik końcowy. */
@@ -25,8 +25,9 @@ export async function zeSzkopula(sesja, klucz, { nr = null, kiedyWyslane = NaN }
     let t = czasPolski(r.date);
     if(!Number.isFinite(t) && nr && r.id === nr) t = kiedyWyslane;
     if(!Number.isFinite(t)) continue;
-    if(!r.status || r.status === "?" || r.status === "SE"){ czekamy = czekamy || t > Date.now() - 3 * 3600000; continue; }
-    const p = Math.min(100, typeof r.score === "number" ? r.score : r.status === "OK" ? 100 : 0);
+    const pkt = punkty(r);
+    if(pkt === null){ czekamy = czekamy || t > Date.now() - 3 * 3600000; continue; }
+    const p = Math.min(100, pkt);
     zgl.push({ nr: "s" + r.id, t, p, w: p === 100 ? "OK" : ["CE", "TLE", "MLE", "RE"].includes(r.status) ? r.status : "WA" });
   }
   return { zgl, czekamy };

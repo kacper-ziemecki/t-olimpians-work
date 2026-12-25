@@ -2532,6 +2532,82 @@ const LEKCJE = [
             },
         ],
     },
+    {
+        temat: 'Minima i maksima prefiksowe',
+        prefix: 'pm-',
+        dzial: 'Algorytmy na finalistę OIJ',
+        plik: 'algorytmy/minima-maksima-prefiksowe.html',
+        pliki: ['minima-prefiksowe-cwiczenia-1.js', 'minima-prefiksowe-cwiczenia-2.js', 'minima-prefiksowe-cwiczenia-3.js', 'minima-prefiksowe-baza.js'],
+        note: 'Trzeci temat roadmapy na finalistę OIJ. Rekord do tej pory i rekord od końca, wartość startowa, dwie strony naraz, najlepsza para, rozbijanie wzoru, ' +
+            'minimum na sumach prefiksowych i najlepszy wynik na prefiksie — 45 ćwiczeń po kolei i baza 30 zadań na koniec.',
+        bazaOpisy: {
+            latwe: 'Jeden pomysł na zadanie — rekord z lewej, rekord z prawej albo oba naraz.',
+            srednie: 'Rekordy razem z czymś jeszcze: sumami prefiksowymi, sortowaniem, osią dni, modulo albo mnożeniem możliwości.',
+            trudne: 'Zadania w stylu olimpiady: trzeba samemu zobaczyć, z czego policzyć minimum albo maksimum. Na końcu wielki finał.',
+        },
+        kroki: [
+            {
+                nr: 1, kotwica: 'rekord', spis: 'Rekord do tej pory',
+                nazwa: 'Krok 1 · Rekord do tej pory — maksimum prefiksowe',
+                kategoria: 'Minima i maksima prefiksowe / krok 1: rekord',
+                note: 'pm[i] = max(pm[i − 1], a[i]) krok po kroku, tablica rekordów, pytania o początek ciągu, które rekordy są nowe: kreska na palu, rekord po k dniach, pojedynek i niepobity wynik.',
+            },
+            {
+                nr: 2, kotwica: 'minimum', spis: 'Minimum i wartość startowa',
+                nazwa: 'Krok 2 · Minimum, wartość startowa i miejsce rekordu',
+                kategoria: 'Minima i maksima prefiksowe / krok 2: minimum i wartość startowa',
+                note: 'Od czego zacząć maksimum i minimum, numer rekordzisty, pm[i − 1] zamiast pm[i], dlaczego nie wolno odejmować: rekord zimna, rozpiętość, kto prowadził, premia i najmłodszy z przodu.',
+            },
+            {
+                nr: 3, kotwica: 'sufiksy', spis: 'Rekord od końca',
+                nazwa: 'Krok 3 · Rekord od końca — sufiksy',
+                kategoria: 'Minima i maksima prefiksowe / krok 3: sufiksy',
+                note: 'sm[i] = max(sm[i + 1], a[i]), pętla od n do 1, pole n + 1, „od dnia i do końca”: przed tobą, najtaniej od dnia, widok na morze, ostatni rekordziści i cierpliwi klienci.',
+            },
+            {
+                nr: 4, kotwica: 'dwie-strony', spis: 'Dwie strony naraz',
+                nazwa: 'Krok 4 · Dwie strony naraz — z lewej i z prawej',
+                kategoria: 'Minima i maksima prefiksowe / krok 4: dwie strony naraz',
+                note: 'max(pm[i − 1], sm[i + 1]), najlepsze cięcie, własne miejsce w szeregu, woda między murami: pomiar do kosza, granica wzrostu, na swoim miejscu, wybitna góra i głęboka kałuża.',
+            },
+            {
+                nr: 5, kotwica: 'para', spis: 'Najlepsza para',
+                nazwa: 'Krok 5 · Najlepsza para — najpierw i, potem j',
+                kategoria: 'Minima i maksima prefiksowe / krok 5: najlepsza para',
+                note: 'Najtańszy zakup przed sprzedażą, największy zjazd, przerwa co najmniej k, najpierw pytaj, potem dopisz: zysk każdego dnia, zakupy na zapas, dojrzewający ser i dwa starty.',
+            },
+            {
+                nr: 6, kotwica: 'rozbij-wzor', spis: 'Rozbij wzór',
+                nazwa: 'Krok 6 · Rozbij wzór — osobno i, osobno j',
+                kategoria: 'Minima i maksima prefiksowe / krok 6: rozbij wzór',
+                note: 'a[i] + i oraz a[j] − j, wartość bezwzględna na dwa sposoby, trójki z ustalonym środkiem: zupa i deser, punkty widokowe, magazyn za opłatą, najbardziej różne dni i trzy atrakcje.',
+            },
+            {
+                nr: 7, kotwica: 'sumy', spis: 'Minimum na sumach',
+                nazwa: 'Krok 7 · Minimum na sumach prefiksowych',
+                kategoria: 'Minima i maksima prefiksowe / krok 7: minimum na sumach',
+                note: 'Fragment o największej i najmniejszej sumie jako P[r] − min P[l − 1], razem z miejscem, długość co najmniej k, odwracanie znaku: najlepszy okres, czarna seria, urlop, zaklęcie i wyłącznik.',
+            },
+            {
+                nr: 8, kotwica: 'najlepszy-wynik', spis: 'Najlepszy wynik na prefiksie',
+                nazwa: 'Krok 8 · Najlepszy wynik na prefiksie — dwa fragmenty',
+                kategoria: 'Minima i maksima prefiksowe / krok 8: najlepszy wynik na prefiksie',
+                note: 'Rekord z wyników: L[i] i R[i + 1], dwa rozłączne fragmenty, okna różnej długości, skreślanie jednej liczby: zysk do dnia i, dwa okresy, dwie ekipy, skasuj dzień i największy kontrast.',
+            },
+            {
+                nr: 9, kotwica: 'nie-tylko-rzad', spis: 'Nie tylko liczby w rzędzie',
+                nazwa: 'Krok 9 · Nie tylko liczby w rzędzie — ceny, NWD, przedziały, plansza',
+                kategoria: 'Minima i maksima prefiksowe / krok 9: nie tylko liczby w rzędzie',
+                note: 'Rekord na osi cen, NWD i wspólna część przedziałów bez jednego, plansza: rower za x złotych, NWD bez jednej, spotkanie, dwa prezenty i najwyższe drzewo w rogu lasu.',
+            },
+            {
+                nr: 10, kotwica: 'baza', spis: 'Baza zadań', baza: true,
+                nazwa: 'Baza zadań — podsumowanie tematu',
+                kategoria: 'Minima i maksima prefiksowe / baza zadań',
+                note: '30 zadań na cały temat — od lampek, schodów i skoków kangura, przez sortowanie po kawałkach, dwa festiwale, eliksir, zalaną ulicę i wąską drogę, po najdłuższą wycieczkę, okna z bloków, dwa ogrodzenia i wielki finał z dwiema wyprawami.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

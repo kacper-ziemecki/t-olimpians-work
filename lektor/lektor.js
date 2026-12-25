@@ -653,7 +653,7 @@ const Warstwa = {
 /* ───────────────────────── przewijanie ───────────────────────── */
 function obszarWidoczny(r) {
     let gora = 8;
-    const nav = document.querySelector('.navbar');
+    const nav = document.querySelector('.tn');
     if (nav) {
         const n = nav.getBoundingClientRect();
         if (n.bottom > 0 && n.height < 200 && getComputedStyle(nav).position === 'fixed') gora = Math.max(gora, n.bottom + 10);

@@ -4,9 +4,9 @@
    Bez JS (i z Ctrl / środkowym przyciskiem) „Algorytmy” dalej prowadzi do net.html.
    Panel jest w shadow DOM, bo każda strona ma własne style linków w pasku. */
 (() => {
-  const link = [...document.querySelectorAll('.nav-links a, .links a, .pasek-linki a')].find(a => a.textContent.trim() === 'Algorytmy');
+  const link = [...document.querySelectorAll('.tn-linki > a, .pasek-linki > a')].find(a => a.textContent.trim() === 'Algorytmy');
   if (!link) return;
-  const pasek = link.closest('.navbar, .nav-in, .pasek') || link.parentElement;
+  const pasek = link.closest('.tn-in, .pasek');
 
   const naNet = /\/net(\.html)?$/.test(location.pathname);
   const adres = id => (naNet ? '' : '/net.html') + '#' + id;
@@ -22,12 +22,10 @@
   styl.textContent = `
     .ma-strz{display:inline-block;width:7px;height:7px;margin:0 1px 3px 8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .16s;vertical-align:middle;flex:none}
     .ma-otwarte .ma-strz{transform:translateY(3px) rotate(225deg)}
-    .ma-pasek .ma-otwarte:not(.active-page):not([aria-current]){--t:#94A895!important;--w:#7E927F!important;--b:#697C6A!important;--l:#A5B7A6!important;color:#18201A!important}
-    .ma-pasek .links .ma-otwarte{background:#94A895!important;box-shadow:inset 0 -4px 0 #697C6A,inset 4px 0 0 #7E927F,inset -4px 0 0 #7E927F,inset 0 2px 0 #A5B7A6,0 1px 0 #121314!important;transform:translateY(2px)}
-    .ma-pasek .nav-links.open .ma-otwarte:not(.active-page){color:#A5B7A6!important}
+    .ma-pasek .ma-otwarte:not([aria-current]){--t:#94A895!important;--w:#7E927F!important;--b:#697C6A!important;--l:#A5B7A6!important;color:#18201A!important}
     .ma-burger .ma-strz{float:right;margin:7px 4px 0 8px}
     .ma-burger .pasek-linki .ma-strz{margin:0 4px 3px auto}
-    .nav.open .links,.pasek.otwarty .pasek-linki{max-height:calc(100dvh - 104px);overflow-y:auto}
+    .pasek.otwarty .pasek-linki{max-height:calc(100dvh - 104px);overflow-y:auto}
     @media (prefers-reduced-motion:reduce){.ma-strz{transition:none}}`;
   document.head.append(styl);
 
@@ -88,8 +86,8 @@
   link.setAttribute('aria-controls', panel.id);
   pasek.classList.add('ma-pasek');
 
-  const burger = pasek.querySelector('.hamburger, .burger, .pasek-burger');
-  const podBurgerem = () => !!link.closest('.nav-links.open, .nav.open, .pasek.otwarty');
+  const burger = pasek.querySelector('.tn-burger, .pasek-burger');
+  const podBurgerem = () => !!link.closest('.tn.open, .pasek.otwarty');
   const otwarte = () => panel.hasAttribute('otwarte');
 
   /* panel jest w środku paska, ale ustawiamy go względem okna: środek pod „Algorytmy” */

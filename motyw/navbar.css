@@ -1,0 +1,152 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians — wspólny navbar (wszystkie strony poza kalendarzem, progress-app i Ligą).
+
+   HTML paska wstawia motyw/navbar-wstaw.js, działanie jest w motyw/navbar.js, a menu pod „Algorytmy”
+   w motyw/menu-algorytmy.js. Wszystko zaczyna się od .tn, żeby nie mieszało się ze stylami stron.
+   .tn-w-ukladzie = pasek zajmuje miejsce na stronie (index.html); bez niej wisi nad treścią (podstrony).
+   ══════════════════════════════════════════════════════════════════ */
+.tn {
+    --k-case: #2A2B2E; --k-ink: #E9E5DB; --k-ink2: #A6A298;
+    --k-g1: #3D4045; --k-g2: #303236; --k-g3: #26282B; --k-g4: #474A50;
+    --k-b1: #DCD6C8; --k-b2: #C3BCAD; --k-b3: #A9A293; --k-b4: #E7E2D6; --k-bi: #2A2723;
+    --k-s1: #94A895; --k-s2: #7E927F; --k-s3: #697C6A; --k-s4: #A5B7A6; --k-si: #18201A;
+    --k-c1: #5A9E6C; --k-c2: #4B8A5C; --k-c3: #3D744D; --k-c4: #6DAE7E; --k-ci: #08170D;
+    --tn-cien: inset 0 1px 0 #38393D, 0 5px 0 #141517, 0 34px 44px -24px rgba(0, 0, 0, .75);
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    width: auto; max-width: none; margin: 0; padding: 14px max(2vw, 12px) 0;
+    font: 400 16px/1.55 'DM Sans', system-ui, sans-serif;
+    letter-spacing: 0; text-align: left; color: var(--k-ink);
+    pointer-events: none;   /* przezroczyste brzegi obok paska nie zabierają kliknięć stronie */
+    view-transition-name: navbar;
+}
+.tn.tn-w-ukladzie { position: sticky; }
+.tn *, .tn *::before, .tn *::after { box-sizing: border-box; }
+.tn .tn-in {
+    position: relative; display: flex; align-items: center; gap: 14px;
+    max-width: 1280px; height: 66px; margin: 0 auto; padding: 0 9px 0 12px;
+    border-radius: 20px; background: var(--k-case); box-shadow: var(--tn-cien);
+    pointer-events: auto;
+}
+.tn :is(a, button) { -webkit-tap-highlight-color: transparent; }
+.tn :is(a, button):focus-visible { outline: 2px solid var(--k-c4); outline-offset: 2px; }
+
+/* logo */
+.tn .tn-logo { display: flex; align-items: center; gap: 11px; margin: 0 auto 0 0; color: var(--k-ink); text-decoration: none; view-transition-name: nav-logo; }
+.tn .tn-logo img { display: block; flex: none; width: 46px; height: 32px; object-fit: contain; }
+.tn .tn-nazwa { display: flex; flex-direction: column; }
+.tn .tn-nazwa b { font: 700 17px/1.15 Syne, sans-serif; letter-spacing: -.02em; white-space: nowrap; }
+.tn .tn-nazwa small { font: 500 13px/1.12 'DM Sans', system-ui, sans-serif; color: var(--k-ink2); }
+
+/* klawisze: linki i „Dołącz” */
+.tn .tn-linki { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 6px; }
+.tn .tn-linki > a, .tn .tn-dolacz {
+    --t: var(--k-g1); --w: var(--k-g2); --b: var(--k-g3); --l: var(--k-g4); --kb: 6px; --drop: 0 2px 0 #121314, 0 8px 12px -6px rgba(0, 0, 0, .6);
+    display: block; margin: 0; padding: 7px 13px 12px; border: 0; border-radius: 11px;
+    background: var(--t); color: var(--k-ink);
+    font: 700 14px/1.62 'DM Sans', system-ui, sans-serif; letter-spacing: 0; text-decoration: none; white-space: nowrap;
+    box-shadow: inset 0 calc(-1 * var(--kb)) 0 var(--b), inset 4px 0 0 var(--w), inset -4px 0 0 var(--w), inset 0 2px 0 var(--l), var(--drop);
+    transition: transform .1s, background-color .15s;
+}
+.tn .tn-linki > a:hover { --t: #45484D; }
+.tn .tn-linki > a:active, .tn .tn-dolacz:active { --kb: 3px; --drop: 0 1px 0 #121314; transform: translateY(3px); }
+.tn .tn-linki > a[aria-current], .tn .tn-linki > a[aria-current]:hover { --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); --kb: 4px; --drop: 0 1px 0 #121314; color: var(--k-bi); transform: translateY(2px); }
+.tn .tn-dolacz { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); --kb: 7px; padding: 9px 18px 15px; border-radius: 12px; font-size: 15px; line-height: 24px; color: var(--k-ci); }
+.tn .tn-dolacz:hover { --t: #62A874; }
+
+/* przełącznik trybu focus */
+.tn .tn-focus {
+    display: flex; align-items: center; gap: 8px; margin: 0 0 0 4px; padding: 8px 4px 8px 14px;
+    border: 0; border-left: 1px solid #3A3C40; border-radius: 0; background: none; color: var(--k-ink2);
+    font: 500 11px/1.6 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; cursor: pointer;
+}
+.tn .tn-focus:hover { color: var(--k-ink); }
+.tn .tn-focus i { position: relative; flex: none; width: 36px; height: 20px; border-radius: 100px; background: #3A3D42; box-shadow: inset 0 2px 0 rgba(0, 0, 0, .3); transition: background-color .25s; view-transition-name: focus-switch; }
+.tn .tn-focus i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--k-ink2); transition: transform .25s, background-color .25s; }
+html.focus-mode .tn .tn-focus i { background: var(--k-c3); }
+html.focus-mode .tn .tn-focus i::after { transform: translateX(16px); background: var(--k-ink); }
+
+/* ── Tryb focus: zamiast logo dwa klawisze, OI (zielony) i OIJ (szałwia), bez „Dołącz”, linki na środku.
+      Znak „tłoczony” tak samo jak w wynikach na stronie głównej (index.html, .a-logo): wnęka w odcieniu klawisza,
+      znak z tego samego plastiku. Maski z img/logos/wyniki; <i> nr 1 = ścianka pod znakiem, nr 2 = jego wierzch. ── */
+.tn .tn-focus-logo { display: none; align-items: center; gap: 10px; view-transition-name: nav-logo; }
+html.focus-mode .tn .tn-focus-logo { display: flex; }
+html.focus-mode .tn :is(.tn-logo, .tn-dolacz) { display: none; }
+.focus-klawisz {
+    display: inline-flex; align-items: center; gap: 9px;
+    margin-bottom: 6px;   /* miejsce na ściankę klawisza */
+    padding: 4px 14px 5px 7px;
+    border-radius: 12px;
+    font: 700 15px/1 Syne, sans-serif;
+    letter-spacing: 0;
+    color: var(--i);
+    background: var(--t);
+    box-shadow: inset 0 2px 0 var(--l), inset 3px 0 0 var(--w), inset -3px 0 0 var(--w),
+        0 4px 0 var(--b), 0 6px 0 #121314, 0 12px 12px -6px rgba(0, 0, 0, .6);
+}
+.focus-oi {
+    --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); --i: var(--k-ci);
+    --dno: #518E61; --ciemne: var(--k-c3); --c: .6;
+    --maska: url(/img/logos/wyniki/oi-maska.png); --cienie: url(/img/logos/wyniki/oi-cienie.png); --tony: url(/img/logos/wyniki/oi-tony.png);
+}
+.focus-oij {
+    --t: var(--k-s1); --w: var(--k-s2); --b: var(--k-s3); --l: var(--k-s4); --i: var(--k-si);
+    --dno: #859786; --ciemne: #5E715F; --c: .7;
+    --maska: url(/img/logos/wyniki/oij-maska.png); --cienie: url(/img/logos/wyniki/oij-cienie.png); --tony: url(/img/logos/wyniki/oij-tony.png);
+}
+.focus-znak {
+    position: relative; flex: none;
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--dno);
+    box-shadow: inset 0 2px 0 rgba(0, 0, 0, .16), 0 1px 0 rgba(255, 255, 255, .1);
+}
+.focus-znak i { position: absolute; inset: 4px 4px 3px; -webkit-mask: var(--maska) center/contain no-repeat; mask: var(--maska) center/contain no-repeat; }
+.focus-znak i:first-child { background: var(--b); transform: translateY(1px); }
+.focus-znak i:last-child { background: var(--l); }
+.focus-znak i:last-child::before, .focus-znak i:last-child::after { content: ""; position: absolute; inset: 0; }
+.focus-znak i:last-child::before { background: var(--ciemne); opacity: var(--c); -webkit-mask: var(--cienie) center/contain no-repeat; mask: var(--cienie) center/contain no-repeat; }
+.focus-znak i:last-child::after { background: #fff; opacity: .45; -webkit-mask: var(--tony) center/contain no-repeat; mask: var(--tony) center/contain no-repeat; }
+
+/* płynne przejście między trybami (klasę focus-anim zakłada motyw/navbar.js) */
+html.focus-anim .tn .tn-focus-logo > * { animation: tn-wskok .45s cubic-bezier(.2, .9, .3, 1.2) both; }
+html.focus-anim .tn .tn-focus-logo > :nth-child(2) { animation-delay: .08s; }
+@keyframes tn-wskok { from { opacity: 0; transform: translateY(6px) scale(.9); } }
+html.focus-anim::view-transition-group(*) { animation-duration: .4s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+
+/* burger */
+.tn .tn-burger { display: none; place-content: center; gap: 6px; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--k-ink); cursor: pointer; }
+.tn .tn-burger span { display: block; width: 18px; height: 2px; border-radius: 2px; background: currentColor; }
+
+@media (min-width: 881px) {
+    html.focus-mode .tn .tn-linki { flex: 1; justify-content: center; }
+}
+@media (max-width: 880px) {
+    .tn .tn-burger { display: grid; }
+    html.focus-mode .tn .tn-burger { margin-left: auto; }
+    .tn .tn-linki { display: none; }
+    .tn.open .tn-linki {
+        display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+        position: absolute; left: 0; right: 0; top: calc(100% + 12px); padding: 8px;
+        max-height: calc(100dvh - 104px); overflow-y: auto;
+        border-radius: 20px; background: var(--k-case); box-shadow: var(--tn-cien);
+    }
+    .tn .tn-linki > a { --kb: 7px; padding: 12px 16px 17px; border-radius: 12px; font-size: 17px; }
+    .tn .tn-focus { justify-content: center; margin: 6px 0 0; padding: 12px 0 6px; border-left: 0; border-top: 1px solid #3A3C40; font-size: 12px; }
+}
+@media (max-width: 520px) { .tn .tn-nazwa small { display: none; } }
+@media (max-width: 420px) {
+    .tn .tn-in { gap: 10px; }
+    .tn .tn-logo { gap: 9px; }
+    .tn .tn-logo img { width: 42px; height: 30px; }
+    .tn .tn-dolacz { padding-inline: 15px; }
+}
+@media (max-width: 359px) {
+    .tn .tn-in { gap: 8px; padding-left: 10px; }
+    .tn .tn-logo { gap: 8px; }
+    .tn .tn-logo img { width: 38px; height: 27px; }
+    .tn .tn-nazwa b { font-size: 15px; }
+    .tn .tn-dolacz { padding-inline: 13px; }
+    .tn .tn-burger { width: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .tn *, .tn *::after { transition: none !important; animation: none !important; } }
+@media print { .tn { display: none; } }

@@ -697,9 +697,10 @@ ${porady([
 <div class="cta-banner reveal">
 <span class="section-label" style="display:block;text-align:center;margin-bottom:12px;">Idź dalej</span>
 <h2>Co dalej?</h2>
-<p>Znasz już dwa działania, które się nawzajem cofają: sumy prefiksowe i różnice. Oba mają też wersję na planszy z wierszami i kolumnami, gdzie jedną operacją zmienia się cały prostokąt — to temat na później. Następne na roadmapie są minima i maksima prefiksowe. Ta lekcja jeszcze powstaje, a do tego czasu: baza zadań i prawdziwe zadania z olimpiad.</p>
+<p>Znasz już dwa działania, które się nawzajem cofają: sumy prefiksowe i różnice. Oba mają też wersję na planszy z wierszami i kolumnami, gdzie jedną operacją zmienia się cały prostokąt — to temat na później. Następne na roadmapie są <a href="minima-maksima-prefiksowe.html">minima i maksima prefiksowe</a>: zamiast sumy do tej pory będziesz pamiętać rekord do tej pory.</p>
 <div class="hero-actions">
-<a class="btn-primary" href="${ROADMAPA}">Wróć do roadmapy →</a>
+<a class="btn-primary" href="minima-maksima-prefiksowe.html">Następny temat →</a>
+<a class="btn-ghost" href="${ROADMAPA}">Roadmapa</a>
 <a class="btn-ghost" href="${PREFIKSOWE}">Sumy prefiksowe</a>
 <a class="btn-ghost" href="/zapisy.html">Dołącz do nas</a>
 </div>

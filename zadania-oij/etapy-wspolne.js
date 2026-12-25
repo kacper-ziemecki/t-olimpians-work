@@ -47,7 +47,7 @@ function domknij(klucze, wymaga) {
     return [...wynik];
 }
 
-/* ── linki: lekcje C++ (/c++_logika/plik.html#kotwica) i kompendium (#temat=kategoria/temat) muszą istnieć ── */
+/* ── linki: lekcje (/c++_logika/plik.html#kotwica, /algorytmy/plik.html#kotwica) i kompendium (#temat=kategoria/temat) muszą istnieć ── */
 const tdxSlug = (s) => String(s || '')
     .replace(/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/g, (c) => 'acelnoszzACELNOSZZ'['ąćęłńóśźżĄĆĘŁŃÓŚŹŻ'.indexOf(c)])
     .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -65,9 +65,9 @@ function sprawdzLink(url, gdzie, bledy) {
         }
     }
     let m;
-    if ((m = url.match(/^\/c\+\+_logika\/([\w-]+\.html)#([\w-]+)$/))) {
+    if ((m = url.match(/^\/((?:c\+\+_logika|algorytmy)\/[\w-]+\.html)#([\w-]+)$/))) {
         if (!kotwiceLekcji.has(m[1])) {
-            const p = path.join(ROOT, 'c++_logika', m[1]);
+            const p = path.join(ROOT, m[1]);
             kotwiceLekcji.set(m[1], fs.existsSync(p) ? new Set([...fs.readFileSync(p, 'utf8').matchAll(/\bid="([^"]+)"/g)].map((x) => x[1])) : null);
         }
         const ids = kotwiceLekcji.get(m[1]);

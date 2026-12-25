@@ -2384,6 +2384,78 @@ const LEKCJE = [
             },
         ],
     },
+    // ================================================================ Algorytmy na finalistę OIJ (roadmapa w net.html)
+    // Tematy z roadmapy: pole dzial daje im własny dział w sprawdzarce, a strony leżą w algorytmy/.
+    {
+        temat: 'Sumy prefiksowe',
+        prefix: 'sp-',
+        dzial: 'Algorytmy na finalistę OIJ',
+        plik: 'algorytmy/sumy-prefiksowe.html',
+        pliki: ['sumy-prefiksowe-cwiczenia-1.js', 'sumy-prefiksowe-cwiczenia-2.js', 'sumy-prefiksowe-cwiczenia-3.js', 'sumy-prefiksowe-baza.js'],
+        note: 'Pierwszy temat roadmapy na finalistę OIJ. Czym jest suma prefiksowa, jak zbudować tablicę P, suma od l do r jednym odejmowaniem, ' +
+            'pułapki, zliczanie, fragmenty i podziały, równe prefiksy i reszty z dzielenia — 40 ćwiczeń po kolei i baza 26 zadań na koniec.',
+        bazaOpisy: {
+            latwe: 'Jeden pomysł na zadanie — sprawdź, czy tablica P i wzór P[r] − P[l − 1] siedzą już w palcach.',
+            srednie: 'Prefiksy razem z czymś jeszcze: oknem, sortowaniem, wyszukiwaniem binarnym, XOR-em albo zliczaniem.',
+            trudne: 'Zadania w stylu olimpiady: trzeba samemu zobaczyć, że w środku siedzą sumy prefiksowe. Na końcu wielki finał.',
+        },
+        kroki: [
+            {
+                nr: 1, kotwica: 'prefiks', spis: 'Co to jest prefiks?',
+                nazwa: 'Krok 1 · Prefiks — suma od początku',
+                kategoria: 'Sumy prefiksowe / krok 1: prefiks',
+                note: 'Prefiks, suma pierwszych k liczb, suma na bieżąco w jednej zmiennej: skarbonka po każdym dniu, pierwsze k liczb, dzień uzbierania kwoty, goście na przyjęciu i pytania o początek.',
+            },
+            {
+                nr: 2, kotwica: 'budowa', spis: 'Budujemy tablicę P',
+                nazwa: 'Krok 2 · Tablica P — zapamiętaj wszystkie sumy',
+                kategoria: 'Sumy prefiksowe / krok 2: tablica P',
+                note: 'P[0] = 0, P[i] = P[i − 1] + a[i], rozmiar n + 1, long long, odtwarzanie liczb z tablicy P: tablica sum, odtworzenie ciągu, ile zostało, pasek postępu i suma sum.',
+            },
+            {
+                nr: 3, kotwica: 'przedzial', spis: 'Suma od l do r',
+                nazwa: 'Krok 3 · Suma od l do r jednym odejmowaniem',
+                kategoria: 'Sumy prefiksowe / krok 3: suma od l do r',
+                note: 'Wzór P[r] − P[l − 1] i skąd się bierze: suma przedziału, przystanki, suma bez kawałka, okolica elementu i dwa kawałki naraz.',
+            },
+            {
+                nr: 4, kotwica: 'pulapki', spis: 'Pułapki i szybkość',
+                nazwa: 'Krok 4 · Pułapki — minus jeden, long long i czas',
+                kategoria: 'Sumy prefiksowe / krok 4: pułapki',
+                note: 'Numeracja od 0 i od 1, przepełnienie int, O(n + q) zamiast O(n · q): przedziały od zera, średnia, czy starczy, licznik prądu dla dwóch milionów liczb i kurier.',
+            },
+            {
+                nr: 5, kotwica: 'zliczanie', spis: 'Zliczanie prefiksami',
+                nazwa: 'Krok 5 · Zliczanie — ile jest takich od l do r?',
+                kategoria: 'Sumy prefiksowe / krok 5: zliczanie',
+                note: 'Zera i jedynki zamiast liczb, kilka tablic naraz, tablica dla każdej litery: dni z deszczem, samogłoski, trzy kolory, zmiany pogody i anagramy.',
+            },
+            {
+                nr: 6, kotwica: 'fragmenty', spis: 'Fragmenty i podziały',
+                nazwa: 'Krok 6 · Fragmenty stałej długości i podział na dwie części',
+                kategoria: 'Sumy prefiksowe / krok 6: fragmenty i podziały',
+                note: 'Okno długości k, lewa część P[i] i prawa P[n] − P[i], rekord i pierwsze miejsce rekordu: suche dni, przecięcie ciągu, równowaga, karty z brzegów i okna większe od S.',
+            },
+            {
+                nr: 7, kotwica: 'rowne', spis: 'Równe prefiksy',
+                nazwa: 'Krok 7 · Równe prefiksy — suma zero i suma k',
+                kategoria: 'Sumy prefiksowe / krok 7: równe prefiksy',
+                note: 'P[r] = P[l − 1] znaczy suma 0, set i map z sumami, +1 i −1 zamiast liter: powrót pod dom, fragment o sumie zero, ile fragmentów ma sumę k, orły i reszki oraz najkrótszy fragment.',
+            },
+            {
+                nr: 8, kotwica: 'reszty', spis: 'Reszty z dzielenia',
+                nazwa: 'Krok 8 · Reszty — sumy podzielne przez k',
+                kategoria: 'Sumy prefiksowe / krok 8: reszty',
+                note: 'Równe reszty sum prefiksowych, tablica zliczeń reszt, reszta z liczby ujemnej: pełne pudełka, fragmenty podzielne przez k, najdłuższy podzielny, liczby ujemne i zadana reszta.',
+            },
+            {
+                nr: 9, kotwica: 'baza', spis: 'Baza zadań', baza: true,
+                nazwa: 'Baza zadań — podsumowanie tematu',
+                kategoria: 'Sumy prefiksowe / baza zadań',
+                note: '26 zadań na cały temat — od kroków w tygodniach, playlisty i parkingu, przez mur, porządek na regale, XOR, zera na końcu iloczynu i studnię, po trzy równe części, naszyjnik, medianę i wielki finał z pociągiem.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

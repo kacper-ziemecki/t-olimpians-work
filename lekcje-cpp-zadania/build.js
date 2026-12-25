@@ -15,6 +15,9 @@
  *                                                  wzorcówek JS i nic nie zapisuje
  *   node lekcje-cpp-zadania/build.js --sprawdz tz-echo tz-kolo   to samo, tylko dla wybranych zadań
  *   node lekcje-cpp-zadania/build.js --bez-zapisu  tylko liczy testy i wypisuje ich rozmiary
+ *   node lekcje-cpp-zadania/build.js --lekcja sp-  tylko jedna lekcja (po prefiksie jej zadań): podmienia jej zadania,
+ *                                                  jej temat w lekcje.json i jej stronę, resztę zostawia bez zmian.
+ *                                                  Kilka sekund zamiast kilku minut; działa też z --sprawdz i --bez-zapisu
  *
  * Treści zadań są w plikach wymienionych w lekcje.js (pole pliki). Skrypt za każdym razem podmienia
  * wszystkie zadania z prefiksem lekcji — zmiany rób w plikach źródłowych, nie ręcznie w JSON-ach ani w HTML-u.
@@ -32,7 +35,14 @@ const APP = '../zadania-tematowe-app/zadania.html';
 
 const args = process.argv.slice(2);
 const SPRAWDZ = args.includes('--sprawdz');
-const WYBRANE = args.filter((a) => !a.startsWith('--'));
+// --lekcja <prefiks>: praca na jednej lekcji zamiast na wszystkich
+const iLekcja = args.indexOf('--lekcja');
+const PREFIKS = iLekcja >= 0 ? args[iLekcja + 1] : null;
+if (iLekcja >= 0 && !LEKCJE.some((l) => l.prefix === PREFIKS)) throw new Error(`--lekcja: nie ma lekcji z prefiksem ${PREFIKS}`);
+const ROBIONE = PREFIKS ? LEKCJE.filter((l) => l.prefix === PREFIKS) : LEKCJE;
+const WYBRANE = args.filter((a, i) => !a.startsWith('--') && !(iLekcja >= 0 && i === iLekcja + 1));
+// Dział w sprawdzarce: lekcje „C++ od podstaw” nie mają pola dzial, tematy z roadmapy mają własny.
+const dzialLekcji = (l) => l.dzial || KATEGORIA;
 const LEVELS = { latwe: 'łatwe', srednie: 'średnie', trudne: 'trudne' };
 // Sprawdzarka (zadania.html) uruchamia programy na Compiler Explorerze, a ten oddaje najwyżej 32 768 znaków
 // wyjścia programu — test z dłuższym wyjściem oblałby każdy program. Zapas zostaje na spacje na końcach wierszy.
@@ -42,7 +52,7 @@ const MAX_WYJSCIE = 30000;
 
 function loadTasks() {
     const all = [];
-    for (const lekcja of LEKCJE) {
+    for (const lekcja of ROBIONE) {
         for (const f of lekcja.pliki) {
             const list = require(path.join(__dirname, f))(h);
             for (const t of list) {
@@ -158,7 +168,29 @@ function writeJson(file, meta, data) {
 
 const taskUrl = (id) => `${SITE}/zadania-tematowe-app/zadania.html#${id}`;
 
+// Jedna lekcja: jej zadania wchodzą na swoje dotychczasowe miejsce i dostają te same numery co przy pełnym przebiegu.
+function writeZadaniaLekcji(built) {
+    const meta = readJson(ZADANIA_JSON);
+    const lekcyjne = (t) => LEKCJE.findIndex((l) => t.id.startsWith(l.prefix));
+    const moja = LEKCJE.indexOf(ROBIONE[0]);
+    const inne = meta.data.tasks.filter((t) => lekcyjne(t) !== moja);
+    const przed = inne.filter((t) => lekcyjne(t) < moja);
+    const po = inne.filter((t) => lekcyjne(t) > moja);
+    let num = przed.reduce((m, t) => Math.max(m, t.number || 0), 0);
+    const fresh = built.map((b) => {
+        const o = { id: b.id, number: ++num };
+        for (const [k, v] of Object.entries(b)) if (!k.startsWith('_') && k !== 'id') o[k] = v;
+        return o;
+    });
+    po.forEach((t) => { t.number = ++num; });
+    meta.data.tasks = przed.concat(fresh, po);
+    writeJson(ZADANIA_JSON, meta, meta.data);
+    podzielTesty();
+    return fresh;
+}
+
 function writeZadania(built) {
+    if (PREFIKS) return writeZadaniaLekcji(built);
     const meta = readJson(ZADANIA_JSON);
     const prefixes = LEKCJE.map((l) => l.prefix);
     const rest = meta.data.tasks.filter((t) => !prefixes.some((p) => t.id.startsWith(p)));
@@ -178,25 +210,32 @@ function writeZadania(built) {
 // Ten sam format co network-data.json (kompendium): dział → tematy → zagadnienia → zadania.
 // Dodatkowe pole "lesson" to link do lekcji (względem zadania-tematowe-app/).
 function writeLekcjeJson(built) {
-    const data = [{
-        cat: KATEGORIA,
-        topics: LEKCJE.map((l) => ({
-            name: l.temat,
-            note: l.note,
-            lesson: '../' + l.plik,
-            sections: l.kroki.map((k) => ({
-                name: k.nazwa,
-                note: k.note,
-                lesson: '../' + l.plik + '#' + k.kotwica,
-                tasks: built.filter((b) => b._krok === k).map((b) => ({
-                    name: b.title,
-                    url: taskUrl(b.id),
-                    level: b._level,
-                })),
-            })).filter((s) => s.tasks.length),
-        })),
-    }];
-    const meta = fs.existsSync(LEKCJE_JSON) ? readJson(LEKCJE_JSON) : { crlf: false, trailing: true };
+    const meta = fs.existsSync(LEKCJE_JSON) ? readJson(LEKCJE_JSON) : { data: [], crlf: false, trailing: true };
+    const temat = (l) => ({
+        name: l.temat,
+        note: l.note,
+        lesson: '../' + l.plik,
+        sections: l.kroki.map((k) => ({
+            name: k.nazwa,
+            note: k.note,
+            lesson: '../' + l.plik + '#' + k.kotwica,
+            tasks: built.filter((b) => b._krok === k).map((b) => ({
+                name: b.title,
+                url: taskUrl(b.id),
+                level: b._level,
+            })),
+        })).filter((s) => s.tasks.length),
+    });
+    // Przy --lekcja pozostałe tematy zostają takie, jakie są w pliku.
+    const stary = (l) => {
+        const t = (meta.data.find((d) => d.cat === dzialLekcji(l)) || { topics: [] }).topics.find((x) => x.name === l.temat);
+        if (!t) throw new Error(`lekcje.json: brak tematu ${l.temat} — uruchom build.js bez --lekcja`);
+        return t;
+    };
+    const data = [...new Set(LEKCJE.map(dzialLekcji))].map((cat) => ({
+        cat,
+        topics: LEKCJE.filter((l) => dzialLekcji(l) === cat).map((l) => (ROBIONE.includes(l) ? temat(l) : stary(l))),
+    }));
     writeJson(LEKCJE_JSON, meta, data);
 }
 
@@ -229,7 +268,7 @@ function cardHtml(b, nr, pad) {
 
 function cwiczeniaHtml(lekcja, krok, list, pad) {
     const sekcja = `${lekcja.plik.split('/').pop()}#${krok.kotwica}`;
-    const temat = `${APP}?temat=${slug(KATEGORIA)}/${slug(lekcja.temat)}/${slug(krok.nazwa)}`;
+    const temat = `${APP}?temat=${slug(dzialLekcji(lekcja))}/${slug(lekcja.temat)}/${slug(krok.nazwa)}`;
     return [
         `${pad}<div class="cwiczenia reveal" data-cwiczenia="${esc(sekcja)}">`,
         `${pad}    <div class="cwiczenia-gora">`,
@@ -306,7 +345,7 @@ function replaceBlock(html, name, make, file) {
 }
 
 function writeLessons(built) {
-    for (const lekcja of LEKCJE) {
+    for (const lekcja of ROBIONE) {
         const file = path.join(ROOT, lekcja.plik);
         const raw = fs.readFileSync(file, 'utf8');
         const crlf = raw.includes('\r\n');
@@ -525,7 +564,7 @@ async function checkCpp(built) {
 
 // ------------------------------------------------------------------ main
 
-module.exports = { loadTasks, buildTask, bundle, normalizeOutput, slug };
+module.exports = { loadTasks, buildTask, bundle, uruchom: runSomewhere, normalizeOutput, slug };
 if (require.main === module) (async () => {
     const tasks = loadTasks();
     const ids = new Set();
@@ -539,7 +578,7 @@ if (require.main === module) (async () => {
         built.push(buildTask(t));
     }
 
-    for (const lekcja of LEKCJE) {
+    for (const lekcja of ROBIONE) {
         console.log(`\n${lekcja.temat}`);
         for (const k of lekcja.kroki) {
             const list = built.filter((b) => b._krok === k);
@@ -577,7 +616,7 @@ if (require.main === module) (async () => {
     writeLekcjeJson(built);
     writeLessons(built);
     console.log(`\nZapisano ${fresh.length} zadań (numery ${fresh[0].number}–${fresh[fresh.length - 1].number}), ` +
-        `lekcje.json i ${LEKCJE.length} ${LEKCJE.length === 1 ? 'lekcję' : 'lekcje'}.`);
+        `lekcje.json i ${ROBIONE.length} ${ROBIONE.length === 1 ? 'lekcję' : 'lekcje'}.`);
     // katalog kursów dla listy postępów i planera (części lekcji + zadania) — patrz kursy.js
     require('./kursy').zapiszKursy();
 })().catch((e) => {

@@ -450,7 +450,7 @@ shows.forEach(s=>showObs.observe(s));
 setInterval(()=>{if(document.hidden)return;visible.forEach(s=>{const im=[...s.querySelectorAll('img')],i=im.findIndex(x=>x.classList.contains('on'));im[i].classList.remove('on');im[(i+1)%im.length].classList.add('on')})},3800);
 
 /* podpowiedź „sprawdź t-olimpians net” od połowy sekcji założyciela w dół (tylko szeroki ekran) */
-const hint=document.getElementById('navHint'),links=document.querySelector('.tn-linki'),cel=links.querySelector('a[href="/net.html"]'),sekcja=document.getElementById('zalozyciel');
+const hint=document.getElementById('navHint'),links=document.querySelector('.tn-linki'),cel=[...links.querySelectorAll('a')].find(a=>a.textContent.trim()==='Algorytmy')/* nie po href: Netlify zamienia /net.html na /net */,sekcja=document.getElementById('zalozyciel');
 const KLUCZ='navPointerDismissed';
 let zamknieta=false;try{zamknieta=sessionStorage.getItem(KLUCZ)==='1'}catch(e){}
 const ustaw=()=>{const r=cel.getBoundingClientRect(),w=hint.offsetWidth||260;let x=r.left+r.width/2-w/2;x=Math.max(12,Math.min(x,innerWidth-w-12));hint.style.left=x+'px';hint.style.setProperty('--strzalka',(r.left+r.width/2-x-7)+'px')};

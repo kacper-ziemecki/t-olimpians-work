@@ -494,9 +494,10 @@ ${porady([
 <div class="cta-banner reveal">
 <span class="section-label" style="display:block;text-align:center;margin-bottom:12px;">Idź dalej</span>
 <h2>Co dalej?</h2>
-<p>Następny temat na roadmapie to tablice różnicowe, czyli sumy prefiksowe puszczone w drugą stronę: zamiast pytać o wiele kawałków, będziemy wiele kawałków <strong>zmieniać</strong>. Potem minima i maksima prefiksowe. Te lekcje jeszcze powstają. A do tego czasu: baza zadań i prawdziwe zadania z olimpiad.</p>
+<p>Następny temat na roadmapie to tablice różnicowe, czyli sumy prefiksowe puszczone w drugą stronę: zamiast pytać o wiele kawałków, będziemy wiele kawałków <strong>zmieniać</strong>. Zacznij od nich zaraz po bazie zadań z tej lekcji.</p>
 <div class="hero-actions">
-<a class="btn-primary" href="${ROADMAPA}">Wróć do roadmapy →</a>
+<a class="btn-primary" href="tablice-roznicowe.html">Tablice różnicowe →</a>
+<a class="btn-ghost" href="${ROADMAPA}">Roadmapa</a>
 <a class="btn-ghost" href="#baza">Baza zadań</a>
 <a class="btn-ghost" href="/zapisy.html">Dołącz do nas</a>
 </div>

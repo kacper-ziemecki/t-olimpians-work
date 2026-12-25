@@ -94529,6 +94529,2471 @@
       ],
       "hint": "Zacznij od wersji bez warunku d: zliczasz równe reszty sum prefiksowych. Warunek „co najmniej d wagonów” znaczy, że początek l - 1 musi być najwyżej r - d. Dlatego dopisuj sumy do tablicy ile z opóźnieniem: gdy stoisz na końcu r (od d do n), najpierw dopisz resztę P[r - d], a dopiero potem dodaj do wyniku ile[P[r] % k]. Najdłuższy fragment znajdziesz osobno, tablicą pierwszych wystąpień reszt: jeśli r - pierwszy[reszta] >= d, to kandydat. Generator: vector<long long> x(n + 1); x[1] = s; for (int i = 2; i <= n; i++) x[i] = (x[i - 1] * a + b) % m;",
       "tests_count": 12
+    },
+    {
+      "id": "rz-o-ile",
+      "number": 2869,
+      "title": "O ile się zmieniło?",
+      "category": "Tablice różnicowe / krok 1: różnice",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Zbiornik był na początku pusty, czyli poziom wody w dniu 0 to 0. Przez n dni codziennie zapisywano poziom wody: i-tego dnia wynosił aᵢ. Dla każdego dnia wypisz, o ile poziom zmienił się w porównaniu z dniem poprzednim (liczba ujemna oznacza, że wody ubyło)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba dni n.",
+        "W drugim wierszu n liczb — poziomy wody w kolejnych dniach."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami oddzielonymi spacjami — zmiany w kolejnych dniach."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 1000",
+        "0 ≤ aᵢ ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "5\n3 7 7 2 6",
+          "output": "3 4 0 -5 4",
+          "note": "Dzień 1: 3 − 0 = 3. Dzień 2: 7 − 3 = 4. Dzień 3: 7 − 7 = 0. Dzień 4: 2 − 7 = −5. Dzień 5: 6 − 2 = 4."
+        }
+      ],
+      "hint": "Trzymaj zmienną poprzedni, na początku równą 0. Dla każdej wczytanej liczby x wypisz x - poprzedni, a potem ustaw poprzedni = x. Możesz też wczytać wszystko do tablicy a (numery od 1, a[0] = 0) i wypisywać a[i] - a[i - 1].",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-w-gore-w-dol",
+      "number": 2870,
+      "title": "W górę, w dół, po płaskim",
+      "category": "Tablice różnicowe / krok 1: różnice",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Szlak ma n punktów, a wysokość i-tego punktu to aᵢ metrów. Między każdymi dwoma sąsiednimi punktami jest jeden odcinek (razem n − 1 odcinków). Policz, ile odcinków prowadzi w górę, ile w dół, a ile po płaskim."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba punktów n.",
+        "W drugim wierszu n liczb — wysokości kolejnych punktów."
+      ],
+      "output_format": [
+        "Trzy liczby oddzielone spacjami: ile odcinków w górę, ile w dół, ile po płaskim."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 1000",
+        "−1000 ≤ aᵢ ≤ 3000"
+      ],
+      "examples": [
+        {
+          "input": "6\n100 120 120 90 95 95",
+          "output": "2 1 2",
+          "note": "Różnice to 20, 0, −30, 5, 0. Dwie są dodatnie, jedna ujemna, dwie równe zero."
+        }
+      ],
+      "hint": "Zacznij od drugiego punktu: dla i od 2 do n policz d = a[i] - a[i - 1]. Gdy d > 0, zwiększ licznik „w górę”, gdy d < 0 — „w dół”, a w pozostałym przypadku — „po płaskim”. Pierwszego punktu nie porównuj z niczym.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-najwiekszy-skok",
+      "number": 2871,
+      "title": "Największa zmiana pogody",
+      "category": "Tablice różnicowe / krok 1: różnice",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Podane są temperatury z n kolejnych dni. Zmiana w dniu i (dla i ≥ 2) to różnica między temperaturą dnia i a dnia poprzedniego. Znajdź dzień, w którym temperatura zmieniła się najbardziej — wszystko jedno, czy wzrosła, czy spadła. Jeśli takich dni jest kilka, wybierz najwcześniejszy."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb — temperatury."
+      ],
+      "output_format": [
+        "Dwie liczby: numer dnia i wielkość zmiany (bez minusa)."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 1000",
+        "−100 ≤ każda temperatura ≤ 100"
+      ],
+      "examples": [
+        {
+          "input": "6\n10 12 5 5 9 2",
+          "output": "3 7",
+          "note": "Zmiany to 2, −7, 0, 4, −7. Największa ma wielkość 7, pierwszy raz w dniu 3."
+        },
+        {
+          "input": "3\n4 4 4",
+          "output": "2 0",
+          "note": "Nic się nie zmienia, więc największa zmiana to 0, pierwszy raz w dniu 2."
+        }
+      ],
+      "hint": "Wielkość zmiany to abs(a[i] - a[i - 1]). Zacznij z rekordem -1, a potem dla i od 2 do n: jeśli zmiana jest WIĘKSZA od rekordu, zapisz ją i numer dnia. Znak > (a nie >=) sprawia, że przy remisie zostaje dzień wcześniejszy.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-z-notatek",
+      "number": 2872,
+      "title": "Winda i notatki portiera",
+      "category": "Tablice różnicowe / krok 1: różnice",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Winda stoi rano na piętrze s. Portier nie zapisuje pięter, tylko zmiany: liczba 3 znaczy „pojechała 3 piętra w górę”, a −2 znaczy „zjechała 2 piętra”. Po n przejazdach masz odtworzyć z tych notatek, na którym piętrze winda stała po każdym przejeździe. Piętra poniżej zera to garaże."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i s.",
+        "W drugim wierszu n liczb — zmiany w kolejnych przejazdach."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — piętra po kolejnych przejazdach."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 1000",
+        "−100 ≤ s ≤ 100",
+        "−100 ≤ każda zmiana ≤ 100"
+      ],
+      "examples": [
+        {
+          "input": "5 2\n3 -4 0 6 -1",
+          "output": "5 1 1 7 6",
+          "note": "Start na piętrze 2. Potem 2 + 3 = 5, 5 − 4 = 1, 1 + 0 = 1, 1 + 6 = 7, 7 − 1 = 6."
+        }
+      ],
+      "hint": "To suma prefiksowa, tylko że zaczyna się od s zamiast od zera. Ustaw pietro = s, a dla każdej zmiany x: pietro += x i od razu wypisz pietro.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-zgubiona-zmiana",
+      "number": 2873,
+      "title": "Zgubiona zmiana",
+      "category": "Tablice różnicowe / krok 1: różnice",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na koncie było rano p złotych, a wieczorem k złotych. W ciągu dnia było n operacji (wpłata to liczba dodatnia, wypłata — ujemna), ale zapis jednej z nich się zgubił. Podano pozostałe n − 1 operacji. Wypisz kwotę zgubionej operacji."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, p i k.",
+        "W drugim wierszu n − 1 liczb — zachowane operacje."
+      ],
+      "output_format": [
+        "Jedna liczba — zgubiona operacja."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 1000",
+        "−10⁶ ≤ p, k, każda operacja ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "4 100 130\n50 -40 -5",
+          "output": "25",
+          "note": "Znane operacje dają razem 50 − 40 − 5 = 5. Konto wzrosło o 130 − 100 = 30, więc brakuje 25."
+        }
+      ],
+      "hint": "Wszystkie zmiany razem dają dokładnie k - p (ile przybyło od rana do wieczora). Dodaj znane operacje do zmiennej suma. Zgubiona operacja to (k - p) - suma. Kwoty mogą się zsumować do miliarda, więc dla spokoju użyj long long.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-plaskowyz",
+      "number": 2874,
+      "title": "Płaskowyż",
+      "category": "Tablice różnicowe / krok 2: dwa zapisy",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Tablica a ma n pól (numery od 1 do n) i wszędzie są zera. Do każdego pola od l do r dodajemy v. Wypisz najpierw tablicę różnic D z numerami od 1 do n + 1 (D[l] = v, D[r + 1] = −v, reszta zera), a pod nią tablicę a po tej operacji."
+      ],
+      "input_format": [
+        "Jeden wiersz z czterema liczbami: n, l, r i v."
+      ],
+      "output_format": [
+        "W pierwszym wierszu n + 1 liczb: D[1], D[2], …, D[n + 1].",
+        "W drugim wierszu n liczb: a[1], a[2], …, a[n]."
+      ],
+      "constraints": [
+        "1 ≤ l ≤ r ≤ n ≤ 1000",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "8 3 6 5",
+          "output": "0 0 5 0 0 0 -5 0 0\n0 0 5 5 5 5 0 0",
+          "note": "Na polu 3 wchodzimy na wysokość 5, na polu 7 schodzimy z powrotem na 0."
+        },
+        {
+          "input": "4 2 4 1",
+          "output": "0 1 0 0 -1\n0 1 1 1",
+          "note": "Tu r = n, więc zejście stoi na polu n + 1 = 5, już za tablicą a."
+        }
+      ],
+      "hint": "Zrób vector<int> D(n + 2, 0), wpisz D[l] = v i D[r + 1] = -v, wypisz pola od 1 do n + 1. Potem ustaw suma = 0 i dla i od 1 do n: suma += D[i], wypisz sumę. Nie przechodź pętlą od l do r — to właśnie ma zrobić za Ciebie tablica D.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-podwyzka",
+      "number": 2875,
+      "title": "Podwyżka na półce",
+      "category": "Tablice różnicowe / krok 2: dwa zapisy",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na półce stoi n produktów, i-ty kosztuje aᵢ złotych. Produkty od l do r drożeją o v złotych. Wypisz tablicę różnic cen przed podwyżką, a w drugim wierszu — po podwyżce. Tablica różnic to D[1] = a[1] oraz D[i] = a[i] − a[i − 1] dla i od 2 do n."
+      ],
+      "input_format": [
+        "W pierwszym wierszu cztery liczby: n, l, r i v.",
+        "W drugim wierszu n liczb — ceny."
+      ],
+      "output_format": [
+        "Dwa wiersze po n liczb: różnice przed podwyżką i po podwyżce."
+      ],
+      "constraints": [
+        "1 ≤ l ≤ r ≤ n ≤ 1000",
+        "1 ≤ v ≤ 1000",
+        "0 ≤ aᵢ ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "6 2 4 10\n5 8 8 3 9 9",
+          "output": "5 3 0 -5 6 0\n5 13 0 -5 -4 0",
+          "note": "Po podwyżce ceny to 5, 18, 18, 13, 9, 9. Zmieniły się tylko dwie różnice: druga (3 → 13) i piąta (6 → −4)."
+        }
+      ],
+      "hint": "Policz D z cen i wypisz. Potem wcale nie musisz ruszać cen: zrób D[l] += v oraz D[r + 1] -= v (gdy r = n, pole D[n + 1] istnieje, jeśli tablica ma rozmiar n + 2, ale go nie wypisujemy). Wypisz D jeszcze raz.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-odczytaj-operacje",
+      "number": 2876,
+      "title": "Co tu się stało?",
+      "category": "Tablice różnicowe / krok 2: dwa zapisy",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Ktoś wziął tablicę n zer i raz dodał dodatnią liczbę v do wszystkich pól od l do r. Dostałeś tylko tablicę różnic D z numerami od 1 do n + 1. Odczytaj z niej, jaka to była operacja."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n + 1 liczb: D[1], …, D[n + 1]. Dokładnie jedna jest dodatnia i dokładnie jedna ujemna."
+      ],
+      "output_format": [
+        "Trzy liczby: l, r i v."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 1000",
+        "1 ≤ v ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "6\n0 4 0 0 -4 0 0",
+          "output": "2 4 4",
+          "note": "Plus stoi na polu 2, więc l = 2. Minus stoi na polu 5, a to pole r + 1, więc r = 4. Dodawano 4."
+        }
+      ],
+      "hint": "Przejdź po D. Gdy trafisz na liczbę dodatnią, to l = i oraz v = D[i]. Gdy trafisz na ujemną, stoisz już o jedno pole ZA końcem, więc r = i - 1.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-dwa-dywany",
+      "number": 2877,
+      "title": "Dwa dywany",
+      "category": "Tablice różnicowe / krok 2: dwa zapisy",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Korytarz ma n płytek w rzędzie. Położono na nim dwa dywany: pierwszy leży na płytkach od l₁ do r₁ i ma grubość v₁, drugi — od l₂ do r₂ i ma grubość v₂. Tam, gdzie dywany się nakładają, grubości się dodają. Wypisz grubość na każdej płytce."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu liczby l₁, r₁, v₁.",
+        "W trzecim wierszu liczby l₂, r₂, v₂."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — grubość na kolejnych płytkach."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 1000",
+        "1 ≤ lᵢ ≤ rᵢ ≤ n",
+        "1 ≤ vᵢ ≤ 100"
+      ],
+      "examples": [
+        {
+          "input": "8\n2 6 3\n5 8 2",
+          "output": "0 3 3 3 5 5 2 2",
+          "note": "Różnice: +3 na polu 2, −3 na polu 7, +2 na polu 5 i −2 na polu 9. Na płytkach 5 i 6 leżą oba dywany: 3 + 2 = 5."
+        }
+      ],
+      "hint": "Jedna tablica D wystarczy na oba dywany. Dla każdego zrób D[l] += v oraz D[r + 1] -= v — koniecznie z +=, bo oba zapisy mogą trafić w to samo pole. Potem jedno przejście: suma += D[i] i wypisz.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-snieg-i-odwilz",
+      "number": 2878,
+      "title": "Śnieg i odwilż",
+      "category": "Tablice różnicowe / krok 2: dwa zapisy",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Ulica ma n metrów, a na każdym leży najpierw 100 cm śniegu. Potem były trzy zmiany. W każdej na metrach od l do r grubość śniegu zmieniła się o v centymetrów (v dodatnie: napadało, ujemne: stopniało). Wypisz najmniejszą i największą grubość śniegu na końcu."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z trzech następnych wierszy liczby l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: najmniejsza i największa grubość."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10 000",
+        "1 ≤ l ≤ r ≤ n",
+        "−30 ≤ v ≤ 30"
+      ],
+      "examples": [
+        {
+          "input": "7\n1 4 20\n3 7 -30\n6 6 5",
+          "output": "70 120",
+          "note": "Grubości: 120, 120, 90, 90, 70, 75, 70."
+        }
+      ],
+      "hint": "Ujemne v niczego nie zmienia we wzorze: D[l] += v, D[r + 1] -= v. Przy odtwarzaniu zacznij od suma = 100 zamiast od zera. Minimum i maksimum zbieraj w tej samej pętli; rekordy zacznij od pierwszego metra albo od bardzo dużej i bardzo małej liczby.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-podlewanie",
+      "number": 2879,
+      "title": "Podlewanie ogródka",
+      "category": "Tablice różnicowe / krok 3: dużo operacji",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na grządce rośnie n roślin. Ogrodnicy podlewali ją q razy: za każdym razem ktoś wlał po v mililitrów wody każdej roślinie od l do r. Wypisz, ile wody dostała razem każda roślina."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — ilość wody dla kolejnych roślin."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 2000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "6 3\n1 3 10\n2 5 5\n5 6 1",
+          "output": "10 15 15 5 6 1",
+          "note": "Rośliny 2 i 3 dostały 10 + 5, roślina 5 dostała 5 + 1."
+        }
+      ],
+      "hint": "Najważniejszy program tej lekcji: 1) vector<long long> D(n + 2, 0); 2) dla każdego podlewania D[l] += v; D[r + 1] -= v; 3) dopiero po wszystkich podlewaniach jedna pętla: suma += D[i], wypisz sumę.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-cennik",
+      "number": 2880,
+      "title": "Cennik po zmianach",
+      "category": "Tablice różnicowe / krok 3: dużo operacji",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Sklep ma n produktów, na początku i-ty kosztuje aᵢ złotych. Potem było q zmian: ceny produktów od l do r zmieniły się o v złotych (v dodatnie to podwyżka, ujemne — obniżka). Wypisz końcowe ceny wszystkich produktów. (W danych ceny nigdy nie spadają poniżej zera na końcu)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu n liczb — ceny początkowe.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — ceny końcowe."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 2000",
+        "0 ≤ aᵢ ≤ 10⁶",
+        "−100 ≤ v ≤ 100"
+      ],
+      "examples": [
+        {
+          "input": "5 2\n20 30 40 50 60\n2 4 5\n1 3 -10",
+          "output": "10 25 35 55 60",
+          "note": "Zmiany razem: −10, −5, −5, 5, 0. Po dodaniu do cen: 10, 25, 35, 55, 60."
+        }
+      ],
+      "hint": "Tablicę D wypełniaj tylko zmianami, tak jak zawsze. Cen początkowych do D nie wkładaj. Na końcu w pętli: zmiana += D[i], a wypisujesz a[i] + zmiana.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-najglosniej",
+      "number": 2881,
+      "title": "Najgłośniejszy dom",
+      "category": "Tablice różnicowe / krok 3: dużo operacji",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Przy ulicy stoi n domów. Trwa q imprez, a każda dokłada v jednostek hałasu wszystkim domom od l do r. Wypisz numer domu, w którym hałas jest największy, i ile on wynosi. Przy remisie wypisz dom o najmniejszym numerze."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: numer domu i hałas."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "8 3\n1 5 4\n4 8 3\n5 6 2",
+          "output": "5 9",
+          "note": "Hałas: 4, 4, 4, 7, 9, 5, 3, 3. Najgłośniej jest w domu 5."
+        }
+      ],
+      "hint": "Odtwarzaj hałas jedną sumą na bieżąco i od razu porównuj z rekordem. Znak > (a nie >=) zostawia dom o mniejszym numerze. Zwróć uwagę, że zwykła pętla dla każdej imprezy to nawet 4000 · 100 000 = 400 milionów kroków, a tu wystarczy nieco ponad 100 tysięcy.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-mroz-i-slonce",
+      "number": 2882,
+      "title": "Mróz i słońce",
+      "category": "Tablice różnicowe / krok 3: dużo operacji",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Synoptyk przygotowuje prognozę na n dni. Na początku na każdy dzień wpisał 0 stopni. Potem dostał wiadomości o q frontach: „M l r v” znaczy, że w dniach od l do r będzie o v stopni zimniej (mróz), a „S l r v” — że o v stopni cieplej (słońce). Wypisz, w ilu dniach temperatura będzie ujemna, i jaka będzie najniższa temperatura."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy litera M albo S i trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: liczba dni z ujemną temperaturą i najniższa temperatura."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 50"
+      ],
+      "examples": [
+        {
+          "input": "6 3\nM 1 4 5\nS 3 6 7\nM 6 6 10",
+          "output": "3 -5",
+          "note": "Temperatury: −5, −5, 2, 2, 7, −3. Trzy dni są mroźne, najniżej jest −5."
+        }
+      ],
+      "hint": "Wczytaj literę do zmiennej char. Gdy to 'M', zamień v na -v — od tej chwili oba fronty obsługujesz tak samo: D[l] += v, D[r + 1] -= v. W pętli odtwarzającej licz dni z sumą < 0 i pamiętaj minimum. Minimum zacznij od temperatury pierwszego dnia albo od bardzo dużej liczby, nie od 0.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-sprawdz-sloik",
+      "number": 2883,
+      "title": "Sprawdź słoik",
+      "category": "Tablice różnicowe / krok 3: dużo operacji",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na półce stoi n pustych słoików. Najpierw q razy dosypujesz cukierki: za każdym razem v cukierków do każdego słoika od l do r. Potem ktoś zadaje p pytań: ile cukierków jest w słoiku numer x?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i p.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v.",
+        "W każdym z następnych p wierszy jedna liczba x."
+      ],
+      "output_format": [
+        "p wierszy — odpowiedzi na kolejne pytania."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q, p ≤ 2500",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000",
+        "1 ≤ x ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "6 2 3\n2 5 10\n4 6 1\n1\n4\n6",
+          "output": "0\n11\n1",
+          "note": "W słoikach jest kolejno 0, 10, 10, 11, 11, 1."
+        }
+      ],
+      "hint": "Nie odtwarzaj sumy od początku dla każdego pytania. Po wczytaniu wszystkich dosypań zbuduj raz tablicę a: a[0] = 0, a[i] = a[i - 1] + D[i]. Pytanie o słoik x to wtedy jedno spojrzenie: a[x].",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-klawisze-od-zera",
+      "number": 2884,
+      "title": "Klawisze numerowane od zera",
+      "category": "Tablice różnicowe / krok 4: pułapki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Klawiatura ma n podświetlanych klawiszy w rzędzie, ponumerowanych od 0 do n − 1. Program q razy zapalił na chwilę wszystkie klawisze od l do r. Wypisz, ile razy zapalił się każdy klawisz."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r (numeracja od zera)."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — dla klawiszy 0, 1, …, n − 1."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 3000",
+        "0 ≤ l ≤ r ≤ n − 1"
+      ],
+      "examples": [
+        {
+          "input": "5 3\n0 2\n1 1\n2 4",
+          "output": "1 2 2 1 1",
+          "note": "Klawisz 0 zapalił się raz, klawisze 1 i 2 po dwa razy, klawisze 3 i 4 raz."
+        }
+      ],
+      "hint": "Najbezpieczniej od razu po wczytaniu zrobić l++ i r++, a dalej pisać wszystko tak jak zawsze: numery od 1, rozmiar n + 2, D[l]++, D[r + 1]--. Możesz też zostać przy numerach od zera: D[l]++, D[r + 1]-- i pętla od 0 do n - 1 (tablica potrzebuje wtedy n + 1 pól). Nie mieszaj tych dwóch sposobów.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-wielkie-premie",
+      "number": 2885,
+      "title": "Wielkie premie",
+      "category": "Tablice różnicowe / krok 4: pułapki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W firmie pracuje n osób. Szef q razy przyznał premię: v bajtalarów każdemu pracownikowi od l do r. Wypisz, ile bajtalarów dostał ten, kto dostał najwięcej, i ilu pracowników dostało dokładnie tyle."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: największa suma premii i liczba pracowników z taką sumą."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 2500",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5 3\n1 4 1000000000\n2 5 1000000000\n3 4 500000000",
+          "output": "2500000000 2",
+          "note": "Pracownicy 3 i 4 dostali po 2 500 000 000 — tyle nie zmieści się w int."
+        }
+      ],
+      "hint": "Tablica D i zmienna suma muszą być typu long long: 2500 premii po miliardzie to 2,5 biliona. Podczas odtwarzania: gdy suma > rekord, ustaw rekord = suma i ilu = 1; gdy suma == rekord, zwiększ ilu.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-fajerwerki",
+      "number": 2886,
+      "title": "Fajerwerki",
+      "category": "Tablice różnicowe / krok 4: pułapki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Przy ulicy stoi n domów. O północy wybuchło q petard. Petarda numer i wybuchła przy domu xᵢ i słychać ją było w domach oddalonych najwyżej o kᵢ numerów, czyli od xᵢ − kᵢ do xᵢ + kᵢ (o ile takie domy istnieją). Wypisz, ile domów nie słyszało żadnej petardy, i ile najwięcej petard słyszał jeden dom."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: x i k."
+      ],
+      "output_format": [
+        "Dwie liczby: ile domów miało spokój i największa liczba petard słyszanych w jednym domu."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ x ≤ n",
+        "0 ≤ k ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "10 3\n2 3\n5 1\n10 0",
+          "output": "3 2",
+          "note": "Petardy słychać w domach 1–5 (przycięte z −1 do 5), 4–6 i 10. Spokój mają domy 7, 8, 9. Domy 4 i 5 słyszą po dwie."
+        }
+      ],
+      "hint": "Początek to l = max(1, x - k), a koniec to r = min(n, x + k). Dopiero z takimi l i r zrób D[l]++ i D[r + 1]--. Bez przycięcia program zapisze coś pod numerem ujemnym albo dużo za końcem tablicy i się wysypie. x + k to najwyżej około miliarda, więc mieści się w int.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-noclegi",
+      "number": 2887,
+      "title": "Ile pokoi trzeba?",
+      "category": "Tablice różnicowe / krok 4: pułapki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Hotel jest czynny przez n dni. Gość, który przyjeżdża w dniu a i wyjeżdża w dniu b, zajmuje pokój w dniach a, a + 1, …, b − 1. Rano w dniu b pokój się zwalnia i tego samego dnia może się w nim zameldować ktoś inny. Każdy gość potrzebuje osobnego pokoju. Wypisz, ile pokoi wystarczy hotelowi, żeby przyjąć wszystkich, i który dzień jest pierwszym dniem największego ruchu."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: liczba dni n i liczba gości q.",
+        "W każdym z następnych q wierszy dwie liczby: dzień przyjazdu a i dzień wyjazdu b."
+      ],
+      "output_format": [
+        "Dwie liczby: liczba potrzebnych pokoi i pierwszy dzień, w którym wszystkie są zajęte."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ a < b ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "7 3\n1 4\n4 6\n3 5",
+          "output": "2 3",
+          "note": "Zajęte pokoje w kolejnych dniach: 1, 1, 2, 2, 1, 0, 0. W dniu 4 pierwszy gość już wyjechał, a drugi właśnie przyjechał."
+        }
+      ],
+      "hint": "Goście są w hotelu od a do b - 1. Podstaw r = b - 1 do znanego wzoru: D[r + 1]-- to po prostu D[b]--. Dlatego wystarczy D[a]++ i D[b]--. Potem maksimum i pierwszy dzień, w którym występuje.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-milion-operacji",
+      "number": 2888,
+      "title": "Milion warstw farby",
+      "category": "Tablice różnicowe / krok 4: pułapki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Robot maluje pas startowy podzielony na n pól. Wykonuje q malowań, a każde kładzie jedną warstwę farby na polach od l do r. Malowań jest za dużo, żeby je wczytywać, więc program tworzy je sam. Generator z lekcji o złożoności czasowej daje 2q liczb: x₁ = s, a każda następna to xᵢ = (xᵢ₋₁ · a + b) mod m.",
+        "Pierwsze malowanie korzysta z liczb x₁ i x₂, drugie z x₃ i x₄ i tak dalej. Z pary (x, y) powstają końce x mod n + 1 oraz y mod n + 1. Mniejszy z nich to l, większy to r. Wypisz największą liczbę warstw na jednym polu i liczbę pól, które mają tyle warstw."
+      ],
+      "input_format": [
+        "Jeden wiersz z sześcioma liczbami: n, q, s, a, b, m."
+      ],
+      "output_format": [
+        "Dwie liczby: największa liczba warstw i liczba pól z tyloma warstwami."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 10⁶",
+        "1 ≤ m ≤ 10⁹",
+        "0 ≤ s, a, b < m"
+      ],
+      "examples": [
+        {
+          "input": "5 3 3 7 1 10",
+          "output": "2 2",
+          "note": "Generator daje 3, 2, 5, 6, 3, 2. Końce malowań: (4, 3), (1, 2), (4, 3), czyli malowania 3–4, 1–2 i 3–4. Warstwy: 1, 1, 2, 2, 0."
+        }
+      ],
+      "hint": "Trzymaj jedną zmienną long long x (na początku s) i po każdym użyciu licz następną: x = (x * a + b) % m. Dla każdego malowania weź l = x % n + 1, następny x, r = x % n + 1, następny x. Gdy l > r, zrób swap(l, r). Potem D[l]++, D[r + 1]-- i jedno przejście na końcu.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-ratownicy",
+      "number": 2889,
+      "title": "Bezpieczna plaża",
+      "category": "Tablice różnicowe / krok 5: ile naraz",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Wakacje trwają n dni. Zgłosiło się q ratowników, a i-ty dyżuruje codziennie od dnia lᵢ do dnia rᵢ włącznie. Plaża jest bezpieczna w tych dniach, w których dyżuruje co najmniej k ratowników. Wypisz liczbę bezpiecznych dni."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i k.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jedna liczba — ile dni jest bezpiecznych."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ k ≤ q",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "8 4 2\n1 3\n2 5\n5 8\n5 6",
+          "output": "4",
+          "note": "Ratowników w kolejnych dniach: 1, 2, 2, 1, 3, 2, 1, 1. Co najmniej 2 jest w dniach 2, 3, 5 i 6."
+        }
+      ],
+      "hint": "Każdy dyżur to operacja „dodaj 1 od l do r”: D[l]++, D[r + 1]--. Podczas odtwarzania suma mówi, ilu ratowników dyżuruje w dniu i. Licz dni, w których suma >= k.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-najdluzsza-przerwa",
+      "number": 2890,
+      "title": "Najdłuższa cisza",
+      "category": "Tablice różnicowe / krok 5: ile naraz",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Rok w Bajtocji ma n dni. Odbywa się q festiwali, a i-ty trwa od dnia lᵢ do dnia rᵢ włącznie. Festiwale mogą się nakładać. Dzień jest cichy, gdy nie trwa żaden festiwal. Wypisz długość najdłuższej serii kolejnych cichych dni (0, jeśli cichych dni nie ma)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jedna liczba — długość najdłuższej przerwy."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "12 3\n2 4\n3 5\n9 9",
+          "output": "3",
+          "note": "Ciche dni: 1, potem 6–8, potem 10–12. Najdłuższe przerwy mają po 3 dni."
+        }
+      ],
+      "hint": "Odtwórz, ile festiwali trwa w dniu i. Trzymaj licznik seria: gdy suma == 0, zrób seria++ i popraw rekord, a w przeciwnym razie ustaw seria = 0. To ten sam pomysł co szukanie najdłuższej serii z lekcji o maksimach.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-samotna-warta",
+      "number": 2891,
+      "title": "Samotna warta",
+      "category": "Tablice różnicowe / krok 5: ile naraz",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Zamku pilnuje q strażników. Noc podzielono na n godzin; strażnik i czuwa od godziny lᵢ do godziny rᵢ włącznie. Kapitan chce wiedzieć, w których godzinach czuwa dokładnie jeden strażnik. Wypisz numery tych godzin rosnąco, a jeśli takich nie ma — słowo BRAK."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jeden wiersz z numerami godzin oddzielonymi spacjami albo słowo BRAK."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 4000",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "7 3\n1 4\n3 6\n6 6",
+          "output": "1 2 5",
+          "note": "Strażników w kolejnych godzinach: 1, 1, 2, 2, 1, 2, 0."
+        },
+        {
+          "input": "2 2\n1 2\n1 2",
+          "output": "BRAK"
+        }
+      ],
+      "hint": "Odtwarzaj liczbę strażników na bieżąco. Gdy wynosi dokładnie 1, wypisz i. Zmienna bool byla (na początku false) powie Ci na końcu, czy trzeba wypisać BRAK.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-idealna-temperatura",
+      "number": 2892,
+      "title": "Idealna temperatura",
+      "category": "Tablice różnicowe / krok 5: ile naraz",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W szklarni jest q roślin. Roślina i czuje się dobrze, gdy temperatura jest liczbą od aᵢ do bᵢ stopni włącznie. Wybierz jedną całkowitą temperaturę, przy której najwięcej roślin czuje się dobrze. Jeśli jest kilka takich temperatur, wybierz najniższą."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba roślin q.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Dwie liczby: wybrana temperatura i liczba zadowolonych roślin."
+      ],
+      "constraints": [
+        "1 ≤ q ≤ 4000",
+        "−1000 ≤ a ≤ b ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "4\n-5 3\n0 10\n2 4\n8 12",
+          "output": "2 3",
+          "note": "Przy 2 i 3 stopniach dobrze czują się rośliny 1, 2 i 3. Wybieramy niższą z tych temperatur."
+        }
+      ],
+      "hint": "Tym razem pola tablicy to nie miejsca, tylko temperatury. Numer pola nie może być ujemny, więc dodaj do każdej temperatury 1000: zakres od -1000 do 1000 zamienia się w pola od 0 do 2000. Zrób D[a + 1000]++, D[b + 1000 + 1]--. Na końcu od numeru najlepszego pola odejmij 1000. Rozmiar tablicy: co najmniej 2002.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-dobra-kawa",
+      "number": 2893,
+      "title": "Dobra kawa",
+      "category": "Tablice różnicowe / krok 5: ile naraz",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kasia ma q przepisów na kawę. Przepis i mówi, że woda powinna mieć od lᵢ do rᵢ stopni włącznie. Temperaturę uznaje za dobrą, gdy poleca ją co najmniej k przepisów. Odpowiedz na p pytań: ile jest dobrych temperatur od a do b włącznie?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu cztery liczby: n, q, k i p.",
+        "W każdym z następnych q wierszy dwie liczby: l i r.",
+        "W każdym z następnych p wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "p wierszy — odpowiedzi na kolejne pytania."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵ — najwyższa możliwa temperatura",
+        "1 ≤ q, p ≤ 2500",
+        "1 ≤ k ≤ q",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ a ≤ b ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "10 3 2 3\n2 6\n4 8\n5 5\n1 10\n4 5\n7 10",
+          "output": "3\n2\n0",
+          "note": "Ile przepisów poleca kolejne temperatury: 0, 1, 1, 2, 3, 2, 1, 1, 0, 0. Dobre są 4, 5 i 6."
+        }
+      ],
+      "hint": "Najpierw tablica różnic: po odtworzeniu wiesz, ile przepisów poleca temperaturę i. Potem druga tablica, znana ze zliczania: C[i] = C[i - 1] + (ile >= k ? 1 : 0). Obie możesz zrobić w jednej pętli. Odpowiedź na pytanie to C[b] - C[a - 1].",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-suma-po-zmianach",
+      "number": 2894,
+      "title": "Wypłata dla zespołu",
+      "category": "Tablice różnicowe / krok 6: zmiany i pytania",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na liście płac jest n osób i na początku każda ma 0 złotych. Przyznano q premii: v złotych każdej osobie od l do r. Potem księgowa zadaje p pytań: ile złotych dostały razem osoby od l do r?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i p.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v.",
+        "W każdym z następnych p wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "p wierszy — odpowiedzi na kolejne pytania."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q, p ≤ 1500",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "6 2 3\n1 4 10\n3 6 5\n1 6\n4 5\n6 6",
+          "output": "60\n20\n5",
+          "note": "Kwoty: 10, 10, 15, 15, 5, 5. Sumy: 60, 15 + 5 = 20 i 5."
+        }
+      ],
+      "hint": "Trzy kroki: z premii robisz D, z D robisz a (a[i] = a[i - 1] + D[i]), z a robisz P (P[i] = P[i - 1] + a[i]). Potem każde pytanie to P[r] - P[l - 1]. Suma może dojść do 10⁵ · 1500 · 1000 = 1,5 · 10¹¹, więc wszystko w long long.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-magazyn",
+      "number": 2895,
+      "title": "Magazyn po dostawach",
+      "category": "Tablice różnicowe / krok 6: zmiany i pytania",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Magazyn ma n półek, na i-tej leży na początku aᵢ skrzynek. Potem było q zmian: na każdą półkę od l do r dołożono v skrzynek (gdy v jest ujemne, skrzynki zabrano). Na końcu odpowiedz na p pytań: ile skrzynek leży razem na półkach od l do r? (Na końcu na żadnej półce nie ma ujemnej liczby skrzynek)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i p.",
+        "W drugim wierszu n liczb — stan początkowy.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v.",
+        "W każdym z następnych p wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "p wierszy — odpowiedzi na kolejne pytania."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "1 ≤ q, p ≤ 1500",
+        "0 ≤ aᵢ ≤ 10⁹",
+        "−1000 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "5 2 2\n10 20 30 40 50\n2 4 5\n4 5 -10\n1 5\n3 4",
+          "output": "145\n70",
+          "note": "Końcowy stan: 10, 25, 35, 35, 40. Suma wszystkiego to 145, a półek 3 i 4 — 70."
+        }
+      ],
+      "hint": "Zmiany trzymaj w D, stan początkowy w a. Potem w jednej pętli: zmiana += D[i], a P[i] = P[i - 1] + a[i] + zmiana. Pytania jak zwykle: P[r] - P[l - 1].",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-okragly-stol",
+      "number": 2896,
+      "title": "Okrągły stół",
+      "category": "Tablice różnicowe / krok 6: zmiany i pytania",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Przy okrągłym stole siedzi n gości ponumerowanych od 1 do n, a za gościem n siedzi znowu gość 1. Kelner q razy rozdawał pierogi: zaczynał od gościa l, szedł w stronę rosnących numerów i kończył na gościu r, każdemu po drodze dając v pierogów. Gdy l > r, kelner po gościu n przechodzi do gościa 1 i idzie dalej aż do r. Wypisz, ile pierogów dostał każdy gość."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — pierogi kolejnych gości."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 3000",
+        "1 ≤ l, r ≤ n",
+        "1 ≤ v ≤ 100"
+      ],
+      "examples": [
+        {
+          "input": "8 2\n7 2 3\n2 4 1",
+          "output": "3 4 1 1 0 0 3 3",
+          "note": "Pierwszy obchód: goście 7, 8, 1 i 2. Drugi: 2, 3 i 4."
+        }
+      ],
+      "hint": "Gdy l <= r, robisz to co zawsze. Gdy l > r, obchód składa się z dwóch zwykłych kawałków: od l do n oraz od 1 do r. Napisz funkcję dodaj(l, r, v), która robi dwa zapisy w D, i wywołaj ją raz albo dwa razy.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-najlepszy-tydzien",
+      "number": 2897,
+      "title": "Najlepsze k dni na stragan",
+      "category": "Tablice różnicowe / krok 6: zmiany i pytania",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Do miasteczka w ciągu n dni przyjedzie q wycieczek. Wycieczka i ma vᵢ osób i zostaje od dnia lᵢ do dnia rᵢ włącznie. Stragan z pamiątkami może stać dokładnie k kolejnych dni i każdego dnia zarabia 1 zł na każdym turyście, który jest wtedy w miasteczku. Wypisz największy możliwy zarobek i pierwszy dzień straganu. Przy remisie wybierz najwcześniejszy początek."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i k.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: największy zarobek i numer dnia, w którym trzeba otworzyć stragan."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "7 3 2\n1 2 10\n2 5 6\n5 7 7",
+          "output": "26 1",
+          "note": "Turyści w kolejnych dniach: 10, 16, 6, 6, 13, 7, 7. Najlepsze dwa dni to 1 i 2: razem 26."
+        }
+      ],
+      "hint": "Najpierw D i odtworzenie: tyle turystów jest w dniu i. Od razu dodawaj ich do sumy prefiksowej P. Okno k dni kończące się w dniu i daje P[i] - P[i - k], a zaczyna się w dniu i - k + 1. Rekord zacznij od pierwszego okna i porównuj znakiem >.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-rozkazy",
+      "number": 2898,
+      "title": "Rozkazy generała",
+      "category": "Tablice różnicowe / krok 6: zmiany i pytania",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W rzędzie stoi n żołnierzy, każdy na początku ma 0 naboi. Sierżant przygotował q rozkazów: rozkaz i brzmi „daj po vᵢ naboi żołnierzom od lᵢ do rᵢ”. Generał wydał potem p poleceń. Każde brzmi: „wykonajcie po jednym razie wszystkie rozkazy od numeru x do numeru y”. Rozkazy wykonuje się tylko na polecenie generała. Wypisz, ile naboi ma na końcu każdy żołnierz."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i p.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v — kolejne rozkazy.",
+        "W każdym z następnych p wierszy dwie liczby: x i y."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — naboje kolejnych żołnierzy."
+      ],
+      "constraints": [
+        "1 ≤ n, q, p ≤ 1500",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 10⁶",
+        "1 ≤ x ≤ y ≤ q"
+      ],
+      "examples": [
+        {
+          "input": "4 3 2\n1 2 5\n2 4 1\n4 4 10\n1 2\n2 3",
+          "output": "5 7 2 12",
+          "note": "Rozkaz 1 wykona się raz, rozkaz 2 — dwa razy, a rozkaz 3 raz. Naboje: 5, 5 + 2 = 7, 2, 2 + 10 = 12."
+        }
+      ],
+      "hint": "Najpierw policz, ile razy wykona się każdy rozkaz. To też jest „dodaj 1 od x do y”, tylko że na numerach rozkazów! Pierwsza tablica różnic (rozmiar q + 2) daje ile[i]. Potem dla każdego rozkazu dodaj do drugiej tablicy różnic od razu ile[i] * v: D[l] += ile[i] * v, D[r + 1] -= ile[i] * v. Wyniki dochodzą do 1500 · 1500 · 10⁶, więc long long.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-samoloty",
+      "number": 2899,
+      "title": "Samoloty nad miastem",
+      "category": "Tablice różnicowe / krok 7: mapa zdarzeń",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Radar zapisał przeloty q samolotów. Samolot i był nad miastem od sekundy aᵢ do sekundy bᵢ włącznie. Wypisz, ile najwięcej samolotów było nad miastem w jednej sekundzie, i pierwszą sekundę, w której tyle ich było."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba samolotów q.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Dwie liczby: największa liczba samolotów i pierwsza taka sekunda."
+      ],
+      "constraints": [
+        "1 ≤ q ≤ 3000",
+        "0 ≤ a ≤ b ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "3\n100 500\n300 900000000\n500 700",
+          "output": "3 500",
+          "note": "W sekundzie 500 nad miastem są wszystkie trzy: pierwszy odlatuje dopiero po niej."
+        }
+      ],
+      "hint": "map<long long, int> D; dla każdego samolotu D[a]++ i D[b + 1]-- (sekunda b jeszcze się liczy). Mapa trzyma klucze rosnąco, więc pętla for (auto [czas, zmiana] : D) idzie po kolei przez wszystkie chwile, w których coś się zmienia. Dodawaj zmianę do sumy i pamiętaj rekord oraz jego czas.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-odsniezona-droga",
+      "number": 2900,
+      "title": "Odśnieżona droga",
+      "category": "Tablice różnicowe / krok 7: mapa zdarzeń",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Droga ma miliard metrów. Wyjechało q pługów: pług i odśnieżył drogę od punktu aᵢ do punktu bᵢ (to odcinek o długości bᵢ − aᵢ metrów). Niektóre kawałki odśnieżono kilka razy. Wypisz łączną długość drogi odśnieżonej co najmniej raz."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba q.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Jedna liczba — długość odśnieżonej drogi w metrach."
+      ],
+      "constraints": [
+        "1 ≤ q ≤ 3000",
+        "0 ≤ a < b ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "3\n10 30\n20 50\n70 75",
+          "output": "45",
+          "note": "Dwa pierwsze odcinki łączą się w kawałek od 10 do 50, czyli 40 metrów. Trzeci ma 5 metrów. Razem 45."
+        }
+      ],
+      "hint": "Tu a i b to punkty na osi, więc zapisujesz D[a]++ i D[b]-- (bez + 1). Idąc po mapie, pamiętaj poprzedni punkt. Między poprzednim a bieżącym punktem nic się nie zmieniało, więc jeśli ile > 0, dodaj do wyniku x - poprzedni. Dopiero POTEM dolicz zmianę w punkcie x i ustaw poprzedni = x.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-cien-na-plazy",
+      "number": 2901,
+      "title": "Półcień na plaży",
+      "category": "Tablice różnicowe / krok 7: mapa zdarzeń",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na plaży o długości miliarda centymetrów stoi q parasoli. Parasol i rzuca cień od punktu aᵢ do punktu bᵢ. Tam, gdzie nakłada się dokładnie k cieni, panuje idealny półcień. Wypisz łączną długość miejsc z idealnym półcieniem."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: q i k.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Jedna liczba — łączna długość."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ q ≤ 3000",
+        "0 ≤ a < b ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "3 2\n0 10\n4 20\n8 12",
+          "output": "6",
+          "note": "Dwa cienie są od 4 do 8 i od 10 do 12, a od 8 do 10 są aż trzy. Razem 4 + 2 = 6."
+        }
+      ],
+      "hint": "Program jest prawie taki sam jak w zadaniu o odśnieżonej drodze. Zmienia się tylko warunek: długość kawałka x - poprzedni dodajesz, gdy ile == k.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-poziomy-w-punktach",
+      "number": 2902,
+      "title": "Czujniki wzdłuż rzeki",
+      "category": "Tablice różnicowe / krok 7: mapa zdarzeń",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Rzekę podzielono na miliard odcinków ponumerowanych od 1. Na początku poziom wody wszędzie wynosi 0. Potem q razy poziom zmienił się o v na odcinkach od l do r (v może być ujemne). Wzdłuż rzeki stoi p czujników, a ich numery odcinków podano rosnąco. Wypisz poziom wody przy każdym czujniku."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: q i p.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v.",
+        "W ostatnim wierszu p liczb podanych rosnąco — odcinki, przy których stoją czujniki."
+      ],
+      "output_format": [
+        "p wierszy — poziom wody przy kolejnych czujnikach."
+      ],
+      "constraints": [
+        "1 ≤ q, p ≤ 2000",
+        "1 ≤ l ≤ r ≤ 10⁹",
+        "−10⁶ ≤ v ≤ 10⁶",
+        "1 ≤ numer czujnika ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "2 4\n5 1000 7\n900 2000 -3\n4 5 950 1001",
+          "output": "0\n7\n4\n-3",
+          "note": "Odcinek 4 jest przed wszystkimi zmianami, na 5 jest 7, na 950 działają obie zmiany (4), a na 1001 już tylko druga (−3)."
+        }
+      ],
+      "hint": "Zbuduj mapę zmian: D[l] += v, D[r + 1] -= v. Potem ustaw auto it = D.begin() i suma = 0. Dla każdego czujnika x (idą rosnąco!): dopóki it != D.end() i it->first <= x, dodaj it->second do sumy i zrób ++it. Wtedy suma to poziom wody w miejscu x. Wskaźnik it nigdy się nie cofa, więc całość jest szybka.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-przerwa-w-nadawaniu",
+      "number": 2903,
+      "title": "Cisza w eterze",
+      "category": "Tablice różnicowe / krok 7: mapa zdarzeń",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W ciągu miliarda sekund nadano q audycji, i-ta trwała od chwili aᵢ do chwili bᵢ. Audycje różnych stacji mogą się nakładać. Szukamy najdłuższej ciszy: przedziału czasu między początkiem pierwszej audycji a końcem ostatniej, w którym nikt nie nadaje. Wypisz długość najdłuższej ciszy i chwilę, w której się zaczyna. Przy remisie wybierz wcześniejszą. Jeśli ciszy nie było ani przez chwilę, wypisz 0 0."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba q.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Dwie liczby: długość najdłuższej ciszy i jej początek (albo 0 0)."
+      ],
+      "constraints": [
+        "1 ≤ q ≤ 3000",
+        "0 ≤ a < b ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "4\n5 10\n30 40\n8 15\n45 60",
+          "output": "15 15",
+          "note": "Cisza trwa od 15 do 30 i od 40 do 45. Dłuższa ma 15 sekund."
+        },
+        {
+          "input": "2\n1 5\n5 9",
+          "output": "0 0",
+          "note": "Druga audycja zaczyna się dokładnie w chwili końca pierwszej, więc ciszy nie ma."
+        }
+      ],
+      "hint": "Idź po mapie zmian D[a]++, D[b]--. Gdy po doliczeniu zmiany w punkcie x wyszło ile == 0, właśnie zaczyna się cisza: zapamiętaj ją jako start. W następnym punkcie mapy cisza się kończy, a jej długość to x - start. Prostsza wersja: w punkcie x sprawdź najpierw, czy ile == 0 i czy to nie jest pierwszy punkt mapy. Jeśli tak, przerwa ma długość x - poprzedni.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-dlugi-korytarz",
+      "number": 2904,
+      "title": "Długi korytarz",
+      "category": "Tablice różnicowe / krok 8: najmniej ruchów",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W korytarzu jest n lamp i na początku wszystkie są zgaszone. Przeszło nim q osób. Osoba i przełączyła wszystkie lampy od lᵢ do rᵢ: zgaszone zapaliła, a zapalone zgasiła. Wypisz, ile lamp świeci się na końcu."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jedna liczba — ile lamp się świeci."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "6 3\n1 4\n3 6\n4 4",
+          "output": "5",
+          "note": "Lampy przełączono kolejno 1, 1, 2, 3, 1, 1 razy. Zgaszona jest tylko lampa 3."
+        }
+      ],
+      "hint": "Lampa świeci się, gdy przełączono ją nieparzystą liczbę razy. Policz tablicą różnic, ile razy przełączono każdą lampę, i sprawdzaj suma % 2 == 1.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-mur-z-klockow",
+      "number": 2905,
+      "title": "Mur z klocków",
+      "category": "Tablice różnicowe / krok 8: najmniej ruchów",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Mur ma n kolumn i na początku każda ma wysokość 0. W jednym ruchu wybierasz spójny kawałek kolumn od l do r i dokładasz na każdą z nich jeden klocek. Chcesz otrzymać mur o wysokościach a₁, a₂, …, aₙ. Wypisz najmniejszą liczbę ruchów."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb — docelowe wysokości."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejsza liczba ruchów."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "0 ≤ aᵢ ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n1 3 2 0 2",
+          "output": "5",
+          "note": "Na przykład: 1–3, 2–3, 2–2, a potem dwa razy 5–5. Różnice to 1, 2, −1, −2, 2, a dodatnie dają razem 5."
+        }
+      ],
+      "hint": "Każdy ruch zaczyna się w jednym miejscu, więc podnosi tylko jedną różnicę o 1. Żeby otrzymać dodatnią różnicę D[i] = a[i] - a[i - 1], w miejscu i musi zacząć się co najmniej D[i] ruchów. Odpowiedź to suma max(0, a[i] - a[i - 1]) dla i od 1 do n, gdzie a[0] = 0. Suma może dojść do około 5 · 10¹², więc long long.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-zgas-swiatla",
+      "number": 2906,
+      "title": "Zgaś wszystkie światła",
+      "category": "Tablice różnicowe / krok 8: najmniej ruchów",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W rzędzie wisi n lamp; ich stan opisuje napis z zer (zgaszona) i jedynek (zapalona). W jednym ruchu wybierasz spójny kawałek lamp i przełączasz wszystkie lampy w tym kawałku. Wypisz najmniejszą liczbę ruchów, po której wszystkie lampy będą zgaszone."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu napis z n znaków 0 i 1."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejsza liczba ruchów."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 60 000"
+      ],
+      "examples": [
+        {
+          "input": "9\n110010111",
+          "output": "3",
+          "note": "Są trzy grupy jedynek: 11, 1 i 111. Każdą gasi jeden ruch."
+        },
+        {
+          "input": "4\n0000",
+          "output": "0"
+        }
+      ],
+      "hint": "Popatrz na granice, czyli miejsca, w których sąsiednie lampy mają różny stan (dopisz w myślach zgaszoną lampę przed pierwszą i za ostatnią). Ruch od l do r zmienia tylko dwie granice: przed l i za r. Granic trzeba się pozbyć wszystkich, więc ruchów jest co najmniej tyle, ile granic podzielone przez 2. To dokładnie liczba grup jedynek — wystarczy policzyć miejsca, w których grupa się zaczyna.",
+      "tests_count": 11
+    },
+    {
+      "id": "rz-wyrownaj-do-zera",
+      "number": 2907,
+      "title": "Wyrównaj do zera",
+      "category": "Tablice różnicowe / krok 8: najmniej ruchów",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Podany jest ciąg n liczb całkowitych, także ujemnych. W jednym ruchu wybierasz spójny kawałek i albo do wszystkich jego liczb dodajesz 1, albo od wszystkich odejmujesz 1. Wypisz najmniejszą liczbę ruchów, po której cały ciąg składa się z zer."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejsza liczba ruchów."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "−10⁹ ≤ każda liczba ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n2 3 -1 -1 0",
+          "output": "4",
+          "note": "Różnice, razem z ostatnią do zera za końcem: 2, 1, −4, 0, 1, 0. Dodatnie dają 4 i ujemne też 4. Cztery ruchy: odejmij 1 na 1–2 (dwa razy), odejmij 1 na 2–2, dodaj 1 na 3–4."
+        }
+      ],
+      "hint": "Dopisz zera z obu stron: a[0] = 0 i a[n + 1] = 0. Policz różnice D[1], …, D[n + 1]. Razem dają zero, więc suma dodatnich jest równa sumie ujemnych (bez minusa). Każdy ruch zmniejsza jedną różnicę o 1 i zwiększa inną o 1, czyli jednym ruchem naprawiasz jedną jedynkę po stronie dodatniej i jedną po ujemnej. Odpowiedź: suma dodatnich różnic (long long).",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-wszyscy-rowni",
+      "number": 2908,
+      "title": "Wszyscy tego samego wzrostu",
+      "category": "Tablice różnicowe / krok 8: najmniej ruchów",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Podany jest ciąg n liczb. W jednym ruchu wybierasz spójny kawałek i dodajesz 1 do wszystkich jego liczb albo odejmujesz 1 od wszystkich. Wypisz najmniejszą liczbę ruchów, po której wszystkie liczby w ciągu będą równe. Nieważne, jaka to będzie wartość."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejsza liczba ruchów."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "−10⁹ ≤ każda liczba ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n3 5 5 1 2",
+          "output": "4",
+          "note": "Różnice między sąsiadami: 2, 0, −4, 1. Dodatnie dają 3, ujemne 4. Potrzeba max(3, 4) = 4 ruchów."
+        },
+        {
+          "input": "4\n1 2 3 4",
+          "output": "3",
+          "note": "Trzy ruchy, na przykład: odejmij 1 na kawałkach 2–4, 3–4 i 4–4."
+        }
+      ],
+      "hint": "Wszystkie liczby są równe, gdy różnice D[2], …, D[n] są zerami. D[1] może być dowolne, bo poziom jest obojętny. Niech plus to suma dodatnich różnic, a minus — suma ujemnych bez znaku. Ruch wewnątrz ciągu naprawia naraz jedną jedynkę z plusa i jedną z minusa. Gdy jedna strona się skończy, resztę naprawiasz ruchami sięgającymi do brzegu ciągu, po jednej jedynce na ruch. Razem max(plus, minus).",
+      "tests_count": 12
+    },
+    {
+      "id": "rz-jeden-schodek",
+      "number": 2909,
+      "title": "Jedne schody",
+      "category": "Tablice różnicowe / krok 9: schodki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Tablica a ma n zer. Do pola l dodajemy 1, do pola l + 1 dodajemy 2, do następnego 3 i tak dalej aż do pola r. Wypisz tablicę różnic D z numerami od 1 do n + 1, a pod nią tablicę a."
+      ],
+      "input_format": [
+        "Jeden wiersz z trzema liczbami: n, l i r."
+      ],
+      "output_format": [
+        "W pierwszym wierszu n + 1 liczb: D[1], …, D[n + 1].",
+        "W drugim wierszu n liczb: a[1], …, a[n]."
+      ],
+      "constraints": [
+        "1 ≤ l ≤ r ≤ n ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "8 3 6",
+          "output": "0 0 1 1 1 1 -4 0 0\n0 0 1 2 3 4 0 0",
+          "note": "Schody mają 4 stopnie. Każdy stopień jest wyższy od poprzedniego o 1, a za polem 6 spadamy z wysokości 4 na zero."
+        }
+      ],
+      "hint": "Policz najpierw a albo najpierw D — jak wolisz. Różnice to jedynki na polach od l do r oraz -(r - l + 1) na polu r + 1, bo ostatni stopień ma wysokość r - l + 1.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-duzo-schodow",
+      "number": 2910,
+      "title": "Coraz głębszy śnieg",
+      "category": "Tablice różnicowe / krok 9: schodki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Droga ma n metrów i na początku nie ma na niej śniegu. Przeszło q zamieci. Zamieć od l do r dosypała 1 centymetr na metrze l, 2 centymetry na metrze l + 1, 3 na następnym i tak dalej, aż do metra r. Wypisz grubość śniegu na każdym metrze."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — grubość śniegu na kolejnych metrach."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 2000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "6 2\n2 5\n4 6",
+          "output": "0 1 2 4 6 3",
+          "note": "Pierwsza zamieć: 0, 1, 2, 3, 4, 0. Druga: 0, 0, 0, 1, 2, 3. Razem: 0, 1, 2, 4, 6, 3."
+        }
+      ],
+      "hint": "Różnice jednej zamieci to: jedynki od l do r oraz -(r - l + 1) na polu r + 1. „Jedynki od l do r” to znowu operacja na kawałku, więc zapisz je w drugiej tablicy: E[l]++, E[r + 1]--. Drugą część wpisz od razu: D[r + 1] -= r - l + 1. Na końcu jedna pętla: jedynki += E[i]; roznica = D[i] + jedynki; snieg += roznica; wypisz snieg.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-cichnace-echo",
+      "number": 2911,
+      "title": "Cichnące echo",
+      "category": "Tablice różnicowe / krok 9: schodki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W długiej jaskini jest n komór. q razy ktoś krzyknął. Krzyk o sile s w komorze x dodaje s decybeli w komorze x, s − 1 w komorze x + 1, s − 2 w następnej i tak dalej, aż w komorze x + s − 1 dodaje 1 decybel. (Dalej już go nie słychać, a wstecz głos się nie niesie). Wypisz, ile decybeli zebrało się w każdej komorze."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: x i s."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 2000",
+        "1 ≤ x ≤ n",
+        "s ≥ 1, x + s − 1 ≤ n — echo zawsze mieści się w jaskini"
+      ],
+      "examples": [
+        {
+          "input": "7 2\n2 4\n4 2",
+          "output": "0 4 3 4 2 0 0",
+          "note": "Pierwszy krzyk: 0, 4, 3, 2, 1, 0, 0. Drugi: 0, 0, 0, 2, 1, 0, 0."
+        }
+      ],
+      "hint": "Różnice jednego krzyku: +s na polu x, a potem -1 na każdym z pól od x + 1 do x + s (ostatnie zejście, z 1 na 0, też jest równe -1). Czyli D[x] += s, a „minus jeden od x + 1 do x + s” to operacja na kawałku: E[x + 1]--, E[x + s + 1]++. Pole x + s + 1 może mieć numer n + 2, więc zrób tablice o rozmiarze n + 3.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-rosnace-stawki",
+      "number": 2912,
+      "title": "Rosnące stawki",
+      "category": "Tablice różnicowe / krok 9: schodki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W kolejce stoi n osób. Przyszło q sponsorów. Sponsor ze stawką k daje osobie l dokładnie k złotych, osobie l + 1 — 2k złotych, następnej 3k i tak dalej, aż do osoby r. Wypisz największą kwotę, jaką ktoś dostał, i numer pierwszej osoby z taką kwotą."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i k."
+      ],
+      "output_format": [
+        "Dwie liczby: największa kwota i numer osoby."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ k ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "6 2\n1 4 10\n3 6 5",
+          "output": "50 4",
+          "note": "Pierwszy sponsor: 10, 20, 30, 40. Drugi: osoby 3–6 dostają 5, 10, 15, 20. Osoba 4 ma razem 50."
+        }
+      ],
+      "hint": "Każda różnica w schodach to teraz k zamiast 1: E[l] += k, E[r + 1] -= k. Za ostatnim stopniem spadamy z wysokości (r - l + 1) * k, więc D[r + 1] -= (r - l + 1) * k — ten iloczyn może mieć 10¹¹, licz go w long long. Potem jedna pętla z dwiema sumami i rekordem.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-schody-i-pytania",
+      "number": 2913,
+      "title": "Schody i pytania o sumę",
+      "category": "Tablice różnicowe / krok 9: schodki",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na placu budowy jest n pól. q razy zbudowano schody: na polu l przybyła 1 cegła, na polu l + 1 — 2 cegły, dalej 3 i tak dalej, aż do pola r. Potem kierownik zadaje p pytań: ile cegieł leży razem na polach od l do r?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i p.",
+        "W każdym z następnych q wierszy dwie liczby: l i r — kolejne schody.",
+        "W każdym z następnych p wierszy dwie liczby: l i r — kolejne pytania."
+      ],
+      "output_format": [
+        "p wierszy — odpowiedzi na pytania."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q, p ≤ 1500",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "6 2 3\n2 5\n4 6\n1 6\n4 5\n1 1",
+          "output": "16\n10\n0",
+          "note": "Na polach leży 0, 1, 2, 4, 6, 3. Sumy: 16, 4 + 6 = 10 i 0."
+        }
+      ],
+      "hint": "Złóż dwa znane programy: najpierw schody (E i D, potem w pętli grubość a na polu i), a w tej samej pętli zbuduj P[i] = P[i - 1] + a. Odpowiedź: P[r] - P[l - 1]. Największa suma to około 1500 · 5 · 10⁹ = 7,5 · 10¹², więc long long.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-b-autobus",
+      "number": 2914,
+      "title": "Autobus linii 7",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Autobus jedzie przez n przystanków ponumerowanych od 1 do n. Odcinek numer i to droga od przystanku i do przystanku i + 1, więc odcinków jest n − 1. Pasażer, który wsiada na przystanku a i wysiada na b, jedzie odcinkami od a do b − 1. Wypisz największą liczbę pasażerów na jednym odcinku i numer pierwszego takiego odcinka."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i liczba pasażerów q.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Dwie liczby: największa liczba pasażerów i numer odcinka."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ a < b ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "6 4\n1 3\n2 5\n4 6\n3 4",
+          "output": "2 2",
+          "note": "Pasażerów na odcinkach: 1, 2, 2, 2, 1. Najwięcej jest 2, pierwszy raz na odcinku 2."
+        }
+      ],
+      "hint": "Pasażer dokłada 1 na odcinkach od a do b - 1, więc D[a]++ i D[b]--. Odcinków jest n - 1, dlatego pętla odtwarzająca idzie do n - 1.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-z-obu-stron",
+      "number": 2915,
+      "title": "Od początku i od końca",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W kolejce stoi n osób. Rozdano q nagród. „P k v” oznacza, że każda z pierwszych k osób dostała v punktów, a „K k v” — że v punktów dostała każda z ostatnich k osób. Wypisz, ile punktów ma na końcu każda osoba."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy litera P albo K i dwie liczby: k i v."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — punkty kolejnych osób."
+      ],
+      "constraints": [
+        "1 ≤ n, q ≤ 2000",
+        "1 ≤ k ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "5 3\nP 2 10\nK 4 1\nP 5 3",
+          "output": "13 14 4 4 4",
+          "note": "Pierwsza nagroda: 10, 10, 0, 0, 0. Druga: 0, 1, 1, 1, 1. Trzecia: po 3 dla wszystkich."
+        }
+      ],
+      "hint": "Zamień każdą nagrodę na zwykłe l i r. Dla P to l = 1, r = k. Dla K to l = n - k + 1, r = n (sprawdź na k = 1: wychodzi l = n, czyli tylko ostatnia osoba). Dalej jak zawsze.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-wszyscy-oprocz",
+      "number": 2916,
+      "title": "Wszyscy oprócz nich",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W klasie jest n uczniów. Nauczycielka q razy rozdawała naklejki. Za każdym razem spóźnieni byli uczniowie od l do r, więc po v naklejek dostali wszyscy oprócz nich. Wypisz numer ucznia, który ma na końcu najmniej naklejek, i ile ich ma. Przy remisie wypisz najmniejszy numer."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: numer ucznia i liczba jego naklejek."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "5 2\n2 3 10\n3 5 4",
+          "output": "3 0",
+          "note": "Pierwsze rozdanie: 10, 0, 0, 10, 10. Drugie: 4, 4, 0, 0, 0. Razem: 14, 4, 0, 10, 10."
+        }
+      ],
+      "hint": "Można dodać v na dwóch kawałkach: od 1 do l - 1 i od r + 1 do n. Prościej: dodaj v wszystkim (D[1] += v), a potem odejmij v od kawałka od l do r (D[l] -= v, D[r + 1] += v). Minimum zacznij od pierwszego ucznia i porównuj znakiem <.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-b-winda",
+      "number": 2917,
+      "title": "Przeciążona winda",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Winda towarowa jedzie raz z piętra 1 na piętro n i zatrzymuje się na każdym. Do przewiezienia jest q paczek: paczka i wsiada na piętrze aᵢ, wysiada na piętrze bᵢ i waży wᵢ kilogramów. Na każdym piętrze najpierw wyładowuje się paczki, a potem ładuje nowe. Winda rusza bezpiecznie, gdy wiezie najwyżej L kilogramów. Wypisz numer pierwszego piętra, z którego ruszyłaby przeciążona, albo słowo OK, jeśli cała jazda jest bezpieczna."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i L.",
+        "W każdym z następnych q wierszy trzy liczby: a, b i w."
+      ],
+      "output_format": [
+        "Numer piętra albo słowo OK."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ L ≤ 10¹³",
+        "1 ≤ a < b ≤ n",
+        "1 ≤ w ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5 3 100\n1 3 60\n3 5 50\n2 4 45",
+          "output": "2",
+          "note": "Ruszając z piętra 1 winda wiezie 60, a z piętra 2 już 60 + 45 = 105 > 100."
+        },
+        {
+          "input": "3 2 100\n1 2 100\n2 3 100",
+          "output": "OK",
+          "note": "Na piętrze 2 pierwsza paczka wysiada, zanim wsiądzie druga."
+        }
+      ],
+      "hint": "Gdy winda rusza z piętra i, wiezie paczki, dla których a <= i < b. To operacja „dodaj w od a do b - 1”: D[a] += w, D[b] -= w. Odtwarzaj wagę dla i od 1 do n - 1 i zatrzymaj się na pierwszym i, dla którego waga > L. Wagi sumują się do 3 · 10¹², więc long long.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-b-kontrola",
+      "number": 2918,
+      "title": "Kontrola w magazynie",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W magazynie jest n półek, na i-tej leżało aᵢ skrzynek. Potem było q dostaw i wywozów: liczba skrzynek na półkach od l do r zmieniła się o v. Magazynier policzył skrzynki i zapisał w zeszycie b₁, …, bₙ. Sprawdź zeszyt: wypisz, na ilu półkach zapis nie zgadza się z prawdą, i numer pierwszej takiej półki (0, jeśli wszystko się zgadza)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu n liczb: a₁, …, aₙ.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v.",
+        "W ostatnim wierszu n liczb: b₁, …, bₙ."
+      ],
+      "output_format": [
+        "Dwie liczby: liczba błędnych zapisów i numer pierwszej błędnej półki."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "1 ≤ q ≤ 3000",
+        "−10⁹ ≤ aᵢ, bᵢ ≤ 10⁹",
+        "−10⁵ ≤ v ≤ 10⁵"
+      ],
+      "examples": [
+        {
+          "input": "4 2\n5 5 5 5\n1 3 2\n3 4 -1\n7 7 7 4",
+          "output": "1 3",
+          "note": "Prawdziwy stan to 7, 7, 6, 4. Pomyłka jest tylko na półce 3."
+        }
+      ],
+      "hint": "Zbuduj D ze zmian. Potem dla każdego i policz prawdziwy stan a[i] + zmiana i porównaj go z b[i]. Licz różnice, a numer zapisz tylko za pierwszym razem (gdy licznik był jeszcze zerem).",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-b-spotkanie",
+      "number": 2919,
+      "title": "Spotkanie całej paczki",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Paczka q przyjaciół chce się spotkać w trakcie wyjazdu, który trwa n godzin (numery od 1 do n). Każda osoba podała dwa rozłączne okienka, w których ma czas: od godziny a do b oraz od godziny c do d, razem z końcami (b < c). Wypisz rosnąco wszystkie godziny, w których czas ma cała paczka, albo słowo BRAK."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy cztery liczby: a, b, c i d."
+      ],
+      "output_format": [
+        "Jeden wiersz z numerami godzin albo słowo BRAK."
+      ],
+      "constraints": [
+        "3 ≤ n ≤ 4000",
+        "1 ≤ q ≤ 2000",
+        "1 ≤ a ≤ b < c ≤ d ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "10 3\n1 4 7 9\n3 5 8 10\n2 3 5 8",
+          "output": "3 8",
+          "note": "Wszyscy troje mają czas w godzinach 3 i 8."
+        }
+      ],
+      "hint": "Każda osoba to dwie operacje „dodaj 1”: od a do b i od c do d. Okienka jednej osoby się nie nakładają, więc nikt nie policzy się w tej samej godzinie dwa razy. Godzina jest dobra dokładnie wtedy, gdy suma == q.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-b-dwie-ekipy",
+      "number": 2920,
+      "title": "Dwie ekipy malarzy",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Płot ma n desek. Ekipa A maluje kawałki płotu na żółto, a ekipa B na niebiesko; razem było q malowań od l do r. Deska pomalowana przez obie ekipy (nieważne ile razy i w jakiej kolejności) robi się zielona. Wypisz, ile desek jest zielonych, ile żółtych, ile niebieskich, a ile zostało niepomalowanych."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy litera A albo B i dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Cztery liczby: zielone, żółte, niebieskie, niepomalowane."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "8 3\nA 1 4\nB 3 6\nA 2 3",
+          "output": "2 2 2 2",
+          "note": "Zielone są deski 3 i 4, żółte 1 i 2, niebieskie 5 i 6, a deski 7 i 8 zostały niepomalowane."
+        }
+      ],
+      "hint": "Zrób dwie osobne tablice różnic: DA i DB. W pętli odtwarzającej trzymaj dwie sumy: a i b. Zielona, gdy a > 0 && b > 0, żółta, gdy tylko a > 0, niebieska, gdy tylko b > 0, a w pozostałym przypadku niepomalowana.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-capslock",
+      "number": 2921,
+      "title": "Zwariowany Caps Lock",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Podany jest napis z n małych i wielkich liter alfabetu angielskiego. q razy ktoś zaznaczył kawałek napisu od litery l do litery r (licząc od 1) i odwrócił w nim wielkość liter: małe zamieniły się w wielkie, a wielkie w małe. Wypisz końcowy napis."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu napis.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jeden wiersz z końcowym napisem."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 20 000",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "6 2\nKotEKa\n1 4\n3 6",
+          "output": "kOtEkA",
+          "note": "Po pierwszej operacji: kOTeKa. Litery 3 i 4 odwracają się drugi raz, więc na końcu jest kOtEkA."
+        }
+      ],
+      "hint": "Policz tablicą różnic, ile razy odwrócono każdą literę. Przy parzystej liczbie litera się nie zmienia. Przy nieparzystej: jeśli islower(c), wypisz toupper(c), a w przeciwnym razie tolower(c). Wynik toupper przypisz do zmiennej char, inaczej cout wypisze liczbę. Litera numer i to s[i - 1].",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-b-przesuwany-szyfr",
+      "number": 2922,
+      "title": "Przesuwany szyfr",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Podany jest napis z n małych liter alfabetu angielskiego. Szyfrowanie składa się z q kroków. W jednym kroku każdą literę od l-tej do r-tej (licząc od 1) przesuwamy w alfabecie o k miejsc: gdy k jest dodatnie — do przodu, a gdy ujemne — do tyłu. Za literą z jest znowu a, a przed a jest z. Wypisz napis po wszystkich krokach."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu napis.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i k."
+      ],
+      "output_format": [
+        "Jeden wiersz z zaszyfrowanym napisem."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 20 000",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "−10⁶ ≤ k ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "5 2\nkotek\n1 3 2\n3 5 -5",
+          "output": "mqqzf",
+          "note": "Przesunięcia: 2, 2, −3, −5, −5. Z k robi się m, z o — q, z t — q, z e — z, a z ostatniego k — f."
+        }
+      ],
+      "hint": "Tablicą różnic policz łączne przesunięcie p każdej litery (long long). Numer litery w alfabecie to s[i - 1] - 'a', od 0 do 25. Nowy numer: ((numer + p) % 26 + 26) % 26 — podwójne modulo naprawia liczby ujemne. Na końcu dodaj 'a' i zapisz do zmiennej char.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-podium",
+      "number": 2923,
+      "title": "Podium",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W konkursie bierze udział n osób. Było q rund. W każdej rundzie punkty zdobyły osoby od l do r, każda po v punktów. Wypisz podium: numery i wyniki trzech najlepszych osób, od najlepszej. Przy równej liczbie punktów wyżej stoi osoba o mniejszym numerze."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Trzy wiersze: numer osoby i liczba punktów."
+      ],
+      "constraints": [
+        "3 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "5 3\n1 3 10\n3 5 4\n2 2 4",
+          "output": "2 14\n3 14\n1 10",
+          "note": "Punkty: 10, 14, 14, 4, 4. Osoby 2 i 3 mają po 14, więc wyżej stoi osoba 2."
+        }
+      ],
+      "hint": "Po odtworzeniu włóż do vectora pary {-punkty, numer} i posortuj rosnąco. Dzięki minusowi najwięcej punktów jest na początku, a przy remisie sort sam ustawi mniejszy numer wyżej. Wypisz trzy pierwsze pary, zmieniając znak punktów z powrotem.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-rowny-odcinek",
+      "number": 2924,
+      "title": "Najdłuższy równy odcinek",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Teren ma n metrów i na początku jest płaski, na wysokości 0. Potem q razy na metrach od l do r dosypano v centymetrów ziemi (v ujemne: zebrano). Szukasz miejsca na boisko, czyli najdłuższego spójnego kawałka, na którym wszystkie metry mają taką samą wysokość. Wypisz jego długość i numer pierwszego metra. Przy remisie wybierz kawałek położony najbliżej początku."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Dwie liczby: długość kawałka i jego początek."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "−1000 ≤ v ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "9 2\n2 4 5\n5 7 5",
+          "output": "6 2",
+          "note": "Wysokości: 0, 5, 5, 5, 5, 5, 5, 0, 0. Dwa nasypy stykają się na tej samej wysokości, więc równy kawałek ma 6 metrów i zaczyna się od metra 2."
+        }
+      ],
+      "hint": "Metr i ma tę samą wysokość co metr i - 1 dokładnie wtedy, gdy po wszystkich operacjach D[i] == 0. Nie musisz nawet odtwarzać wysokości! Idź i od 2 do n: gdy D[i] == 0, seria rośnie, a gdy nie — zaczyna się nowa seria od i. Uwaga: zapisy w D mogą się skasować (jak w przykładzie), więc patrz na D dopiero po wszystkich operacjach.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-b-sklepy-nocne",
+      "number": 2925,
+      "title": "Sklepy nocne",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W mieście jest q sklepów. Sklep otwiera się codziennie o godzinie A i zamyka o godzinie B, obie w zapisie HH:MM. Jest otwarty od minuty A do minuty tuż przed B. Gdy B jest wcześniej niż A, sklep pracuje przez północ, na przykład od 22:00 do 06:00. (A i B są zawsze różne). Wypisz, przez ile minut doby otwartych jest co najmniej k sklepów i o której godzinie jest tak po raz pierwszy od 00:00. Jeśli nigdy, wypisz 0 i kreskę: 0 -"
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: q i k.",
+        "W każdym z następnych q wierszy dwie godziny: A i B."
+      ],
+      "output_format": [
+        "Liczba minut i godzina w zapisie HH:MM (albo znak -)."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ q ≤ 3000",
+        "A ≠ B, godziny od 00:00 do 23:59"
+      ],
+      "examples": [
+        {
+          "input": "3 2\n22:00 06:00\n05:30 14:00\n05:00 05:45",
+          "output": "60 05:00",
+          "note": "Dwa sklepy naraz są otwarte od 05:00 do 06:00: najpierw pierwszy i trzeci, potem przez chwilę wszystkie, a na końcu pierwszy i drugi. To 60 minut."
+        }
+      ],
+      "hint": "Zamień godzinę na minuty: czytaj int g, m oraz char dwukropek, minuta = g * 60 + m. Doba ma 1440 minut, numery od 0 do 1439. Gdy a < b: D[a]++, D[b]--. Gdy a > b, rozetnij na dwa kawałki: od a do końca doby (D[a]++, D[1440]--) i od 0 do b (D[0]++, D[b]--). Przy wypisywaniu dopisz zera wiodące: jeśli liczba < 10, najpierw wypisz \"0\".",
+      "tests_count": 11
+    },
+    {
+      "id": "rz-b-termostat",
+      "number": 2926,
+      "title": "Termostat w szklarni",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W szklarni rośnie q roślin, a termostat ustawia się na całkowitą temperaturę T od 0 do 100 000 (w setnych stopnia). Roślina i ma swój ulubiony zakres od aᵢ do bᵢ. Gdy T < aᵢ, daje xᵢ gramów plonu, gdy aᵢ ≤ T ≤ bᵢ — yᵢ gramów, a gdy T > bᵢ — zᵢ gramów. Wypisz największy możliwy łączny plon i najniższą temperaturę, która go daje."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba q.",
+        "W każdym z następnych q wierszy pięć liczb: a, b, x, y i z."
+      ],
+      "output_format": [
+        "Dwie liczby: największy plon i temperatura."
+      ],
+      "constraints": [
+        "1 ≤ q ≤ 2500",
+        "0 ≤ a ≤ b ≤ 100 000",
+        "0 ≤ x, y, z ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "2\n10 20 5 9 1\n15 40 0 8 6",
+          "output": "17 15",
+          "note": "Dla T od 15 do 20 obie rośliny są w swoim zakresie: 9 + 8 = 17."
+        }
+      ],
+      "hint": "Roślina to trzy operacje na temperaturach: dodaj x od 0 do a - 1, dodaj y od a do b, dodaj z od b + 1 do 100000. Razem daje to tylko trzy zapisy: D[0] += x, D[a] += y - x, D[b + 1] += z - y. Sprawdź na kartce, że to to samo! Tablica od 0 do 100001.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-b-razy-dwa-razy-piec",
+      "number": 2927,
+      "title": "Razy dwa, razy pięć",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Tablica ma n pól i na początku na każdym jest liczba 1. Potem q razy wszystkie liczby na polach od l do r pomnożono przez m, gdzie m to 2, 5 albo 10. Liczby zrobiły się tak ogromne, że nie mieszczą się w żadnym typie. Odpowiedz na p pytań: iloma zerami kończy się liczba na polu x?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i p.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i m.",
+        "W każdym z następnych p wierszy jedna liczba x."
+      ],
+      "output_format": [
+        "p wierszy — odpowiedzi na kolejne pytania."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q, p ≤ 3000",
+        "1 ≤ l ≤ r ≤ n",
+        "m to 2, 5 albo 10"
+      ],
+      "examples": [
+        {
+          "input": "5 4 3\n1 4 2\n2 5 5\n4 5 5\n4 4 10\n1\n2\n4",
+          "output": "0\n1\n2",
+          "note": "Na polu 1 jest 2 (zero zer), na polu 2 jest 2 · 5 = 10 (jedno zero), a na polu 4: 2 · 5 · 5 · 10 = 500 (dwa zera)."
+        }
+      ],
+      "hint": "Zero na końcu bierze się z pary: jedna dwójka i jedna piątka w iloczynie. Zliczaj osobno, ile dwójek i ile piątek trafiło na każde pole: dwie tablice różnic. Mnożenie przez 10 dodaje jedną dwójkę i jedną piątkę. Liczba zer na polu x to min(dwojki[x], piatki[x]).",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-xor-na-kawalku",
+      "number": 2928,
+      "title": "XOR na kawałku",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Tablica a ma n zer. Potem q razy każdą liczbę na polach od l do r zamieniono na a[i] ^ v (XOR, w C++ znak ^). Wypisz końcową tablicę."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 2000",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n",
+        "0 ≤ v < 2³⁰"
+      ],
+      "examples": [
+        {
+          "input": "5 2\n1 3 6\n2 5 3",
+          "output": "6 5 5 3 3",
+          "note": "Na polach 2 i 3 działają obie operacje: 6 ^ 3 = 5."
+        }
+      ],
+      "hint": "Przy dodawaniu zmianę kasuje odejmowanie. Przy XOR zmianę kasuje ten sam XOR jeszcze raz, bo v ^ v = 0. Zapisz więc D[l] ^= v oraz D[r + 1] ^= v, a odtwarzaj przez biezacy ^= D[i].",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-b-najlepsze-ustawienie",
+      "number": 2929,
+      "title": "Ustaw liczby jak najlepiej",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Masz n liczb i q pytań. Każde pytanie to para l, r, a odpowiedź to suma liczb stojących na miejscach od l do r. Zanim ktoś zacznie odpowiadać, możesz poustawiać liczby w dowolnej kolejności. Wypisz największą możliwą sumę wszystkich odpowiedzi."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu n liczb.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jedna liczba — największa suma odpowiedzi."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ każda liczba ≤ 10⁶",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "3 3\n5 3 2\n1 2\n2 3\n1 3",
+          "output": "25",
+          "note": "Miejsce 2 jest w trzech pytaniach, a miejsca 1 i 3 — w dwóch. Na miejscu 2 stawiamy więc 5: 3 · 5 + 2 · 3 + 2 · 2 = 25."
+        }
+      ],
+      "hint": "Policz tablicą różnic, w ilu pytaniach występuje każde miejsce. Liczba na miejscu i doda się do sumy właśnie tyle razy. Największą liczbę daj tam, gdzie liczy się najwięcej razy, drugą na drugie takie miejsce i tak dalej. W programie: posortuj liczby, posortuj ile[] i dodaj iloczyny par. Wynik dochodzi do 1,5 · 10¹³.",
+      "tests_count": 7
+    },
+    {
+      "id": "rz-b-podroz-koleja",
+      "number": 2930,
+      "title": "Podróż koleją",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Wzdłuż torów leży n miast ponumerowanych od 1 do n. Odcinek i łączy miasta i oraz i + 1. Zwiedzasz m miast w kolejności p₁, p₂, …, pₘ i między kolejnymi miastami jedziesz pociągiem przez wszystkie odcinki po drodze. Zwykły bilet na jeden przejazd odcinkiem i kosztuje Aᵢ. Możesz też kupić kartę na ten odcinek za Cᵢ i wtedy każdy przejazd nim kosztuje tylko Bᵢ (Bᵢ < Aᵢ). Karta na jeden odcinek nie działa na innych. Wypisz najmniejszy koszt całej podróży."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i m.",
+        "W drugim wierszu m liczb: p₁, …, pₘ (sąsiednie są różne).",
+        "W każdym z następnych n − 1 wierszy trzy liczby: Aᵢ, Bᵢ i Cᵢ."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejszy koszt."
+      ],
+      "constraints": [
+        "2 ≤ n, m ≤ 4000",
+        "1 ≤ Bᵢ < Aᵢ ≤ 10⁵",
+        "1 ≤ Cᵢ ≤ 10⁵"
+      ],
+      "examples": [
+        {
+          "input": "4 4\n1 3 2 4\n120 90 100\n110 50 80\n250 70 130",
+          "output": "550",
+          "note": "Odcinek 1 przejeżdżasz raz, odcinek 2 trzy razy, a odcinek 3 raz. Koszty: min(120, 190) + min(330, 230) + min(250, 200) = 120 + 230 + 200 = 550."
+        }
+      ],
+      "hint": "Przejazd z miasta x do y (gdy x > y, zamień je) używa odcinków od x do y - 1, więc D[x]++ i D[y]--. Po odtworzeniu wiesz, że odcinkiem i jedziesz ile razy. Każdy odcinek rozstrzygasz osobno: min(A * ile, C + B * ile). Dodaj te minima, w long long.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-brakujace-dyzury",
+      "number": 2931,
+      "title": "Brakujące dyżury",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Sezon na basenie ma n dni. W dniu i ma dyżurować dokładnie tᵢ ratowników. Zgłosiło się już q osób, a każda dyżuruje od dnia l do dnia r. Trzeba zatrudnić jeszcze kilka osób. Każda nowa osoba także dyżuruje przez jeden spójny okres dni, który ustalasz sam. Wypisz najmniejszą liczbę nowych osób, dzięki którym każdego dnia dyżurów będzie dokładnie tyle, ile potrzeba. (Zgłoszonych osób nigdy nie jest za dużo)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu n liczb: t₁, …, tₙ.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jedna liczba — ile osób trzeba zatrudnić."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "1 ≤ q ≤ 3000",
+        "0 ≤ tᵢ ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6 2\n2 3 3 1 2 2\n1 3\n3 4",
+          "output": "4",
+          "note": "Zgłoszeni obsadzają 1, 1, 2, 1, 0, 0 dyżurów. Brakuje 1, 2, 1, 0, 2, 2. Wystarczą cztery osoby: 1–3, 2–2 i dwie na 5–6."
+        }
+      ],
+      "hint": "Dwa etapy. Najpierw tablica różnic powie, ilu ratowników już jest każdego dnia, więc brak[i] = t[i] - jest[i]. Potem to zadanie „Mur z klocków”: z kawałków po +1 trzeba ułożyć dokładnie brak[1], …, brak[n]. Odpowiedź to suma max(0, brak[i] - brak[i - 1]), gdzie brak[0] = 0.",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-mur-na-zywo",
+      "number": 2932,
+      "title": "Mur, który ciągle się zmienia",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Plan muru to wysokości a₁, …, aₙ. Mur budujesz tak jak w zadaniu „Mur z klocków”: w jednym ruchu dokładasz po jednym klocku na każdą kolumnę z wybranego spójnego kawałka. Architekt q razy zmienia plan: do wysokości kolumn od l do r dodaje v (v może być ujemne, ale wysokości w planie nigdy nie spadają poniżej zera). Po każdej zmianie wypisz, ile najmniej ruchów potrzeba, żeby zbudować od zera mur według aktualnego planu."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W drugim wierszu n liczb: a₁, …, aₙ.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "q wierszy — odpowiedzi po kolejnych zmianach."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "1 ≤ q ≤ 1800",
+        "0 ≤ aᵢ ≤ 10⁹",
+        "−10⁵ ≤ v ≤ 10⁵"
+      ],
+      "examples": [
+        {
+          "input": "5 2\n1 3 2 0 2\n4 4 2\n1 2 4",
+          "output": "3\n7",
+          "note": "Po pierwszej zmianie plan to 1, 3, 2, 2, 2, a różnice 1, 2, −1, 0, 0: potrzeba 3 ruchów. Po drugiej 5, 7, 2, 2, 2: różnice 5, 2, −5, 0, 0, czyli 7 ruchów."
+        }
+      ],
+      "hint": "Odpowiedź to suma dodatnich różnic. Policz ją raz na początku i trzymaj w zmiennej wynik. Zmiana na kawałku rusza tylko D[l] i D[r + 1] (gdy r = n, to drugie pole już się nie liczy). Dla każdego z nich: odejmij od wyniku max(0, stare D), zmień D, dodaj max(0, nowe D).",
+      "tests_count": 8
+    },
+    {
+      "id": "rz-b-zwolnij-jednego",
+      "number": 2933,
+      "title": "Zwolnij jednego strażnika",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Muzeum pilnuje q strażników, a i-ty pracuje od godziny lᵢ do godziny rᵢ włącznie (godziny mają numery od 1 do n). Budżet się skurczył i jednego strażnika trzeba zwolnić. Godzina jest pilnowana, gdy pracuje wtedy co najmniej jeden strażnik. Wypisz, ile najwięcej godzin może być pilnowanych po zwolnieniu jednej osoby, i numer strażnika, którego trzeba zwolnić. Przy remisie wybierz najmniejszy numer."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Dwie liczby: liczba pilnowanych godzin i numer zwolnionego strażnika."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "10 3\n1 5\n4 8\n7 9",
+          "output": "8 2",
+          "note": "Pilnowane są godziny 1–9. Bez strażnika 1 tracimy godziny 1–3, bez 2 tylko godzinę 6, bez 3 tylko godzinę 9. Strażnicy 2 i 3 są tak samo dobrzy do zwolnienia, wybieramy numer 2."
+        }
+      ],
+      "hint": "Gdy zwalniasz strażnika od l do r, tracisz tylko te godziny z jego kawałka, w których był SAM. Policz tablicą różnic, ilu strażników jest o każdej godzinie, a potem tablicę J: J[i] = ile godzin od 1 do i ma dokładnie jednego strażnika. Strata to J[r] - J[l - 1]. Wynik: wszystkie pilnowane godziny minus najmniejsza strata.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-b-najdluzszy-szczyt",
+      "number": 2934,
+      "title": "Najdłuższe godziny szczytu",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Do sklepu weszło q klientów. Klient i był w środku od chwili aᵢ do chwili bᵢ. Godziny szczytu to czas, gdy w sklepie jest co najmniej k klientów. Wypisz długość najdłuższego nieprzerwanego szczytu i chwilę, w której się zaczął. Przy remisie wybierz wcześniejszy. Gdy w tej samej chwili ktoś wychodzi, a ktoś inny wchodzi, szczyt się nie przerywa, o ile klientów nadal jest co najmniej k. Jeśli szczytu nie było, wypisz 0 0."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: q i k.",
+        "W każdym z następnych q wierszy dwie liczby: a i b."
+      ],
+      "output_format": [
+        "Dwie liczby: długość szczytu i jego początek (albo 0 0)."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ q ≤ 3000",
+        "0 ≤ a < b ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "4 2\n0 10\n4 20\n10 15\n30 40",
+          "output": "11 4",
+          "note": "Co najmniej dwóch klientów jest od 4 do 15: w chwili 10 pierwszy wychodzi, a trzeci wchodzi. To 11 sekund."
+        }
+      ],
+      "hint": "Zbuduj mapę D[a]++, D[b]--. Dzięki mapie wszystkie zmiany z jednej chwili od razu się sumują. Idąc po niej, po doliczeniu zmiany sprawdź: jeśli było < k, a teraz jest >= k, szczyt się zaczyna (zapamiętaj start). Jeśli było >= k, a teraz jest < k, szczyt się kończy i trwał x - start. Gdy zmiana niczego nie przekracza, nic nie rób.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-b-zwolnij-dwoch",
+      "number": 2935,
+      "title": "Zwolnij dwóch strażników",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Muzeum pilnuje q strażników, a i-ty pracuje od godziny lᵢ do godziny rᵢ włącznie. Trzeba zwolnić dokładnie dwóch. Wypisz, ile najwięcej godzin może być potem pilnowanych, czyli takich, w których pracuje co najmniej jeden strażnik."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: l i r."
+      ],
+      "output_format": [
+        "Jedna liczba — największa liczba pilnowanych godzin."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "2 ≤ q ≤ 1500",
+        "1 ≤ l ≤ r ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "10 4\n1 6\n4 6\n4 9\n8 10",
+          "output": "9",
+          "note": "Bez strażników 2 i 4 pilnowane są godziny 1–9, tracimy tylko godzinę 10. Każda inna para jest gorsza albo taka sama."
+        }
+      ],
+      "hint": "Zwalniając parę (i, j), tracisz: godziny, w których i był sam, godziny, w których j był sam, oraz godziny, w których byli dokładnie we dwóch — a te leżą w części wspólnej ich kawałków. Zrób dwa prefiksy: J (godziny z dokładnie jednym strażnikiem) i W (z dokładnie dwoma). Część wspólna to od max(l) do min(r); jeśli jest pusta, trzeci składnik wynosi 0. Par jest około miliona, każda w O(1).",
+      "tests_count": 11
+    },
+    {
+      "id": "rz-b-szeroka-packa",
+      "number": 2936,
+      "title": "Szeroka packa",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na stole leży w rzędzie n żetonów, każdy orłem (O) albo reszką (R) do góry. Uderzenie packą odwraca dokładnie k kolejnych żetonów. Packa musi trafić w całości w rząd żetonów. Wypisz najmniejszą liczbę uderzeń, po której wszystkie żetony leżą orłem do góry, albo słowo NIE, jeśli to niemożliwe."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i k.",
+        "W drugim wierszu napis z n liter O i R."
+      ],
+      "output_format": [
+        "Jedna liczba albo słowo NIE."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ n ≤ 60 000"
+      ],
+      "examples": [
+        {
+          "input": "7 3\nORROROO",
+          "output": "NIE",
+          "note": "Uderzenie w żetony 2–4 daje OOORROO (czwarty też się odwrócił). Uderzenie w 4–6 daje OOOOORO. Teraz trzeba by uderzyć w 6–8, ale żetonu 8 nie ma, więc odpowiedź to NIE."
+        },
+        {
+          "input": "6 2\nORROOO",
+          "output": "1",
+          "note": "Wystarczy jedno uderzenie w żetony 2 i 3."
+        }
+      ],
+      "hint": "Patrz na pierwszy żeton od lewej. Jeśli leży reszką, MUSISZ uderzyć w kawałek, który się od niego zaczyna — nic innego już go nie poprawi bez psucia wcześniejszych. Potem przechodzisz do następnego. Nie odwracaj żetonów pętlą po k: trzymaj tablicę D i sumę na bieżąco. Uderzenie w miejscu i to D[i]++, D[i + k]--. Żeton i jest odwrócony, gdy suma jest nieparzysta. Jeśli trzeba uderzyć, a i + k - 1 > n, odpowiedź to NIE.",
+      "tests_count": 13
+    },
+    {
+      "id": "rz-b-wulkany",
+      "number": 2937,
+      "title": "Wyspa wulkanów",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Wyspa ma n kilometrów i na początku jest płaska. Wybuchło q wulkanów. Wulkan o sile s na kilometrze x podnosi teren o s metrów na kilometrze x, o s − 1 na kilometrach x − 1 i x + 1, o s − 2 na x − 2 i x + 2 i tak dalej, aż do 1 metra w odległości s − 1. To, co wypada poza wyspę, wpada do morza i się nie liczy. Wypisz wysokość najwyższego miejsca wyspy i numer pierwszego takiego kilometra."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy dwie liczby: x i s."
+      ],
+      "output_format": [
+        "Dwie liczby: największa wysokość i numer kilometra."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ x ≤ n",
+        "1 ≤ s ≤ 10⁵"
+      ],
+      "examples": [
+        {
+          "input": "7 2\n3 3\n5 2",
+          "output": "3 3",
+          "note": "Pierwszy wulkan: 1, 2, 3, 2, 1, 0, 0. Drugi: 0, 0, 0, 1, 2, 1, 0. Razem: 1, 2, 3, 3, 3, 1, 0."
+        }
+      ],
+      "hint": "Zapisz różnice jednego stożka: +1 na polach od x - s + 1 do x (wspinaczka), potem -1 od x + 1 do x + s (zejście). To dwie operacje na kawałkach, więc w tablicy E wystarczą trzy zapisy: E[x - s + 1] += 1, E[x + 1] -= 2, E[x + s + 1] += 1. Numery mogą być ujemne i dużo większe od n, dlatego przesuń wszystko o 100000 i daj tablicy rozmiar n + 200005. Dwa przejścia: z E robisz różnice, z różnic wysokości. Rekordu szukaj tylko na polach wyspy.",
+      "tests_count": 11
+    },
+    {
+      "id": "rz-b-paczki-podzielne",
+      "number": 2938,
+      "title": "Paczki po równo",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W rzędzie stoi n pustych pudełek. q razy do każdego pudełka od l do r dosypano v cukierków. Teraz k dzieci wybiera spójny, niepusty fragment rzędu pudełek i dzieli wszystkie cukierki z tego fragmentu po równo. Wypisz, ile jest fragmentów, w których liczba cukierków dzieli się przez k bez reszty (zero cukierków też dzieli się po równo)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i k.",
+        "W każdym z następnych q wierszy trzy liczby: l, r i v."
+      ],
+      "output_format": [
+        "Jedna liczba — liczba fragmentów."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ k ≤ 10⁵",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ v ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "4 2 3\n1 3 2\n3 4 5",
+          "output": "2",
+          "note": "W pudełkach jest 2, 2, 7, 5. Sumy prefiksowe 0, 2, 4, 11, 16 dają reszty 0, 2, 1, 2, 1. Równe pary: dwójki na miejscach 1 i 3 oraz jedynki na miejscach 2 i 4, czyli fragmenty 2–3 (suma 9) i 3–4 (suma 12)."
+        }
+      ],
+      "hint": "Etap 1: tablica różnic daje liczbę cukierków w pudełku i. Etap 2: idź po pudełkach i trzymaj resztę sumy prefiksowej: reszta = (reszta + cukierki) % k. Zaczynasz z ile[0] = 1. Dla każdego pudełka dodaj do wyniku ile[reszta], a potem zwiększ ile[reszta]. Oba etapy zmieszczą się w jednej pętli. Wynik w long long.",
+      "tests_count": 11
+    },
+    {
+      "id": "rz-b-co-d-pole",
+      "number": 2939,
+      "title": "Co d-ta doniczka",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W rzędzie stoi n doniczek. Automat podlewa zawsze co d-tą doniczkę. Uruchomiono go q razy: za każdym razem zaczął od doniczki l i podlał c doniczek, czyli l, l + d, l + 2d, …, l + (c − 1)·d, każdą porcją v mililitrów. Liczba d jest przy każdym uruchomieniu taka sama. Wypisz, ile mililitrów dostała najbardziej podlana doniczka i jaki ma numer (przy remisie najmniejszy)."
+      ],
+      "input_format": [
+        "W pierwszym wierszu trzy liczby: n, q i d.",
+        "W każdym z następnych q wierszy trzy liczby: l, c i v."
+      ],
+      "output_format": [
+        "Dwie liczby: największa ilość wody i numer doniczki."
+      ],
+      "constraints": [
+        "1 ≤ d ≤ n ≤ 2 · 10⁵",
+        "1 ≤ q ≤ 3000",
+        "1 ≤ l, 1 ≤ c, l + (c − 1)·d ≤ n",
+        "1 ≤ v ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "10 3 3\n1 4 5\n4 2 1\n2 3 4",
+          "output": "6 4",
+          "note": "Pierwsze uruchomienie podlewa doniczki 1, 4, 7, 10, drugie 4 i 7, trzecie 2, 5, 8. Najwięcej (6) mają doniczki 4 i 7."
+        }
+      ],
+      "hint": "Zwykła tablica różnic mówi, o ile pole różni się od sąsiada o 1 w lewo. Tu porównuj pole z polem o d w lewo: D[l] += v na starcie, a D[l + c * d] -= v na pierwszej doniczce, której już nie podlano. Odtwarzasz wzorem a[i] = a[i - d] + D[i] (gdy i <= d, samo D[i]). l + c * d może wystawać poza n nawet o d, więc daj tablicy rozmiar n + d + 1.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-b-rozkazy-w-rozkazach",
+      "number": 2940,
+      "title": "Rozkazy w rozkazach",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na placu stoi n skrzyń z zerem monet. Jest lista q rozkazów, wykonywanych po kolei. Rozkaz „1 l r” oznacza: dołóż po jednej monecie do każdej skrzyni od l do r. Rozkaz „2 x y” oznacza: wykonajcie jeszcze raz wszystkie rozkazy z listy od numeru x do numeru y. Numer y jest zawsze mniejszy od numeru tego rozkazu, więc nic nie kręci się w nieskończoność. Wśród powtarzanych rozkazów mogą być znowu rozkazy typu 2 i wtedy też trzeba je wykonać. Wypisz, ile monet jest na końcu w każdej skrzyni. Liczby mogą być gigantyczne, więc podaj reszty z dzielenia przez 1 000 000 007."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i q.",
+        "W każdym z następnych q wierszy trzy liczby opisujące rozkaz: 1 l r albo 2 x y."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami — monety w kolejnych skrzyniach modulo 1 000 000 007."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 2000",
+        "1 ≤ q ≤ 4000",
+        "1 ≤ l ≤ r ≤ n",
+        "1 ≤ x ≤ y < numer rozkazu"
+      ],
+      "examples": [
+        {
+          "input": "4 4\n1 1 3\n1 3 4\n2 1 2\n2 2 3",
+          "output": "3 3 7 4",
+          "note": "Rozkaz 4 powtarza rozkazy 2 i 3, a rozkaz 3 powtarza 1 i 2. Rozkaz 1 wykona się 3 razy (sam, przez 3 i przez 4→3), a rozkaz 2 cztery razy."
+        }
+      ],
+      "hint": "Niech ile[i] to liczba wykonań rozkazu i. Każdy wykonuje się raz z listy, plus tyle razy, ile wykonano rozkazy typu 2, które go obejmują. Te rozkazy są zawsze PÓŹNIEJ na liście, więc idź od q do 1: wtedy ile[i] jest już gotowe, gdy do niego dochodzisz. Rozkaz „2 x y” dodaje ile[i] wszystkim od x do y. Idąc od prawej, zapisuj to odwrotnie: R[y] += ile, R[x - 1] -= ile, a sumę licz od końca. Rozkaz „1 l r” dodaje ile[i] do zwykłej tablicy D. Po każdym odejmowaniu napraw resztę: (a - b + M) % M.",
+      "tests_count": 9
+    },
+    {
+      "id": "rz-b-szczesliwa-kolejka",
+      "number": 2941,
+      "title": "Niecierpliwa kolejka",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W kolejce stoi n osób na miejscach od 1 do n. Osoba, która na początku stoi na miejscu i, jest zadowolona, gdy jej aktualne miejsce ma numer najwyżej aᵢ. Jeden ruch polega na tym, że pierwsza osoba przechodzi na sam koniec, a wszyscy inni przesuwają się o jedno miejsce do przodu. Wykonujesz k ruchów, gdzie k to liczba od 0 do n − 1. Wypisz największą możliwą liczbę zadowolonych osób i najmniejsze k, które ją daje."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb: a₁, …, aₙ."
+      ],
+      "output_format": [
+        "Dwie liczby: największa liczba zadowolonych osób i najmniejsze k."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 10⁴",
+        "1 ≤ aᵢ ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "4\n1 1 2 1",
+          "output": "2 1",
+          "note": "Dla k = 0 miejsca to 1, 2, 3, 4: zadowolona jest tylko osoba 1. Dla k = 1 osoby 2, 3, 4, 1 stoją na miejscach 1, 2, 3, 4: zadowolone są osoby 2 i 3."
+        }
+      ],
+      "hint": "Zamiast dla każdego k liczyć zadowolonych (n² kroków), zapytaj każdą osobę, które k jej pasują. Osoba i stoi na miejscu 1 po dokładnie i - 1 ruchach, na miejscu 2 po i - 2 ruchach, a na miejscu a po i - a ruchach. Pasują jej więc k od i - a do i - 1. Gdy i - a jest ujemne, przedział zawija się przez koniec: k od 0 do i - 1 oraz od n + i - a do n - 1. Każda osoba dodaje 1 na swoim przedziale w tablicy różnic indeksowanej liczbą ruchów. Potem maksimum.",
+      "tests_count": 11
+    },
+    {
+      "id": "rz-b-wyspy-i-mosty",
+      "number": 2942,
+      "title": "Wyspy i zamknięty most",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "n wysp leży na okręgu. Most numer i łączy wyspy i oraz i + 1, a most n łączy wyspę n z wyspą 1. Przejście każdego mostu zajmuje minutę. Wycieczka odwiedza po kolei wyspy p₁, p₂, …, pₘ i między kolejnymi wyspami idzie zawsze najkrótszą drogą. Jeden most trzeba zamknąć na remont, a wtedy wycieczka musi go omijać. Wypisz najmniejszy możliwy łączny czas wycieczki po zamknięciu jednego mostu i numer tego mostu. Przy remisie wybierz najmniejszy numer."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i m.",
+        "W drugim wierszu m liczb: p₁, …, pₘ (sąsiednie są różne)."
+      ],
+      "output_format": [
+        "Dwie liczby: najmniejszy czas i numer zamkniętego mostu."
+      ],
+      "constraints": [
+        "3 ≤ n ≤ 10⁵",
+        "2 ≤ m ≤ 10⁴",
+        "1 ≤ pᵢ ≤ n"
+      ],
+      "examples": [
+        {
+          "input": "5 4\n1 2 5 1",
+          "output": "4 2",
+          "note": "Po zamknięciu mostu 2 wycieczka idzie 1→2 (1 minuta), 2→1→5 (2 minuty) i 5→1 (1 minuta), razem 4. Zamknięcie mostu 3 albo 4 daje tyle samo, ale 2 to najmniejszy numer."
+        }
+      ],
+      "hint": "Weź jedno przejście między wyspami x < y. Są dwie drogi: przez mosty od x do y - 1 (d = y - x minut) i dookoła (n - d minut). Jeśli zamknięty jest most z pierwszej drogi, trzeba iść dookoła: koszt n - d. Jeśli zamknięty jest inny most, można iść wprost: koszt d. Uwaga: wprost wolno iść tylko wtedy, gdy wprost jest otwarte, a po zamknięciu jednego mostu zostaje dokładnie jedna droga! Zrób tablicę koszt[most]: na przedziale od x do y - 1 dodaj n - d, a na pozostałych mostach dodaj d. Wszystkie przejścia razem to tablica różnic, a odpowiedź to jej minimum.",
+      "tests_count": 10
+    },
+    {
+      "id": "rz-b-final",
+      "number": 2943,
+      "title": "Wielki finał: świetlny pierścień",
+      "category": "Tablice różnicowe / baza zadań",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na rynku stoi pierścień z n diod ponumerowanych od 1 do n, a za diodą n jest znowu dioda 1. Wszystkie są zgaszone, czyli mają jasność 0. Potem jest q rozbłysków: każdy dodaje v do jasności dł kolejnych diod, zaczynając od diody p i idąc w stronę rosnących numerów (po diodzie n wraca się do diody 1).",
+        "Rozbłysków jest za dużo, żeby je wczytywać. Generator z lekcji o złożoności czasowej daje 3q liczb: x₁ = s, a każda następna to xᵢ = (xᵢ₋₁ · a + b) mod m. Każde trzy kolejne liczby (x, y, z) opisują jeden rozbłysk: p = x mod n + 1, dł = y mod n + 1, v = z mod 1000 + 1.",
+        "Fotograf chce zrobić zdjęcie łuku złożonego z dokładnie k kolejnych diod pierścienia (łuk też może przechodzić przez diodę n). Wypisz największą łączną jasność takiego łuku i numer jego pierwszej diody. Przy remisie wybierz najmniejszy numer."
+      ],
+      "input_format": [
+        "Jeden wiersz z siedmioma liczbami: n, q, k, s, a, b, m."
+      ],
+      "output_format": [
+        "Dwie liczby: największa łączna jasność i numer pierwszej diody łuku."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ n ≤ 10⁶",
+        "1 ≤ q ≤ 10⁶",
+        "1 ≤ m ≤ 10⁹",
+        "0 ≤ s, a, b < m"
+      ],
+      "examples": [
+        {
+          "input": "5 2 2 3 7 1 10",
+          "output": "18 4",
+          "note": "Generator daje 3, 2, 5, 6, 3, 2. Pierwszy rozbłysk: p = 4, dł = 3, v = 6 — diody 4, 5 i 1. Drugi: p = 2, dł = 4, v = 3 — diody 2, 3, 4, 5. Jasność: 6, 3, 3, 9, 9. Najjaśniejsze dwie sąsiednie to 4 i 5: razem 18."
+        }
+      ],
+      "hint": "Rozbij problem na kawałki. 1) Generator: jedna zmienna long long, po każdym użyciu x = (x * a + b) % m. 2) Rozbłysk od p o długości dl kończy się na r = p + dl - 1. Gdy r <= n, zwykłe dwa zapisy; gdy r > n, dwa kawałki: od p do n i od 1 do r - n. 3) Odtwórz jasności i zbuduj sumy prefiksowe P. 4) Łuk od i ma koniec e = i + k - 1. Gdy e <= n, jego suma to P[e] - P[i - 1]. Gdy e > n, to P[n] - P[i - 1] + P[e - n]. Wszystko w long long: suma dochodzi do 10¹⁵.",
+      "tests_count": 11
     }
   ]
 }

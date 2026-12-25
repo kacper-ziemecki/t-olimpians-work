@@ -76,11 +76,14 @@ function tab(nazwa, wart, od = 1, klasy = {}) {
 const zakres = (a, b, k) => Object.fromEntries(Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => [a + i, k]));
 const opis = (t) => `<div class="schemat-opis">${t}</div>`;
 // Gdy w rysunku są tablice od 0 i od 1 (a i P), wyrównujemy numery: a[i] stoi dokładnie nad P[i].
+// Gdy wszystkie zaczynają się tak samo, ale mają nazwy różnej długości, wystarczy wyrównać nazwy (tab-nazwy).
 function rysunek(...x) {
     const razem = x.join('\n');
     const grupa = razem.includes('tab-od0') && razem.includes('tab-od1');
-    const naz = Math.max(1, ...[...razem.matchAll(/tab-nazwa">([^<]*)</g)].map((m) => m[1].length));
-    return `<div class="reveal${grupa ? ' tab-grupa' : ''}"${grupa ? ` style="--naz:${naz}ch"` : ''}>\n${razem}\n</div>`;
+    const nazwy = [...razem.matchAll(/tab-nazwa">([^<]*)</g)].map((m) => m[1].length);
+    const naz = Math.max(1, ...nazwy);
+    const klasa = grupa ? 'tab-grupa' : nazwy.some((x) => x !== naz) ? 'tab-nazwy' : '';
+    return `<div class="reveal${klasa ? ' ' + klasa : ''}"${klasa ? ` style="--naz:${naz}ch"` : ''}>\n${razem}\n</div>`;
 }
 
 function tabela(glowa, wiersze, klasa = '') {
@@ -179,6 +182,7 @@ ${t.czesci.join('\n\n')}
 </footer>
 
 <script src="lekcja.js"></script>
+<script src="ramki.js"></script>
 <script src="${t.plik}.js"></script>
 <script type="module" src="/track.js"></script>
 </body>

@@ -2456,6 +2456,82 @@ const LEKCJE = [
             },
         ],
     },
+    {
+        temat: 'Tablice różnicowe',
+        prefix: 'rz-',
+        dzial: 'Algorytmy na finalistę OIJ',
+        plik: 'algorytmy/tablice-roznicowe.html',
+        pliki: ['tablice-roznicowe-cwiczenia-1.js', 'tablice-roznicowe-cwiczenia-2.js', 'tablice-roznicowe-cwiczenia-3.js', 'tablice-roznicowe-baza.js'],
+        note: 'Drugi temat roadmapy na finalistę OIJ. Czym jest różnica sąsiadów, jak dodać liczbę całemu kawałkowi dwoma zapisami, odtwarzanie tablicy, ' +
+            'pułapki, ile naraz, zmiany i pytania, mapa zdarzeń, najmniej ruchów i schodki — 45 ćwiczeń po kolei i baza 30 zadań na koniec.',
+        bazaOpisy: {
+            latwe: 'Jeden pomysł na zadanie — sprawdź, czy D[l] += v i D[r + 1] −= v siedzą już w palcach.',
+            srednie: 'Różnice razem z czymś jeszcze: sortowaniem, XOR-em, mapą, dobą w kółko, prefiksami albo wyborem najtańszej opcji.',
+            trudne: 'Zadania w stylu olimpiady: trzeba samemu zobaczyć, że w środku siedzi tablica różnic. Na końcu wielki finał.',
+        },
+        kroki: [
+            {
+                nr: 1, kotwica: 'roznice', spis: 'Co to jest różnica?',
+                nazwa: 'Krok 1 · Różnice — o ile się zmieniło?',
+                kategoria: 'Tablice różnicowe / krok 1: różnice',
+                note: 'D[i] = a[i] − a[i − 1], D[1] = a[1], znak różnicy i powrót do liczb sumą prefiksową: o ile się zmieniło, w górę i w dół, największy skok, odtwarzanie z notatek i zgubiona zmiana.',
+            },
+            {
+                nr: 2, kotwica: 'dwa-zapisy', spis: 'Dwa zapisy zamiast pętli',
+                nazwa: 'Krok 2 · Dwa zapisy — dodaj v na całym kawałku',
+                kategoria: 'Tablice różnicowe / krok 2: dwa zapisy',
+                note: 'D[l] += v i D[r + 1] −= v, kawałek do samego końca, odczytywanie operacji z różnic, dwa nakładające się kawałki i odejmowanie: płaskowyż, podwyżka, dwa dywany, śnieg i odwilż.',
+            },
+            {
+                nr: 3, kotwica: 'duzo', spis: 'Dużo operacji naraz',
+                nazwa: 'Krok 3 · Dużo operacji — cały program',
+                kategoria: 'Tablice różnicowe / krok 3: dużo operacji',
+                note: 'Najpierw wszystkie zapisy, potem jedno odtwarzanie, tablica początkowa, kolejność bez znaczenia: podlewanie grządek, cennik, najgłośniejsze miejsce, mróz i słońce, sprawdzanie słoika.',
+            },
+            {
+                nr: 4, kotwica: 'pulapki', spis: 'Pułapki i szybkość',
+                nazwa: 'Krok 4 · Pułapki — r + 1, long long i czas',
+                kategoria: 'Tablice różnicowe / krok 4: pułapki',
+                note: 'Rozmiar n + 2, numeracja od 0, przycinanie do planszy, koniec, który się nie liczy, przepełnienie int, O(n + q): klawisze od zera, wielkie premie, fajerwerki, noclegi i milion operacji.',
+            },
+            {
+                nr: 5, kotwica: 'ile-naraz', spis: 'Ile naraz?',
+                nazwa: 'Krok 5 · Ile naraz? Plus jeden na wejściu, minus jeden po wyjściu',
+                kategoria: 'Tablice różnicowe / krok 5: ile naraz',
+                note: 'Zliczanie przedziałów nad każdym punktem, zero, dokładnie jeden, co najmniej k, przesunięcie ujemnych numerów: ratownicy, najdłuższa przerwa, samotna warta, idealna temperatura i dobra kawa.',
+            },
+            {
+                nr: 6, kotwica: 'potem-pytania', spis: 'Najpierw zmiany, potem pytania',
+                nazwa: 'Krok 6 · Najpierw zmiany, potem pytania',
+                kategoria: 'Tablice różnicowe / krok 6: zmiany i pytania',
+                note: 'Trzy tablice D → a → P, przedział przez koniec okręgu, operacje na operacjach: suma po zmianach, magazyn, okrągły stół, najlepszy tydzień i rozkazy.',
+            },
+            {
+                nr: 7, kotwica: 'mapa', spis: 'Ogromna oś i mapa',
+                nazwa: 'Krok 7 · Ogromna oś — mapa zamiast tablicy',
+                kategoria: 'Tablice różnicowe / krok 7: mapa zdarzeń',
+                note: 'map&lt;long long, int&gt; z samymi zmianami, długości między zdarzeniami, pytania o punkty: samoloty, odśnieżona droga, cień na plaży, poziomy w punktach i przerwa w nadawaniu.',
+            },
+            {
+                nr: 8, kotwica: 'najmniej-ruchow', spis: 'Najmniej ruchów',
+                nazwa: 'Krok 8 · Przełączniki i najmniejsza liczba ruchów',
+                kategoria: 'Tablice różnicowe / krok 8: najmniej ruchów',
+                note: 'Parzystość odwróceń, suma dodatnich różnic, łączenie plusów z minusami: długi korytarz, mur z klocków, gaszenie świateł, wyrównywanie do zera i wszyscy równi.',
+            },
+            {
+                nr: 9, kotwica: 'schodki', spis: 'Schodki',
+                nazwa: 'Krok 9 · Schodki — różnice różnic',
+                kategoria: 'Tablice różnicowe / krok 9: schodki',
+                note: 'Dodawanie 1, 2, 3, … na kawałku, druga tablica różnic E → D → a, schodki malejące i z krokiem d: jeden schodek, dużo schodów, cichnące echo, rosnące stawki, schody i pytania.',
+            },
+            {
+                nr: 10, kotwica: 'baza', spis: 'Baza zadań', baza: true,
+                nazwa: 'Baza zadań — podsumowanie tematu',
+                kategoria: 'Tablice różnicowe / baza zadań',
+                note: '30 zadań na cały temat — od autobusu, windy i podium, przez sklepy nocne, termostat, XOR, podróż koleją i zwalnianie strażnika, po wulkany, rozkazy w rozkazach, wyspy z zamkniętym mostem i wielki finał ze świetlnym pierścieniem.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

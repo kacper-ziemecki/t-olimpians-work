@@ -24,7 +24,7 @@ const STRONY = {
   'konkursy.html': {}, 'wkuwanie.html': {}, 'wskazniki.html': {}, 'grafy.html': {}, 'tagi-oi.html': {},
   'etap-szkolny-oij.html': {}, 'zadania-tematowe-app/zadania.html': {},
 };
-for (const f of fs.readdirSync(path.join(ROOT, 'c++_logika'))) if (f.endsWith('.html')) STRONY['c++_logika/' + f] = {};
+for (const d of ['c++_logika', 'algorytmy']) for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.html')) STRONY[d + '/' + f] = {};
 
 const HEAD = `<!-- NAVBAR-HEAD:START -->
 <link rel="stylesheet" href="/motyw/navbar.css">

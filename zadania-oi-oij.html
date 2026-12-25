@@ -19,9 +19,9 @@
          (liczniki i paski postępu), a <script> siedzi na końcu dokumentu —
          preload pozwala pobierać je równolegle z parsowaniem strony zamiast
          czekać na koniec HTML-a. -->
-    <link rel="preload" href="./zadania-oi.json?v=20260927" as="fetch" type="application/json" crossorigin="anonymous">
-    <link rel="preload" href="./zadania-oij.json?v=20260927" as="fetch" type="application/json" crossorigin="anonymous">
-    <link rel="preload" href="./zadania-amppz.json?v=20260927" as="fetch" type="application/json" crossorigin="anonymous">
+    <link rel="preload" href="./zadania-oi.json?v=20261225" as="fetch" type="application/json" crossorigin="anonymous">
+    <link rel="preload" href="./zadania-oij.json?v=20261225" as="fetch" type="application/json" crossorigin="anonymous">
+    <link rel="preload" href="./zadania-amppz.json?v=20261225" as="fetch" type="application/json" crossorigin="anonymous">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -2126,6 +2126,274 @@
     </style>
     <meta name="motyw" content="klawiatura">
     <link rel="stylesheet" href="/motyw/klawiatura.css">
+    <style id="styl-strony-glownej">
+        /* ═══════════ WYGLĄD JAK NA STRONIE GŁÓWNEJ (index.html) ═══════════
+           Ten sam układ co w net.html: sekcje to obudowy, grupy przycisków to wnęki, a przyciski,
+           liczniki i karty zadań to klawisze ze ścianką. Tokeny --k-* są w motyw/klawiatura.css. */
+        :root {
+            --medium: #8CC06F; --medium-dim: rgba(140,192,111,.12);   /* dalej od „Łatwe” niż dawna szałwia */
+            --gl-drop: 0 2px 0 #121314, 0 12px 16px -8px rgba(0,0,0,.65);
+            --gl-drop-wcisniety: 0 1px 0 #121314, 0 5px 8px -6px rgba(0,0,0,.6);
+            --gl-plate-sh: inset 0 3px 0 rgba(0,0,0,.4);
+        }
+        #particles, body::before { display: none; }   /* strona główna ma gładkie tło */
+        .divider { display: none; }
+
+        /* ── klawisz: góra --t, ścianki --w, spód --b, światło --l ── */
+        .stat-item, .tip-trigger-btn, .page-header .section-label,
+        .tabs .tab-btn, .plat-mode, .plat-card, .plat-card-btn, .diff-chip, .tags-toggle, .sort-wrap select,
+        .reset-done-btn, .szk-btn, .stats-sort-chip, .stats-more, .task-card, .task-send, .task-kod, .task-check,
+        .ac-btn, .ac-select, .uhunt-book-promo-link, .uhunt-section-header,
+        .szk-primary, .szk-secondary, .szk-close, .tutorial-close-btn {
+            --t: var(--k-g1); --w: var(--k-g2); --b: var(--k-g3); --l: var(--k-g4); --kb: 6px; --ks: 4px; --kt: 2px;
+            background: var(--t) !important; border: 0 !important; color: var(--k-ink);
+            box-shadow: inset 0 calc(-1 * var(--kb)) 0 var(--b), inset var(--ks) 0 0 var(--w), inset calc(-1 * var(--ks)) 0 0 var(--w),
+                inset 0 var(--kt) 0 var(--l), var(--gl-drop) !important;
+            transition: transform .1s, background-color .15s !important;
+        }
+        .tip-trigger-btn, .tabs .tab-btn, .plat-mode, .plat-card-btn, .diff-chip, .tags-toggle, .sort-wrap select,
+        .reset-done-btn, .szk-btn, .stats-sort-chip, .stats-more, .task-send, .task-kod, .ac-btn, .ac-select, .uhunt-book-promo-link,
+        .szk-primary, .szk-secondary, .tutorial-close-btn {
+            font-family: var(--font-body) !important; font-size: 14px; font-weight: 600; letter-spacing: 0 !important;
+            border-radius: 11px !important; padding: 8px 14px 13px !important; text-decoration: none;
+        }
+        :is(.tip-trigger-btn, .tabs .tab-btn, .plat-mode, .plat-card-btn, .diff-chip, .tags-toggle, .sort-wrap select, .reset-done-btn,
+            .szk-btn, .stats-sort-chip, .stats-more, .task-send, .task-kod, .ac-btn, .ac-select, .uhunt-book-promo-link, .szk-secondary, .szk-close):hover {
+            --t: #45484D; color: var(--k-ink); transform: none; text-decoration: none;
+        }
+        :is(.tip-trigger-btn, .tabs .tab-btn, .plat-mode, .plat-card-btn, .diff-chip, .tags-toggle, .reset-done-btn, .szk-btn,
+            .stats-sort-chip, .stats-more, .task-send, .task-kod, .ac-btn, .uhunt-book-promo-link, .szk-primary, .szk-secondary, .szk-close, .tutorial-close-btn):active {
+            --kb: 3px; --gl-drop: var(--gl-drop-wcisniety); transform: translateY(3px) !important;
+        }
+        /* wybrane i główne: zielony klawisz */
+        .tabs .tab-btn.active, .plat-mode.is-on, .diff-chip.active, .stats-sort-chip.is-on, .ac-btn.active,
+        .uhunt-book-promo-link.is-primary, .uhunt-section-header, .szk-primary, .tutorial-close-btn {
+            --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci) !important; font-weight: 700;
+        }
+        .tabs .tab-btn.active:hover, .plat-mode.is-on:hover, .diff-chip.active:hover, .stats-sort-chip.is-on:hover, .ac-btn.active:hover,
+        .uhunt-book-promo-link.is-primary:hover, .szk-primary:hover, .tutorial-close-btn:hover { --t: #62A874; }
+        .kl-ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+        /* ── nagłówek strony: do lewej, znaczek z kości ── */
+        .page-header { text-align: left; padding-bottom: 32px; }
+        .page-header .section-label {
+            --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4);
+            display: inline-flex; margin-bottom: 26px; padding: 8px 14px 13px; border-radius: 11px;
+            font: 700 14px/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--k-bi);
+        }
+        .page-header h1 { font-size: clamp(36px, 4.3vw, 60px); font-weight: 700; line-height: 1.04; }
+        .page-header h1 span { background: none; -webkit-text-fill-color: currentColor; color: #7DC48F; }
+        .page-header p { max-width: 44em; margin: 0; font-size: 17px; line-height: 1.65; color: #C2BDB2; }
+        .tip-trigger-btn { display: inline-flex !important; align-items: center; gap: 9px; margin-top: 28px; min-height: 50px; font-size: 15px; padding: 5px 20px 11px !important; }
+        .tip-trigger-btn .kl-ico { color: #D9C463; }
+
+        /* ── liczniki: klawisze jak .stats na stronie głównej ── */
+        .stats-strip { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px; max-width: none !important; padding: 8px 0 40px; }
+        .stat-item { --kb: 10px; --ks: 6px; --kt: 3px; align-items: flex-start; padding: 13px 16px 23px; border-radius: 16px; min-width: 0; }
+        .stat-number { font: 700 28px/1.05 var(--font-mono); letter-spacing: -.04em; color: inherit !important; }
+        .stat-label { font-size: 13px; font-weight: 600; line-height: 1.3; letter-spacing: 0; text-transform: none; color: inherit; opacity: .78; }
+        .stat-item:nth-child(1), .stat-item:last-child { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci); }
+        .stat-item:nth-child(2) { --t: var(--k-s1); --w: var(--k-s2); --b: var(--k-s3); --l: var(--k-s4); color: var(--k-si); }
+        .stat-item:nth-child(3) { --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); color: var(--k-bi); }
+        @media (max-width: 1199px) { .stats-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stat-item:last-child { grid-column: span 2; } }
+
+        /* ── obudowy ── */
+        .plat-panel, .stats-panel, .edition-block, .uhunt-book-promo, .uhunt-section, .ac-card, .szk-modal, .tutorial-modal {
+            background: var(--k-case) !important; border: 0 !important; border-radius: 28px; box-shadow: var(--k-case-sh) !important;
+        }
+        .plat-panel { padding: 26px 26px 22px; gap: 16px; }
+        .stats-panel { padding: clamp(20px, 2.6vw, 32px); margin-bottom: 32px; }
+        .plat-title, .stats-panel-title { font-size: 22px; letter-spacing: -.02em; }
+        .plat-sub, .stats-panel-sub, .stats-legend-item { font-family: var(--font-body); font-size: 13.5px; color: var(--k-ink2); }
+        .plat-note, .stats-note { font-size: 13px; color: var(--k-ink2); border-top-color: rgba(255,255,255,.06); }
+
+        /* ── wnęki ── */
+        .tabs, .diff-chips-group, .plat-chart, .ac-stats, .ac-list, .progress-note, .tutorial-modal .tutorial-highlight, .szk-who {
+            background: var(--k-plate) !important; border: 0 !important; box-shadow: var(--gl-plate-sh) !important; border-radius: 18px;
+        }
+        .tabs { padding: 14px 12px; gap: 10px; }
+        .tabs .tab-btn { font-size: 14.5px; }
+        .tabs-section { padding: 8px 0 28px; }
+        .plat-chart { padding: 14px 12px 8px; }
+        .diff-chips-group { padding: 12px 12px 14px; gap: 10px; }
+        .diff-chip, .tags-toggle, .szk-btn, .reset-done-btn { display: inline-flex; align-items: center; gap: 8px; }
+        .diff-chip .dot { width: 10px; height: 10px; border-radius: 3px; }
+        .diff-count { opacity: .65; }
+        .progress-note { padding: 13px 18px 12px; font-size: 13px; }
+        .progress-label { color: var(--k-ink); }
+        .progress-bar-mini { height: 9px; border: 0; background: var(--k-g2); }
+        .controls { padding: 14px 0 22px; }
+        .tags-toggle .tags-toggle-icon { display: inline-flex; color: #7DC48F; }
+        .tags-toggle[aria-pressed="false"] .tags-toggle-icon { filter: none; opacity: .55; color: inherit; }
+        .reset-done-btn .kl-ico { color: var(--veryhard); }
+        .szk-btn.is-on { --b: var(--k-c3); }
+        .sort-wrap select { padding-right: 36px !important; }
+        .sort-wrap::after { top: calc(50% - 3px); border-color: var(--k-ink2); }
+        .sort-wrap select option, .ac-select option { background: var(--k-g1); color: var(--k-ink); }
+
+        /* pola tekstowe: wnęki */
+        .search-wrap input, .ac-input, .szk-field input, .szk-field select, .szk-modal textarea {
+            background: var(--k-plate) !important; border: 0 !important; box-shadow: var(--gl-plate-sh); border-radius: 13px; color: var(--k-ink);
+        }
+        .search-wrap input { padding-top: 14px; padding-bottom: 13px; font-size: 15px; }
+        .search-wrap input:focus, .ac-input:focus, .szk-field input:focus, .szk-field select:focus, .szk-modal textarea:focus {
+            box-shadow: var(--gl-plate-sh), 0 0 0 2px var(--k-c1);
+        }
+        .search-wrap::before, .search-wrap:focus-within::before {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23A6A298' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+        }
+
+        /* ── panel „Ile zadań masz zrobionych” ── */
+        .plat-modes { gap: 8px; flex: 0 1 auto; }
+        .uhunt-scope-note a.uhunt-book-promo-link { color: var(--k-ink); }
+        .plat-mode { font-size: 12.5px; padding: 5px 11px 9px !important; border-radius: 9px !important; --kb: 4px; --ks: 3px; }
+        .plat-modes-sep { background: rgba(255,255,255,.08); }
+        .plat-cards { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+        .plat-card { --kb: 8px; --ks: 5px; --kt: 3px; padding: 13px 14px 20px; border-radius: 15px;
+            --b: color-mix(in srgb, var(--c) 55%, #1E2022); --l: color-mix(in srgb, var(--c) 85%, #fff); }
+        .plat-card.is-off { --b: var(--k-g3); --l: var(--k-g4); }
+        .plat-card-main { flex: 1; }
+        .plat-card-head { font-family: var(--font-body); font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--k-ink); }
+        .plat-swatch { border-radius: 3px; }
+        .plat-card-num { font: 700 24px/1.2 var(--font-mono); letter-spacing: -.04em; }
+        .plat-card-meta { font-family: var(--font-body); font-size: 12px; color: #C4BFB4; }
+        .plat-card-btn { --t: var(--k-g4); --l: #55585E; --kb: 4px; --ks: 3px; font-size: 12.5px; padding: 4px 11px 8px !important; border-radius: 9px !important; }
+        .plat-card-btn:hover { --t: #52555B; }
+        .plat-card-btn.is-on { color: #8FD0A0; }
+
+        /* ── statystyka zagadnień ── */
+        .stats-table th { font-family: var(--font-body); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--k-ink2); }
+        .stats-table th.is-sorted { color: #7DC48F; }
+        .stats-tag { font-size: 14px; line-height: 1.4; white-space: normal; min-width: 190px; }
+        .stats-bar { border-radius: 3px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.22); }
+        .stats-val { font-size: 12px; width: 34px; }
+        .stats-more { margin-top: 18px; }
+
+        /* ── edycje i karty zadań: klawisze, ścianka w kolorze trudności ── */
+        .editions { padding: 8px 0 40px; }
+        .edition-block { padding: clamp(20px, 2.6vw, 32px); margin-bottom: 32px; }
+        .edition-header { align-items: center; }
+        .edition-roman { font-weight: 700; font-size: 26px; letter-spacing: -.03em; color: #7DC48F; }
+        .edition-years { font-size: 13.5px; color: var(--k-ink2); }
+        .task-grid { gap: 18px; }
+        .task-card { --kol: var(--unknown); --kb: 9px; --ks: 5px; --kt: 3px; border-radius: 18px; padding: 18px 20px 27px 58px;
+            --t: color-mix(in srgb, var(--kol) 6%, #3D4045); --w: color-mix(in srgb, var(--kol) 8%, #303236);
+            --b: color-mix(in srgb, var(--kol) 50%, #1E2022); --l: color-mix(in srgb, var(--kol) 65%, #5A5D63); }
+        .task-card[data-diff="easy"] { --kol: var(--easy); }
+        .task-card[data-diff="medium"] { --kol: #8CC06F; }
+        .task-card[data-diff="hard"] { --kol: var(--hard); }
+        .task-card[data-diff="veryhard"] { --kol: var(--veryhard); }
+        .task-card.is-partial { --t: color-mix(in srgb, var(--partial) 26%, #3D4045); }
+        .task-card::after { display: none; }
+        .task-card:hover { --t: color-mix(in srgb, var(--kol) 16%, #45484D); transform: none; }
+        .task-card:active { --kb: 4px; --gl-drop: var(--gl-drop-wcisniety); transform: translateY(4px); }
+        .task-name { font-size: 16px; }
+        .task-score { color: #C4BFB4; }
+        .task-check { --kb: 4px; --ks: 2px; --kt: 1px; width: 28px; height: 28px; padding-bottom: 3px; border-radius: 9px;
+            --t: #55585E; --w: #45484D; --b: var(--k-g3); --l: #666A70; color: #DDA3A3; }
+        .task-check.is-done { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); color: var(--k-ci); }
+        .task-check.is-partial { --t: #C1A661; --w: #A98F4E; --b: #8A733B; --l: #D2BA7C; color: #221B08; }
+        .badge, .edition-tag, .tryb-tag, .task-tag, .szk-chip {
+            font-family: var(--font-body); font-size: 12.5px; font-weight: 600; letter-spacing: 0; line-height: 1.2;
+            padding: 5px 10px; border: 0; border-radius: 8px; background: var(--k-plate);
+        }
+        .badge .dot { width: 9px; height: 9px; border-radius: 3px; }
+        .badge-medium { color: #8CC06F; }
+        .task-tag { color: #A9CFB3; }
+        .task-tag.is-omowienie { background: rgba(0,0,0,.16); color: var(--k-ink); }
+        .edition-tag { color: var(--k-ink2); }
+        .task-szk-row { margin-top: 4px; }
+        .task-kod { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+        .task-kod .kl-ico { width: 15px; height: 15px; color: #7DC48F; }
+        .kod-modal { max-width: 920px; }
+        .kod-modal .szk-lead { margin-bottom: 14px; }
+        .kod-pre { max-height: min(60vh, 620px); overflow: auto; padding: 18px 20px; border-radius: 16px; background: var(--k-plate); box-shadow: var(--gl-plate-sh);
+            font: 13px/1.6 var(--font-mono); color: #D8D3C7; tab-size: 4; }
+        .kod-pre code { font: inherit; }
+        .kod-kom { color: #A5B7A6; white-space: pre-wrap; } .kod-nap { color: #D9C463; } .kod-dyr { color: #DDA95F; } .kod-slo { color: #7DC48F; } .kod-lic { color: #E0AFAF; }
+        .task-send, .task-kod { font-size: 12.5px; padding: 4px 11px 8px !important; border-radius: 9px !important; --kb: 4px; --ks: 3px; --t: var(--k-g4); --l: #55585E; }
+
+        /* ── AtCoder ── */
+        .ac-card { border-radius: 20px; }
+        .ac-card-head { padding: 17px 20px; }
+        .ac-card-head:hover { background: rgba(255,255,255,.03); }
+        .ac-card-title { font-size: 15px; font-weight: 700; }
+        .ac-card-body { background: var(--k-plate); border-top: 0; box-shadow: var(--gl-plate-sh); }
+        .ac-item, .ac-row { border-bottom-color: rgba(255,255,255,.05); }
+        .ac-item-name, .ac-item.lvl2 .ac-item-name { font-family: var(--font-body); font-size: 13.5px; color: #C4BFB4; }
+        .ac-badge { border: 0; border-radius: 8px; background: var(--k-plate); }
+        .ac-h1 { font-family: var(--font-display); letter-spacing: -.03em; }
+        .ac-crumb { font-family: var(--font-body); font-size: 13.5px; letter-spacing: 0; text-transform: none; }
+        .ac-stat { font-size: 14px; }
+        .ac-bar-row { gap: 10px; }
+        .ac-input { padding: 10px 13px; letter-spacing: 0; }
+        .ac-thead { background: none; border: 0; font-family: var(--font-body); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--k-ink2); }
+        .ac-title { font-family: var(--font-body); font-size: 14px; font-weight: 600; }
+
+        /* ── uHunt ── */
+        .uhunt-book-promo { padding: clamp(20px, 2.6vw, 32px); color: #C2BDB2; }
+        .uhunt-book-promo-eyebrow { font-size: 14px; letter-spacing: 0; text-transform: none; color: #7DC48F; opacity: 1; }
+        .uhunt-book-promo-title { font-family: var(--font-display); font-size: 22px; letter-spacing: -.02em; }
+        .uhunt-book-promo-links { gap: 12px; }
+        .uhunt-fallback-note { border: 0; border-radius: 18px; background: var(--k-plate); box-shadow: var(--gl-plate-sh); margin: 24px 0; }
+        .uhunt-fallback-link { border-radius: 8px; }
+        .uhunt-section { border-radius: 20px; padding: 10px 10px 6px; overflow: visible; }
+        .uhunt-section-header { border-radius: 13px; padding: 10px 14px 15px; }
+        .uhunt-section-title { font-weight: 700; font-size: 14px; color: inherit; }
+        .uhunt-section-frac { font-size: 11px; color: inherit; opacity: .8; }
+        .uhunt-sub-title { font-family: var(--font-body); font-size: 12.5px; letter-spacing: 0; text-transform: none; }
+        .uhunt-problem { border-bottom-color: rgba(255,255,255,.05); }
+        .uhunt-lev { border: 0; border-radius: 6px; background: var(--k-plate); }
+        .uhunt-check, .ac-check { border-radius: 5px; }
+
+        /* ── okna ── */
+        .tutorial-modal::before { display: none; }
+        .szk-modal h2, .tutorial-modal h2 { font-weight: 700; letter-spacing: -.02em; }
+        .szk-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0 0 4px; border-radius: 10px; --kb: 5px; --ks: 3px; }
+        .szk-lead, .tutorial-modal p { font-size: 15px; color: #C2BDB2; }
+        .szk-field > span { font-family: var(--font-body); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--k-ink2); }
+        .szk-field input, .szk-field select { padding: 12px 14px; font-size: 14.5px; }
+        .szk-hint { margin-top: 0; font-size: 12.5px; color: var(--k-ink2); }
+        .szk-primary, .szk-secondary, .tutorial-close-btn { min-height: 48px; font-size: 15px !important; padding: 5px 20px 11px !important; }
+        .szk-secondary.is-danger { color: #E0AFAF; }
+        .tutorial-modal .tutorial-highlight { font-family: var(--font-body); font-size: 15px; color: var(--k-ink); overflow: hidden; }
+        #toast { background: var(--k-g1); border: 0; border-radius: 12px; box-shadow: inset 0 2px 0 var(--k-g4), 0 4px 0 var(--k-g3), 0 6px 0 #121314, 0 16px 20px -8px rgba(0,0,0,.7); }
+
+        /* ── stopka jak na stronie głównej ── */
+        footer.stopka-glowna { max-width: 1280px; margin: 56px auto 0; padding: 22px 80px 96px; border-top: 0; flex-wrap: wrap; gap: 12px;
+            font-size: 14px; font-weight: 500; color: var(--k-ink2); position: relative; }
+        footer.stopka-glowna::before { content: ''; position: absolute; top: 0; left: 80px; right: 80px; border-top: 1px solid #333438; }
+        footer.stopka-glowna span { font-family: var(--font-body); }
+        .stopka-logo { height: 40px; width: auto; }
+        .stopka-txt { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+
+        @media (max-width: 900px) {
+            .page-header { padding-top: 124px; }
+            footer.stopka-glowna { flex-direction: row; justify-content: space-between; text-align: left; padding: 22px 24px calc(36px + env(safe-area-inset-bottom)); margin-top: 36px; }
+            footer.stopka-glowna::before { left: 24px; right: 24px; }
+        }
+        @media (max-width: 720px) {
+            .stats-table tr { border: 0; border-radius: 14px; background: var(--k-plate); box-shadow: var(--gl-plate-sh); }
+            .stats-sort-mobile { font-family: var(--font-body); font-size: 13px; }
+            .stats-sort-chip { font-size: 13px; margin: 6px 6px 4px 0; }
+        }
+        @media (max-width: 640px) {
+            main { padding: 0 12px; }
+            .page-header p { font-size: 16px; }
+            .stats-strip { grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 28px; }
+            .tabs-column { max-width: none; }
+            .plat-panel, .edition-block, .stats-panel, .uhunt-book-promo { padding: 20px 14px; border-radius: 24px; }
+            .plat-cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .plat-chart { padding: 10px 6px 4px; }
+            .task-grid { gap: 14px; }
+            .edition-block { margin-bottom: 22px; }
+            .progress-note { width: 100%; }
+            #uhuntContainer.editions { gap: 10px; }
+            footer.stopka-glowna { padding-left: 12px; padding-right: 12px; }
+            footer.stopka-glowna::before { left: 12px; right: 12px; }
+            .stopka-logo { height: 34px; }
+        }
+    </style>
 <!-- NAVBAR-HEAD:START -->
 <link rel="stylesheet" href="/motyw/navbar.css">
 <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); } catch (e) {}</script>
@@ -2160,7 +2428,7 @@
         <span class="section-label">Baza zadań · I, II i III etap</span>
         <h1>Zbiór zadań <span>OI, OIJ i AMPPZ</span></h1>
         <p>Zadania z Olimpiady Informatycznej i Olimpiady Informatycznej Juniorów (I, II i III etap) oraz z Akademickich Mistrzostw Polski w Programowaniu Zespołowym, uporządkowane według edycji i poziomu trudności. Każde zadanie prowadzi do jego treści na Szkopule albo QOJ.</p>
-        <button type="button" class="tip-trigger-btn" id="tutorialTriggerBtn">💡 Jak skutecznie się przygotować?</button>
+        <button type="button" class="tip-trigger-btn" id="tutorialTriggerBtn"><svg class="kl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.200 1.100 2.200h5c.1-1 .5-1.700 1.100-2.200A6 6 0 0 0 12 3z"/></svg>Jak skutecznie się przygotować?</button>
     </div>
 
     <div class="stats-strip" id="statsStrip"></div>
@@ -2241,7 +2509,7 @@
             <button type="button" class="szk-btn" id="atcoderBtn" aria-haspopup="dialog" style="display:none;">
                 <span class="szk-dot"></span><span id="atcoderBtnLabel">Połącz z AtCoderem</span>
             </button>
-            <button type="button" class="reset-done-btn" id="resetDoneBtn">🗑️ Wyczyść zaznaczenia</button>
+            <button type="button" class="reset-done-btn" id="resetDoneBtn"><svg class="kl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Wyczyść zaznaczenia</button>
         </div>
     </div>
     <div class="diff-filters" id="stageFilters">
@@ -2264,10 +2532,10 @@
         </div>
         <div class="filters-right">
         <button type="button" class="tags-toggle" id="tagsToggle" aria-pressed="true">
-            <span class="tags-toggle-icon">🏷️</span><span id="tagsToggleLabel">Ukryj tagi</span>
+            <span class="tags-toggle-icon"><svg class="kl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1"/></svg></span><span id="tagsToggleLabel">Ukryj tagi</span>
         </button>
         <button type="button" class="tags-toggle" id="statsToggle" aria-pressed="false" aria-expanded="false">
-            <span class="tags-toggle-icon">📊</span><span id="statsToggleLabel">Statystyka zagadnień</span>
+            <span class="tags-toggle-icon"><svg class="kl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg></span><span id="statsToggleLabel">Statystyka zagadnień</span>
         </button>
         <div class="sort-wrap">
             <select id="sortSelect">
@@ -2329,9 +2597,9 @@
     </div>
 </main>
 
-<footer>
-    <span>© 2025 T-Olimpians Team Poland</span>
-    <span style="color: var(--text-muted);">Built for champions 🏆</span>
+<footer class="stopka-glowna">
+    <img class="stopka-logo" src="./img/logo/t-olimpians-logo-poziom.svg" alt="T-Olimpians Team Poland" width="208" height="40" loading="lazy">
+    <span class="stopka-txt"><span>© 2025 T-Olimpians</span><span>t.olympians.poland@gmail.com</span></span>
 </footer>
 
 <div id="toast"></div>
@@ -2451,6 +2719,17 @@
     </div>
 </div>
 
+<!-- KOD ROZWIĄZANIA (zadania-oi/*.cpp, zadania-oij/*.cpp) -->
+<div class="szk-overlay" id="kodOverlay" hidden>
+    <div class="szk-modal kod-modal" role="dialog" aria-modal="true" aria-labelledby="kodTitle">
+        <button type="button" class="szk-close" id="kodClose" aria-label="Zamknij">×</button>
+        <h2 id="kodTitle">Rozwiązanie</h2>
+        <p class="szk-lead">Na początku kodu są obserwacje, które prowadzą do rozwiązania.</p>
+        <pre class="kod-pre" id="kodPre" tabindex="0"><code id="kodCode"></code></pre>
+        <div class="szk-actions"><button type="button" class="szk-primary" id="kodKopiuj" disabled>Kopiuj kod</button></div>
+    </div>
+</div>
+
 <div class="tutorial-overlay" id="tutorialOverlay">
     <div class="tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
         <h2 id="tutorialTitle">Jak najskuteczniej przygotować się do OI?</h2>
@@ -2472,7 +2751,7 @@ const DATA = { oi: [], oij: [], amppz: [] };
 // wracający użytkownicy dostawaliby starą wersję. Numer wersji w adresie to
 // wymusza pobranie na nowo. UWAGA: przy każdej zmianie danych trzeba go podbić
 // TUTAJ i w tagach <link rel="preload"> w sekcji <head>.
-const DATA_VERSION = '20260927';
+const DATA_VERSION = '20261225';
 const dataUrl = name => `./${name}?v=${DATA_VERSION}`;
 
 let UHUNT_DATA = [];
@@ -2590,6 +2869,8 @@ function buildOiEditions(stageFilter) {
             link: t.url,
             rating: t.rating,
             tags: t.tags,
+            tematy: t.tematy,
+            rozw: t.rozw && 'zadania-oi/' + t.rozw,
             omowienie: t.omowienie
         });
     });
@@ -2660,8 +2941,8 @@ function buildOijEditions(stageFilter) {
             oijN: t.oijN,
             tryb: t.tryb,
             tags: t.tags,
-            omowienie: t.omowienie,
-            tagiSpolecznosc: t.tagiSpolecznosc
+            rozw: t.rozw && 'zadania-oij/' + t.rozw,
+            omowienie: t.omowienie
         });
     });
 
@@ -4527,6 +4808,9 @@ function taskCard(task, showRank, tab, roman, showEditionTag) {
     if (st.szkKey && szkConnected()) {
         szkBits.push(`<button type="button" class="task-send" data-szk-key="${st.szkKey}" data-szk-name="${escapeAttr(task.name)}">▶ Wyślij</button>`);
     }
+    if (task.rozw) {
+        szkBits.push(`<button type="button" class="task-kod" data-kod="${escapeAttr(task.rozw)}" data-kod-name="${escapeAttr(task.name)}" title="Kod w C++ z obserwacjami — zajrzyj, gdy już spróbujesz sam"><svg class="kl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>Rozwiązanie</button>`);
+    }
     const szkRow = szkBits.length ? `<div class="task-szk-row">${szkBits.join('')}</div>` : '';
 
     return `
@@ -4538,8 +4822,8 @@ function taskCard(task, showRank, tab, roman, showEditionTag) {
             <div class="task-meta">
                 <span class="badge badge-${diff}"><span class="dot" style="background:currentColor"></span>${DIFF_LABEL[diff]}</span>
                 <span class="task-score">${scoreText}${rankText}</span>
-                ${szkRow}
                 ${tagsHtml}
+                ${szkRow}
                 ${task.tryb === 'drużynowe' ? '<span class="tryb-tag">drużynowe</span>' : ''}
                 ${task.tryb === 'próbne' ? '<span class="tryb-tag">zawody próbne</span>' : ''}
                 ${showEditionTag ? `<span class="edition-tag">${roman} · ${DATA[tab].find(e=>e.roman===roman)?.years || ''}</span>` : ''}
@@ -4557,7 +4841,7 @@ function updateDiffCounts() {
     const cnt = {};
     (DATA[state.tab] || []).forEach(ed => ed.tasks.forEach(t => {
         const queryOk = !q || t.name.toLowerCase().includes(q)
-            || (t.tags || []).some(tg => tg.toLowerCase().includes(q));
+            || [...(t.tags || []), ...(t.tematy || [])].some(tg => tg.toLowerCase().includes(q));
         if (!queryOk) return;
         const k = classify(diffValue(t, state.tab), state.tab);
         cnt[k] = (cnt[k] || 0) + 1;
@@ -4589,7 +4873,7 @@ function render() {
         // Szukamy po nazwie ORAZ po tagach zagadnień, żeby dało się wpisać
         // np. "drzewo przedziałowe" i dostać wszystkie zadania z tym tagiem.
         const queryOk = !q || t.name.toLowerCase().includes(q)
-            || (t.tags || []).some(tg => tg.toLowerCase().includes(q));
+            || [...(t.tags || []), ...(t.tematy || [])].some(tg => tg.toLowerCase().includes(q));
         return diffOk && queryOk;
     };
 
@@ -4902,7 +5186,7 @@ function updateTagsToggleVisibility() {
 
 /* ═══════════ STATYSTYKA ZAGADNIEŃ ═══════════ */
 // Ile procent zadań danego etapu wymaga danego zagadnienia. Liczone z tagów
-// w zadania-oi.json, więc obejmuje tylko edycje z opublikowanym omówieniem.
+// w zadania-oi.json i zadania-oij.json (przenosi je tam tagi-oi/do-zadan.js).
 //
 // Wybór formy: tabela ze słupkami, a nie wykres kołowy. Tagów jest 34, wiele
 // o zbliżonych wartościach, a jedno zadanie ma po kilka tagów — udziały nie
@@ -4960,7 +5244,8 @@ function computeTagStats() {
         const g = statsGrupa(t);
         total.all++;
         if (total[g] !== undefined) total[g]++;
-        t.tags.forEach(tag => {
+        // OI ma ponad 700 tagów szczegółowych, więc tam liczymy ich tematy.
+        (t.tematy || t.tags).forEach(tag => {
             if (!cnt[tag]) cnt[tag] = pusty();
             cnt[tag].all++;
             if (cnt[tag][g] !== undefined) cnt[tag][g]++;
@@ -5015,13 +5300,13 @@ function renderTagStats() {
     const podstawa = czyAmppz
         ? 'zadania z edycji 2011–2021, które jury omówiło na slajdach, oraz AMPPZ 2023 z tagami społeczności Szkopuła'
         : czyOij
-            ? 'zadania z rozwiązaniami wzorcowymi na oij.edu.pl oraz te z tagami społeczności Szkopuła'
-            : 'zadania z edycji XXIV–XXXIII, dla których Komitet Główny OI opublikował omówienie';
+            ? 'tagi algorytmów z rozwiązań T-Olimpians (kilkanaście zadań: z samej treści)'
+            : 'tematy technik z rozwiązań T-Olimpians (część najnowszych zadań: z samej treści)';
     panel.innerHTML =
         '<div class="stats-panel-head">' +
         '<h3 class="stats-panel-title">Jakie zagadnienia pojawiają się na ' +
         (czyAmppz ? 'AMPPZ' : czyOij ? 'OIJ' : 'OI') + '</h3>' +
-        '<span class="stats-panel-sub">' + total.all + ' zadań z omówieniem · ' +
+        '<span class="stats-panel-sub">' + total.all + (czyAmppz ? ' zadań z omówieniem · ' : ' otagowanych zadań · ') +
         grupy.map(c => c.krotko + ': ' + total[c.k]).join(' · ') + '</span></div>' +
         '<div class="stats-legend">' +
         kolumny.map(c => '<span class="stats-legend-item"><i class="stats-legend-swatch" style="background:' +
@@ -5171,6 +5456,13 @@ document.getElementById('editionsContainer').addEventListener('click', (e) => {
         state.query = value;
         render();
         showToast(value ? `🔎 Filtruję: ${value}` : '🔎 Filtr tagu wyłączony');
+        return;
+    }
+    const kod = e.target.closest('.task-kod');
+    if (kod) {
+        e.preventDefault();
+        e.stopPropagation();
+        otworzRozwiazanie(kod.dataset.kod, kod.dataset.kodName, kod);
         return;
     }
     const send = e.target.closest('.task-send');
@@ -6702,6 +6994,79 @@ function hydrateImages(selector) {
         img.removeAttribute('data-src');
     });
 }
+
+/* ═══════════ KOD ROZWIĄZANIA ═══════════ */
+const kodOverlay = document.getElementById('kodOverlay');
+const kodCode = document.getElementById('kodCode');
+const kodKopiuj = document.getElementById('kodKopiuj');
+let kodTekst = '', kodPrzycisk = null, kodNr = 0;
+
+// Proste kolorowanie C++: komentarze, napisy, dyrektywy, słowa kluczowe, liczby.
+const KOD_RE = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(^[ \t]*#[ \t]*\w+)|\b(int|long|short|char|bool|void|double|float|unsigned|signed|const|constexpr|static|struct|class|template|typename|typedef|using|namespace|auto|return|if|else|for|while|do|break|continue|switch|case|default|true|false|new|delete|operator|public|private|inline|sizeof|this|goto)\b|\b(\d[\w.]*)\b/gm;
+function pokolorujKod(kod) {
+    const esc = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let html = '', poz = 0;
+    for (const m of kod.matchAll(KOD_RE)) {
+        const k = m[1] ? 'kom' : m[2] ? 'nap' : m[3] ? 'dyr' : m[4] ? 'slo' : 'lic';
+        html += esc(kod.slice(poz, m.index)) + '<span class="kod-' + k + '">' + esc(m[0]) + '</span>';
+        poz = m.index + m[0].length;
+    }
+    return html + esc(kod.slice(poz));
+}
+
+async function otworzRozwiazanie(sciezka, nazwa, przycisk) {
+    const nr = ++kodNr;
+    kodPrzycisk = przycisk;
+    kodTekst = '';
+    kodKopiuj.disabled = true;
+    kodKopiuj.textContent = 'Kopiuj kod';
+    document.getElementById('kodTitle').textContent = nazwa;
+    kodCode.textContent = 'Wczytuję kod…';
+    kodOverlay.hidden = false;
+    document.body.style.overflow = 'hidden';
+    document.getElementById('kodClose').focus();
+    try {
+        const res = await fetch(sciezka.split('/').map(encodeURIComponent).join('/'));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const tekst = (await res.text()).replace(/\r\n/g, '\n');
+        if (nr !== kodNr) return;   // w międzyczasie otwarto inne zadanie
+        kodTekst = tekst;
+        kodCode.innerHTML = pokolorujKod(tekst);
+        kodKopiuj.disabled = false;
+        document.getElementById('kodPre').scrollTop = 0;
+    } catch (e) {
+        if (nr === kodNr) kodCode.textContent = 'Nie udało się wczytać kodu. Sprawdź połączenie i spróbuj ponownie.';
+    }
+}
+function zamknijRozwiazanie() {
+    if (kodOverlay.hidden) return;
+    kodNr++;
+    kodOverlay.hidden = true;
+    document.body.style.overflow = '';
+    if (kodPrzycisk && kodPrzycisk.isConnected) kodPrzycisk.focus({ preventScroll: true });
+}
+document.getElementById('kodClose').addEventListener('click', zamknijRozwiazanie);
+kodOverlay.addEventListener('click', e => { if (e.target === kodOverlay) zamknijRozwiazanie(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijRozwiazanie(); });
+kodKopiuj.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(kodTekst);
+        kodKopiuj.textContent = 'Skopiowano';
+    } catch (e) {
+        kodKopiuj.textContent = 'Zaznacz kod i skopiuj ręcznie';
+    }
+});
+
+// Opisy tagów szczegółowych OI (~700) dociągamy przy pierwszym najechaniu na tag.
+let opisyOi = null;
+document.getElementById('editionsContainer').addEventListener('mouseover', e => {
+    const tag = e.target.closest('.task-tag[data-tag]');
+    if (!tag) return;
+    if (!opisyOi) opisyOi = fetch(dataUrl('tagi-oi/opisy.json')).then(r => r.ok ? r.json() : {}).then(o => {
+        for (const k in o) if (!TAG_OPISY[k]) TAG_OPISY[k] = o[k];
+    }).catch(() => {});
+    opisyOi.then(() => { tag.title = opisTagu(tag.dataset.tag); });
+});
 
 /* ═══════════ TUTORIAL POPUP ═══════════ */
 const tutorialOverlay = document.getElementById('tutorialOverlay');

@@ -101,6 +101,8 @@
     panel.style.top = p.bottom + 14 - r.top + 'px';
   }
   function otworz() {
+    /* podpowiedź na stronie głównej wisi w tym samym miejscu; najpierw ją zamykamy, bo klik poza menu zamyka otwarte menu */
+    document.querySelector('#navHint.on .nav-hint-x')?.click();
     const b = podBurgerem();
     panel.setAttribute('uklad', b ? 'burger' : 'pasek');
     pasek.classList.toggle('ma-burger', b);
@@ -108,7 +110,6 @@
     panel.setAttribute('otwarte', '');
     link.setAttribute('aria-expanded', 'true');
     link.classList.add('ma-otwarte');
-    document.querySelector('#navHint.on .nav-hint-x')?.click();   // podpowiedź na stronie głównej wisi w tym samym miejscu
     ustaw();
   }
   function zamknij() {

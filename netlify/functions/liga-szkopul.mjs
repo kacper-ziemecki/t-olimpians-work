@@ -119,7 +119,7 @@ async function idKarty(hash){
 }
 async function sprawdzProsbe({ k, hash, z }, wysyla){
   if(!/^[a-z0-9-]{3,80}$/.test(k || "") || !/^[0-9a-f]{16}$/.test(hash || "") || !/^[0-9a-zA-Z_=-]{4,80}$/.test(z || "")) throw blad(400, "Zła prośba.");
-  const [konkurs, zadania, idK] = await Promise.all([baza("konkursy/" + k), baza("konkurs_" + k + "_zadania/lista", "lista", "dodatkowe"), idKarty(hash)]);
+  const [konkurs, zadania] = await Promise.all([baza("konkursy/" + k), baza("konkurs_" + k + "_zadania/lista", "lista", "dodatkowe")]);
   if(!konkurs) throw blad(404, "Nie ma takiego konkursu.");
   // czy dodatkowe są już odsłonięte, pilnuje strona: komplet punktów zna najpierw przeglądarka uczestnika
   if(![...lista(zadania && zadania.lista), ...lista(zadania && zadania.dodatkowe)].some(x => napis(x.z) === "szkopul" && napis(x.id) === z)) throw blad(400, "Tego zadania nie ma w konkursie.");
@@ -127,10 +127,14 @@ async function sprawdzProsbe({ k, hash, z }, wysyla){
   const t = Date.now(), prez = liczba(konkurs.prez), od = liczba(konkurs.start) + prez, koniec = od + liczba(konkurs.minuty) * 60000;
   if(!prez || t < od - 5000) throw blad(403, "Konkurs jeszcze się nie zaczął.");
   if(wysyla && t > koniec + 10000) throw blad(403, "Konkurs już się skończył.");
-  const liga = napis(konkurs.liga);
-  if(/^[a-z]{2,20}$/.test(liga) && await baza("liga_" + liga + "/" + idK, "liga")) return;
-  const sklad = await baza("konkurs_" + k + "/_sklad", "karty");       // ktoś mógł zmienić ligę w trakcie rundy
-  if(!lista(sklad && sklad.karty).some(x => napis(x.id) === idK)) throw blad(403, "Nie startujesz w tym konkursie.");
+  const liga = napis(konkurs.liga), startuje = async idK => {
+    if(/^[a-z]{2,20}$/.test(liga) && await baza("liga_" + liga + "/" + idK, "liga")) return true;
+    const sklad = await baza("konkurs_" + k + "/_sklad", "karty");       // ktoś mógł zmienić ligę w trakcie rundy
+    return lista(sklad && sklad.karty).some(x => napis(x.id) === idK);
+  };
+  if(await startuje(await idKarty(hash))) return;
+  const nowy = napis((await baza(hash + "/_profil", "idK") || {}).idK);       // konto, któremu admin nadał nowy hasz (nadajHasz w liga/konto.js)
+  if(!/^[0-9a-f]{24}$/.test(nowy) || !await startuje(nowy)) throw blad(403, "Nie startujesz w tym konkursie.");
 }
 
 /* ─ zapytania ─ */

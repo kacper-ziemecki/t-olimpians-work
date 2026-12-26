@@ -4,6 +4,7 @@
    Bez konta: sześć lig, najbliższe rundy i zakładanie konta (konto.js). Po zalogowaniu: rating, rundy i ranking ligi, zmiana ligi i baner.
    Wchodzą tu konta otwarte i uczniowie z panelu, tym samym haszem. Strona pojedynczej rundy: strona.js.
    Adresy: /liga/#konto (zakładanie), /liga/#hasz (logowanie), /liga/#ligi, /liga/#baner, /liga/#tlo (animowane tło banera, tla.js), ?dalej=<id rundy> = wróć tam po zalogowaniu.
+   Po założeniu konta otwiera się okno z haszem i wyjaśnieniem, co z nim zrobić (nowe-konto.js).
    Nowe konto wymaga Szkopuła, a starsze bez niego dostają okno z prośbą (szkopul-konto.js).
    Ranking widać dopiero po zalogowaniu, żeby nicki uczniów nie trafiały do wyszukiwarek.
    ══════════════════════════════════════════════════════════════════ */
@@ -18,6 +19,7 @@ import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu
 import { oddajZalegle } from "/liga/oddaj.js";
 import { zalozKonto, zapiszBaner, zapiszTlo, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
 import { idTla, zTlem, oknoTla } from "/liga/tla.js";
+import { oknoNowegoKonta, haszHTML, telefonHTML } from "/liga/nowe-konto.js";
 import { hero } from "/liga/hero.js";
 import "/liga/hala.js";
 import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
@@ -37,7 +39,6 @@ let zajete = false;
 
 const ranga = l => `<img src="/img/rangi/klawisz-${l.id}.svg" alt="" width="240" height="240">`;
 const pusto = t => `<div class="pusto">${t}</div>`;
-const haszHTML = h => `<span class="lw-hasz">${formatHash(h).split("-").map(x => `<b>${x}</b>`).join("")}</span>`;
 let dymekZegar = 0;
 function dymek(t){
   const d = document.querySelector("#dymek");
@@ -129,7 +130,7 @@ function doMiejsca(){
 /* ═══ RYSOWANIE ═══ */
 
 function rysuj(){
-  tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
+  tresc.innerHTML = nowyHasz ? pusto("Konto gotowe") : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   hero($(".lw-hero"));
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();
@@ -143,7 +144,7 @@ const rundySekcja = `<section class="obudowa" id="rundy"><h2>Rundy</h2><div id="
 const goscHTML = () => `
   <section class="lw-hero"><img class="pr-tlo" src="/img/liga/tlo.jpg" alt=""><div class="hl-sala" aria-hidden="true"></div><div class="hl-led" aria-hidden="true"></div><div class="lw-start"><h1><span>T-Olimpians</span> <span>League</span></h1>
     <p>Sześć lig programistycznych, otwartych dla każdego. Wybierz poziom, startuj w rundach na żywo i zdobywaj rating.</p>
-    <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div>
+    <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Zaloguj się</a></div>
     <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></div>
     <button type="button" class="btn-ghost lw-muzyka" data-muzyka="cisza"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="fale" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="iks" d="m16 9.5 5 5m0-5-5 5"/></svg><span>Włącz muzykę</span></button></section>
   ${ligiHTML(wybrana, "Ligi")}
@@ -163,18 +164,12 @@ const goscHTML = () => `
       <fieldset class="lw-krok lw-szkopul"><legend>Konto Szkopuł</legend>
         <details class="lw-dlaczego"${matchMedia("(max-width:560px)").matches ? "" : " open"}><summary>Po co nam Szkopuł?</summary>${powodyHTML}</details>${polaHTML(false)}</fieldset>
       <p class="blad" role="alert" data-blad></p><button class="btn-primary">Załóż konto</button></form></section>
-    <section class="obudowa" id="hasz"><h2>Mam już hasz</h2><form id="wejscie" novalidate>
+    <section class="obudowa" id="hasz"><h2>Zaloguj się</h2><form id="wejscie" novalidate>
       <label for="hHasz">Twój hasz</label><input type="text" id="hHasz" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <p class="nota">Uczniowie T-Olimpians wchodzą tym samym haszem co na listę postępów.</p>
+      <p class="nota lw-pomoc">Jeżeli nie pamiętasz swojego haszu, możesz śmiało zadzwonić do mnie: ${telefonHTML}. Wszystko wyjaśnię i podam hasz.<b>Kacper Ziemecki, CEO T-Olimpians</b></p>
       <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj mnie na tym urządzeniu</label>
-      <p class="blad" role="alert" data-blad></p><button class="btn-primary">Wejdź</button></form><div class="hl-okno" aria-hidden="true"></div></section>
+      <p class="blad" role="alert" data-blad></p><button class="btn-primary">Zaloguj się</button></form><div class="hl-okno" aria-hidden="true"></div></section>
   </div>`;
-
-const nowyHaszHTML = () => `<section class="obudowa komunikat lw-nowe"><h1>Konto gotowe</h1>
-  <p>To Twój hasz. Tylko nim zalogujesz się na innym urządzeniu, a zgubionego nie da się odzyskać. Zapisz go i nikomu nie pokazuj.</p>
-  ${haszHTML(nowyHasz)}
-  <div class="guziki"><button type="button" class="btn-ghost" data-kopiuj="${nowyHasz}">Kopiuj</button><button type="button" class="btn-ghost" data-pobierz="${nowyHasz}">Pobierz plik</button></div>
-  <button type="button" class="btn-primary" data-dalej>Mam go zapisanego, wchodzę</button></section>`;
 
 const blokadaHTML = () => `<section class="obudowa komunikat"><h1>Konto zablokowane</h1>
   <p>Administrator zablokował to konto. Jeśli to pomyłka, napisz na <a href="mailto:t.olympians.poland@gmail.com">t.olympians.poland@gmail.com</a>.</p>
@@ -322,6 +317,7 @@ tresc.addEventListener("submit", async e => {
       saveStudentHash(nowyHasz, true);
       zapamietajSesje(nowyHasz, sesja);
       rysuj(); scrollTo(0, 0);
+      oknoNowegoKonta(nowyHasz, async () => { if(!await zaloguj(nowyHasz)) throw new Error("Nie ma jeszcze konta w bazie"); }, opisBledu);
     }
   }catch(err){ if(!err.doOsoby) console.error(err); bladNa(f, opisBledu(err)); }
   finally{ zajete = b.disabled = false; b.textContent = napis; }
@@ -367,19 +363,6 @@ tresc.addEventListener("click", async e => {
   else if(d.kopiuj){
     try{ await navigator.clipboard.writeText(formatHash(d.kopiuj)); dymek("Hasz skopiowany"); }
     catch(err){ dymek("Nie udało się skopiować. Zaznacz hasz i skopiuj go ręcznie."); }
-  }
-  else if(d.pobierz){
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([`T-Olimpians League\r\nTwój hasz: ${formatHash(d.pobierz)}\r\nLogowanie: ${location.origin}/liga/\r\nNikomu go nie pokazuj.\r\n`], { type: "text/plain" }));
-    a.download = "t-olimpians-league-hasz.txt";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-  else if("dalej" in d){
-    zajete = b.disabled = true;
-    try{ await zaloguj(nowyHasz); }
-    catch(err){ console.error(err); b.disabled = false; dymek(opisBledu(err)); }
-    finally{ zajete = false; }
   }
   else if("pokazHasz" in d){ const el = $("#lwHasz"); el.hidden = !el.hidden; b.textContent = el.hidden ? "Pokaż hasz" : "Ukryj hasz"; }
   else if("wyloguj" in d){ forgetStudentHash(); zapomnijSzkopul(); location.href = location.pathname; }

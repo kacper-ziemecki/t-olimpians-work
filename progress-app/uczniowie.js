@@ -34,6 +34,8 @@
        └─ _panel                        { createdAt } — po nim poznajemy, że panel istnieje.
                                         ID panelu = SHA-256 klucza admina (sam klucz
                                         nigdy nie trafia do bazy).
+     training_items_admin_<id panelu>_liga   hasze kont otwartych (nie uczniów): dokument = ID karty, { hasz, t }.
+                                        Dopisuje je netlify/functions/liga-konto.mjs albo panel, gdy nadaje nowy hasz.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -106,6 +108,7 @@ export async function fetchProfile(hash){
 /* ─ panel admina ─ */
 
 export const panelCollection = id => PREFIX + "admin_" + id;
+export const haszeLigi = id => panelCollection(id) + "_liga";
 export const panelMetaRef = id => doc(db, panelCollection(id), PANEL_META_ID);
 
 export async function panelIdFromKey(key){
@@ -124,7 +127,7 @@ export function newAdminKey(){
 /* ─ pamięć przeglądarki ─
    „Zapamiętaj” → localStorage (zostaje po zamknięciu przeglądarki), inaczej sessionStorage (tylko ta karta). */
 
-const KEYS = { student: "tol_uczen_hasz", panel: "tol_admin_panel", preview: "tol_podglad", previewTab: "tol_podglad_karta" };
+const KEYS = { student: "tol_uczen_hasz", panel: "tol_admin_panel", preview: "tol_podglad", previewTab: "tol_podglad_karta", podany: "tol_hasz_podany" };
 
 function store(kind){ try { return kind === "local" ? localStorage : sessionStorage; } catch(e){ return null; } }
 function get(kind, k){ try { return store(kind)?.getItem(k) ?? null; } catch(e){ return null; } }
@@ -135,13 +138,25 @@ export function savedStudentHash(){
   return parseHash(get("local", KEYS.student)) || parseHash(get("session", KEYS.student));
 }
 /* uzgodnij(): zrobione zadania na tym komputerze przechodzą na konto albo wracają do stanu sprzed logowania (konto/pamiec.js) */
-const usunHasz = () => { del("local", KEYS.student); del("session", KEYS.student); };
+const usunHasz = () => { del("local", KEYS.student); del("session", KEYS.student); del("local", KEYS.podany); };
 export function saveStudentHash(hash, remember){
   usunHasz();
   set(remember ? "local" : "session", KEYS.student, hash);
   uzgodnij();
 }
 export function forgetStudentHash(){ usunHasz(); uzgodnij(); }
+
+/** Konto otwarte podaje swój hasz panelowi admina, żeby można było go przypomnieć przez telefon (netlify/functions/liga-konto.mjs).
+ *  Z jednego urządzenia raz na tydzień; gdy się nie uda, spróbuje przy następnym wejściu. */
+export async function podajHasz(hash){
+  const [kto, kiedy] = (get("local", KEYS.podany) || "").split("|");
+  if(kto === hash.slice(0, 4) && Date.now() - kiedy < 7 * 86400000) return;
+  try{
+    const r = await fetch("/api/liga-konto/zapisz", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hash }), keepalive: true });
+    if(r.ok && (await r.json()).ok) set("local", KEYS.podany, hash.slice(0, 4) + "|" + Date.now());
+    else console.warn("Hasz dla panelu admina:", r.status);
+  }catch(e){ console.warn("Hasz dla panelu admina:", e); }
+}
 
 export function savedPanelId(){
   for(const kind of ["local", "session"]){

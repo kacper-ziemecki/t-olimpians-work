@@ -125,6 +125,16 @@ Sesja leci w nagłówku `X-Szkopul-Session`, token CSRF w `X-Szkopul-Csrf`.
 
 ---
 
+## Wspólne konto w rundach ligi
+
+W trakcie rundy (`/liga/?k=…`) zadania ze Szkopuła wysyła konto T-Olimpians, a nie
+uczestnik. Robi to funkcja `netlify/functions/liga-szkopul.mjs` przez to samo proxy.
+Login i hasło tego konta są w Netlify, w **Environment variables**: `SZKOPUL_LOGIN`
+i `SZKOPUL_HASLO`. Po ich zmianie trzeba wdrożyć stronę jeszcze raz. Czy konto działa,
+widać na górze panelu `/liga/admin.html`.
+
+---
+
 ## Bezpieczeństwo
 
 * Hasło nie jest nigdzie zapisywane — ani w przeglądarce, ani w proxy.

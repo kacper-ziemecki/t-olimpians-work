@@ -34,6 +34,7 @@ import { LIGI, ligaOf, esc, czystyProfil, karta, faktyZ, idKarty, kartaLigiRef, 
 import { film, filmRef, dokumentFilmu } from "/progress-app/film.js";
 import { KONTA, zapiszKonto as zapiszKontoW, odswiezKonta } from "/progress-app/konta.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul, czystyDok, pobierzListe, dopiszDaty, bezDaty, zbadajUkryte, zUkrytymi, AUTO_SYNC_MS, UKRYTE_CO_MS } from "/progress-app/szkopul.js";
+import { oddajZalegle } from "/liga/oddaj.js";
 import { konkursyCol, czystyKonkurs, faza, koniec, teraz, ustawZegar, adresKonkursu, plural, ileZadan, ileTrwa, zaIle, zegarek } from "/liga/konkursy.js";
 export { zapomnijSzkopul };
 
@@ -211,6 +212,7 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
     if(pierwsze){
       pierwsze = false;
       if(!u.preview) odswiezKonta(dane, (id, k) => ucz === u ? zapiszKonto(id, k) : null);
+      if(!u.preview) idKarty(u.hash).then(id => oddajZalegle(u.hash, id)).catch(e => console.error("Rozwiązania z rund:", e));      // rozwiązania z rund ligi na Szkopuł ucznia
       if(!u.preview && dane.szkopul && sesjaSzkopul(u.hash)
         && (Date.now() - dane.szkopul.sync > AUTO_SYNC_MS || !dane.szkopul.ukryte || bezDaty(dane.szkopul).length)) synchronizuj(true);
     }

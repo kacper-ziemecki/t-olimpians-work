@@ -8,7 +8,8 @@
    Zawodnik loguje się haszem (konto.js): uczeń tym z listy postępów, pozostali swoim z konta otwartego. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
    Skąd są wyniki:
      T-Olimpians   kod wkleja się tutaj, sprawdza go sedzia.js
-     Szkopuł       kod wysyłamy przez proxy albo uczeń wysyła sam na Szkopule; wynik bierzemy z listy jego zgłoszeń
+     Szkopuł       kod wysyła wspólne konto T-Olimpians (wyniki-zewnetrzne.js), żeby uczestnik nie dostał ze Szkopuła powiadomienia o punktach.
+                   Jego własne zgłoszenia na Szkopule się nie liczą. Sekundę po rundzie najlepsze rozwiązania idą na jego konto (oddaj.js)
      Codeforces    uczeń wysyła na Codeforces; wynik bierzemy z publicznego API po jego loginie
    Każde ocenione zgłoszenie zapisuje się też w przeglądarce i jest dosyłane do bazy, gdyby na chwilę padł internet.
    ══════════════════════════════════════════════════════════════════ */
@@ -18,7 +19,7 @@ import "/konto/konto.js";
 import { db, parseHash, savedStudentHash, saveStudentHash, savedPanelId, ligaCollection } from "/progress-app/uczniowie.js";
 import { kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
-import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
+import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
   faza, poczatek, koniec, czystyPierwszy, zapiszPierwszy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
@@ -30,7 +31,8 @@ import { wczytajMuzyke } from "/liga/muzyka.js";
 import { wczytajTlo } from "/liga/tlo.js";
 import { pokazPierwszy, zamknijPierwszy, przygotujDzwiek, odlozDzwiek } from "/liga/pierwszy-submit.js";
 import { ocen } from "/liga/sedzia.js";
-import { zeSzkopula, zCodeforces, probneSzkopula } from "/liga/wyniki-zewnetrzne.js";
+import { wyslijWspolnie, zeWspolnego, probneWspolnego, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
+import { zapamietaj, wyslaneWspolnie, czekajace, stanOddania, oddaj } from "/liga/oddaj.js";
 import { trescSzkopula } from "/liga/tresc.js";
 import * as W from "/liga/widoki.js";
 
@@ -68,6 +70,7 @@ const czeka = new Set();     // zadania, dla których pytamy Szkopuł albo Codef
 const status = {};           // klucz zadania → { ton, tekst, log }
 let probne = {};             // nr zgłoszenia ze Szkopuła → { w, test } z testów przykładowych (gdy punkty są ukryte)
 const wyslane = {};          // klucz zadania → numer ostatniego zgłoszenia wysłanego stąd na Szkopuł
+let oddajOd = 0;             // kiedy najwcześniej znowu sprawdzić, czy jest co oddać na konto uczestnika
 
 /* ─ pamięć przeglądarki ─ */
 const czytaj = (n, d) => { try{ return JSON.parse(localStorage.getItem(n)) ?? d; }catch(e){ return d; } };
@@ -151,6 +154,8 @@ function moje(){
   for(const [nr, s] of Object.entries(czytaj(zglKey(), {}))) if(lepszyWynik(zgl[nr], s)) zgl[nr] = s;
   return zgloszenia(k, { zgl });
 }
+/** Moje zgłoszenia na Szkopule, które czekają na wynik (z = klucz zadania albo wszystkie). */
+const bezWyniku = z => ja ? czekajace(k, ja.idK, wyniki.get(ja.idK), moje()).filter(x => !z || x.k === z) : [];
 
 let bylaFaza = "", filmyOd = 30000 + Math.random() * 60000;
 function tik(){
@@ -188,6 +193,7 @@ function tik(){
   if(f === "trwa"){ bylemWTrakcie = true; pokazPierwszySubmit(t); }
   else zamknijPierwszy();
   if(f === "koniec" && k.ukryjPunkty && ja && zadania && wynikiSa) oznaczPoKonkursie();
+  if(f === "koniec" && t >= koniec(k) + 1000) oddajNaKonto();
   if(f !== "koniec"){                                            // także wtedy, gdy admin przedłużył skończony konkurs
     finalBylo = finalPusty = finalZamkniety = false;
     if(final) final.zamknij();
@@ -259,7 +265,7 @@ const ludzieWidoku = f => f === "koniec" && wynikiSa ? uczestnicy(sklad, karty).
 /* wszystko, czego potrzebują widoki */
 const stan = f => ({
   k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
-  tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), kod: klucz => czytaj(kodKey(klucz), "")
+  tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
 
@@ -302,22 +308,25 @@ function ustawStatus(z, ton, tekst, log = ""){
 function dodajZgloszenie(nr, z, s){
   const l = czytaj(zglKey(), {});
   if(!lepszyWynik(l[nr], s) || !(s.t >= poczatek(k) && s.t < koniec(k))) return false;
-  zglosPierwszy(z, s.t);                                         // wysłane prosto na Szkopule albo Codeforces
+  zglosPierwszy(z, s.t);                                         // wysłane prosto na Codeforces
   l[nr] = { k: z.k, t: s.t, w: s.w, p: s.p, ...(s.pr === undefined ? {} : { pr: s.pr }) };
   zapisz(zglKey(), l);
+  oddajOd = 0;
   dosylaj();
   return true;
 }
 const mojNick = () => { const karta = karty.find(x => x.id === ja.idK); return karta ? karta.nick : ja.imie.split(/\s+/)[0]; };
-/* wszystko, czego jeszcze nie ma w bazie albo co jest tam z gorszym wynikiem */
+/* wszystko, czego jeszcze nie ma w bazie albo co jest tam z gorszym wynikiem, i numery zgłoszeń, które czekają na wynik */
 let dosylanie = false;
 async function dosylaj(){
   if(!ja || !k || !wynikiSa || dosylanie || !moge()) return;      // bez stanu bazy stary zapis z tej przeglądarki nadpisałby lepszy wynik
   const d = wyniki.get(ja.idK), brak = Object.fromEntries(Object.entries(czytaj(zglKey(), {})).filter(([nr, s]) => lepszyWynik(d && d.zgl && d.zgl[nr], s)));
-  if(!Object.keys(brak).length) return;
+  const czeka = Object.fromEntries(Object.entries(wyslaneWspolnie(ID, ja.idK)).filter(([nr]) => !(d && (d.czeka && d.czeka[nr] || d.zgl && d.zgl[nr]))));
+  const co = { ...(Object.keys(brak).length && { zgl: brak }), ...(Object.keys(czeka).length && { czeka }) };
+  if(!Object.keys(co).length) return;
   dosylanie = true;
   try{
-    await setDoc(wynikRef(ID, ja.idK), { nick: mojNick(), zgl: brak }, { merge: true });
+    await setDoc(wynikRef(ID, ja.idK), { nick: mojNick(), ...co }, { merge: true });
   }catch(e){ console.error("Wynik:", e); dymek("Nie udało się zapisać wyniku. Próbuję ponownie."); }
   finally{ dosylanie = false; }
 }
@@ -327,10 +336,10 @@ async function dosylaj(){
 const ukryte = () => punktyUkryte(k);
 const wynikProbny = s => s.w === "CE" ? { w: "CE" } : s.pr !== undefined ? { w: s.pr } : probne[s.nr] || null;
 /** Dociąga ze Szkopuła wynik testów przykładowych. ocenione = zgłoszenie ma już wynik końcowy, więc na wstępny nie ma co czekać. */
-async function pobierzProbne(nr, ocenione){
+async function pobierzProbne(z, nr, ocenione){
   if(probne[nr]) return probne[nr];
   try{
-    const w = await probneSzkopula(sesjaSzkopul(ja.hash), nr.slice(1)) || (ocenione ? { w: "" } : null);
+    const w = await probneWspolnego(ID, ja.hash, z.id, +nr.slice(1)) || (ocenione ? { w: "" } : null);
     if(w){ probne[nr] = w; zapisz(probneKey(), probne); }
     return w;
   }catch(e){ console.warn(e); return null; }
@@ -389,53 +398,55 @@ async function wyslijSzkopul(z, kod){
   sprawdzane = z.k;
   ustawStatus(z, "trwa", "Wysyłam na Szkopuł…");
   try{
-    const f = new FormData();
-    f.append("file", new Blob([kod], { type: "text/x-c++src" }), "rozwiazanie.cpp");
-    const { id } = await szkopul(sesjaSzkopul(ja.hash), "/submit/" + encodeURIComponent(z.id), { method: "POST", body: f });
+    const { id } = await wyslijWspolnie(ID, ja.hash, z.id, kod);
     sprawdzane = "";
     wyslane[z.k] = id;
+    zapamietaj(ID, ja.idK, "s" + id, { k: z.k, t, kod });
     zglosPierwszy(z, t);
-    sprawdz(z, { nr: id || -1, kiedyWyslane: t, glosno: true });
+    dosylaj();
+    sprawdz(z, { glosno: true });
   }catch(e){
     console.error("Szkopuł:", e);
     sprawdzane = "";
-    bladZewnetrzny(z, e, true);
+    ustawStatus(z, "zle", e.message);
   }
 }
-function bladZewnetrzny(z, e, glosno){
-  if(e.expired){ zapomnijSzkopul(); odswiez(true); }
-  if(glosno || e.expired) ustawStatus(z, "zle", e.expired ? "Sesja Szkopuła wygasła. Zaloguj się ponownie." : e.message);
+/** Ocenione zgłoszenia do zadania ze Szkopuła, o których jeszcze nie wiemy: { zgl, czekamy }. */
+async function mojeZeSzkopula(z){
+  const l = bezWyniku(z.k), zgl = l.length ? await zeWspolnego(ID, ja.hash, z.id, l) : [];
+  return { zgl, czekamy: zgl.length < l.length };
 }
+const ponow = new Set();     // zadania, przy których ktoś wysłał poprawkę w trakcie pytania o poprzednie zgłoszenie
 /** Pyta o wyniki, aż nic nie czeka na ocenę (najwyżej ok. 6 minut). */
-async function sprawdz(z, { nr = null, kiedyWyslane, glosno = false } = {}){
-  if(czeka.has(z.k) || !moge()) return;
+async function sprawdz(z, { glosno = false } = {}){
+  if(!moge()) return;
+  if(czeka.has(z.k)){ if(glosno) ponow.add(z.k); return; }
   czeka.add(z.k);
   const ktos = z.z === "cf" ? "Codeforces" : "Szkopuł";
-  if(glosno) ustawStatus(z, "trwa", nr ? "Wysłane. Szkopuł ocenia…" : "Sprawdzam…");
+  if(glosno) ustawStatus(z, "trwa", z.z === "szkopul" && bezWyniku(z.k).length ? "Wysłane. Szkopuł ocenia…" : "Sprawdzam…");
   try{
     let nowe = null, trwa = false, bledy = 0;
     for(let i = 0; i < 50; i++){
       let odp;
-      try{ odp = await (z.z === "cf" ? zCodeforces(ja.cf, z.id) : zeSzkopula(sesjaSzkopul(ja.hash), z.id, { nr, kiedyWyslane })); bledy = 0; }
+      try{ odp = await (z.z === "cf" ? zCodeforces(ja.cf, z.id) : mojeZeSzkopula(z)); bledy = 0; }
       catch(e){                                            // chwilowy błąd sieci nie może zgubić zgłoszenia
-        if(e.expired || ++bledy > 3) throw e;
+        if(++bledy > 3) throw e;
         await spij(3000);
         continue;
       }
       const { zgl, czekamy } = odp;
       trwa = czekamy;
       for(const s of zgl.sort((a, b) => a.t - b.t)) if(dodajZgloszenie(s.nr, z, s)) nowe = s;
-      const widac = !nr || nr < 0 || zgl.some(s => s.nr === "s" + nr);
-      if(!czekamy && (widac || i >= 4)) break;             // świeże zgłoszenie bywa na liście dopiero po chwili
+      if(!czekamy) break;
       if(ukryte()){                                        // testy przykładowe są gotowe wcześniej niż cała reszta
-        const w = z.z === "szkopul" && wyslane[z.k] ? await pobierzProbne("s" + wyslane[z.k]) : null;
+        const w = z.z === "szkopul" && wyslane[z.k] ? await pobierzProbne(z, "s" + wyslane[z.k]) : null;
         if(w) statusProbny(z, w); else ustawStatus(z, "trwa", z.z === "szkopul" ? "Szkopuł sprawdza testy przykładowe…" : ktos + " ocenia…");
       }else ustawStatus(z, "trwa", ktos + " ocenia…");
       await spij(i < 6 ? 2500 : 8000);
     }
     const l = ukryte() ? moje().filter(s => s.k === z.k) : [];
     if(l.length){
-      if(z.z === "szkopul") for(const s of l.slice(-10)) if(s.w !== "CE") await pobierzProbne(s.nr, true);
+      if(z.z === "szkopul") for(const s of l.slice(-10)) if(s.w !== "CE") await pobierzProbne(z, s.nr, true);
       if(nowe || glosno || status[z.k]) statusProbny(z, wynikProbny(l[l.length - 1]));
       else odswiez();
     }
@@ -444,13 +455,17 @@ async function sprawdz(z, { nr = null, kiedyWyslane, glosno = false } = {}){
     else if(status[z.k] && status[z.k].ton === "trwa") ustawStatus(z, "", moje().some(s => s.k === z.k) ? "Nie ma nowych zgłoszeń." : `Nie ma jeszcze zgłoszeń z czasu konkursu. Wyślij rozwiązanie i sprawdź ponownie.`);
   }catch(e){
     console.error("Wyniki:", e);
-    bladZewnetrzny(z, e, glosno || (status[z.k] && status[z.k].ton === "trwa"));
-  }finally{ czeka.delete(z.k); }
+    if(glosno || (status[z.k] && status[z.k].ton === "trwa")) ustawStatus(z, "zle", e.message);
+  }finally{
+    czeka.delete(z.k);
+    // poprawka wysłana, gdy ostatnia odpowiedź była już w drodze: to pytanie jej nie objęło
+    if(ponow.delete(z.k) && z.z === "szkopul" && bezWyniku(z.k).length) sprawdz(z, { glosno: true });
+  }
 }
-/* Kto wysyła prosto na Szkopule, może nie wrócić do tej karty aż do końca rundy, więc pytamy też same z siebie. */
+/* Kto wysyła prosto na Codeforces, może nie wrócić do tej karty aż do końca rundy, a Szkopuł czasem ocenia długo, więc pytamy też same z siebie. */
 const CO_ILE_MS = 120000;
 let ostatnio = 0, odlozone = 0;
-/** Pyta o wszystkie zadania bez kompletu punktów, najwyżej raz na odstep ms; za wczesna prośba czeka na swoją kolej, a nie przepada.
+/** Pyta o wszystkie zadania z Codeforces bez kompletu punktów i ze Szkopuła bez wyniku, najwyżej raz na odstep ms; za wczesna prośba czeka na swoją kolej, a nie przepada.
     Po konkursie też, aż admin naliczy rating: kto zamknął kartę przed wynikiem, uzupełni go przy następnym wejściu. */
 function sprawdzZewnetrzne(odstep){
   if(!k || !zadania || !moge() || !["trwa", "koniec"].includes(faza(k))) return;
@@ -462,9 +477,16 @@ function sprawdzZewnetrzne(odstep){
     return;
   }
   ostatnio = Date.now();
-  const gotowe = new Set(ukryte() ? [] : moje().filter(s => s.p === 100).map(s => s.k));      // przy ukrytych punktach pominięcie zdradziłoby wynik
-  zadania.filter(z => !gotowe.has(z.k) && (z.z === "cf" ? ja.cf : z.z === "szkopul" && sesjaSzkopul(ja.hash)))
+  const gotowe = new Set(ukryte() || k.liczy === "ostatnie" ? [] : moje().filter(s => s.p === 100).map(s => s.k));      // przy ukrytych punktach pominięcie zdradziłoby wynik
+  zadania.filter(z => z.z === "cf" ? ja.cf && !gotowe.has(z.k) : z.z === "szkopul" && bezWyniku(z.k).length)
     .forEach((z, i) => setTimeout(() => sprawdz(z), i * 2100));                // Codeforces przyjmuje jedno pytanie na 2 s
+}
+
+/** Po rundzie: najlepsze rozwiązania ze wspólnego konta idą na konto uczestnika (oddaj.js). Woła się z zegara, więc spóźnione wyniki i logowanie nic nie zmieniają. */
+async function oddajNaKonto(){
+  if(!ja || !wynikiSa || Date.now() < oddajOd) return;
+  oddajOd = Date.now() + 5000;
+  if(await oddaj(k, ja, moje(), bezWyniku()).catch(e => console.error("Oddanie:", e))) odswiez(true);
 }
 
 /* ═══ ZDARZENIA ═══ */
@@ -504,7 +526,7 @@ tresc.addEventListener("submit", async e => {
     const z = otwarte(), l = f.login.value.trim(), h = f.haslo.value;
     f.haslo.value = ""; b.disabled = true;
     ustawStatus(z, "trwa", "Loguję do Szkopuła…");
-    try{ await zalogujSzkopul(ja.hash, l, h); delete status[z.k]; odswiez(true); sprawdzZewnetrzne(0); }
+    try{ await zalogujSzkopul(ja.hash, l, h); delete status[z.k]; oddajOd = 0; odswiez(true); }
     catch(err){ console.error("Szkopuł:", err); b.disabled = false; ustawStatus(z, "zle", err.message); }
   }else if(f.id === "cf"){
     const z = otwarte(), l = f.login.value.trim();

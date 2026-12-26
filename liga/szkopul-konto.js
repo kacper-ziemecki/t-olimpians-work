@@ -25,7 +25,7 @@ export async function polaczSzkopul(login, haslo, stare = null){
 
 /** Dlaczego o to prosimy. */
 export const powodyHTML = `<ul class="lw-powody">
-  <li>W rundach są zadania ze Szkopuła. Wysyłamy je i sprawdzamy przez Twoje konto, więc bez niego nie dostaniesz za nie punktów.</li>
+  <li>W rundach są zadania ze Szkopuła. W trakcie wysyła je konto T-Olimpians, a zaraz po rundzie Twoje najlepsze rozwiązania trafiają na Twoje konto.</li>
   <li>Zadania, które masz już zrobione na Szkopule, policzą się do odznak i statystyk na banerze oraz do aktywności w Profilu Olimpijczyka.</li>
   <li>Na rundy wybieramy zadania, których nikt z uczestników jeszcze nie robił.</li></ul>`;
 /** uczen = konto z panelu uczniów: jego listy zadań nie ma w publicznych danych ligi. */

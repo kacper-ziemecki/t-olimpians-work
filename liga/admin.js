@@ -21,8 +21,9 @@ import { LIGI, ligaOf, esc, karta, czystyProfil, faktyZ, banerHTML, pokazBaner, 
 import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
 import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
 import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
+import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
 import {
-  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
+  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE, LICZY,
   faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
 } from "/liga/konkursy.js";
 
@@ -37,6 +38,7 @@ let karty = null;            // id karty → karta ligi (baner) ze wszystkich li
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
 let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
+let kontoSzk = null;         // czy działa wspólne konto na Szkopule: { ok, powod }; null = sprawdzamy
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let szukaj = { z: "oij", tekst: "", etapy: [], od: "", do: "", edOd: "", edDo: "", sort: "nowe", ukryj: false, ile: 30 };
 const zrodla = {};           // oij | oi | tol | cf → [zadanie] (wczytywane przy pierwszym użyciu)
@@ -80,6 +82,7 @@ function otworz(id){
     konkursy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
     if(!ed && !widokRatingu) trasa();
   }, e => { console.error(e); tresc.innerHTML = `<div class="pusto">Nie udało się wczytać konkursów. Odśwież stronę.</div>`; });
+  stanWspolnego().then(s => { kontoSzk = s; if(konkursy && !ed && !widokRatingu) lista(); rysujKontoSzk(); });
   Promise.all([wczytajUczniow(), wczytajKarty()]).then(() => { if(location.hash === "#konta") doKont(); });      // dopiero teraz strona ma pełną wysokość
   addEventListener("hashchange", trasa);
   setInterval(() => { if(!ed && !widokRatingu && konkursy && !document.hidden) lista(); }, 30000);
@@ -143,9 +146,24 @@ function lista(){
     filtrKont = { tekst: "", kto: "" };
     rysujKonta();
   }
-  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div>
+  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div><p id="kontoSzk"></p>
     ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
       : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
+  rysujKontoSzk();
+}
+/* zadania ze Szkopuła wysyła w trakcie rundy jedno konto (netlify/functions/liga-szkopul.mjs); bez niego nikt ich nie wyśle */
+const KONTO_SZK = {
+  brak: "Konto T-Olimpians na Szkopule nie jest ustawione, więc w rundach nikt nie wyśle zadań ze Szkopuła. W Netlify, w Environment variables, dodaj SZKOPUL_LOGIN i SZKOPUL_HASLO, a potem wdróż stronę jeszcze raz.",
+  haslo: "Szkopuł nie przyjmuje loginu albo hasła konta T-Olimpians, więc w rundach nikt nie wyśle zadań ze Szkopuła. Popraw SZKOPUL_LOGIN i SZKOPUL_HASLO w Netlify i wdróż stronę jeszcze raz.",
+  siec: "Nie udało się sprawdzić konta T-Olimpians na Szkopule. Odśwież stronę za chwilę."
+};
+function rysujKontoSzk(){
+  const el = $("#kontoSzk");
+  if(!el) return;
+  el.hidden = !kontoSzk;
+  if(!kontoSzk) return;
+  el.className = kontoSzk.ok ? "nota" : "blad";
+  el.textContent = kontoSzk.ok ? "Konto T-Olimpians na Szkopule działa." : KONTO_SZK[kontoSzk.powod] || KONTO_SZK.siec;
 }
 const W_DNIU = ["w niedzielę", "w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę"];
 /** Gotowa wiadomość do wysłania zawodnikom; po konkursie nie ma już na co zapraszać, więc zostaje sam link do wyników. */
@@ -398,8 +416,9 @@ async function edytor(k, kopia = false){
         <div><label for="eMin">Czas na zadania (min)</label><input type="number" id="eMin" min="5" max="20160" step="5" value="${k ? k.minuty : 120}"></div>
         <div class="szybkie" aria-label="Gotowe czasy">${[60, 90, 120, 180, 300].map(m => `<button type="button" class="kl" data-min="${m}">${ileTrwa(m)}</button>`).join("")}</div></div>
       <fieldset><legend>Punktacja</legend><div class="punktacja">${Object.entries(PUNKTACJE).map(([id, p]) => `<label><input type="radio" name="punktacja" value="${id}" ${id === pkt ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Które zgłoszenie się liczy</legend><div class="punktacja">${Object.entries(LICZY).map(([id, p]) => `<label><input type="radio" name="liczy" value="${id}" ${id === (k ? k.liczy : "najlepsze") ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
       <fieldset><legend>Co uczestnicy widzą w trakcie</legend><div class="punktacja">
-        <label><input type="checkbox" id="eBezPunktow" ${k && k.ukryjPunkty ? "checked" : ""}><span><b>Ukryj punkty</b>Po wysłaniu widać tylko wynik testów przykładowych. Punkty i ranking odsłonią się na koniec. Uwaga: Szkopuł i Codeforces dalej pokazują pełny wynik na swoich stronach.</span></label>
+        <label><input type="checkbox" id="eBezPunktow" ${k && k.ukryjPunkty ? "checked" : ""}><span><b>Ukryj punkty</b>Po wysłaniu widać tylko wynik testów przykładowych. Punkty i ranking odsłonią się na koniec. Zadania ze Szkopuła wysyła konto T-Olimpians, więc tam też nikt nie zobaczy wyniku. Uwaga: Codeforces dalej pokazuje pełny wynik na swojej stronie.</span></label>
         <label><input type="checkbox" id="eBezRankingu" ${k && k.ukryjRanking ? "checked" : ""}><span><b>Ukryj ranking</b>Nikt nie wie, kto prowadzi, aż do prezentacji na koniec. Ty widzisz ranking w panelu przez „Ranking na żywo”.</span></label></div></fieldset>
       <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
 
@@ -417,10 +436,10 @@ async function edytor(k, kopia = false){
         <div class="waskie" data-rating><label for="sOd">Trudność od</label><input type="number" id="sOd" step="100" min="0" value="${esc(szukaj.od)}"></div>
         <div class="waskie" data-rating><label for="sDo">do</label><input type="number" id="sDo" step="100" min="0" value="${esc(szukaj.do)}"></div></div>
       <label class="ptaszek" id="ukryjL"><input type="checkbox" id="sUkryj" ${szukaj.ukryj ? "checked" : ""}> Ukryj zadania, które ktoś z tej ligi już robił</label>
-      <p class="nota" id="skadWiem"></p>
+      <p class="nota" id="skadWiem"></p><p id="kontoSzk"></p>
       <div id="wyniki"></div></section>
     <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz konkurs"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
-  rysujLigi(); rysujWybrane(); rysujWyniki(); ustawUkrywanie();
+  rysujLigi(); rysujWybrane(); rysujWyniki(); ustawUkrywanie(); rysujKontoSzk();
   wczytajZrobione(moj);
 }
 /* w rankingu widać punkty, więc ukryte punkty ukrywają go zawsze */
@@ -633,7 +652,7 @@ async function zapiszKonkurs(){
   const stary = ed.stary && konkursy.find(x => x.id === ed.id), po = !!stary && faza(stary) !== "przed";
   if(ed.stary && !stary) return info("Ten konkurs został w międzyczasie usunięty.", true);
   const nazwa = $("#eNazwa").value.trim(), liga = po ? stary.liga : wybranaLiga(), minuty = Math.round(+$("#eMin").value), opis = $("#eOpis").value.trim();
-  const start = po ? stary.start : new Date($("#eDzien").value + "T" + $("#eGodz").value).getTime(), punktacja = $('#edytor input[name="punktacja"]:checked').value;
+  const start = po ? stary.start : new Date($("#eDzien").value + "T" + $("#eGodz").value).getTime(), punktacja = $('#edytor input[name="punktacja"]:checked').value, liczy = $('#edytor input[name="liczy"]:checked').value;
   if(!nazwa){ $("#eNazwa").focus(); return info("Wpisz nazwę konkursu.", true); }
   if(!liga) return info("Wybierz ligę.", true);
   if(!Number.isFinite(start)) return info("Ustaw dzień i godzinę.", true);
@@ -643,7 +662,7 @@ async function zapiszKonkurs(){
   if(ed.zadania.some(z => !z.nazwa.trim())) return info("Jedno z zadań nie ma nazwy.", true);
 
   const moj = ed, id = ed.id || noweId(nazwa), b = writeBatch(db), przycisk = $("#eZapisz");
-  const wspolne = { nazwa, minuty, opis, punktacja, ukryjPunkty: $("#eBezPunktow").checked, ukryjRanking: $("#eBezRankingu").checked, ile: ed.zadania.length, wersja: teraz() };
+  const wspolne = { nazwa, minuty, opis, punktacja, liczy, ukryjPunkty: $("#eBezPunktow").checked, ukryjRanking: $("#eBezRankingu").checked, ile: ed.zadania.length, wersja: teraz() };
   przycisk.disabled = true;
   info("Zapisuję…");
   try{

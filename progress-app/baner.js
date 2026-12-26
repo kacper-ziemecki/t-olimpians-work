@@ -16,7 +16,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { doc, collection, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, PREFIX } from "/progress-app/uczniowie.js";
+import { db, PREFIX, idKarty } from "/progress-app/uczniowie.js";
 import { ramkaOf, ramkaHTML } from "/progress-app/ramki.js";
 import { film, filmHTML } from "/progress-app/film.js";
 import { faktyOlimp, statOlimp } from "/olimpiady/olimp.js";
@@ -231,10 +231,7 @@ export function faktyZ(dokumenty, a){
 }
 export const kartyLigiCol = liga => collection(db, PREFIX + "liga_" + liga);
 export const kartaLigiRef = (liga, idK) => doc(db, PREFIX + "liga_" + liga, idK);
-export async function idKarty(hash){
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("t-olimpians/karta/" + hash));
-  return Array.from(new Uint8Array(d).slice(0, 12), b => b.toString(16).padStart(2, "0")).join("");
-}
+export { idKarty };
 /** Dopisuje kartę uczniowi, który wybrał ligę, ale jeszcze jej nie ma (np. nie wchodził na listę postępów od czasu wprowadzenia kart).
     dokumenty = { szkopul, liga, profil }. Istniejącej karty nie rusza, bo ta z listy postępów ma więcej statystyk. idK podaje konto otwarte (liga/konto.js). */
 export async function dopiszKarte(hash, imie, dokumenty, idK = ""){

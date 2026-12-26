@@ -99,10 +99,22 @@ export function itemsCollectionOf(hash, profile){
   return (typeof c === "string" && LEGACY_COLLECTION_RE.test(c)) ? c : studentCollection(hash);
 }
 
-/** Profil ucznia o danym haszu albo null, gdy takiego ucznia nie ma (błąd sieci rzuca wyjątek). */
+/** ID karty w lidze: skrót hasza, bo karty i spis kont otwartych może przeczytać każdy, a hasza nie wolno pokazać. */
+export async function idKarty(hash){
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("t-olimpians/karta/" + hash));
+  return Array.from(new Uint8Array(d).slice(0, 12), b => b.toString(16).padStart(2, "0")).join("");
+}
+/** To samo z profilem: konto otwarte, któremu admin nadał nowy hasz, ma w nim swoje stare ID (nadajHasz w liga/konto.js). */
+export const idKonta = async (hash, profil) => profil.zrodlo === "liga" && /^[0-9a-f]{24}$/.test(profil.idK) ? profil.idK : idKarty(hash);
+export const kontoRef = idK => doc(db, PREFIX + "konta_ligi", idK);      // spis kont otwartych (opis w liga/konto.js)
+
+/** Profil ucznia o danym haszu albo null, gdy takiego ucznia nie ma (błąd sieci rzuca wyjątek).
+ *  Admin usuwa konto otwarte także wtedy, gdy nie zna jego hasza. Profil wtedy zostaje, więc o usunięciu mówi dopiero spis kont. */
 export async function fetchProfile(hash){
-  const snap = await getDoc(profileRef(hash));
-  return snap.exists() ? snap.data() : null;
+  const snap = await getDoc(profileRef(hash)), p = snap.exists() ? snap.data() : null;
+  if(!p || p.zrodlo !== "liga") return p;
+  const konto = (await getDoc(kontoRef(await idKonta(hash, p)))).data();
+  return konto && konto.usuniete ? null : p;
 }
 
 /* ─ panel admina ─ */

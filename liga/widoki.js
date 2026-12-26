@@ -33,7 +33,7 @@ const SEKRETY = {
 export const opisProbny = w => !w || !w.w ? "Wysłane" : w.w === "CE" ? WERDYKTY.CE : w.w === "OK" ? "Testy przykładowe zaliczone"
   : `Testy przykładowe: ${(WERDYKTY[w.w] || "błąd").toLowerCase()}${w.test ? " (test " + w.test + ")" : ""}`;
 
-const szczegoly = k => esc(["Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–100 punktów za zadanie"].filter(Boolean).join(" · "));
+const szczegoly = k => esc(["Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–\u2060100 punktów za zadanie"].filter(Boolean).join(" · "));
 const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.liga).nazwa)}<div><h1>${esc(k.nazwa)}</h1><p>${szczegoly(k)}</p></div></div>`;
 const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ? ""
   : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz. <a href="/liga/#ligi">Zmień ligę</a></p>`;
@@ -47,14 +47,14 @@ export function konkurs(s, zakladki, r){
       <p class="kiedy">Start: <b>${esc(kiedy(k.start))}</b></p>${gosc(s)}
       ${k.opis ? `<p class="opis">${esc(k.opis)}</p>` : ""}
       <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li>${ostatnie(k) ? `<li>${LICZY.ostatnie.opis}</li>` : ""}${k.ukryjPunkty ? `<li>${SEKRETY.punkty}</li>` : ""}${k.ukryjRanking ? `<li>${SEKRETY.ranking}</li>` : ""}</ul></section>
-    <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<a class="btn-ghost" href="${s.ja.otwarte ? "/liga/#baner" : "/progress-app/"}">Edytuj swój baner</a>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
+    <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<div class="guziki"><a class="btn-ghost" href="/liga/#tlo">Animowane tło</a><a class="btn-ghost" href="${s.ja.otwarte ? "/liga/#baner" : "/progress-app/"}">Edytuj swój baner</a></div>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
   if(f === "sklad" || f === "prezentacja") return `<section class="obudowa">${glowka(k)}${gosc(s)}
       ${pusto(f === "prezentacja" ? `Trwa prezentacja uczestników. Zadania za <b data-zegar></b>` : s.moge ? "Zaczynamy…" : "Konkurs ruszy, gdy wejdzie pierwszy uczestnik.")}</section>`;
 
   const po = f === "koniec", N = { zadania: "Zadania", ranking: po ? "Wyniki" : "Ranking", uczestnicy: "Uczestnicy" };
   return `<section class="obudowa pulpit"><div class="gora">${glowka(k)}
       ${po ? `<div class="czas"><small>Koniec</small><b>${esc(new Date(koniec(k)).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></div>`
-        : `<div class="czas"><small>Zostało</small><b data-zegar role="timer"></b><i><s data-postep></s></i></div>`}</div>
+        : `<div class="czas${k.minuty >= 600 ? " dlugi" : ""}"><small>Zostało</small><b data-zegar role="timer"></b><i><s data-postep></s></i></div>`}</div>
       ${po ? "" : gosc(s)}
       <div class="zakladki" role="tablist">${zakladki.map(z => `<button type="button" role="tab" aria-selected="${z === s.zakladka}" data-zak="${z}">${N[z]}</button>`).join("")}</div></section>
     ${s.zakladka === "uczestnicy" ? `<section class="obudowa"><div id="uczestnicy">${r.uczestnicy}</div></section>`

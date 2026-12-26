@@ -2,7 +2,7 @@
    Klik w „Algorytmy” otwiera trzy wybory: Finalista-Laureat OIJ, Finalista-Laureat OI, Kompendium/zasoby.
    Na komputerze panel stoi pod paskiem, w menu pod burgerem rozwija się pod linkiem.
    Bez JS (i z Ctrl / środkowym przyciskiem) „Algorytmy” dalej prowadzi do net.html.
-   Panel jest w shadow DOM, bo każda strona ma własne style linków w pasku. */
+   Panel jest w shadow DOM, bo każda strona ma własne style linków w pasku. Atrybuty part pozwalają go przemalować z zewnątrz (liga/hala.css). */
 (() => {
   const link = [...document.querySelectorAll('.tn-linki > a, .pasek-linki > a')].find(a => a.textContent.trim() === 'Algorytmy');
   if (!link) return;
@@ -74,11 +74,11 @@
 
     @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
 
-  const znak = w => `<span class="znak ${w.kl}" aria-hidden="true">${w.kl === 'komp' ? KSIAZKA : '<i></i><i></i>'}</span>`;
+  const znak = w => `<span class="znak ${w.kl}" part="znak" aria-hidden="true">${w.kl === 'komp' ? KSIAZKA : '<i></i><i></i>'}</span>`;
   const panel = document.createElement('menu-algorytmy');
   panel.id = 'menuAlgorytmy';
   const cien = panel.attachShadow({ mode: 'open' });
-  cien.innerHTML = `<style>${STYL}</style><div class="lista"><ul>${WYBORY.map(w => `<li><a href="${adres(w.id)}">${znak(w)}<span><span class="n">${w.nazwa}</span><span class="o">${w.opis}</span></span><span class="s"></span></a></li>`).join('')}</ul></div>`;
+  cien.innerHTML = `<style>${STYL}</style><div class="lista" part="lista"><ul part="spis">${WYBORY.map(w => `<li><a href="${adres(w.id)}" part="link">${znak(w)}<span><span class="n" part="nazwa">${w.nazwa}</span><span class="o" part="opis">${w.opis}</span></span><span class="s" part="strzalka"></span></a></li>`).join('')}</ul></div>`;
   link.after(panel);
   /* pasek Ligi i listy postępów ma strzałkę już w HTML, żeby linki nie przesuwały się po wczytaniu */
   if (!link.querySelector('.ma-strz')) link.insertAdjacentHTML('beforeend', '<span class="ma-strz" aria-hidden="true"></span>');

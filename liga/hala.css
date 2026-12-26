@@ -1,0 +1,223 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians League — styl „Hala”: ciemna hala zawodów, panele ze stali, ligi w podświetlanych gablotach
+
+   Działa dopiero z klasą „hala” na <html>. Pierwsza strona ligi wczytuje się w stylu klawiatury, a po sekundzie hala.js zamienia ją glitchem na ten.
+   Przy przejściu ze strony, która już go ma, następna dostaje klasę od razu (hala-od-razu.js).
+   hala.css        kolory, pasek, logo, przyciski, panele, strona gościa
+   hala-konto.css  po zalogowaniu, nowe konto, wybór ligi, baner
+   hala-runda.css  strona rundy
+   hala-pokaz.css  okna i prezentacje na cały ekran
+   hala-admin.css  panel konkursów (liga/admin.html)
+   Obrazy img/liga/hala*.webp i odznaka-*.webp są wyrenderowane z własnych scen 3D.
+   Lista postępów (progress-app) zostaje w stylu klawiatury.
+   ══════════════════════════════════════════════════════════════════ */
+.hl-led,.hl-sala,.hl-odbicie,.hl-glab,.hl-okno,.pasek .hl-logo{display:none;}
+
+/* ─ glitch (hala.js): reguły przejścia tylko na czas zamiany, bo pasek.css ma własne dla przejść między stronami ─ */
+html.glitch .pasek{view-transition-name:none;}
+html.glitch::view-transition{background:#08090a;pointer-events:none;}
+html.glitch::view-transition-group(root){animation-duration:.9s;}
+html.glitch::view-transition-old(root),html.glitch::view-transition-new(root){animation:hl-trwa .9s linear both;mix-blend-mode:normal;}
+@keyframes hl-trwa{from,to{opacity:1;}}
+.hl-plotno{position:fixed;inset:0;z-index:90;width:100vw;height:100vh;pointer-events:none;view-transition-name:hl-plotno;}
+html.glitch::view-transition-old(hl-plotno){display:none;}
+html.glitch::view-transition-new(hl-plotno),html.glitch::view-transition-group(hl-plotno){animation:none;mix-blend-mode:normal;}
+
+html.hala{--wneka:none;--drop:0 0 #0000;--sans:"Saira Semi Condensed",sans-serif;--display:"Big Shoulders Display",sans-serif;
+  --k-bg:#08090b;--k-case:#101114;--k-plate:#0b0c0e;--k-ink:#f1f0ec;--k-ink2:#b9babd;--k-g1:#17181c;--k-g4:#24262b;
+  --k-c1:#8f120d;--k-c4:#ff6a5c;--k-ci:#fff;--pole:#08090bd9;--pole-i:#f4f3ef;--zle:#ff8d80;--znak:#d8231d;
+  --czerwien:#e0342a;--ok:#7fbf8e;--cz:#d9b46a;--linia:#ffffff2b;--rysy:url(/img/liga/hala-rysy.svg);}
+html.hala body{position:relative;isolation:isolate;background:var(--k-bg);font-size:17px;}
+/* głąb hali za panelami: przesuwa się wolniej niż strona */
+html.hala .hl-glab{--okres:max(56.25vw,560px);display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;}
+html.hala .hl-glab::before{content:"";position:absolute;inset:-60vh 0 0;background:linear-gradient(#08090b,#08090b4d 22% 70%,#08090b) 0 0/100% var(--okres),url(/img/liga/hala-tlo.webp) 50% 0/calc(var(--okres)*16/9) var(--okres);}
+@supports (animation-timeline:scroll()){ @media (prefers-reduced-motion:no-preference){ html.hala .hl-glab::before{animation:hl-glab linear both;animation-timeline:scroll(root);} } }
+@keyframes hl-glab{to{transform:translateY(60vh);}}
+html.hala :is(h1,h2,h3,.lw-kroki b,.lw-krok > legend,.lw-wybor b,.lw-liga b){font-weight:900;text-transform:uppercase;letter-spacing:.005em;}
+html.hala :is(.pasek,.obudowa,.lw-hero) ::selection{background:#a3120d;color:#fff;}
+
+/* ─ koniec z klawiszami 3D i zaokrągleniami ─ */
+html.hala :is(.pasek,.obudowa,.lw-ligi,.lw-liga,.pusto,.lista a,.lw-wybor label,.btn-primary,.btn-ghost,.pasek .pasek-linki :is(a,button),.dymek,input:not([type=checkbox],[type=radio])){border-radius:0;}
+html.hala :where(.pasek,.obudowa,.lw-ligi,.lw-liga,.btn-primary,.btn-ghost,.lista a){box-shadow:none !important;}
+html.hala .pasek .pasek-linki :is(a,button){box-shadow:none !important;transform:none;}
+html.hala .btn-primary{color:var(--k-ci) !important;}
+html.hala .btn-ghost{color:var(--k-ink) !important;}
+html.hala :is(.btn-primary,.btn-ghost):active{transform:translateY(2px) !important;}
+html.hala .lw-liga[aria-pressed=true]{transform:none;outline:0;}
+html.hala input:not([type=checkbox],[type=radio]){background:var(--pole);color:var(--pole-i);}
+html.hala ::placeholder{opacity:1;}
+html.hala .lw-krok > legend::before{border-radius:0;box-shadow:none;}
+html.hala .lw-hero .pr-tlo{-webkit-mask-image:none;mask-image:none;}
+html.hala .lw-hero .lw-start :is(h1,p){text-shadow:none;}
+html.hala .lw-hero h1 span{display:block;width:fit-content;}
+
+/* ─ odznaki lig z metalu i spokojniejsze kolory lig (w stylach wpisanych na stronie stoją te z baner.js) ─ */
+html.hala [style*="--lk"][style*="#b08a64"]{--lk:#c98a5b !important;} html.hala img[src$="klawisz-braz.svg"]{content:url(/img/liga/odznaka-braz.webp);}
+html.hala [style*="--lk"][style*="#d0d0d0"]{--lk:#c3ccd4 !important;} html.hala img[src$="klawisz-srebro.svg"]{content:url(/img/liga/odznaka-srebro.webp);}
+html.hala [style*="--lk"][style*="#c9b752"]{--lk:#e2b65a !important;} html.hala img[src$="klawisz-zloto.svg"]{content:url(/img/liga/odznaka-zloto.webp);}
+html.hala [style*="--lk"][style*="#5eacb7"]{--lk:#7fc9d6 !important;} html.hala img[src$="klawisz-platyna.svg"]{content:url(/img/liga/odznaka-platyna.webp);}
+html.hala [style*="--lk"][style*="#afa1d8"]{--lk:#b79be8 !important;} html.hala img[src$="klawisz-master.svg"]{content:url(/img/liga/odznaka-master.webp);}
+html.hala [style*="--lk"][style*="#d07f8c"]{--lk:#ff5a4d !important;} html.hala img[src$="klawisz-predator.svg"]{content:url(/img/liga/odznaka-predator.webp);}
+
+/* ─ logo „Napis”: własne litery jako maska, żeby tekst został dla czytników ─ */
+html.hala .pasek-logo > :is(svg,img,span):not(.hl-logo){display:none;}
+html.hala .hl-logo{--napis:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 450 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M27 32.79L27 94.5L21 99L27 99.5L27 100L13 100L13 43.7L14.6 42.16L14.1 40.9L15.9 39.36L13 36.7L13 36.65ZM13 34.24L13 15L0 15L0 0L1 0L1.48 5L5 0L40 0L40 15L27 15L27 30.6ZM44.5 43L62.5 43L62.5 57L44.5 57ZM109.5 67.86L109.5 88L102.5 100L74.5 100L73.13 97.65L73.85 95.7L72.87 95.02L73.76 92.97L70.1 92.47L69.51 91.44L82.3 83.9L83.5 86L93.5 86L95.5 82.5L95.5 76.11ZM67.5 20.08L67.5 12L74.5 0L102.5 0L108.07 9.55L90.92 14L83.5 14L82.21 16.26ZM68.7 90.05L67.5 88L67.5 21.6L81.5 17.74L81.5 82.5L81.64 82.74ZM95.5 74.9L95.5 17.5L93.71 14.37L108.5 10.28L109.5 12L109.5 31.5L103.5 36L109.5 36.5L109.5 66.99ZM130 79.64L130 85L149 85L149 100L143 100L141.68 98.4L140.6 98.9L139.28 97.1L137 100L116 100L116 83.27ZM116 82.58L116 82.5L119.4 81L118.2 80L118.6 78.5L116 77.5L116 0L130 0L130 78.72ZM168 69.77L168 100L154 100L154 73.41ZM154 72.08L154 0L168 0L168 62.17L164.6 63.97L165.8 65.17L165.4 66.97L168 68.17L168 68.22ZM232.5 53.03L232.5 53.08L230.9 54.62L231.4 55.88L229.6 57.42L232.5 60.08L232.5 100L219 100L219 56.53ZM214.36 57.73L207.5 84L199.5 84L194.02 63.02ZM188 64.58L188 100L180 100L179.52 95L176 100L174.5 100L174.5 68.08ZM218.96 40.16L215.02 55.22L193.53 61.16L188 40L188 62.69L174.5 66.42L174.5 14.15L198.31 28.08L203.5 48L207.32 33.35ZM232.5 48.08L232.5 50.39L219 54.12L219 40.18ZM174.5 13.36L174.5 0L191 0L197.96 26.72ZM207.61 32.22L216 0L232.5 0L232.5 46.4ZM279 36.95L279 48L272 60L253 60L253 94.5L247 99L253 99.5L253 100L239 100L239 32.59L242.4 30.79L241.2 29.59L241.6 27.79L239 26.59L239 26.54L253 30.19L253 46L263 46L265 42.5L265 33.31ZM239 24.13L239 0L272 0L279 12L279 35.16L265 31.3L265 17.5L263 14L253 14L253 27.99ZM299.5 42.29L299.5 100L285.5 100L285.5 38.65ZM285.5 36.95L285.5 0L299.5 0L299.5 33.5L297.9 34.6L298.4 35.5L296.6 36.6L299.5 38.5L299.5 40.81ZM345.6 54.29L352 100L351.95 100L350.85 98.4L349.95 98.9L348.85 97.1L346.95 100L338 100L335.4 81L322.6 81L320 100L306 100L313.57 45.95L326.12 49.22L323.7 67L334.3 67L332.1 50.78ZM313.74 44.73L320 0L320.05 0L320.65 5L325.05 0L338 0L345.49 53.48L331.96 49.75L329 28L326.26 48.18ZM402.5 76.7L402.5 76.75L399.1 78.85L400.3 80.25L399.9 82.35L402.5 83.75L402.5 100L387.5 100L382.49 81.89ZM372 84.61L372 100L358.5 100L358.5 88.11ZM382.18 80.78L372 44L372 83.6L358.5 87.34L358.5 0L359.5 0L360.6 1.6L361.5 1.1L362.6 2.9L364.5 0L373.5 0L389 56L389 0L402.5 0L402.5 75.16ZM450 64.39L450 64.5L448.4 66.04L448.9 67.3L447.1 68.84L450 71.5L450 88L443 100L433 100L427.6 94L427 100L416 100L409 88L409 75.02L423 71.39L423 82.5L425 86L434 86L436 82.5L436 68.02ZM409 73.36L409 69L423 69L423 69.49ZM439.51 0L443 0L450 12L450 31L436 31L436 17.5L434 14L425 14L423 17.5L423 34L450 50L450 62.01L435.87 65.92L409 50L409 17.98ZM409 16.25L409 12L416 0L437.75 0Z'/%3E%3C/svg%3E");
+  display:flex;flex-direction:row;align-items:center;gap:.34em;font-size:29px;line-height:1;color:var(--k-ink);}
+html.hala .hl-logo > span{display:block;}
+html.hala .pasek .hl-logo svg{flex:none;width:auto;height:1.7em;}
+html.hala .hl-logo :is(b,small){display:block;text-transform:uppercase;white-space:nowrap;}
+html.hala .hl-logo b{overflow:hidden;width:5.13em;height:1.14em;background:currentColor;-webkit-mask:var(--napis) 0 0/100% 100% no-repeat;mask:var(--napis) 0 0/100% 100% no-repeat;font:800 1em/1.14 var(--display);}
+html.hala .hl-logo small{margin-top:.5em;font:800 .41em/1 var(--display);letter-spacing:.32em;color:inherit;opacity:.8;}
+
+/* ─ pasek: belka menu na całą szerokość okna ─ */
+html.hala .pasek{top:0;min-height:74px;margin:0 auto;padding:0;background:none;}
+html.hala .pasek::before{content:"";position:absolute;inset:0 calc(50% - 50vw);z-index:-1;background:linear-gradient(#0a0b0d,#0d0e11);border-bottom:1px solid #ffffff24;box-shadow:0 6px 14px #0006;}
+html.hala .pasek .pasek-linki{align-self:stretch;gap:0;}
+html.hala .pasek .pasek-linki :is(a,button){--t:#0000;position:relative;align-self:stretch;padding:4px 22px 0;color:#c9cacc;font:600 17px/1.2 var(--sans);transition:color .15s,background-color .15s;}
+html.hala .pasek .pasek-linki :is(a,button)::after{content:"";position:absolute;left:50%;bottom:13px;width:18px;height:2px;margin-left:-9px;background:#ffffff40;transition:width .2s,margin .2s,background-color .2s;}
+html.hala .pasek .pasek-linki :is(a,button):hover{--t:#ffffff0d;color:#fff;}
+html.hala .pasek .pasek-linki :is(a,button):hover::after{width:34px;margin-left:-17px;background:#ffffffa6;}
+html.hala .pasek .pasek-linki [aria-current],html.hala .pasek .pasek-linki [aria-current]:hover{--t:linear-gradient(#a3120d00 10%,#a3120d70);color:#fff;}
+html.hala .pasek .pasek-linki [aria-current]::after,html.hala .pasek .pasek-linki [aria-current]:hover::after{left:0;bottom:-1px;width:100%;height:3px;margin:0;background:var(--czerwien);}
+
+html.hala .pasek + #tresc > :first-child:not(.lw-hero){margin-top:clamp(20px,3vw,40px);}
+
+/* ─ hero: scena ─ */
+html.hala .lw-hero{--sw:max(100vw,1200px);--ex:.3104;--ey:.1752;--esz:.5195;--ewy:.4964;--prop:calc(9/16);--lw:clamp(520px,45vw,900px);
+  display:block;min-height:clamp(640px,56.25vw,max(680px,94svh));margin-top:-74px;margin-bottom:0;padding:74px 20px 0;overflow:hidden;background:#050607;box-shadow:0 70px 90px 30px #08090b;}
+html.hala .lw-hero .pr-tlo{inset:auto;left:calc(50% - var(--sw)/2 + var(--sw)*(var(--ex) - .004));top:calc(var(--sw)*var(--prop)*(var(--ey) - .004));width:calc(var(--sw)*(var(--esz) + .008));height:calc(var(--sw)*var(--prop)*(var(--ewy) + .008));
+  filter:brightness(2.15) contrast(1.18) saturate(.55);}
+html.hala :is(.hl-sala,.hl-odbicie){display:block;position:absolute;z-index:-1;left:calc(50% - var(--sw)/2);top:0;width:var(--sw);height:calc(var(--sw)*var(--prop));pointer-events:none;}
+html.hala .hl-led{display:block;position:absolute;z-index:-1;left:calc(50% - var(--sw)/2 + var(--sw)*var(--ex));top:calc(var(--sw)*var(--prop)*var(--ey));width:calc(var(--sw)*var(--esz));height:calc(var(--sw)*var(--prop)*var(--ewy));pointer-events:none;
+  background:linear-gradient(90deg,#0006 1px,#0000 1px) 0 0/calc(100%/8) 100%,linear-gradient(#0006 1px,#0000 1px) 0 0/100% 25%,repeating-linear-gradient(#0000 0 2px,#0000001f 2px 3px);}
+html.hala .hl-sala{background:url(/img/liga/hala.webp) 0 0/100% 100%;}
+html.hala .hl-odbicie{isolation:isolate;mix-blend-mode:screen;background:url(/img/liga/hala-ekran.webp) 0 0/100% 100%;}
+.hl-odbicie canvas{display:block;width:100%;height:100%;mix-blend-mode:multiply;filter:brightness(3.1) saturate(.75);}
+html.hala .lw-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#050607a6,#05060780 40%,#05060700 70%),linear-gradient(#0000 66%,#08090b80 84%,#08090b);}
+
+/* ─ hero: napis i tekst ─ */
+html.hala .lw-hero .lw-start{max-width:1240px;margin:0 auto;padding:calc(var(--sw)*var(--prop)*.245 - 74px) 0 40px;text-align:left;}
+html.hala .lw-start h1{position:relative;width:var(--lw);line-height:.8;letter-spacing:0;color:#f4f2ee;filter:drop-shadow(0 6px 10px #000a) drop-shadow(0 0 34px #000c);}
+html.hala .lw-hero h1 span{font-size:calc(var(--lw)/4.87);line-height:.86;margin-left:-.01em;white-space:nowrap;-webkit-mask:var(--rysy) 0 0/100% 210%;mask:var(--rysy) 0 0/100% 210%;}
+html.hala .lw-hero h1 span + span{margin:.02em 0 0 -.012em;font-size:calc(var(--lw)/2.665);-webkit-mask-position:0 78%;mask-position:0 78%;-webkit-mask-size:100% 150%;mask-size:100% 150%;}
+html.hala .lw-hero .lw-start p{max-width:31em;margin:20px 0 24px;font-size:clamp(17px,1.35vw,20px);font-weight:500;line-height:1.5;color:#e4e4e2;}
+html.hala .lw-hero .lw-start p.lw-potrzebne{margin:16px 0 0;font-size:16px;font-weight:400;color:#c4c5c7;}
+html.hala .lw-hero .guziki{justify-content:flex-start;gap:14px;}
+
+/* ─ przyciski: malowana blacha ─ */
+html.hala :is(.btn-primary,.btn-ghost):not(.lw-muzyka){position:relative;}
+html.hala :is(.btn-primary,.btn-ghost){min-height:60px;padding:15px 30px 16px;border:0;background:none !important;font:800 23px/1.2 var(--display);letter-spacing:.02em;text-transform:uppercase;isolation:isolate;transition:filter .15s,transform .1s !important;}
+html.hala :is(.btn-primary,.btn-ghost)::before{content:"";display:block !important;position:absolute;inset:0;z-index:-1;border:solid transparent;border-width:15px 26px;border-image:url(/img/liga/hala-blacha-ciemna.webp) 45 78 fill/15px 26px stretch;transition:filter .15s;}
+html.hala a:is(.btn-primary,.btn-ghost):not([hidden]){display:inline-flex;align-items:center;justify-content:center;}
+html.hala .btn-primary::before{border-image-source:url(/img/liga/hala-blacha-czerwona.webp);}
+html.hala :is(.btn-primary,.btn-ghost)::after{content:"";display:block !important;position:absolute;left:18px;right:18px;bottom:7px;height:2px;background:#fff;opacity:0;transform:scaleX(.3);transition:opacity .15s,transform .2s;}
+html.hala :is(.btn-primary,.btn-ghost):hover:not(:disabled)::before{filter:brightness(1.35);}
+html.hala :is(.btn-primary,.btn-ghost):hover:not(:disabled)::after{opacity:.9;transform:none;}
+html.hala :is(.btn-primary,.btn-ghost):disabled{opacity:1;transform:none !important;color:#a9abaf !important;}
+html.hala .btn-primary:disabled::before{border-image-source:url(/img/liga/hala-blacha-ciemna.webp);}
+html.hala .lw-muzyka{right:max(20px,calc(50% - 620px));bottom:64px;min-height:46px;padding:11px 20px;font:600 16px/1.3 var(--sans);letter-spacing:0;text-transform:none;}
+
+/* ─ ligi: gabloty (obraz 6-gabloty.webp ma ich sześć obok siebie) ─ */
+html.hala .lw-ligi{position:relative;z-index:1;gap:0;margin:-24px auto 72px;padding:0;background:#0a0b0d;box-shadow:0 30px 60px #000c !important;}
+html.hala .lw-liga{--nr:0;position:relative;isolation:isolate;display:grid;grid-template-rows:55.5% auto auto 1fr;justify-items:center;align-items:start;aspect-ratio:320/760;padding:0 14px 26px;background:none;}
+html.hala [data-liga=srebro]{--nr:1;} html.hala [data-liga=zloto]{--nr:2;} html.hala [data-liga=platyna]{--nr:3;} html.hala [data-liga=master]{--nr:4;} html.hala [data-liga=predator]{--nr:5;}
+html.hala .lw-liga::before,html.hala .lw-liga::after{content:"";position:absolute;inset:0;z-index:-1;background:url(/img/liga/hala-gabloty.webp) calc(var(--nr)*20%) 0/600% 100%;}
+html.hala .lw-liga::after{background-image:url(/img/liga/hala-gabloty-swieca.webp);opacity:0;transition:opacity .25s;}
+html.hala .lw-liga:is(:hover,:focus-visible,[aria-pressed=true])::after{opacity:1;filter:brightness(1.75) contrast(1.05);}
+html.hala .lw-liga[aria-pressed=true]::after{box-shadow:inset 0 0 0 2px #e9e7e2,inset 0 -7px 0 color-mix(in srgb,var(--lk) 36%,#2c2620);}
+html.hala .lw-liga img{align-self:end;width:min(86%,170px);margin-bottom:7%;filter:drop-shadow(0 12px 9px #000b);transition:transform .3s cubic-bezier(.2,.8,.3,1),filter .3s;}
+html.hala .lw-liga b{margin-top:30%;font-size:clamp(26px,2.5vw,34px);line-height:1;color:#f4f2ee;}
+html.hala .lw-liga span{margin-top:8px;font-size:16px;line-height:1.35;color:#c4c5c7;}
+html.hala .lw-liga small{align-self:end;min-height:0;padding:0;font-size:15px;font-weight:600;color:#dcdcda;}
+html.hala .lw-liga:hover img,html.hala .lw-liga[aria-pressed=true] img{transform:translateY(-4px) scale(1.04);}
+
+/* ─ panele: stalowe tablice ─ */
+html.hala .obudowa{position:relative;isolation:isolate;margin-bottom:44px;padding:clamp(30px,3.6vw,50px);background:none;}
+html.hala .obudowa::before{content:"";position:absolute;inset:0;z-index:-2;margin:2px;background:linear-gradient(115deg,#0a0b0d40,#0a0b0d8c 34%,#0a0b0da6),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);box-shadow:none;}
+html.hala .obudowa::after{content:"";position:absolute;inset:0;z-index:-1;border:30px solid transparent;border-image:url(/img/liga/hala-rama.webp) 66 / 30px stretch;pointer-events:none;}
+html.hala h2{font-size:clamp(38px,3.7vw,54px);line-height:.95;color:#f4f2ee;}
+html.hala .obudowa > h2{display:flex;align-items:center;gap:20px;margin-bottom:28px;}
+html.hala .obudowa > h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#ffffff59,#ffffff1f);}
+html.hala .obudowa .pusto{background:var(--pole);border:1px solid var(--linia);}
+html.hala h3{font-size:24px;}
+
+html.hala .lw-kroki li{padding-top:18px;border-top:1px solid #ffffff47;position:relative;}
+html.hala .lw-kroki li::before{content:"";position:absolute;left:0;top:-2px;width:44px;height:3px;background:var(--czerwien);}
+html.hala .lw-kroki b{font-size:29px;line-height:1.05;color:#f4f2ee;}
+html.hala .lw-kroki b::before{content:counter(k);display:block;width:fit-content;margin-bottom:14px;font-size:112px;line-height:.8;color:#f4f2ee;-webkit-mask:var(--rysy) 20% 60%/520px 260px;mask:var(--rysy) 20% 60%/520px 260px;}
+html.hala .lw-kroki p{font-size:17px;color:#c4c5c7;}
+
+html.hala .lw-wejscie .obudowa::before{background:linear-gradient(115deg,#0a0b0d59,#0a0b0dad 22%,#0a0b0db3),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;}
+
+/* ─ formularze ─ */
+html.hala .lw-wejscie{align-items:stretch;gap:32px;}
+@media (min-width:1001px){                                                /* obok długiego formularza: okno na halę zamiast pustego miejsca */
+  html.hala #hasz{display:flex;flex-direction:column;}
+  html.hala .hl-okno{display:block;flex:1;min-height:0;margin:44px 0 0;border:1px solid #ffffff38;background:linear-gradient(#08090b66,#0000 18% 74%,#08090bb3),url(/img/liga/hala-bok.webp) 50% 100%/cover;box-shadow:inset 0 0 0 5px #08090b;}
+}
+html.hala input:not([type=checkbox],[type=radio]){min-height:54px;border:1px solid #ffffff52;font-size:17px;box-shadow:inset 0 2px 8px #000a !important;}
+html.hala input:not([type=checkbox],[type=radio]):hover{border-color:#ffffff80;}
+html.hala input:not([type=checkbox],[type=radio]):focus{border-color:#fff;box-shadow:inset 0 -3px 0 var(--czerwien),inset 0 2px 8px #000a !important;}
+html.hala ::placeholder{color:#9fa1a5;}
+html.hala input[type=checkbox]{width:22px;height:22px;accent-color:#b3170f;}
+html.hala .nota{font-size:16px;}
+html.hala .lw-krok + .lw-krok{border-top:1px solid #ffffff26;padding-top:28px;margin-top:20px;}
+html.hala .lw-krok > legend{font-size:26px;gap:14px;}
+html.hala .lw-krok > legend::before{width:34px;height:34px;padding:0;border:1px solid #ffffff73;background:#0b0c0e;color:#fff;font:700 18px/1 var(--sans);}
+html.hala .lw-wybor label{padding:8px 14px 8px 8px;background:#0b0c0ed9;border:1px solid var(--linia);font-size:16px;color:#c4c5c7;transition:border-color .15s,background-color .15s;}
+html.hala .lw-wybor label:hover{border-color:#ffffff80;}
+html.hala .lw-wybor b{font-size:23px;line-height:1.1;color:#f4f2ee;}
+html.hala .lw-wybor label:has(:checked){border-color:#f4f2ee;background:#1c1e22e6;box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--lk) 58%,#4a4036);}
+html.hala .lw-wejscie label:has(> [type=checkbox]){display:flex;align-items:center;min-height:44px;}
+html.hala .lw-wybor label:has(:focus-visible){outline:3px solid #fff;outline-offset:3px;}
+html.hala .lw-dlaczego summary{padding:8px 0;color:#ff9d92;}
+html.hala .lw-powody li::marker{color:var(--czerwien);}
+html.hala :is(.btn-primary,.btn-ghost,.lw-liga):focus-visible{outline:3px solid #fff;outline-offset:3px;}
+html.hala .pasek .pasek-linki a:focus-visible{outline:3px solid #fff;outline-offset:-5px;} html.hala .lw-ligi .lw-liga:focus-visible{outline-offset:-6px;z-index:1;}
+html.hala .dymek{border:1px solid #ffffff52;border-left:3px solid var(--czerwien);background:#14161a;box-shadow:0 16px 34px #000b;color:#f4f2ee;font-weight:600;}
+
+/* ─ telefon i tablet w pionie: osobny kadr hali ─ */
+@media (max-width:760px),(max-width:1000px) and (max-aspect-ratio:1/1){
+  html.hala .lw-hero{--sw:100vw;--prop:calc(16/9);--ex:.0299;--ey:.1496;--esz:.9402;--ewy:.2843;--lw:min(calc(100vw - 40px),620px);min-height:0;padding-bottom:0;}
+  html.hala .hl-sala{background-image:url(/img/liga/hala-tel.webp);} html.hala .hl-odbicie{background-image:url(/img/liga/hala-tel-ekran.webp);}
+  html.hala .lw-hero::after{background:linear-gradient(#0000 calc(100vw*.5),#050607b0 calc(100vw*.78),#050607c7 calc(100vw*1.2),#08090b calc(100vw*1.75));}
+  html.hala .lw-hero .lw-start{padding:calc(100vw*.62 - 64px) 0 0;}
+  html.hala .lw-hero .lw-muzyka{margin:22px 0 56px;align-self:flex-start;}
+}
+@media (max-width:1000px){
+  html.hala .lw-hero{display:flex;flex-direction:column;} html.hala .lw-hero .lw-start{width:100%;} html.hala .lw-muzyka{position:relative;right:auto;bottom:auto;}
+  html.hala .lw-ligi{grid-template-columns:repeat(3,minmax(0,1fr));}
+  html.hala .pasek .pasek-linki :is(a,button){padding-inline:14px;}
+}
+@media (max-width:760px){
+  html.hala .pasek{min-height:64px;} html.hala .lw-hero{margin-top:-64px;padding-top:64px;}
+  html.hala .pasek.otwarty .pasek-linki{inset:100% -20px auto;gap:0;padding:0;border-radius:0;background:#0c0d10;border-bottom:1px solid #ffffff33;}
+  html.hala .pasek .pasek-burger span{transition:transform .2s;} html.hala .pasek.otwarty .pasek-burger span:first-child{transform:translateY(4px) rotate(45deg);} html.hala .pasek.otwarty .pasek-burger span:last-child{transform:translateY(-4px) rotate(-45deg);}
+  html.hala .pasek.otwarty .pasek-linki :is(a,button){min-height:56px;padding:0 20px;font-size:19px;border-top:1px solid #ffffff1a;justify-content:flex-start;}
+  html.hala .pasek.otwarty .pasek-linki :is(a,button)::after{display:none;}
+  html.hala .pasek.otwarty .pasek-linki [aria-current]{--t:linear-gradient(90deg,#a3120d99,#a3120d00);box-shadow:inset 3px 0 0 var(--czerwien) !important;}
+}
+@media (max-width:560px){
+  html.hala body{padding-inline:12px;} html.hala .pasek.otwarty .pasek-linki{inset-inline:-12px;}
+  html.hala .lw-hero .lw-start p{font-size:17px;} html.hala .lw-hero .guziki{gap:10px;} html.hala .lw-start .guziki > *{flex:1 1 150px;padding-inline:14px;}
+  html.hala .lw-liga{aspect-ratio:auto;height:max(274px,62vw);padding:0 5px 14px;}
+  html.hala .lw-liga img{margin-bottom:6px;width:min(76%,120px);} html.hala .lw-liga b{margin-top:29px;font-size:23px;} html.hala .lw-liga span{margin-top:4px;font-size:14px;line-height:1.25;} html.hala .lw-liga small{padding-top:8px;font-size:14px;}
+  html.hala .obudowa{padding:30px 20px 34px;margin-bottom:26px;}
+  html.hala .lw-kroki{gap:32px;} html.hala .lw-kroki b::before{font-size:88px;}
+  html.hala .obudowa::after{border-width:20px;border-image-width:20px;}
+  html.hala .lw-wybor label{padding:10px 4px 12px;} html.hala .lw-wybor b{font-size:20px;}
+}
+@media (prefers-reduced-motion:reduce){ html.hala :is(.lw-liga,.btn-primary,.btn-ghost) *,html.hala .lw-liga::after{transition:none;} }
+
+/* ─ menu „Algorytmy” (motyw/menu-algorytmy.js, shadow DOM) ─ */
+html.hala .pasek .pasek-linki .ma-otwarte:not([aria-current]){--t:#ffffff14 !important;color:#fff !important;}
+html.hala menu-algorytmy::part(lista){padding:0;border:1px solid #ffffff2b;border-radius:0;background:#0c0d10;box-shadow:0 26px 50px #000c;}
+html.hala menu-algorytmy::part(spis){border-radius:0;background:none;box-shadow:none;}
+html.hala menu-algorytmy::part(link){min-height:74px;padding:14px 18px;}
+html.hala menu-algorytmy::part(link):hover{background:linear-gradient(90deg,#a3120d80,#a3120d00);}
+html.hala menu-algorytmy::part(link):focus-visible{outline:3px solid #fff;outline-offset:-4px;border-radius:0;}
+html.hala menu-algorytmy::part(znak){border-radius:0;background:#17181c;box-shadow:inset 0 0 0 1px #ffffff3d;filter:grayscale(1) brightness(1.5);}
+html.hala menu-algorytmy::part(nazwa){font:800 22px/1.1 var(--display);letter-spacing:.01em;text-transform:uppercase;color:#f4f2ee;}
+html.hala menu-algorytmy::part(opis){font:400 15px/1.35 var(--sans);color:#b9babd;}
+html.hala .pasek.otwarty menu-algorytmy::part(lista){margin:0;border-width:1px 0;background:#08090b;box-shadow:none;}
+@media (max-width:360px){ html.hala .lw-liga{height:296px;} }

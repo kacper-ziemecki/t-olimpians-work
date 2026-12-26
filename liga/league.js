@@ -3,7 +3,7 @@
 
    Bez konta: sześć lig, najbliższe rundy i zakładanie konta (konto.js). Po zalogowaniu: rating, rundy i ranking ligi, zmiana ligi i baner.
    Wchodzą tu konta otwarte i uczniowie z panelu, tym samym haszem. Strona pojedynczej rundy: strona.js.
-   Adresy: /liga/#konto (zakładanie), /liga/#hasz (logowanie), /liga/#ligi, /liga/#baner, ?dalej=<id rundy> = wróć tam po zalogowaniu.
+   Adresy: /liga/#konto (zakładanie), /liga/#hasz (logowanie), /liga/#ligi, /liga/#baner, /liga/#tlo (animowane tło banera, tla.js), ?dalej=<id rundy> = wróć tam po zalogowaniu.
    Nowe konto wymaga Szkopuła, a starsze bez niego dostają okno z prośbą (szkopul-konto.js).
    Ranking widać dopiero po zalogowaniu, żeby nicki uczniów nie trafiały do wyszukiwarek.
    ══════════════════════════════════════════════════════════════════ */
@@ -16,8 +16,10 @@ import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/sz
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
 import { oddajZalegle } from "/liga/oddaj.js";
-import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
+import { zalozKonto, zapiszBaner, zapiszTlo, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
+import { idTla, zTlem, oknoTla } from "/liga/tla.js";
 import { hero } from "/liga/hero.js";
+import { swiatlo, halaHTML } from "/liga/hala.js";
 import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
 
 const tresc = document.querySelector("#tresc"), $ = s => tresc.querySelector(s);
@@ -52,7 +54,8 @@ export async function otworzLeague(hash){
   if(hash && !ja) forgetStudentHash();
   if(ja && dobreId(DALEJ)) return location.replace(adresKonkursu(DALEJ));
   zrodloProfilu({
-    bezZdjec: true, profil: () => ja && czystyProfil(ja.dokumenty.profil, ja.imie), fakty: () => faktyZ(ja.dokumenty, null),
+    // konto otwarte nie ma zdjęcia, więc edytor pokazuje w jego miejscu animowane tło; zapiszBaner go nie zapisuje
+    bezZdjec: true, profil: () => ja && { ...czystyProfil(ja.dokumenty.profil, ja.imie), baner: zTlem(mojaKarta(), idTla(ja.dokumenty)).baner }, fakty: () => faktyZ(ja.dokumenty, null),
     konta: () => ja.dokumenty, zapiszKonto: async (id, k) => { const u = ja; await zapiszKonto(u.hash, id, k); u.dokumenty = { ...u.dokumenty, [id]: k }; },
     zapiszProfil: async p => { await zapiszBaner(ja, p); dymek("Baner zapisany"); }
   });
@@ -84,7 +87,16 @@ const powrot = () => { if(!document.hidden && ja && !nowyHasz && !brakSzkopula(j
 document.addEventListener("visibilitychange", powrot);
 addEventListener("focus", powrot);
 const polaczOkno = () => oknoSzkopula(ja, () => { dymek("Konto Szkopuł połączone"); rysuj(); odswiezSzkopul(ja); });
-/* zmiana w bazie: naliczony rating, zmiana ligi, blokada, nowy baner */
+const mojaKarta = () => karta(czystyProfil(ja.dokumenty.profil, ja.imie), faktyZ(ja.dokumenty, null));
+function tloOkno(){
+  const u = ja;
+  oknoTla({
+    karta: mojaKarta(), id: idTla(u.dokumenty),
+    opis: u.otwarte ? "Animowane tło widać tylko na lidze." : "Animowane tło widać tylko na lidze, w miejscu zdjęcia. Zdjęcie na liście postępów zostaje.",
+    zapisz: async id => { await zapiszTlo(u, id); dymek(id ? "Animowane tło zapisane" : "Baner bez animacji"); }
+  });
+}
+/* zmiana w bazie: naliczony rating, zmiana ligi, blokada, nowy baner albo tło */
 function zmiana(u){
   if(nowyHasz || u !== ja) return;
   tabela = null; wszyscy = false;
@@ -103,6 +115,10 @@ function doMiejsca(){
     history.replaceState(null, "", location.pathname);
     return ja.otwarte ? otworzProfil() : location.assign("/progress-app/");
   }
+  if(h === "#tlo" && ja && !ja.blokada){
+    history.replaceState(null, "", location.pathname);
+    return tloOkno();
+  }
   const el = /^#(konto|hasz|ligi|rundy)$/.test(h) && document.getElementById(h.slice(1));
   if(!el) return;
   el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
@@ -115,6 +131,7 @@ function doMiejsca(){
 function rysuj(){
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   hero($(".lw-hero"));
+  swiatlo($(".lw-hero"));
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();
 }
@@ -125,7 +142,7 @@ const ligiHTML = (aktywna, nazwa) => `<div class="lw-ligi" role="group" aria-lab
 const rundySekcja = `<section class="obudowa" id="rundy"><h2>Rundy</h2><div id="lwRundy"></div></section>`;
 
 const goscHTML = () => `
-  <section class="lw-hero"><div class="lw-start"><h1>T-Olimpians League</h1>
+  <section class="lw-hero">${halaHTML}<div class="lw-start"><h1><span>T-Olimpians</span> <span>League</span></h1>
     <p>Sześć lig programistycznych, otwartych dla każdego. Wybierz poziom, startuj w rundach na żywo i zdobywaj rating.</p>
     <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div>
     <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></div>
@@ -151,7 +168,7 @@ const goscHTML = () => `
       <label for="hHasz">Twój hasz</label><input type="text" id="hHasz" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">
       <p class="nota">Uczniowie T-Olimpians wchodzą tym samym haszem co na listę postępów.</p>
       <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj mnie na tym urządzeniu</label>
-      <p class="blad" role="alert" data-blad></p><button class="btn-primary">Wejdź</button></form></section>
+      <p class="blad" role="alert" data-blad></p><button class="btn-primary">Wejdź</button></form><div class="hl-okno" aria-hidden="true"></div></section>
   </div>`;
 
 const nowyHaszHTML = () => `<section class="obudowa komunikat lw-nowe"><h1>Konto gotowe</h1>
@@ -170,32 +187,46 @@ const bezLigiHTML = () => `<section class="lw-start"><h1>Wybierz ligę</h1><p>Za
 function mojeHTML(){
   const l = ligaOf(ja.liga), f = faktyZ(ja.dokumenty, null), h = ((ja.dokumenty.liga || {}).historia || []).filter(x => x && Number.isFinite(x.po));
   return `<section class="obudowa lw-ja" style="--lk:${l.kolor}">
-      <div class="lw-baner">${banerHTML(karta(czystyProfil(ja.dokumenty.profil, ja.imie), f))}</div>
+      <div class="lw-baner">${banerHTML(zTlem(mojaKarta(), idTla(ja.dokumenty)))}</div>
       <div class="lw-stan"><div class="naglowek">${ranga(l)}<div><h1>Liga ${l.nazwa}</h1><p>${l.url ? `<a href="${l.url}">${l.opis}</a>` : l.opis}</p></div></div>
         <dl class="lw-liczby"><div><dt>Rating</dt><dd>${f.rating}</dd></div><div><dt>Miejsce</dt><dd id="lwMiejsce">${miejsce()}</dd></div><div><dt>Rundy</dt><dd>${h.length}</dd></div></dl>
-        ${wykresHTML(h)}
-        <div class="guziki">${brakSzkopula(ja) ? `<button type="button" class="btn-primary" data-szkopul>Połącz Szkopuł</button>` : sesjaSzkopul(ja.hash) ? "" : `<button type="button" class="btn-ghost" data-szkopul>Zaloguj do Szkopuła</button>`}<a class="btn-ghost" href="#baner">Edytuj baner</a><button type="button" class="btn-ghost" data-pokaz-hasz>Pokaż hasz</button><button type="button" class="btn-ghost" data-wyloguj>Wyloguj</button></div>
+        ${wykresHTML(h)}</div>
+      <div class="lw-konto"><div class="guziki">${brakSzkopula(ja) ? `<button type="button" class="btn-primary" data-szkopul>Połącz Szkopuł</button>` : sesjaSzkopul(ja.hash) ? "" : `<button type="button" class="btn-ghost" data-szkopul>Zaloguj do Szkopuła</button>`}<a class="btn-ghost" href="#baner">Edytuj baner</a><a class="btn-ghost" href="#tlo">Animowane tło</a><button type="button" class="btn-ghost" data-pokaz-hasz>Pokaż hasz</button><button type="button" class="btn-ghost" data-wyloguj>Wyloguj</button></div>
         <div id="lwHasz" hidden>${haszHTML(ja.hash)}<button type="button" class="btn-ghost" data-kopiuj="${ja.hash}">Kopiuj</button></div></div></section>
     <div class="lw-dwa">${rundySekcja}
       <section class="obudowa"><h2>Ranking ligi</h2><div id="lwRanking">${rankingHTML()}</div></section></div>
     <section class="lw-zmiana" id="ligi"><h2>Zmień ligę</h2><p class="nota">Kliknij ligę, żeby do niej przejść. Rating i historia rund zostają.</p>${ligiHTML(ja.liga, "Zmiana ligi")}</section>`;
 }
 
-/* wykres ratingu na pasach lig; start zawsze od zera */
+/* ─ wykres ratingu: belka od starego do nowego ratingu na tle progów lig, pod spodem sama zmiana; skala zawsze od zera ─ */
+
+const zeZnakiem = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v);
 function wykresHTML(h){
   if(!h.length) return `<p class="nota lw-bez">Rating pojawi się po pierwszej rundzie.</p>`;
-  const W = 640, H = 190, max = Math.max(1000, ...h.map(x => x.po + 200)), pkt = [0, ...h.map(x => x.po)];
-  const x = i => 12 + i * (W - 24) / (pkt.length - 1), y = v => H - 8 - v / max * (H - 16);
-  const pasy = LIGI.filter(l => l.od < max).map((l, i) => {
-    const gora = y(LIGI[i + 1] ? Math.min(max, LIGI[i + 1].od) : max);
-    return `<rect x="0" width="${W}" y="${gora.toFixed(1)}" height="${(y(l.od) - gora - 2).toFixed(1)}" fill="${l.kolor}" opacity=".26"/>`;
-  }).join("");
-  return `<svg class="lw-wykres" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating po kolejnych rundach: ${h.map(x => x.po).join(", ")}">${pasy}
-    <polyline points="${pkt.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ")}"/>${pkt.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="5"><title>${i ? esc((h[i - 1].nazwa || "Runda " + i) + ": " + v) : "Start: 0"}</title></circle>`).join("")}</svg>`;
+  const n = h.length, ost = n - 1, po = h.map(x => x.po), rekord = Math.max(...po), szczyt = po.lastIndexOf(rekord);
+  const max = Math.max(1000, rekord + 200), y = v => +(v / max * 100).toFixed(2), zm = po.map((v, i) => v - (po[i - 1] || 0)), naj = Math.max(1, ...zm.map(Math.abs));
+  const krok = n <= 12 ? 1 : n <= 60 ? 5 : 20, zNumerem = i => !i || i === ost || (i + 1) % krok === 0 && ost - i > krok / 2;
+  const progi = LIGI.filter(l => l.od < max).map(l => `<li style="--y:${y(l.od)};--lk:${l.kolor}"><span>${ranga(l)}<b>${l.nazwa}</b></span><i>${l.od}</i></li>`).join("");
+  const runda = (x, i) => {
+    const przed = po[i - 1] || 0, rek = i === szczyt, klasy = [zm[i] < 0 ? "spadek" : "wzrost", i === ost && "o-ost", (n <= 6 || rek || i === ost) && "o-opis", rek && i < ost && (ost - i) / n < .16 && "o-blisko"];
+    return `<li class="${klasy.filter(Boolean).join(" ")}" tabindex="${i === ost ? 0 : -1}" style="--x:${+(i / n * 100).toFixed(2)};--y:${y(x.po)};--dol:${y(Math.min(x.po, przed))};--gora:${y(Math.max(x.po, przed))};--ile:${(Math.abs(zm[i]) / naj).toFixed(2)}">
+      <i class="wk-belka" aria-hidden="true"></i><i class="wk-mala" aria-hidden="true">${n <= 8 ? `<s>${zeZnakiem(zm[i])}</s>` : ""}</i><strong aria-hidden="true">${rek && i < ost ? "<small>rekord</small>" : ""}${x.po}</strong>${zNumerem(i) ? `<u aria-hidden="true">${i + 1}</u>` : ""}
+      <span class="wk-dymek"><b>${x.po}</b> <em>${zeZnakiem(zm[i])}</em> <span>${esc(x.nazwa || "Runda " + (i + 1))}${rek ? ", rekord" : ""}</span></span></li>`;
+  };
+  return `<figure class="wk${n > 12 ? " gesty" : ""}" role="group" aria-label="Rating po kolejnych rundach">
+    <dl class="wk-stan"><div><dt>Po ostatniej rundzie</dt><dd>${po[ost]}</dd></div><div class="${zm[ost] < 0 ? "spadek" : "wzrost"}"><dt>Zmiana</dt><dd>${zeZnakiem(zm[ost])}</dd></div><div><dt>Rekord</dt><dd>${rekord}</dd></div></dl>
+    <div class="wk-okno"><div class="wk-plan"><ul class="wk-progi" aria-hidden="true">${progi}</ul><ol class="wk-rundy" style="--w:${+(100 / n).toFixed(3)}">${h.map(runda).join("")}</ol></div></div></figure>`;
+}
+/* Tab wchodzi na ostatnią rundę, dalej prowadzą strzałki albo palec przesuwany po wykresie */
+function naRunde(li){
+  li.parentElement.querySelector("[tabindex='0']").tabIndex = -1;
+  li.tabIndex = 0;
+  li.focus({ preventScroll: true });
 }
 
 /* ─ rundy: moja liga najpierw ─ */
 
+const twarde = t => t.replace(/([\dh]) /g, "$1\u00a0");        // „1 h 30 min” i „4 zadania” nie łamią się w połowie
 function stanRundy(k, t){
   const f = faza(k, t);
   return f === "przed" ? (k.start - t > 3600000 ? zaIle(k.start - t) : "za " + zegarek(k.start - t)) : f === "koniec" ? "Wyniki" : "Trwa";
@@ -206,7 +237,7 @@ function rundyHTML(){
   const t = teraz(), moja = ja ? ja.liga : "", wiersz = k => {
     const f = faza(k, t), l = ligaOf(k.liga);
     return `<li><a href="${adresKonkursu(k.id)}" class="${f === "przed" || f === "koniec" ? f : "trwa"}">${ranga(l)}<div><b>${esc(k.nazwa)}</b>
-      <small>${esc(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join(" · "))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
+      <small>${esc(twarde(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join("\u00a0· ")))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
   };
   const grupa = (tytul, l) => l.length ? `${tytul ? `<h3>${tytul}</h3>` : ""}<ul class="lista lw-rundy">${l.map(wiersz).join("")}</ul>` : "";
   const czynne = rundy.filter(k => faza(k, t) !== "koniec").sort((a, b) => a.start - b.start);
@@ -300,6 +331,16 @@ tresc.addEventListener("change", e => {
   if(e.target.name !== "liga") return;
   wybrana = e.target.value;
   for(const b of tresc.querySelectorAll("[data-liga]")) b.setAttribute("aria-pressed", b.dataset.liga === wybrana);
+});
+tresc.addEventListener("keydown", e => {
+  const li = e.target.closest(".wk-rundy > li"); if(!li || e.altKey || e.ctrlKey || e.metaKey) return;
+  const l = [...li.parentElement.children], i = l.indexOf(li), cel = l[{ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: l.length - 1 }[e.key]];
+  if(cel){ e.preventDefault(); naRunde(cel); }
+});
+tresc.addEventListener("pointermove", e => {
+  if(e.pointerType !== "touch" || !e.target.closest(".wk-rundy")) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY), li = el && el.closest(".wk-rundy > li");       // e.target to cały czas runda dotknięta jako pierwsza
+  if(li && li !== document.activeElement) naRunde(li);
 });
 tresc.addEventListener("click", async e => {
   const b = e.target.closest("button");

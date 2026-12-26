@@ -22,14 +22,15 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, czystyPierwszy, zapiszPierwszy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
+  faza, poczatek, koniec, pierwsze100, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
 import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
 import { wczytajTlo } from "/liga/tlo.js";
-import { pokazPierwszy, zamknijPierwszy, przygotujDzwiek, odlozDzwiek } from "/liga/pierwszy-submit.js";
+import { zTlami, przygotujTla, ozywTla } from "/liga/tla.js";
+import { wczytajObrazy, pokazPierwsze100, zamknijPierwsze100, przygotujDzwiek, odlozDzwiek } from "/liga/pierwsze-100.js";
 import { ocen } from "/liga/sedzia.js";
 import { wyslijWspolnie, zeWspolnego, probneWspolnego, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
 import { zapamietaj, wyslaneWspolnie, czekajace, stanOddania, oddaj } from "/liga/oddaj.js";
@@ -49,10 +50,10 @@ let sklad = null;            // skład zamrożony na starcie
 let wynikiSa = false;
 let rating = null;           // zmiany ratingu; null = admin jeszcze nie naliczył
 let wyniki = new Map();      // id karty → dokument z wynikami
-let pierwszy = null;         // dokument „pierwszy submit” z bazy
-let pierwszyBylo = false;    // ten komunikat ktoś już tu widział albo jest za późno, żeby go pokazać
-let bylBezPierwszego = false;// strona była otwarta, zanim ktokolwiek coś wysłał
-let mojPierwszy = null;      // moje pierwsze wysłane rozwiązanie, które czeka na zapis w bazie
+let stoBylo = 0;             // chwila wysłania setki, dla której komunikat „Pierwsze 100 pkt” już tu był albo jest na niego za późno
+let stoCzekam = false;       // strona była otwarta, zanim ktokolwiek miał 100 punktów
+let stoObrazy = null;        // obrazy komunikatu pobieramy na starcie rundy, żeby potem wyskoczył od razu
+let stoOd = 0;               // od kiedy ta strona wie, kto był pierwszy (kto dopiero wszedł: kiedy tamten wysłał rozwiązanie)
 let zadania = null;          // dopiero po starcie
 let wersjaZadan = null, bladZadan = "";
 let widok = "";              // co jest teraz narysowane (faza i zakładka)
@@ -76,7 +77,7 @@ let oddajOd = 0;             // kiedy najwcześniej znowu sprawdzić, czy jest c
 const czytaj = (n, d) => { try{ return JSON.parse(localStorage.getItem(n)) ?? d; }catch(e){ return d; } };
 const zapisz = (n, v) => { try{ localStorage.setItem(n, JSON.stringify(v)); }catch(e){} };
 const kodKey = klucz => "tol_kod_" + ID + "_" + klucz;
-const pierwszyKey = () => "tol_pierwszy_" + ID + "_" + (ja ? ja.idK : "admin");
+const stoKey = () => "tol_sto_" + ID + "_" + (ja ? ja.idK : "admin");
 const zglKey = () => "tol_zgl_" + ID + "_" + ja.idK, probneKey = () => "tol_probne_" + ID + "_" + ja.idK;
 
 let dymekZegar = 0;
@@ -94,6 +95,7 @@ const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. S
 
 (async function start(){
   const zegar = ustawZegar();
+  ozywTla();
   setInterval(ustawZegar, 600000);
   if(ID !== null && !dobreId(ID)) return komunikat("Nie ma takiego konkursu", "Link jest niepełny albo zmieniony.", "/liga/", "Wszystkie rundy");
   try{
@@ -115,7 +117,7 @@ async function zaloguj(hash){
   else{ ja = u; probne = czytaj(probneKey(), {}); otworz(); }
   return true;
 }
-/* konto otwarte może założyć każdy, więc nie pokazujemy mu zdjęć uczniów */
+/* konto otwarte może założyć każdy, więc nie pokazujemy mu zdjęć uczniów; animowane tła widzi, bo to nasze pliki */
 const bezZdjec = l => ja && ja.otwarte ? l.map(x => ({ ...x, baner: "", film: "" })) : l;
 
 /* ═══ KONKURS ═══ */
@@ -127,21 +129,20 @@ function otworz(){
     k = czystyKonkurs(ID, s.data());
     if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Wszystkie rundy"); }
     document.title = k.nazwa + " — T-Olimpians";
+    if(stoBylo < poczatek(k)) przygotujDzwiek();
     if(k.liga !== liga){
       liga = k.liga;
       if(odlacz) odlacz();
-      odlacz = onSnapshot(kartyLigiCol(liga), s => { karty = bezZdjec(ranking(s.docs)); kartySa = true; odswiez(); }, blad);
+      odlacz = onSnapshot(kartyLigiCol(liga), s => { karty = zTlami(bezZdjec(ranking(s.docs)), s.docs); kartySa = true; odswiez(); }, blad);
     }
     odswiez(true);
   }, blad);
   onSnapshot(wynikiCol(ID), s => {
-    ({ sklad, rating, pierwszy, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
-    if(!pierwszy) bylBezPierwszego = true;
+    ({ sklad, rating, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
     odswiez();
   }, blad);
   setInterval(tik, 200);
-  setInterval(() => { dosylaj(); dosylajPierwszy(); }, 5000);
-  przygotujDzwiek();
+  setInterval(dosylaj, 5000);
   addEventListener("focus", () => sprawdzZewnetrzne(20000));
   setInterval(() => { if(k && faza(k) === "trwa") sprawdzZewnetrzne(CO_ILE_MS - 5000); }, CO_ILE_MS);
 }
@@ -187,11 +188,11 @@ function tik(){
   }
   if(f === "przed" && kartySa && k.start - t < filmyOd){      // filmiki pierwszych osób; każdy zaczyna pobieranie w innej chwili
     filmyOd = 0;
-    przygotujFilmy(karty.slice(0, 4));
+    przygotujFilmy(karty.slice(0, 4)); przygotujTla(karty.slice(0, 4));
   }
   if(f === "trwa" && koniec(k) - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
-  if(f === "trwa"){ bylemWTrakcie = true; pokazPierwszySubmit(t); }
-  else zamknijPierwszy();
+  if(f === "trwa"){ bylemWTrakcie = true; pokazSto(t); }
+  else{ zamknijPierwsze100(); if(f !== "koniec") stoCzekam = true; }
   if(f === "koniec" && k.ukryjPunkty && ja && zadania && wynikiSa) oznaczPoKonkursie();
   if(f === "koniec" && t >= koniec(k) + 1000) oddajNaKonto();
   if(f !== "koniec"){                                            // także wtedy, gdy admin przedłużył skończony konkurs
@@ -211,30 +212,22 @@ function tik(){
   const p = tresc.querySelector("[data-postep]");
   if(p) p.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000)))})`;
 }
-/* ─ „Pierwszy submit”: raz na konkurs wyskakuje u wszystkich ─
+/* ─ „Pierwsze 100 pkt”: raz na rundę wyskakuje u wszystkich ─
    Kto ma stronę otwartą, widzi go od razu, a gdy siedzi w innej karcie, po powrocie, byle nie za późno.
-   Kto dopiero wchodzi, widzi go tylko wtedy, gdy zgłoszenie jest sprzed chwili. Po odświeżeniu już się nie pokazuje. */
-const PIERWSZY_POWROT_MS = 600000, PIERWSZY_WEJSCIE_MS = 60000;
-function pokazPierwszySubmit(t){
-  if(pierwszyBylo || !zadania || document.hidden) return;
-  const p = czystyPierwszy(k, pierwszy), z = p && zadania.find(x => x.k === p.k);
-  if(!z) return;
-  pierwszyBylo = true;
-  if(czytaj(pierwszyKey(), false) || t - p.t > (bylBezPierwszego ? PIERWSZY_POWROT_MS : PIERWSZY_WEJSCIE_MS)) return odlozDzwiek();
-  zapisz(pierwszyKey(), true);
-  pokazPierwszy({ nick: p.nick, lit: z.lit, po: zegarek(p.t - poczatek(k)).replace(/^0/, "") }, odlozDzwiek);
-}
-/** Woła się przy każdym wysłanym rozwiązaniu, zanim znamy wynik; zapisuje tylko pierwsze w całym konkursie. */
-function zglosPierwszy(z, t){
-  if(mojPierwszy || !(t >= poczatek(k) && t < koniec(k))) return;
-  mojPierwszy = { k: z.k, t };
-  dosylajPierwszy();
-}
-async function dosylajPierwszy(){
-  if(!mojPierwszy || !k || !wynikiSa || !moge() || czystyPierwszy(k, pierwszy)) return;
-  if([...wyniki].some(([id, d]) => id !== ja.idK && zgloszenia(k, d).some(s => s.t < mojPierwszy.t))) return;      // ktoś był wcześniej, tylko jego zapis nie doszedł
-  try{ await zapiszPierwszy(k, { kto: ja.idK, nick: mojNick(), ...mojPierwszy }); }
-  catch(e){ console.error("Pierwszy submit:", e); }                                              // spróbujemy znowu za 5 s
+   Kto dopiero wchodzi, widzi go tylko wtedy, gdy zgłoszenie jest sprzed chwili. Po odświeżeniu już się nie pokazuje.
+   Pamiętamy chwilę wysłania: gdy admin przesunie rundę, tamto zgłoszenie jest już sprzed jej początku i komunikat znowu się należy.
+   Przy ukrytych punktach albo rankingu nie ma go wcale, bo zdradziłby wynik. */
+const STO_POWROT_MS = 600000, STO_WEJSCIE_MS = 60000;
+function pokazSto(t){
+  if(stoBylo >= poczatek(k) || !wynikiSa || !zadania || rankingUkryty(k, t)) return;
+  const p = pierwsze100(k, zadania, wyniki, t), icpc = k.punktacja === "icpc";
+  if(!p){ stoCzekam = true; stoOd = 0; stoObrazy ||= wczytajObrazy(icpc); return; }
+  stoOd ||= stoCzekam ? t : p.t;
+  if(document.hidden) return;
+  stoBylo = p.t;
+  if(czytaj(stoKey(), 0) >= poczatek(k) || t - stoOd > (stoCzekam ? STO_POWROT_MS : STO_WEJSCIE_MS)) return odlozDzwiek();
+  zapisz(stoKey(), p.t);
+  pokazPierwsze100({ nick: p.nick, lit: zadania.find(z => z.k === p.k).lit, po: zegarek(p.t - poczatek(k)).replace(/^0/, ""), icpc }, odlozDzwiek);
 }
 function zamknijPokaz(){ if(pokaz) pokaz.zamknij(); pokaz = null; }
 
@@ -308,7 +301,6 @@ function ustawStatus(z, ton, tekst, log = ""){
 function dodajZgloszenie(nr, z, s){
   const l = czytaj(zglKey(), {});
   if(!lepszyWynik(l[nr], s) || !(s.t >= poczatek(k) && s.t < koniec(k))) return false;
-  zglosPierwszy(z, s.t);                                         // wysłane prosto na Codeforces
   l[nr] = { k: z.k, t: s.t, w: s.w, p: s.p, ...(s.pr === undefined ? {} : { pr: s.pr }) };
   zapisz(zglKey(), l);
   oddajOd = 0;
@@ -370,7 +362,6 @@ async function wyslijTol(z, kod){
   let pr;                                                        // wynik testów przykładowych
   sprawdzane = z.k;
   ustawStatus(z, "trwa", "Kompilowanie…");
-  zglosPierwszy(z, t);
   try{
     const r = await ocen(z, kod, {
       wszystkie: k.punktacja === "oi", postep: (i, n) => { if(!bezPunktow) ustawStatus(z, "trwa", `Test ${i} z ${n}`); },
@@ -402,7 +393,6 @@ async function wyslijSzkopul(z, kod){
     sprawdzane = "";
     wyslane[z.k] = id;
     zapamietaj(ID, ja.idK, "s" + id, { k: z.k, t, kod });
-    zglosPierwszy(z, t);
     dosylaj();
     sprawdz(z, { glosno: true });
   }catch(e){

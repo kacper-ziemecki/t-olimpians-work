@@ -20,8 +20,7 @@
                                               k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100,
                                               pr = werdykt samych testów przykładowych (tylko zadania T-Olimpians przy ukrytych punktach)
                                               czeka = numery wysłane na Szkopuł ze wspólnego konta (oddaj.js); zostają też po ocenie, wynik jest w zgl
-     training_items_konkurs_<id>/_pierwszy    { kto (id karty), nick, k, t } — kto jako pierwszy wysłał rozwiązanie (komunikat z pierwszy-submit.js);
-                                              zapisany w chwili wysłania, przed oceną, więc nie mówi nic o wyniku
+     training_items_konkurs_<id>/_pierwszy    tylko w starych rundach, po dawnym komunikacie „Pierwszy submit”; nikt go już nie czyta
      training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
      zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
 
@@ -60,7 +59,7 @@ export const konkursRef = id => doc(db, PREFIX + "konkursy", id);
 export const wynikiCol = id => collection(db, PREFIX + "konkurs_" + id);
 export const wynikRef = (id, kto) => doc(db, PREFIX + "konkurs_" + id, kto);
 export const zadaniaRef = id => doc(db, PREFIX + "konkurs_" + id + "_zadania", "lista");
-export const SKLAD = "_sklad", RATING = "_rating", PIERWSZY = "_pierwszy";
+export const SKLAD = "_sklad", RATING = "_rating";
 export const adresKonkursu = id => "/liga/?k=" + encodeURIComponent(id);
 
 export function noweId(nazwa){
@@ -155,21 +154,6 @@ export async function zamrozSklad(k, karty){
 const MAX_SKLAD = 300;               // limit dokumentu w bazie; kto jest dalej, trafia na tablicę po pierwszym zgłoszeniu
 export const czystySklad = d => (Array.isArray(d && d.karty) ? d.karty : []).filter(x => x && typeof x.id === "string").slice(0, MAX_SKLAD).map(x => czystaKarta(x.id, x));
 
-/* ─ pierwszy submit ─ */
-
-/** Kto jako pierwszy wysłał rozwiązanie: { kto, nick, k, t } albo null (także wtedy, gdy admin przesunął konkurs i stary zapis jest spoza niego). */
-export function czystyPierwszy(k, d){
-  const nick = tekst(d && d.nick, 40).trim();
-  return nick && typeof d.k === "string" && d.t >= poczatek(k) && d.t < koniec(k) ? { kto: tekst(d.kto, 80), nick, k: d.k, t: d.t } : null;
-}
-/** Zapisuje pierwszy submit, jeśli nikt nie był szybszy. Transakcja: przy dwóch zgłoszeniach naraz zostaje jedno i wszyscy widzą tę samą osobę. */
-export async function zapiszPierwszy(k, x){
-  await runTransaction(db, async tr => {
-    const r = wynikRef(k.id, PIERWSZY);
-    if(!czystyPierwszy(k, (await tr.get(r)).data())) tr.set(r, x);
-  });
-}
-
 /* ─ punktacja ─ */
 
 export const WERDYKTY = {
@@ -197,19 +181,30 @@ export function zaZadanie(k, zgl){
   const naj = Math.max(...l.map(s => s.p)), i = k.liczy === "ostatnie" ? l.length - 1 : l.findIndex(s => s.p === naj), p = l[i].p;
   return { p, ok: p === 100, proby: l.slice(0, i + 1).filter(s => s.p < 100).length + (p === 100 ? 0 : l.length - 1 - i), t: l[i].t - poczatek(k) };
 }
-/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, pierwszy: dokument (sprawdza go czystyPierwszy), wyniki: Map(id karty → dokument) }. */
+const OCENA_MS = 180000;             // tyle najwyżej czekamy na wynik kogoś, kto wysłał wcześniej
+/** Kto jako pierwszy zdobył 100 punktów za któreś z zadań rundy (admin mógł jakieś z niej usunąć): { kto (id karty), nick, k, t } albo null. Liczy się chwila wysłania, a nie oceny,
+    więc gdy ktoś inny wysłał jeszcze wcześniej i Szkopuł dopiero go ocenia, też jest null: nie ogłaszamy nikogo za szybko. */
+export function pierwsze100(k, zadania, wyniki, t = teraz()){
+  const jest = new Set(zadania.map(z => z.k));
+  let p = null;
+  for(const [kto, d] of wyniki) for(const s of zgloszenia(k, d)) if(s.p === 100 && jest.has(s.k) && (!p || s.t < p.t)) p = { kto, nick: tekst(d.nick, 20).trim() || "Uczeń", k: s.k, t: s.t };
+  const wczesniej = ([kto, d]) => kto !== p.kto && Object.entries(d.czeka && typeof d.czeka === "object" ? d.czeka : {})
+    .some(([nr, c]) => c && jest.has(c.k) && c.t >= poczatek(k) && c.t < p.t && t - c.t < OCENA_MS && !(d.zgl && d.zgl[nr]));
+  return p && ![...wyniki].some(wczesniej) ? p : null;
+}
+/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, wyniki: Map(id karty → dokument) }. */
 export function rozdzielWyniki(docs){
   const d = new Map(docs.map(x => [x.id, x.data()])), r = d.get(RATING);
   const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null;
-  const pierwszy = d.get(PIERWSZY);
-  d.delete(SKLAD); d.delete(RATING); d.delete(PIERWSZY);
-  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, pierwszy, wyniki: d };
+  for(const nie of [SKLAD, RATING, "_pierwszy"]) d.delete(nie);              // to nie są uczestnicy („_pierwszy” mają stare rundy)
+  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, wyniki: d };
 }
-/** Uczestnicy: zamrożony skład ze zdjęciami z kart ligi; bez składu po prostu cała liga. */
+/** Uczestnicy: zamrożony skład ze zdjęciami i animowanymi tłami z kart ligi; bez składu po prostu cała liga. */
 export function uczestnicy(sklad, karty){
   if(!sklad) return karty;
-  const zdjecia = new Map(karty.map(x => [x.id, { baner: x.baner, film: x.film }]));
-  return ranking(sklad.map(x => ({ id: x.id, data: () => ({ ...x, baner: "", film: "", ...zdjecia.get(x.id) }) })));
+  const zywe = new Map(karty.map(x => [x.id, { baner: x.baner, film: x.film, tlo: x.tlo }]));
+  // dopiero po ranking(), bo jego czystaKarta() przepuszcza tylko zdjęcia, a plakat tła (tla.js) jest zwykłym plikiem
+  return ranking(sklad.map(x => ({ id: x.id, data: () => x }))).map(x => ({ ...x, baner: "", film: "", ...zywe.get(x.id) }));
 }
 /** Czy ktoś wysłał w czasie konkursu choć jedno zgłoszenie (także z błędem kompilacji). */
 export const wystartowal = (k, wyniki, id) => zgloszenia(k, wyniki.get(id)).length > 0;

@@ -101,9 +101,9 @@ export function zNaglowka(html){
 
 /* ─ kto i do czego ─ */
 
-async function baza(sciezka, pole = ""){
+async function baza(sciezka, ...pola){
   let r;
-  try{ r = await fetch(BAZA + sciezka + (pole ? "?mask.fieldPaths=" + pole : ""), { signal: AbortSignal.timeout(LIMIT_MS) }); }
+  try{ r = await fetch(BAZA + sciezka + (pola.length ? "?" + pola.map(p => "mask.fieldPaths=" + p).join("&") : ""), { signal: AbortSignal.timeout(LIMIT_MS) }); }
   catch(e){ throw blad(502, "Baza nie odpowiada. Spróbuj za chwilę."); }
   if(r.status === 404) return null;
   if(!r.ok) throw blad(502, "Baza nie odpowiada. Spróbuj za chwilę.");
@@ -119,9 +119,10 @@ async function idKarty(hash){
 }
 async function sprawdzProsbe({ k, hash, z }, wysyla){
   if(!/^[a-z0-9-]{3,80}$/.test(k || "") || !/^[0-9a-f]{16}$/.test(hash || "") || !/^[0-9a-zA-Z_=-]{4,80}$/.test(z || "")) throw blad(400, "Zła prośba.");
-  const [konkurs, zadania, idK] = await Promise.all([baza("konkursy/" + k), baza("konkurs_" + k + "_zadania/lista", "lista"), idKarty(hash)]);
+  const [konkurs, zadania, idK] = await Promise.all([baza("konkursy/" + k), baza("konkurs_" + k + "_zadania/lista", "lista", "dodatkowe"), idKarty(hash)]);
   if(!konkurs) throw blad(404, "Nie ma takiego konkursu.");
-  if(!lista(zadania && zadania.lista).some(x => napis(x.z) === "szkopul" && napis(x.id) === z)) throw blad(400, "Tego zadania nie ma w konkursie.");
+  // czy dodatkowe są już odsłonięte, pilnuje strona: komplet punktów zna najpierw przeglądarka uczestnika
+  if(![...lista(zadania && zadania.lista), ...lista(zadania && zadania.dodatkowe)].some(x => napis(x.z) === "szkopul" && napis(x.id) === z)) throw blad(400, "Tego zadania nie ma w konkursie.");
   // parę sekund zapasu na drogę do serwera; dokładnej godziny pilnuje strona
   const t = Date.now(), prez = liczba(konkurs.prez), od = liczba(konkurs.start) + prez, koniec = od + liczba(konkurs.minuty) * 60000;
   if(!prez || t < od - 5000) throw blad(403, "Konkurs jeszcze się nie zaczął.");

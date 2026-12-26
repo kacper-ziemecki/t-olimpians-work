@@ -7,14 +7,17 @@
    (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
 
    DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
-     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking }
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, dodatkowe, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking }
+                                              ile, dodatkowe = liczba zadań zwykłych i dodatkowych,
                                               liczy = które zgłoszenie do zadania daje wynik (brak pola = najlepsze),
                                               ukryjPunkty = do końca konkursu uczestnik widzi tylko wynik testów przykładowych, a nie punkty,
                                               ukryjRanking = ranking pokazuje się dopiero po konkursie (ukryte punkty zawsze go ukrywają);
                                               wersja rośnie z każdym zapisem w panelu;
                                               prez = długość prezentacji w ms, pojawia się razem ze składem;
                                               rating = kiedy admin naliczył rating (0 albo brak = jeszcze nie)
-     training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
+     training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…], dodatkowe: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
+                                              dodatkowe = odsłaniają się temu, kto zdobył komplet punktów za wszystkie z listy (także gdy punkty są ukryte), a po rundzie każdemu;
+                                              punkty za nie liczą się jak za każde inne
      training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…] }
      training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p, pr } }, czeka: { <nr>: { k, t } } }
                                               k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100,
@@ -70,7 +73,7 @@ export function noweId(nazwa){
 /* ─ porządkowanie danych z bazy (może w nich być cokolwiek) ─ */
 
 const tekst = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
-export const MAX_ZADAN = 15;
+export const MAX_ZADAN = 15, MAX_DODATKOWYCH = 5;
 export const PUNKTACJE = {
   oi: { nazwa: "Punkty", opis: "0–100 punktów za zadanie, jak na OI i OIJ. Przy remisie wygrywa ten, kto szybciej zdobył swoje punkty." },
   icpc: { nazwa: "ICPC", opis: "Liczy się liczba zadań, jak na vjudge. Przy remisie mniejszy czas; każda zła próba to +20 min." }
@@ -87,7 +90,7 @@ export function czystyKonkurs(id, d){
   if(!dobreId(id) || !d || !ligaOf(d.liga) || !Number.isFinite(d.start) || !(d.minuty > 0)) return null;
   return {
     id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
-    punktacja: d.punktacja === "icpc" ? "icpc" : "oi", liczy: d.liczy === "ostatnie" ? "ostatnie" : "najlepsze", ile: d.ile > 0 ? Math.floor(d.ile) : 0, utworzono: Number(d.utworzono) || 0,
+    punktacja: d.punktacja === "icpc" ? "icpc" : "oi", liczy: d.liczy === "ostatnie" ? "ostatnie" : "najlepsze", ile: d.ile > 0 ? Math.floor(d.ile) : 0, dodatkowe: d.dodatkowe > 0 ? Math.floor(d.dodatkowe) : 0, utworzono: Number(d.utworzono) || 0,
     prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0,
     ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true
   };
@@ -102,13 +105,15 @@ export const ADRES = {
   cf: id => `https://codeforces.com/problemset/problem/${id}`
 };
 const ID_ZADANIA = { tol: /^[a-z0-9-]{1,120}$/i, szkopul: /^[0-9a-zA-Z_=-]{4,80}$/, cf: /^\d{1,6}\/[A-Z]\d{0,2}$/ };
+/** Zadania konkursu: najpierw zwykłe, potem dodatkowe (te mają dod: true). Litery idą po kolei przez oba spisy. */
 export function czysteZadania(d){
   const akapity = v => (Array.isArray(v) ? v : []).filter(x => typeof x === "string").map(x => x.slice(0, 20000));
-  const bylo = new Set();
-  return (Array.isArray(d && d.lista) ? d.lista : []).filter(z => z && ID_ZADANIA[z.z] && ID_ZADANIA[z.z].test(z.id || ""))
-    .filter(z => !bylo.has(kluczZadania(z)) && bylo.add(kluczZadania(z))).slice(0, MAX_ZADAN)
+  const bylo = new Set(), dobre = (l, ile) => (Array.isArray(l) ? l : []).filter(z => z && ID_ZADANIA[z.z] && ID_ZADANIA[z.z].test(z.id || ""))
+    .filter(z => !bylo.has(kluczZadania(z)) && bylo.add(kluczZadania(z))).slice(0, ile);
+  const zwykle = dobre(d && d.lista, MAX_ZADAN);
+  return [...zwykle, ...dobre(d && d.dodatkowe, MAX_DODATKOWYCH)]
     .map((z, i) => ({
-      z: z.z, id: z.id, k: kluczZadania(z), lit: String.fromCharCode(65 + i), nazwa: tekst(z.nazwa, 120) || "Zadanie", url: ADRES[z.z](z.id), skad: tekst(z.skad, 60),
+      z: z.z, id: z.id, k: kluczZadania(z), lit: String.fromCharCode(65 + i), dod: i >= zwykle.length, nazwa: tekst(z.nazwa, 120) || "Zadanie", url: ADRES[z.z](z.id), skad: tekst(z.skad, 60),
       ...(z.z === "tol" ? {
         czas: tekst(z.czas, 20), pamiec: tekst(z.pamiec, 20), testy: z.testy > 0 ? z.testy : 0,
         tresc: akapity(z.tresc), wejscie: akapity(z.wejscie), wyjscie: akapity(z.wyjscie), ograniczenia: akapity(z.ograniczenia),
@@ -181,6 +186,19 @@ export function zaZadanie(k, zgl){
   const naj = Math.max(...l.map(s => s.p)), i = k.liczy === "ostatnie" ? l.length - 1 : l.findIndex(s => s.p === naj), p = l[i].p;
   return { p, ok: p === 100, proby: l.slice(0, i + 1).filter(s => s.p < 100).length + (p === 100 ? 0 : l.length - 1 - i), t: l[i].t - poczatek(k) };
 }
+/** Chwila, w której ktoś zdobył komplet: 100 punktów za każde zwykłe zadanie; 0 = jeszcze go nie ma. zgl = jego zgłoszenia od najstarszego.
+    Raz zdobyty zostaje, nawet gdy liczy się ostatnie zgłoszenie i ktoś wyśle potem coś gorszego. */
+export function kiedyKomplet(k, zadania, zgl){
+  const zwykle = new Set(zadania.filter(z => !z.dod).map(z => z.k)), maja = new Set();
+  for(const s of zgl){
+    if(!zwykle.has(s.k) || s.w === "CE") continue;
+    if(s.p === 100) maja.add(s.k); else if(k.liczy === "ostatnie") maja.delete(s.k);
+    if(maja.size === zwykle.size) return s.t;
+  }
+  return 0;
+}
+/** Kolumny tablicy: zadanie dodatkowe ma swoją dopiero wtedy, gdy ktoś je wysłał. */
+export const kolumnyTablicy = (k, zadania, wyniki) => zadania.filter(z => !z.dod || [...wyniki.values()].some(d => zgloszenia(k, d).some(s => s.k === z.k && s.w !== "CE")));
 const OCENA_MS = 180000;             // tyle najwyżej czekamy na wynik kogoś, kto wysłał wcześniej
 /** Kto jako pierwszy zdobył 100 punktów za któreś z zadań rundy (admin mógł jakieś z niej usunąć): { kto (id karty), nick, k, t } albo null. Liczy się chwila wysłania, a nie oceny,
     więc gdy ktoś inny wysłał jeszcze wcześniej i Szkopuł dopiero go ocenia, też jest null: nie ogłaszamy nikogo za szybko. */
@@ -240,6 +258,7 @@ export function plural(n, one, few, many){
   return (d >= 2 && d <= 4 && (s < 12 || s > 14)) ? few : many;
 }
 export const ileZadan = n => n + " " + plural(n, "zadanie", "zadania", "zadań");
+export const ileDodatkowych = n => n + " " + plural(n, "dodatkowe", "dodatkowe", "dodatkowych");
 export const ileOsob = n => n + " " + plural(n, "uczestnik", "uczestników", "uczestników");
 export function ileTrwa(min){
   const h = Math.floor(min / 60), m = min % 60;

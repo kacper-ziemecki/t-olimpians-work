@@ -11,6 +11,7 @@
      Szkopuł       kod wysyła wspólne konto T-Olimpians (wyniki-zewnetrzne.js), żeby uczestnik nie dostał ze Szkopuła powiadomienia o punktach.
                    Jego własne zgłoszenia na Szkopule się nie liczą. Sekundę po rundzie najlepsze rozwiązania idą na jego konto (oddaj.js)
      Codeforces    uczeń wysyła na Codeforces; wynik bierzemy z publicznego API po jego loginie
+   Zadania dodatkowe widzi w trakcie tylko ten, kto ma komplet punktów za zwykłe: najpierw wyskakują gratulacje (maks.js), a po ich zamknięciu dochodzą te zadania.
    Każde ocenione zgłoszenie zapisuje się też w przeglądarce i jest dosyłane do bazy, gdyby na chwilę padł internet.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -22,7 +23,7 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, pierwsze100, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, napis
+  faza, poczatek, koniec, pierwsze100, kiedyKomplet, kolumnyTablicy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, napis
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja, probneSceny as probaStartu } from "/liga/prezentacja.js";
@@ -31,7 +32,8 @@ import { proba, poProbie } from "/liga/kulisy.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
 import { wczytajTlo } from "/liga/tlo.js";
 import { zTlami, przygotujTla, ozywTla } from "/liga/tla.js";
-import { wczytajObrazy, pokazPierwsze100, zamknijPierwsze100, przygotujDzwiek, odlozDzwiek } from "/liga/pierwsze-100.js";
+import { wczytajObrazy, pokazPierwsze100, zamknijPierwsze100, trwaPierwsze100, przygotujDzwiek, odlozDzwiek } from "/liga/pierwsze-100.js";
+import { pokazMaks, zamknijMaks, trwaMaks } from "/liga/maks.js";
 import { ocen } from "/liga/sedzia.js";
 import { wyslijWspolnie, zeWspolnego, probneWspolnego, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
 import { zapamietaj, wyslaneWspolnie, czekajace, stanOddania, oddaj } from "/liga/oddaj.js";
@@ -55,7 +57,10 @@ let stoBylo = 0;             // chwila wysłania setki, dla której komunikat �
 let stoCzekam = false;       // strona była otwarta, zanim ktokolwiek miał 100 punktów
 let stoObrazy = null;        // obrazy komunikatu pobieramy na starcie rundy, żeby potem wyskoczył od razu
 let stoOd = 0;               // od kiedy ta strona wie, kto był pierwszy (kto dopiero wszedł: kiedy tamten wysłał rozwiązanie)
-let zadania = null;          // dopiero po starcie
+let wszystkie = null;        // zadania rundy, także dodatkowe; dopiero po starcie
+let zadania = null;          // te z nich, które widzi ta osoba (dobierzZadania)
+let komplet = 0;             // kiedy ta osoba zdobyła 100 punktów za każde zwykłe zadanie; 0 = jeszcze nie
+let maksBylo = 0;            // komplet, za który gratulacje już były; od tej pory widać zadania dodatkowe
 let wersjaZadan = null, bladZadan = "";
 let widok = "";              // co jest teraz narysowane (faza i zakładka)
 let narysowane = {};         // HTML ruchomych części, żeby nie rysować tego samego od nowa
@@ -78,6 +83,7 @@ let oddajOd = 0;             // kiedy najwcześniej znowu sprawdzić, czy jest c
 const czytaj = (n, d) => { try{ return JSON.parse(localStorage.getItem(n)) ?? d; }catch(e){ return d; } };
 const zapisz = (n, v) => { try{ localStorage.setItem(n, JSON.stringify(v)); }catch(e){} };
 const kodKey = klucz => "tol_kod_" + ID + "_" + klucz;
+const maksKey = () => "tol_maks_" + ID + "_" + ja.idK;
 const stoKey = () => "tol_sto_" + ID + "_" + (ja ? ja.idK : "admin");
 const zglKey = () => "tol_zgl_" + ID + "_" + ja.idK, probneKey = () => "tol_probne_" + ID + "_" + ja.idK;
 
@@ -115,7 +121,7 @@ async function zaloguj(hash){
   const u = await wejdz(hash, (u, przed) => { if((przed && u.liga !== przed) || u.blokada) location.reload(); else if(!przed && u.liga && k) odswiez(true); });
   if(!u) return false;
   if(u.blokada) komunikat("Konto zablokowane", "Administrator zablokował to konto.", "/liga/", "Wróć do ligi");
-  else{ ja = u; probne = czytaj(probneKey(), {}); otworz(); }
+  else{ ja = u; probne = czytaj(probneKey(), {}); maksBylo = czytaj(maksKey(), 0); otworz(); }
   return true;
 }
 /* konto otwarte może założyć każdy, więc nie pokazujemy mu zdjęć uczniów; animowane tła widzi, bo to nasze pliki */
@@ -208,8 +214,8 @@ function tik(){
     przygotujFilmy(karty.slice(0, 4)); przygotujTla(karty.slice(0, 4));
   }
   if(f === "trwa" && koniec(k) - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
-  if(f === "trwa"){ bylemWTrakcie = true; pokazSto(t); }
-  else{ zamknijPierwsze100(); if(f !== "koniec") stoCzekam = true; }
+  if(f === "trwa"){ bylemWTrakcie = true; pokazSto(t); gratuluj(); }
+  else{ zamknijPierwsze100(); zamknijMaks(); if(f !== "koniec") stoCzekam = true; }
   if(f === "koniec" && k.ukryjPunkty && ja && zadania && wynikiSa) oznaczPoKonkursie();
   if(f === "koniec" && t >= koniec(k) + 1000) oddajNaKonto();
   if(f !== "koniec"){                                            // także wtedy, gdy admin przedłużył skończony konkurs
@@ -237,18 +243,38 @@ function tik(){
 const STO_POWROT_MS = 600000, STO_WEJSCIE_MS = 60000;
 function pokazSto(t){
   if(stoBylo >= poczatek(k) || !wynikiSa || !zadania || rankingUkryty(k, t)) return;
-  const p = pierwsze100(k, zadania, wyniki, t), icpc = k.punktacja === "icpc";
+  const p = pierwsze100(k, wszystkie, wyniki, t), icpc = k.punktacja === "icpc";
   if(!p){ stoCzekam = true; stoOd = 0; stoObrazy ||= wczytajObrazy(icpc); return; }
   stoOd ||= stoCzekam ? t : p.t;
   if(document.hidden) return;
   stoBylo = p.t;
   if(czytaj(stoKey(), 0) >= poczatek(k) || t - stoOd > (stoCzekam ? STO_POWROT_MS : STO_WEJSCIE_MS)) return odlozDzwiek();
   zapisz(stoKey(), p.t);
-  pokazPierwsze100({ nick: p.nick, lit: zadania.find(z => z.k === p.k).lit, po: zegarek(p.t - poczatek(k)).replace(/^0/, ""), icpc }, odlozDzwiek);
+  pokazPierwsze100({ nick: p.nick, lit: wszystkie.find(z => z.k === p.k).lit, po: zegarek(p.t - poczatek(k)).replace(/^0/, ""), icpc }, odlozDzwiek);
+}
+/* ─ zadania dodatkowe ─ */
+const odslonione = () => faza(k) === "koniec" || maksBylo >= poczatek(k);        // gdy admin przesunie rundę, tamten komplet jest już sprzed jej początku
+/* dodatkowe są zawsze na końcu, więc po ich odsłonięciu numer otwartego zadania się nie zmienia */
+function dobierzZadania(){
+  zadania = wszystkie && wszystkie.filter(z => !z.dod || odslonione());
+  if(zadania) wybrane = Math.max(0, Math.min(wybrane, zadania.length - 1));
+}
+/** Komplet punktów w rundzie z zadaniami dodatkowymi: gratulacje, a po ich zamknięciu te zadania. Kto odświeży stronę bez zamykania, zobaczy je jeszcze raz. */
+function gratuluj(){
+  if(!komplet || !moge() || odslonione() || trwaMaks() || trwaPierwsze100() || document.hidden || !wszystkie.some(z => z.dod)) return;
+  const chwila = komplet, dod = wszystkie.filter(z => z.dod);
+  pokazMaks({ litery: wszystkie.filter(z => !z.dod).map(z => z.lit), dodatkowe: dod.map(z => z.lit), po: zegarek(chwila - poczatek(k)).replace(/^0/, ""), icpc: k.punktacja === "icpc" }, () => {
+    zapisz(maksKey(), maksBylo = chwila);
+    dobierzZadania();
+    zakladka = "zadania"; wybrane = zadania.indexOf(dod[0]);
+    odswiez(true);
+    const b = tresc.querySelector(`[data-zad="${wybrane}"]`);
+    if(b) b.focus();
+  });
 }
 function zamknijPokaz(){ if(pokaz) pokaz.zamknij(); pokaz = null; }
 
-const daneFinalu = () => ({ k, zadania, ludzie: tablicaKonkursu(k, zadania, sklad, karty, wyniki), wyniki });
+const daneFinalu = () => { const l = kolumnyTablicy(k, wszystkie, wyniki); return { k, zadania: l, ludzie: tablicaKonkursu(k, l, sklad, karty, wyniki), wyniki }; };
 function zacznijFinal(od, tryb){ final = zakonczenie(daneFinalu(), ja ? ja.idK : "", od, tryb, bylo => { final = null; finalZamkniety = true; finalBylo = bylo; }); }
 
 /* zadania pobieramy dopiero po starcie (i od nowa, gdy admin coś w nich poprawi) */
@@ -259,7 +285,8 @@ async function pobierzZadania(){
     const z = await wczytajZadania(ID);
     if(w !== wersjaZadan) return;
     const bylo = zadania && zadania[wybrane], gdzie = bylo ? z.findIndex(x => x.k === bylo.k) : 0;
-    zadania = z; bladZadan = ""; wybrane = Math.max(0, gdzie);
+    wszystkie = z; bladZadan = ""; wybrane = Math.max(0, gdzie);
+    dobierzZadania();
     sprawdzZewnetrzne(0);
   }catch(e){
     console.error("Zadania:", e);
@@ -273,9 +300,9 @@ async function pobierzZadania(){
 /* po konkursie w zakładce „Uczestnicy” zostają tylko ci, którzy coś wysłali (tak jak w wynikach) */
 const ludzieWidoku = f => f === "koniec" && wynikiSa ? uczestnicy(sklad, karty).filter(u => wystartowal(k, wyniki, u.id)) : uczestnicy(sklad, karty);
 /* wszystko, czego potrzebują widoki */
-const stan = f => ({
-  k, f, ja, zadania, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
-  tabela: zadania ? tablicaKonkursu(k, zadania, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
+const stan = (f, kolumny = wszystkie && kolumnyTablicy(k, wszystkie, wyniki)) => ({
+  k, f, ja, zadania, kolumny, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
+  tabela: kolumny ? tablicaKonkursu(k, kolumny, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
 
@@ -285,6 +312,8 @@ function odswiez(calosc){
   const f = faza(k);
   finalPusty = false;
   if(f === "trwa" || f === "koniec") pobierzZadania();
+  dobierzZadania();
+  komplet = ja && wszystkie ? kiedyKomplet(k, wszystkie, moje()) : 0;
   if(!zakladki(f).includes(zakladka)) zakladka = "ranking";
   if(final && zadania) final.dane(daneFinalu());
   const s = stan(f), w = [f, zakladka, s.moge].join();

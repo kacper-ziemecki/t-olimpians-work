@@ -34,7 +34,8 @@ export function przebieg({ k, zadania, ludzie, wyniki }){
     x.zgl.push(s);
     x.w = wierszTablicy(k, zadania, x.zgl);
     const jest = x.w.pola[nr];
-    if(bylo && (icpc ? bylo.ok : bylo.p === jest.p)) continue;        // nic się nie zmieniło na tablicy
+    // nic się nie zmieniło na tablicy; gdy liczy się ostatnie zgłoszenie, ten sam wynik ma nowszy czas, a zaliczone zadanie można stracić
+    if(bylo && bylo.t === jest.t && (icpc ? bylo.ok && jest.ok : bylo.p === jest.p)) continue;
     kroki.push({ id, nr, t: s.t - poczatek(k), p: jest.p, ok: jest.ok });
     tablice.push(migawka());
   }

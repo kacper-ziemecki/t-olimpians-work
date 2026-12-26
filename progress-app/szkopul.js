@@ -42,12 +42,17 @@ export const szkopul = (s, path, opts = {}) => proxy(path, { ...opts, headers: {
 
 export const AUTO_SYNC_MS = 3 * 60 * 1000;      // przy wejściu na stronę i powrocie do karty odświeżamy zadania najwyżej co 3 minuty
 
+const ZADANIE = "_L_ofixOfziXC4izFJBsVtQs";      // dowolne publiczne, do sprawdzenia sesji
 /** Loguje bez zapamiętywania: { session, csrf, login }. */
 export async function wejdzSzkopul(login, haslo){
   const d = await proxy("/login", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login, password: haslo })
   });
-  return { session: d.session, csrf: d.csrf || "", login: d.username || login };
+  const s = { session: d.session, csrf: d.csrf || "", login: d.username || login };
+  // po złym haśle Szkopuł też zakłada sesję, tylko niczyją, a proxy jej nie rozpoznaje; inny błąd niż wygasła sesja nic o haśle nie mówi
+  try{ await szkopul(s, "/submissions/" + ZADANIE); }
+  catch(e){ if(e.expired) throw new Error("Zły login lub hasło."); }
+  return s;
 }
 /** Zapamiętuje sesję tam, gdzie jest hasz, więc najpierw saveStudentHash. */
 export function zapamietajSesje(hash, sesja){

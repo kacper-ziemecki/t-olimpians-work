@@ -6,7 +6,7 @@
 
 import { esc, ligaOf, odznakaOf, odznakaUrl, nazwaHTML, trojkaHTML } from "/progress-app/baner.js";
 import {
-  MAX_PREZ, poczatek, koniec, PUNKTACJE, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy
+  MAX_PREZ, poczatek, koniec, PUNKTACJE, LICZY, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy
 } from "/liga/konkursy.js";
 
 const ranga = (l, alt = "") => `<img src="/img/rangi/klawisz-${esc(l)}.svg" alt="${alt}">`;
@@ -38,13 +38,15 @@ const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.li
 const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ? ""
   : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz. <a href="/liga/#ligi">Zmień ligę</a></p>`;
 
+const ostatnie = k => k.liczy === "ostatnie";      // o zwykłej zasadzie (najlepsze) nie trzeba przypominać
+
 export function konkurs(s, zakladki, r){
   const { k, f } = s;
   if(f === "przed") return `<section class="obudowa">${glowka(k)}
       <div class="odliczanie" id="odliczanie" role="timer"></div>
       <p class="kiedy">Start: <b>${esc(kiedy(k.start))}</b></p>${gosc(s)}
       ${k.opis ? `<p class="opis">${esc(k.opis)}</p>` : ""}
-      <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li>${k.ukryjPunkty ? `<li>${SEKRETY.punkty}</li>` : ""}${k.ukryjRanking ? `<li>${SEKRETY.ranking}</li>` : ""}</ul></section>
+      <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li>${ostatnie(k) ? `<li>${LICZY.ostatnie.opis}</li>` : ""}${k.ukryjPunkty ? `<li>${SEKRETY.punkty}</li>` : ""}${k.ukryjRanking ? `<li>${SEKRETY.ranking}</li>` : ""}</ul></section>
     <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<a class="btn-ghost" href="${s.ja.otwarte ? "/liga/#baner" : "/progress-app/"}">Edytuj swój baner</a>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
   if(f === "sklad" || f === "prezentacja") return `<section class="obudowa">${glowka(k)}${gosc(s)}
       ${pusto(f === "prezentacja" ? `Trwa prezentacja uczestników. Zadania za <b data-zegar></b>` : s.moge ? "Zaczynamy…" : "Konkurs ruszy, gdy wejdzie pierwszy uczestnik.")}</section>`;
@@ -121,7 +123,7 @@ function ranking({ k, f, ja, zadania, tabela, bladZadan, rating }){
   return `<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${icpc ? "Zadania" : "Punkty"}</th><th>${icpc ? "Czas (min)" : "Czas"}</th>${rating ? "<th>Rating</th>" : ""}${zadania.map(z => `<th title="${esc(z.nazwa)}">${z.lit}</th>`).join("")}</tr></thead>
     <tbody>${tabela.map(x => `<tr class="${ja && x.id === ja.idK ? "ja" : ""}"><td>${x.miejsce}</td><th scope="row" class="l"><span>${ranga(x.liga || k.liga)}${esc(x.nick)}</span></th>
       <td class="suma">${x.suma}</td><td>${!x.suma ? "–" : icpc ? Math.round(x.czas / 60000) : hm(x.czas)}</td>${rating ? `<td>${zmiana(rating[x.id])}</td>` : ""}${x.pola.map(pole).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="nota">${PUNKTACJE[k.punktacja].opis}</p>`;
+    <p class="nota">${PUNKTACJE[k.punktacja].opis}${ostatnie(k) ? " " + LICZY.ostatnie.opis : ""}</p>`;
 }
 
 /* ─ zadania ─ */
@@ -152,23 +154,33 @@ function zadanie(s, r){
     : z.z === "szkopul" ? `<div data-szkopul="${esc(z.id)}"></div><p class="nota">Źródło: <a href="${esc(z.url)}" target="_blank" rel="noopener">to zadanie na Szkopule</a></p>`
     : `<p>Treść jest na Codeforces i otworzy się w nowej karcie. Wynik pokaże się tutaj.</p><a class="btn-primary" href="${esc(z.url)}" target="_blank" rel="noopener">Otwórz treść</a>`;
   const prawa = s.f === "koniec"
-    ? `<p class="nota">Konkurs się skończył.${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>` : wysylanie(s, z);
+    ? `<p class="nota">Konkurs się skończył.${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>${z.z === "szkopul" ? poRundzie(s, z) : ""}` : wysylanie(s, z);
   return `<div class="zadanie${z.z === "szkopul" ? " szkopul" : ""}"><section class="obudowa tresc"><h2>${z.lit}. ${esc(z.nazwa)}</h2>
       <p class="limity">${esc([z.skad || SKAD[z.z], z.czas && "limit czasu " + z.czas, z.pamiec && "pamięć " + z.pamiec].filter(Boolean).join(" · "))}</p>${tresc}</section>
     <section class="obudowa wyslij">${prawa}<div id="moje">${r.moje}</div></section></div>`;
+}
+const logowanieSzk = (napis, klasa) => `<form id="szk"><p class="nota">${napis} Hasła nie zapisujemy.</p>
+    <label for="szkL">Login na Szkopule</label><input type="text" id="szkL" name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label for="szkH">Hasło do Szkopuła</label><input type="password" id="szkH" name="haslo" autocomplete="current-password" required>
+    <button class="${klasa}">Zaloguj</button></form>`;
+/* co się dzieje z rozwiązaniami, które w trakcie rundy wysłało konto T-Olimpians (oddaj.js) */
+function poRundzie(s, z){
+  const o = s.oddanie(z.k), nota = t => `<p class="nota">${t}</p>`;
+  if(o === "czeka") return s.sesjaSzk ? nota("Twoje najlepsze rozwiązanie zaraz trafi na Twoje konto na Szkopule.")
+    : logowanieSzk("Zaloguj się do Szkopuła, a Twoje najlepsze rozwiązania z tej rundy trafią na Twoje konto.", "btn-primary");
+  return o === "oddane" ? nota("Twoje najlepsze rozwiązanie jest już wysłane z Twojego konta na Szkopule.")
+    : o === "blad" ? nota(`Nie udało się wysłać Twojego najlepszego rozwiązania na Twoje konto. Możesz <a href="${esc(z.url)}" target="_blank" rel="noopener">zrobić to na Szkopule</a>.`) : "";
 }
 function wysylanie(s, z){
   const edytor = napis => `<label for="kod">Twoje rozwiązanie w C++</label>
     <textarea id="kod" data-k="${esc(z.k)}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Wklej albo napisz kod">${esc(s.kod(z.k))}</textarea>
     <div class="guziki"><button type="button" class="btn-primary" data-wyslij ${s.sprawdzane ? "disabled" : ""}>${napis}</button><label class="btn-ghost">Z pliku<input type="file" accept=".cpp,.cc,.cxx,.txt" id="plik"></label></div>`;
-  if(z.z === "tol") return edytor("Wyślij");
+  const zasada = ostatnie(s.k) ? `<p class="nota">Liczy się ostatnie zgłoszenie, a nie najlepsze.</p>` : "";
+  if(z.z === "tol") return edytor("Wyślij") + zasada;
   if(z.z === "cf") return `<form id="cf"><label for="cfLogin">Twój login na Codeforces</label><div class="rzad"><input type="text" id="cfLogin" name="login" value="${esc(s.ja.cf)}" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="${s.ja.cf ? "btn-ghost" : "btn-primary"}">Zapisz</button></div></form>
-    ${s.ja.cf ? `<p class="nota">Wyślij rozwiązanie z konta ${esc(s.ja.cf)}, a potem wróć tutaj po wynik.</p><div class="guziki"><a class="btn-primary" href="https://codeforces.com/problemset/submit/${esc(z.id)}" target="_blank" rel="noopener">Wyślij na Codeforces</a><button type="button" class="btn-ghost" data-sprawdz>Sprawdź wynik</button></div>` : ""}`;
-  if(!s.sesjaSzk) return `<form id="szk"><p class="nota">Zaloguj się do Szkopuła, żeby wysyłać rozwiązania i widzieć wyniki. Hasła nie zapisujemy.</p>
-    <label for="szkL">Login na Szkopule</label><input type="text" id="szkL" name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required>
-    <label for="szkH">Hasło do Szkopuła</label><input type="password" id="szkH" name="haslo" autocomplete="current-password" required>
-    <button class="btn-primary">Zaloguj</button></form>`;
-  return edytor("Wyślij na Szkopuł") + `<p class="nota">${s.bezPunktow ? "" : "Możesz też wysłać je prosto na Szkopule. "}<button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`;
+    ${s.ja.cf ? `<p class="nota">Wyślij rozwiązanie z konta ${esc(s.ja.cf)}, a potem wróć tutaj po wynik.</p>${zasada}<div class="guziki"><a class="btn-primary" href="https://codeforces.com/problemset/submit/${esc(z.id)}" target="_blank" rel="noopener">Wyślij na Codeforces</a><button type="button" class="btn-ghost" data-sprawdz>Sprawdź wynik</button></div>` : ""}`;
+  return edytor("Wyślij") + zasada + `<p class="nota">Rozwiązania wysyła konto T-Olimpians, a zgłoszenia prosto na Szkopule się nie liczą. Po rundzie najlepsze trafią na Twoje konto na Szkopule. <button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`
+    + (s.sesjaSzk ? "" : logowanieSzk("Na tym urządzeniu nie masz zalogowanego Szkopuła. Możesz wysyłać i bez tego, ale zaloguj się przed końcem rundy, żeby rozwiązania trafiły na Twoje konto.", "btn-ghost"));
 }
 function moje({ k, zadania, wybrane, moje, status, bezPunktow, probne }){
   const z = zadania && zadania[wybrane];

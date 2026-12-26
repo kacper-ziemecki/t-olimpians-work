@@ -7,7 +7,8 @@
    (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
 
    DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
-     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", ile, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking }
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking }
+                                              liczy = które zgłoszenie do zadania daje wynik (brak pola = najlepsze),
                                               ukryjPunkty = do końca konkursu uczestnik widzi tylko wynik testów przykładowych, a nie punkty,
                                               ukryjRanking = ranking pokazuje się dopiero po konkursie (ukryte punkty zawsze go ukrywają);
                                               wersja rośnie z każdym zapisem w panelu;
@@ -15,9 +16,10 @@
                                               rating = kiedy admin naliczył rating (0 albo brak = jeszcze nie)
      training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
      training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…] }
-     training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p, pr } } }
+     training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p, pr } }, czeka: { <nr>: { k, t } } }
                                               k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100,
                                               pr = werdykt samych testów przykładowych (tylko zadania T-Olimpians przy ukrytych punktach)
+                                              czeka = numery wysłane na Szkopuł ze wspólnego konta (oddaj.js); zostają też po ocenie, wynik jest w zgl
      training_items_konkurs_<id>/_pierwszy    { kto (id karty), nick, k, t } — kto jako pierwszy wysłał rozwiązanie (komunikat z pierwszy-submit.js);
                                               zapisany w chwili wysłania, przed oceną, więc nie mówi nic o wyniku
      training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
@@ -25,7 +27,7 @@
 
    PRZEBIEG: start → prezentacja (prez) → zadania (minuty) → koniec. Wszystko liczy się z zegara serwera, nie ucznia.
 
-   Nie ma własnego serwera: werdykty zapisuje przeglądarka ucznia, a baza nie pilnuje godziny odsłonięcia zadań.
+   Własny serwer jest tylko do wysyłania na Szkopuł (netlify/functions/liga-szkopul.mjs): werdykty zapisuje przeglądarka ucznia, a baza nie pilnuje godziny odsłonięcia zadań.
    Tak samo jest z ukrytymi punktami i rankingiem: wyniki są w bazie od razu (inaczej przepadłyby, gdy ktoś zamknie kartę), tylko strona ich nie pokazuje.
    To zabawa ligowa, a nie system odporny na kogoś, kto umie grzebać w narzędziach deweloperskich.
    ══════════════════════════════════════════════════════════════════ */
@@ -75,12 +77,18 @@ export const PUNKTACJE = {
   icpc: { nazwa: "ICPC", opis: "Liczy się liczba zadań, jak na vjudge. Przy remisie mniejszy czas; każda zła próba to +20 min." }
 };
 
+/** Które zgłoszenie do zadania daje wynik. */
+export const LICZY = {
+  najlepsze: { nazwa: "Najlepsze zgłoszenie", opis: "Za każde zadanie liczy się najlepszy wynik, więc gorsza poprawka niczego nie psuje." },
+  ostatnie: { nazwa: "Ostatnie zgłoszenie", opis: "Za każde zadanie liczy się ostatnie zgłoszenie, nawet gdy wcześniejsze było lepsze. Błąd kompilacji się nie liczy." }
+};
+
 /** Konkurs z bazy albo null, gdy brakuje czegoś ważnego. */
 export function czystyKonkurs(id, d){
   if(!dobreId(id) || !d || !ligaOf(d.liga) || !Number.isFinite(d.start) || !(d.minuty > 0)) return null;
   return {
     id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
-    punktacja: d.punktacja === "icpc" ? "icpc" : "oi", ile: d.ile > 0 ? Math.floor(d.ile) : 0, utworzono: Number(d.utworzono) || 0,
+    punktacja: d.punktacja === "icpc" ? "icpc" : "oi", liczy: d.liczy === "ostatnie" ? "ostatnie" : "najlepsze", ile: d.ile > 0 ? Math.floor(d.ile) : 0, utworzono: Number(d.utworzono) || 0,
     prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0,
     ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true
   };
@@ -182,12 +190,12 @@ export function zgloszenia(k, d){
 /** Czy wynik b tego samego zgłoszenia ma zastąpić a. Wygrywa wyższy, więc zgłoszenie zapisane za wcześnie (0 pkt w trakcie oceniania) poprawia się,
     a dwa urządzenia z różnym stanem nie nadpisują się w kółko. */
 export const lepszyWynik = (a, b) => !a || (Number(b.p) || 0) > (Number(a.p) || 0);
-/** Wynik za jedno zadanie: { p, proby (złe, przed najlepszą), t (od początku, ms), ok } albo null bez zgłoszeń. */
+/** Wynik za jedno zadanie: { p, proby (złe, przed tą, która się liczy), t (od początku, ms), ok } albo null bez zgłoszeń. Liczy się najlepsza albo ostatnia (k.liczy). */
 export function zaZadanie(k, zgl){
   const l = zgl.filter(s => s.w !== "CE");
   if(!l.length) return null;
-  const p = Math.max(...l.map(s => s.p)), i = l.findIndex(s => s.p === p);
-  return { p, ok: p === 100, proby: p === 100 ? i : l.length, t: l[i].t - poczatek(k) };
+  const naj = Math.max(...l.map(s => s.p)), i = k.liczy === "ostatnie" ? l.length - 1 : l.findIndex(s => s.p === naj), p = l[i].p;
+  return { p, ok: p === 100, proby: l.slice(0, i + 1).filter(s => s.p < 100).length + (p === 100 ? 0 : l.length - 1 - i), t: l[i].t - poczatek(k) };
 }
 /** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, pierwszy: dokument (sprawdza go czystyPierwszy), wyniki: Map(id karty → dokument) }. */
 export function rozdzielWyniki(docs){

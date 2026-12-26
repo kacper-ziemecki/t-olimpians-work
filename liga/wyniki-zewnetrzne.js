@@ -1,40 +1,45 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians — wyniki z innych serwisów: zgłoszenia ucznia ze Szkopuła i z Codeforces
+   T-Olimpians — wyniki z innych serwisów: wspólne konto na Szkopule i Codeforces
 
-   zeSzkopula i zCodeforces zwracają { zgl: [{ nr, t, w, p }], czekamy }: ocenione zgłoszenia do jednego zadania
-   (nr = stały numer, więc to samo zgłoszenie nie policzy się dwa razy) i to, czy coś jeszcze się ocenia.
+   Zadania ze Szkopuła wysyła w trakcie rundy konto T-Olimpians, a nie uczestnik (netlify/functions/liga-szkopul.mjs, tam też dlaczego).
+   Numery swoich zgłoszeń pamięta oddaj.js. Wynik zgłoszenia: { nr, t, w, p }, nr = stały numer, więc to samo nie policzy się dwa razy.
    ══════════════════════════════════════════════════════════════════ */
 
-import { szkopul, czasPolski, punkty } from "/progress-app/szkopul.js";
+import { punkty } from "/progress-app/szkopul.js";
 
-/** Wynik samych testów przykładowych zgłoszenia o numerze id: { w, test } (test = nazwa pierwszego złego testu) albo null, gdy Szkopuł jeszcze ich nie sprawdził.
-    Pobiera go funkcja netlify/functions/szkopul-probne.mjs, bo lista zgłoszeń pokazuje tylko wynik końcowy. */
-export async function probneSzkopula(sesja, id){
-  const r = await fetch("/api/szkopul-probne/" + encodeURIComponent(id), { headers: { "X-Szkopul-Session": sesja.session } });
-  if(!r.ok) throw new Error("Testy przykładowe: " + r.status);
-  const d = await r.json();
+async function wspolne(co, dane){
+  let r = null, d = null;
+  try{ r = await fetch("/api/liga-szkopul/" + co, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dane) }); d = await r.json(); }catch(e){}
+  if(!r) throw new Error("Nie udało się połączyć. Sprawdź internet i spróbuj ponownie.");
+  if(!r.ok || !d) throw new Error((d && d.error) || "Szkopuł chwilowo nie odpowiada. Spróbuj za chwilę.");
+  return d;
+}
+/** Wysyła kod ze wspólnego konta: { id }. k = id konkursu, z = klucz zadania na Szkopule. */
+export const wyslijWspolnie = (k, hash, z, kod) => wspolne("wyslij", { k, hash, z, kod });
+
+/** lista = [{ nr: "s123", t }] zgłoszeń do jednego zadania → te, które Szkopuł już ocenił: [{ nr, t, w, p }]. */
+export async function zeWspolnego(k, hash, z, lista){
+  const { zgl } = await wspolne("wyniki", { k, hash, z, nr: lista.map(x => +x.nr.slice(1)) }), m = new Map((zgl || []).map(r => ["s" + r.nr, r]));
+  return lista.map(({ nr, t }) => {
+    const r = m.get(nr), pkt = punkty(r);
+    if(pkt === null) return null;
+    const p = Math.min(100, pkt);
+    return { nr, t, p, w: p === 100 ? "OK" : ["CE", "TLE", "MLE", "RE"].includes(r.status) ? r.status : "WA" };
+  }).filter(Boolean);
+}
+/** Wynik samych testów przykładowych zgłoszenia o numerze id: { w, test } (test = nazwa pierwszego złego testu) albo null, gdy Szkopuł jeszcze ich nie sprawdził. */
+export async function probneWspolnego(k, hash, z, id){
+  const d = await wspolne("probne", { k, hash, z, nr: [id] });
   return d.czekamy ? null : { w: String(d.w || ""), test: ((d.testy || []).find(t => t.w !== "OK") || {}).nazwa || "" };
 }
-
-/** nr = zgłoszenie wysłane przed chwilą z naszej strony: liczy się nawet wtedy, gdy Szkopuł zapisał datę w nieznany sposób. */
-export async function zeSzkopula(sesja, klucz, { nr = null, kiedyWyslane = NaN } = {}){
-  const { submissions } = await szkopul(sesja, "/submissions/" + encodeURIComponent(klucz));
-  const zgl = [];
-  let czekamy = false;
-  for(const r of Array.isArray(submissions) ? submissions : []){
-    let t = czasPolski(r.date);
-    if(!Number.isFinite(t) && nr && r.id === nr) t = kiedyWyslane;
-    if(!Number.isFinite(t)) continue;
-    const pkt = punkty(r);
-    if(pkt === null){ czekamy = czekamy || t > Date.now() - 3 * 3600000; continue; }
-    const p = Math.min(100, pkt);
-    zgl.push({ nr: "s" + r.id, t, p, w: p === 100 ? "OK" : ["CE", "TLE", "MLE", "RE"].includes(r.status) ? r.status : "WA" });
-  }
-  return { zgl, czekamy };
+/** Czy wspólne konto działa (dla panelu admina): { ok, powod }. */
+export async function stanWspolnego(){
+  try{ return await (await fetch("/api/liga-szkopul/stan", { cache: "no-store" })).json(); }
+  catch(e){ return { ok: false, powod: "siec" }; }
 }
 
 const CF_W = { OK: "OK", TIME_LIMIT_EXCEEDED: "TLE", MEMORY_LIMIT_EXCEEDED: "MLE", RUNTIME_ERROR: "RE", COMPILATION_ERROR: "CE" };
-/** id = "1520/A" */
+/** id = "1520/A" → { zgl: ocenione zgłoszenia, czekamy: czy coś jeszcze się ocenia } */
 export async function zCodeforces(login, id){
   let d = null;
   try{ d = await (await fetch("https://codeforces.com/api/user.status?handle=" + encodeURIComponent(login) + "&from=1&count=100")).json(); }catch(e){}

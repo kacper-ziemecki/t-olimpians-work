@@ -15,6 +15,7 @@ import { zapiszKonto } from "/progress-app/konta.js";
 import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
+import { oddajZalegle } from "/liga/oddaj.js";
 import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
 import { hero } from "/liga/hero.js";
 import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
@@ -75,6 +76,7 @@ export async function otworzLeague(hash){
 async function sprawdzSzkopul(){
   const u = ja;
   if(!u || u.blokada) return;
+  await oddajZalegle(u.hash, u.idK).catch(e => console.error("Rozwiązania z rund:", e));
   await odswiezSzkopul(u);
   if(ja === u && brakSzkopula(u) && !document.querySelector("dialog[open]")) polaczOkno();
 }

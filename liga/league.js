@@ -18,6 +18,7 @@ import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu
 import { oddajZalegle } from "/liga/oddaj.js";
 import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
 import { hero } from "/liga/hero.js";
+import { swiatlo, halaHTML } from "/liga/hala.js";
 import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
 
 const tresc = document.querySelector("#tresc"), $ = s => tresc.querySelector(s);
@@ -115,6 +116,7 @@ function doMiejsca(){
 function rysuj(){
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   hero($(".lw-hero"));
+  swiatlo($(".lw-hero"));
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();
 }
@@ -125,7 +127,7 @@ const ligiHTML = (aktywna, nazwa) => `<div class="lw-ligi" role="group" aria-lab
 const rundySekcja = `<section class="obudowa" id="rundy"><h2>Rundy</h2><div id="lwRundy"></div></section>`;
 
 const goscHTML = () => `
-  <section class="lw-hero"><div class="lw-start"><h1>T-Olimpians League</h1>
+  <section class="lw-hero">${halaHTML}<div class="lw-start"><h1><span>T-Olimpians</span> <span>League</span></h1>
     <p>Sześć lig programistycznych, otwartych dla każdego. Wybierz poziom, startuj w rundach na żywo i zdobywaj rating.</p>
     <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div>
     <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></div>
@@ -151,7 +153,7 @@ const goscHTML = () => `
       <label for="hHasz">Twój hasz</label><input type="text" id="hHasz" name="h" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">
       <p class="nota">Uczniowie T-Olimpians wchodzą tym samym haszem co na listę postępów.</p>
       <label class="ptaszek"><input type="checkbox" name="pamietaj" checked> Zapamiętaj mnie na tym urządzeniu</label>
-      <p class="blad" role="alert" data-blad></p><button class="btn-primary">Wejdź</button></form></section>
+      <p class="blad" role="alert" data-blad></p><button class="btn-primary">Wejdź</button></form><div class="hl-okno" aria-hidden="true"></div></section>
   </div>`;
 
 const nowyHaszHTML = () => `<section class="obudowa komunikat lw-nowe"><h1>Konto gotowe</h1>

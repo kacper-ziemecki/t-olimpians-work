@@ -36,7 +36,7 @@ export function prezentacja(k, wszyscy, ja){
   function tik(t){
     const m = t - k.start, i = Math.floor((m - INTRO_MS) / OSOBA_MS);
     if(i < karty.length && i !== pobrane){ pobrane = i; przygotujFilmy(karty.slice(Math.max(0, i), Math.max(0, i) + 4)); }      // filmik tej osoby i trzech następnych
-    if(m < INTRO_MS) pokaz("wstep", `<div class="pr-wstep"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><h2>${esc(k.nazwa)}</h2>
+    if(m < INTRO_MS) pokaz("wstep", `<div class="pr-wstep" style="--len:${k.nazwa.length}"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><h2>${esc(k.nazwa)}</h2>
       <p>${[ileOsob(wszyscy.length), k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty)].filter(Boolean).join(" · ")}</p></div>`, "wstep");
     else if(i < karty.length) pokaz("o" + i, trojkaHTML([karty[i]], ja), "osoba");
     else{

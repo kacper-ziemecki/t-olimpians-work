@@ -1,0 +1,165 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians League — styl „Hala”: strona rundy (/liga/?k=…), HTML w widoki.js
+
+   Tu czyta się treści i pisze kod przez dwie godziny: pod tekstem, kodem i tabelą stal jest prawie czarna, rysy zostają na ramkach i w nagłówku.
+   Stan zadania widać nie tylko po kolorze: litera wypełniona cała = zaliczone, do połowy = część punktów, pusta = zero; w rankingu pole pełne, sama ramka, puste.
+   Nagłówek z nazwą i komunikaty na całą stronę mają style w hala-konto.css. Zegary są w --mono, bo oba kroje „Hali” mają cyfry różnej szerokości.
+   ══════════════════════════════════════════════════════════════════ */
+html.hala .ok{--st:var(--ok);--wyp:100%;} html.hala .cz{--st:var(--cz);--wyp:50%;} html.hala .zle{--st:var(--zle);}
+
+html.hala .obudowa:is(.tresc,.wyslij,:has(> #ranking,> #uczestnicy))::before{background:linear-gradient(#0c0d0fe6,#0c0d0ff0),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;}
+
+/* ─ nagłówek rundy, zegar i zakładki ─ */
+html.hala .pulpit{margin-bottom:18px;padding-block:30px 28px;}
+html.hala .pulpit h1{font-size:clamp(32px,3.6vw,50px);line-height:1.08;} html.hala .pulpit .naglowek p{font-size:17px;}
+html.hala .czas{position:relative;min-width:236px;padding:12px 20px 19px;border:1px solid var(--linia);border-radius:0;background:#0b0c0ed9;}
+html.hala .czas small{font-size:16px;font-weight:600;color:var(--k-ink2);}
+html.hala .czas b{font-size:42px;letter-spacing:-.05em;color:#fff;}
+html.hala .czas small + b:last-child{font:700 25px/1.4 var(--sans);letter-spacing:0;}
+html.hala .czas i{position:absolute;left:0;right:0;bottom:0;height:5px;margin:0;border-radius:0;background:#ffffff24;}
+html.hala .czas s{background:var(--czerwien);}
+
+html.hala .zakladki{gap:0;margin-top:22px;border-bottom:1px solid var(--linia);}
+html.hala .zakladki button{--t:#0000;min-height:50px;padding:8px 24px;border-radius:0;box-shadow:none !important;color:#c9cacc;font:600 17px/1.2 var(--sans);}
+html.hala .zakladki button:hover{--t:#ffffff0d;color:#fff;}
+html.hala .zakladki [aria-selected=true],html.hala .zakladki [aria-selected=true]:hover{--t:linear-gradient(#a3120d00 10%,#a3120d70);color:#fff;box-shadow:inset 0 -3px 0 var(--czerwien) !important;}
+html.hala :is(.zakladki,.litery) button:active{transform:none !important;}
+html.hala :is(.zakladki,.litery) button:focus-visible{outline:3px solid #fff;outline-offset:-5px;}
+
+/* ─ litery zadań ─ */
+html.hala .litery{grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:10px;margin-bottom:18px;}
+html.hala .litery button[data-zad]{--t:#0b0c0ef2;grid-template-columns:62px minmax(0,1fr);gap:0 14px;min-height:72px;padding:0 14px 0 0;border:1px solid #ffffff3d;border-radius:0;box-shadow:none !important;color:#f1f0ec;}
+html.hala .litery button[data-zad]:hover{--t:#1a1c20;border-color:#ffffff8c;}
+html.hala .litery b{align-self:stretch;display:grid;place-items:center;border-right:1px solid #ffffff2b;background:linear-gradient(0deg,color-mix(in srgb,var(--st,#fff) 42%,#0b0c0e) var(--wyp,0%),#0000 0);font:900 38px/1 var(--display);}
+html.hala .litery span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;align-self:end;white-space:normal;font-size:17px;font-weight:600;line-height:1.2;}
+html.hala .litery span:last-child{align-self:center;}
+html.hala .litery small{align-self:start;margin-top:3px;font-size:16px;line-height:1.2;font-weight:600;color:var(--st);}
+html.hala .litery button[aria-selected=true][data-zad],html.hala .litery button[aria-selected=true][data-zad]:hover{--t:#1c1e22;border-color:#f4f2ee;box-shadow:inset 0 -4px 0 var(--czerwien) !important;}
+html.hala .litery [aria-selected=true] b{margin-bottom:4px;}
+
+/* ─ treść zadania ─ */
+html.hala .zadanie{gap:18px;}
+@media (min-width:561px){ html.hala .zadanie .obudowa{padding:38px;} html.hala .pulpit{padding-inline:clamp(38px,3.6vw,50px);} }
+html.hala :is(#kod,.zadanie pre){font-variant-ligatures:none;}                     /* bez tego <= i ++ zlewają się w jeden znak */
+html.hala .tresc{font-size:17px;line-height:1.6;color:#e8e7e3;}
+html.hala .tresc > h2{margin-bottom:10px;font-size:clamp(34px,3.3vw,46px);}
+html.hala .tresc .limity{margin-top:0;font-size:16px;color:var(--k-ink2);}
+html.hala .tresc h3{margin-top:30px;color:#f4f2ee;}
+html.hala .tresc li::marker{color:var(--czerwien);}
+html.hala .tresc li + li{margin-top:4px;}
+
+html.hala .przyklad > div{border:1px solid var(--linia);border-radius:0;background:#08090b;box-shadow:none;}
+html.hala .przyklad span{align-items:center;padding:0 0 0 16px;border-bottom:1px solid #ffffff1f;font-size:16px;color:var(--k-ink2);}
+html.hala .przyklad button{min-height:42px;padding:0 16px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+html.hala .przyklad button:hover,html.hala .link:hover{color:#fff;}
+html.hala .przyklad pre{padding:12px 16px 14px;font-size:16px;line-height:1.55;color:#f1f0ec;}
+
+/* treść ze Szkopuła zostaje na jasnym papierze (wzory to czarne obrazki) */
+html.hala .kartka{border-radius:0;background:#f3f2ee;color:#17181a;}
+html.hala .kartka.pusta{border:1px solid var(--linia);background:#0b0c0ed9;color:var(--k-ink2);box-shadow:none;}
+html.hala .kartka-html{font-size:17px;}
+html.hala .kartka-html p{max-width:none;}
+html.hala .kartka :is(h1,h2,h3,h4){margin-top:26px;font:800 25px/1.1 var(--display);letter-spacing:.005em;text-transform:none;color:#17181a;}
+html.hala .kartka-html pre{border-radius:0;border:1px solid #cfcdc6;background:#e6e4dd;font-size:16px;line-height:1.55;}
+html.hala .kartka-html :is(td,th){border-color:#b5b3ab;}
+html.hala .textLayer ::selection{background:#a3120d47;color:#0000;}
+
+/* ─ rozwiązanie i zgłoszenia ─ */
+html.hala .wyslij{position:sticky;top:90px;}                               /* wysokość pola na kod dobrana tak, żeby pod nim zmieścił się jeszcze status */
+html.hala .wyslij label:not(.btn-ghost){font-size:17px;font-weight:600;}
+html.hala .wyslij .nota{line-height:1.5;color:#c4c5c7;}
+html.hala #kod{min-height:clamp(220px,calc(100vh - 470px),430px);border:1px solid #ffffff4d;border-radius:0;background:#08090b;box-shadow:none;color:#f1f0ec;font-size:15px;line-height:1.6;transition:border-color .15s;}
+html.hala #kod:hover{border-color:#ffffff80;}
+html.hala #kod:focus{outline:0;border-color:#fff;box-shadow:inset 0 -3px 0 var(--czerwien) !important;}
+html.hala .wyslij .guziki{gap:12px;margin:16px 0;}
+html.hala .wyslij :is(.btn-primary,.btn-ghost){min-height:54px;padding:12px 28px 13px;}
+html.hala .btn-ghost:focus-within{outline:3px solid #fff;outline-offset:3px;}
+html.hala .wyslij form > :is(.btn-primary,.btn-ghost){align-self:flex-start;margin-top:16px;}
+html.hala #szk{margin-top:20px;padding-top:16px;border-top:1px solid #ffffff26;}
+html.hala .wyslij .rzad{align-items:stretch;}
+
+html.hala .status{padding:13px 16px;border:1px solid color-mix(in srgb,var(--st,#fff) 50%,#0b0c0e);border-radius:0;background:linear-gradient(90deg,color-mix(in srgb,var(--st,#fff) 20%,#0b0c0e),#0b0c0e 70%);box-shadow:none;font-size:17px;font-weight:600;line-height:1.4;color:#f4f2ee;}
+html.hala .status i{width:12px;height:12px;border-radius:0;background:var(--czerwien);box-shadow:none;animation:hr-puls 1.2s steps(2,jump-none) infinite;}
+@keyframes hr-puls{to{opacity:.25;}}
+html.hala .status pre{padding:12px 14px;border:1px solid #ffffff1f;background:#08090b;font-size:14px;line-height:1.55;color:#e4e4e2;}
+html.hala #moje h3{margin:22px 0 6px;}
+html.hala .zgl li{padding:9px 2px;font-size:16px;font-variant-numeric:tabular-nums;}
+html.hala .zgl li + li{border-color:#ffffff1f;}
+html.hala .zgl li b{font-weight:600;color:var(--st);}
+html.hala .zgl time{font-size:15px;}
+
+/* ─ ranking ─ */
+html.hala .tabela{border:1px solid var(--linia);border-radius:0;background:#0a0b0de6;box-shadow:none;}
+html.hala .tabela :is(th,td){height:58px;padding:6px 12px;}
+html.hala .tabela thead th{height:46px;padding-block:0;background:#08090b;font-size:16px;font-weight:600;color:var(--k-ink2);}
+html.hala .tabela tbody tr{border-top:1px solid #ffffff1c;}
+html.hala .tabela td:first-child{font:800 26px/1 var(--display);color:#c9cacc;}
+html.hala .tabela tbody th{font-size:18px;font-weight:600;color:#f4f2ee;}
+html.hala .tabela tbody th img{width:40px;}
+html.hala .tabela .suma{font:900 30px/1 var(--display);color:#fff;}
+html.hala .tabela td b{font:700 19px/1.15 var(--sans);}
+html.hala .tabela td small{margin-top:2px;font-size:14px;color:#c4c5c7;}
+html.hala .tabela td.ok{background:linear-gradient(color-mix(in srgb,var(--ok) 28%,#0b0c0e) 0 0) 50%/calc(100% - 4px) calc(100% - 4px) no-repeat;}
+html.hala .tabela td.cz{outline:1px solid color-mix(in srgb,var(--cz) 55%,#0b0c0e);outline-offset:-3px;}
+html.hala .tabela td:is(.ok,.cz,.zle) b{font:700 18px/1.2 var(--mono);color:var(--st);}
+html.hala .tabela td.ok b{color:#c4e6cc;}
+html.hala .tabela tr.ja{background:#ffffff1f;}
+html.hala .tabela tr.ja td:first-child{box-shadow:inset 4px 0 0 var(--czerwien);color:#fff;}
+html.hala #ranking .nota{margin-top:18px;}
+
+html.hala .podium{margin:0 0 30px;}
+html.hala .podium .pb-kto b{font:900 44px/1 var(--display);letter-spacing:0;color:#f4f2ee;}
+html.hala :is(.podium .pb-kto span,.kto em){padding:3px 9px;border-radius:0;background:#a3120d;box-shadow:none;color:#fff;font:600 15px/1.2 var(--sans);}
+
+/* ─ przed startem: odliczanie i uczestnicy ─ */
+html.hala .odliczanie{gap:0;margin:clamp(24px,3vw,38px) 0 26px;padding:clamp(18px,2.6vw,34px) 0 clamp(14px,1.8vw,24px);border:solid var(--linia);border-width:1px 0;background:linear-gradient(90deg,#08090b00,#08090be6 22% 78%,#08090b00);}
+html.hala .odliczanie > div{gap:10px;padding:0 clamp(12px,3.4vw,52px);}
+html.hala .odliczanie > div + div{border-left:1px solid var(--linia);}
+html.hala .odliczanie span{gap:0;-webkit-mask:var(--rysy) 30% 40%/900px 450px;mask:var(--rysy) 30% 40%/900px 450px;}
+html.hala .odliczanie b{--t:#0000;width:.52em;height:.86em;padding:0;border-radius:0;box-shadow:none !important;color:#f4f2ee;font:900 clamp(66px,13.4vw,176px)/.86 var(--display);letter-spacing:0;}
+html.hala .odliczanie div:last-child b{--t:#0000;color:#ff4a3d;}
+html.hala .odliczanie .klik{animation:none;}
+html.hala .odliczanie small{font-size:18px;font-weight:600;color:#c4c5c7;}
+html.hala .kiedy{font-size:20px;color:#c4c5c7;}
+html.hala .kiedy b{font-weight:600;color:#fff;}
+html.hala .opis{font-size:18px;font-weight:500;color:#f1f0ec;}
+html.hala .zasady{font-size:17px;color:#c4c5c7;}
+html.hala .zasady li::marker{color:var(--czerwien);}
+html.hala .zasady li + li{margin-top:8px;}
+
+html.hala .ilu{font-size:17px;}
+html.hala .ludzie{gap:10px;}
+html.hala .ludzie li{gap:6px 18px;padding:10px 18px 10px 10px;border:1px solid var(--linia);border-radius:0;background:#0b0c0ed9;box-shadow:none;}
+html.hala .ludzie li.ja{border-color:#f4f2ee;background:#1c1e22e6;box-shadow:inset 0 -3px 0 var(--czerwien);}
+html.hala .foto{border-radius:0;background:#08090b;}
+html.hala .kto b{font:600 21px/1.2 var(--sans);letter-spacing:0;color:#f4f2ee;}
+html.hala .kto small{font-size:16px;}
+html.hala .ludzie dl{font-size:16px;}
+html.hala .ludzie dd{font-weight:600;color:#fff;}
+
+html.hala .komunikat > #hasz .btn-primary{align-self:flex-start;min-width:180px;}          /* logowanie na stronie rundy */
+html.hala :is(.tresc,.wyslij,.tytul,.komunikat,.nota) :is(a,button):focus-visible,html.hala :is(.tabela,.zgl):focus-visible{outline:3px solid #fff;outline-offset:3px;}
+
+@media (max-width:980px){
+  html.hala .litery button[data-zad]{grid-template-columns:52px minmax(0,1fr);gap:0 12px;padding-right:10px;}
+  html.hala .zadanie{gap:0;}
+  html.hala .wyslij{position:relative;top:auto;}
+}
+@media (max-width:640px){
+  html.hala .tabela{background:linear-gradient(90deg,#0a0b0d00,#0a0b0d 70%) 100% 0/56px 100% no-repeat local,linear-gradient(90deg,#f4f2ee00,#f4f2ee59) 100% 0/20px 100% no-repeat scroll,#0a0b0d;}      /* jasny brzeg = tabelę można przewinąć */
+  html.hala .pulpit{padding-block:24px 22px;margin-bottom:12px;}
+  html.hala .czas b{font-size:38px;}
+  html.hala .zakladki{margin-top:18px;} html.hala .zakladki button{flex:1 1 auto;padding-inline:8px;}
+  html.hala .litery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+  html.hala .litery button[data-zad]{grid-template-columns:44px minmax(0,1fr);gap:0 10px;min-height:68px;padding-right:8px;} html.hala .litery b{font-size:30px;} html.hala .litery :is(span,small){font-size:15px;}
+  html.hala .przyklad button{min-height:46px;}
+  html.hala #kod{font-size:16px;}                                          /* przy mniejszym iPhone przybliża całą stronę */
+  html.hala .wyslij .guziki > *{flex:1 1 130px;padding-inline:14px;}
+  html.hala .kartka{margin-inline:-8px;} html.hala .kartka-html{padding-inline:14px;}
+  html.hala .tabela :is(th,td){min-width:54px;height:54px;padding-inline:8px;}
+  html.hala .tabela .l{position:sticky;left:0;min-width:156px;max-width:176px;background:#0e0f11;box-shadow:inset -1px 0 0 var(--linia);overflow-wrap:anywhere;}   /* nick zostaje na ekranie, gdy tabela się przewija */
+  html.hala .tabela tr.ja .l{background:#292a2d;} html.hala .tabela tbody th img{width:26px;} html.hala .tabela tbody th span{gap:7px;font-size:16px;line-height:1.2;}
+  html.hala .odliczanie > div{padding-inline:clamp(8px,3vw,16px);} html.hala .odliczanie b{font-size:clamp(46px,17vw,84px);} html.hala .odliczanie > div:first-child:nth-last-child(4) ~ div b,html.hala .odliczanie > div:first-child:nth-last-child(4) b{font-size:clamp(38px,13vw,64px);} html.hala .odliczanie small{font-size:16px;}
+  html.hala .ludzie li{gap:4px 12px;padding:8px 12px 10px 8px;} html.hala .kto b{font-size:19px;}
+}
+@media (prefers-reduced-motion:reduce){ html.hala .status i{animation:none;} }

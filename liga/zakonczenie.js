@@ -106,7 +106,7 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
     if(!p){ napis(el, ""); el.removeAttribute("style"); return; }
     napis(el, icpc ? (p.ok ? "+" + (p.proby || "") : "−" + p.proby) : String(pkt));
     const h = icpc ? (p.ok ? 138 : 4) : 4 + pkt * 1.34;                 // od czerwieni przez żółć do zieleni
-    el.style.cssText = `background:hsl(${h} 34% 25%);color:hsl(${h} 62% 76%)`;
+    el.style.cssText = `background:hsl(${h} 34% 25%);color:hsl(${h} 36% 68%)`;
   }
 
   function wyscig(m){

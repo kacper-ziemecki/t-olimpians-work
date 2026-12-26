@@ -21,13 +21,14 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { szkopul, sesjaSzkopul, zalogujSzkopul, zapomnijSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
+  faza, poczatek, koniec, czystyPierwszy, zapiszPierwszy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
 import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
 import { wczytajTlo } from "/liga/tlo.js";
+import { pokazPierwszy, zamknijPierwszy, przygotujDzwiek, odlozDzwiek } from "/liga/pierwszy-submit.js";
 import { ocen } from "/liga/sedzia.js";
 import { zeSzkopula, zCodeforces, probneSzkopula } from "/liga/wyniki-zewnetrzne.js";
 import { trescSzkopula } from "/liga/tresc.js";
@@ -46,6 +47,10 @@ let sklad = null;            // skład zamrożony na starcie
 let wynikiSa = false;
 let rating = null;           // zmiany ratingu; null = admin jeszcze nie naliczył
 let wyniki = new Map();      // id karty → dokument z wynikami
+let pierwszy = null;         // dokument „pierwszy submit” z bazy
+let pierwszyBylo = false;    // ten komunikat ktoś już tu widział albo jest za późno, żeby go pokazać
+let bylBezPierwszego = false;// strona była otwarta, zanim ktokolwiek coś wysłał
+let mojPierwszy = null;      // moje pierwsze wysłane rozwiązanie, które czeka na zapis w bazie
 let zadania = null;          // dopiero po starcie
 let wersjaZadan = null, bladZadan = "";
 let widok = "";              // co jest teraz narysowane (faza i zakładka)
@@ -68,6 +73,7 @@ const wyslane = {};          // klucz zadania → numer ostatniego zgłoszenia w
 const czytaj = (n, d) => { try{ return JSON.parse(localStorage.getItem(n)) ?? d; }catch(e){ return d; } };
 const zapisz = (n, v) => { try{ localStorage.setItem(n, JSON.stringify(v)); }catch(e){} };
 const kodKey = klucz => "tol_kod_" + ID + "_" + klucz;
+const pierwszyKey = () => "tol_pierwszy_" + ID + "_" + (ja ? ja.idK : "admin");
 const zglKey = () => "tol_zgl_" + ID + "_" + ja.idK, probneKey = () => "tol_probne_" + ID + "_" + ja.idK;
 
 let dymekZegar = 0;
@@ -126,11 +132,13 @@ function otworz(){
     odswiez(true);
   }, blad);
   onSnapshot(wynikiCol(ID), s => {
-    ({ sklad, rating, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
+    ({ sklad, rating, pierwszy, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
+    if(!pierwszy) bylBezPierwszego = true;
     odswiez();
   }, blad);
   setInterval(tik, 200);
-  setInterval(dosylaj, 5000);
+  setInterval(() => { dosylaj(); dosylajPierwszy(); }, 5000);
+  przygotujDzwiek();
   addEventListener("focus", () => sprawdzZewnetrzne(20000));
   setInterval(() => { if(k && faza(k) === "trwa") sprawdzZewnetrzne(CO_ILE_MS - 5000); }, CO_ILE_MS);
 }
@@ -177,7 +185,8 @@ function tik(){
     przygotujFilmy(karty.slice(0, 4));
   }
   if(f === "trwa" && koniec(k) - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
-  if(f === "trwa") bylemWTrakcie = true;
+  if(f === "trwa"){ bylemWTrakcie = true; pokazPierwszySubmit(t); }
+  else zamknijPierwszy();
   if(f === "koniec" && k.ukryjPunkty && ja && zadania && wynikiSa) oznaczPoKonkursie();
   if(f !== "koniec"){                                            // także wtedy, gdy admin przedłużył skończony konkurs
     finalBylo = finalPusty = finalZamkniety = false;
@@ -195,6 +204,31 @@ function tik(){
   for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
   const p = tresc.querySelector("[data-postep]");
   if(p) p.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000)))})`;
+}
+/* ─ „Pierwszy submit”: raz na konkurs wyskakuje u wszystkich ─
+   Kto ma stronę otwartą, widzi go od razu, a gdy siedzi w innej karcie, po powrocie, byle nie za późno.
+   Kto dopiero wchodzi, widzi go tylko wtedy, gdy zgłoszenie jest sprzed chwili. Po odświeżeniu już się nie pokazuje. */
+const PIERWSZY_POWROT_MS = 600000, PIERWSZY_WEJSCIE_MS = 60000;
+function pokazPierwszySubmit(t){
+  if(pierwszyBylo || !zadania || document.hidden) return;
+  const p = czystyPierwszy(k, pierwszy), z = p && zadania.find(x => x.k === p.k);
+  if(!z) return;
+  pierwszyBylo = true;
+  if(czytaj(pierwszyKey(), false) || t - p.t > (bylBezPierwszego ? PIERWSZY_POWROT_MS : PIERWSZY_WEJSCIE_MS)) return odlozDzwiek();
+  zapisz(pierwszyKey(), true);
+  pokazPierwszy({ nick: p.nick, lit: z.lit, po: zegarek(p.t - poczatek(k)).replace(/^0/, "") }, odlozDzwiek);
+}
+/** Woła się przy każdym wysłanym rozwiązaniu, zanim znamy wynik; zapisuje tylko pierwsze w całym konkursie. */
+function zglosPierwszy(z, t){
+  if(mojPierwszy || !(t >= poczatek(k) && t < koniec(k))) return;
+  mojPierwszy = { k: z.k, t };
+  dosylajPierwszy();
+}
+async function dosylajPierwszy(){
+  if(!mojPierwszy || !k || !wynikiSa || !moge() || czystyPierwszy(k, pierwszy)) return;
+  if([...wyniki].some(([id, d]) => id !== ja.idK && zgloszenia(k, d).some(s => s.t < mojPierwszy.t))) return;      // ktoś był wcześniej, tylko jego zapis nie doszedł
+  try{ await zapiszPierwszy(k, { kto: ja.idK, nick: mojNick(), ...mojPierwszy }); }
+  catch(e){ console.error("Pierwszy submit:", e); }                                              // spróbujemy znowu za 5 s
 }
 function zamknijPokaz(){ if(pokaz) pokaz.zamknij(); pokaz = null; }
 
@@ -268,11 +302,13 @@ function ustawStatus(z, ton, tekst, log = ""){
 function dodajZgloszenie(nr, z, s){
   const l = czytaj(zglKey(), {});
   if(!lepszyWynik(l[nr], s) || !(s.t >= poczatek(k) && s.t < koniec(k))) return false;
+  zglosPierwszy(z, s.t);                                         // wysłane prosto na Szkopule albo Codeforces
   l[nr] = { k: z.k, t: s.t, w: s.w, p: s.p, ...(s.pr === undefined ? {} : { pr: s.pr }) };
   zapisz(zglKey(), l);
   dosylaj();
   return true;
 }
+const mojNick = () => { const karta = karty.find(x => x.id === ja.idK); return karta ? karta.nick : ja.imie.split(/\s+/)[0]; };
 /* wszystko, czego jeszcze nie ma w bazie albo co jest tam z gorszym wynikiem */
 let dosylanie = false;
 async function dosylaj(){
@@ -281,8 +317,7 @@ async function dosylaj(){
   if(!Object.keys(brak).length) return;
   dosylanie = true;
   try{
-    const karta = karty.find(x => x.id === ja.idK);
-    await setDoc(wynikRef(ID, ja.idK), { nick: karta ? karta.nick : ja.imie.split(/\s+/)[0], zgl: brak }, { merge: true });
+    await setDoc(wynikRef(ID, ja.idK), { nick: mojNick(), zgl: brak }, { merge: true });
   }catch(e){ console.error("Wynik:", e); dymek("Nie udało się zapisać wyniku. Próbuję ponownie."); }
   finally{ dosylanie = false; }
 }
@@ -326,6 +361,7 @@ async function wyslijTol(z, kod){
   let pr;                                                        // wynik testów przykładowych
   sprawdzane = z.k;
   ustawStatus(z, "trwa", "Kompilowanie…");
+  zglosPierwszy(z, t);
   try{
     const r = await ocen(z, kod, {
       wszystkie: k.punktacja === "oi", postep: (i, n) => { if(!bezPunktow) ustawStatus(z, "trwa", `Test ${i} z ${n}`); },
@@ -358,6 +394,7 @@ async function wyslijSzkopul(z, kod){
     const { id } = await szkopul(sesjaSzkopul(ja.hash), "/submit/" + encodeURIComponent(z.id), { method: "POST", body: f });
     sprawdzane = "";
     wyslane[z.k] = id;
+    zglosPierwszy(z, t);
     sprawdz(z, { nr: id || -1, kiedyWyslane: t, glosno: true });
   }catch(e){
     console.error("Szkopuł:", e);

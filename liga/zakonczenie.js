@@ -93,7 +93,7 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
 
   const tabelaHTML = () => `<div class="fin-tabela${dane.zadania.length > 4 ? " duzo" : ""}${zegar() - od > P.wyscig ? " stoi" : ""}" style="--z:${dane.zadania.length}" aria-hidden="true">
       <div class="fin-czas"><i><s></s></i><b></b></div>
-      <div class="fin-glowa"><span>Uczestnik</span>${dane.zadania.map(z => `<span title="${esc(z.nazwa)}">${z.lit}</span>`).join("")}<span>${icpc ? "Zadania" : "Suma"}</span></div>
+      <div class="fin-glowa"><span>Uczestnik</span>${dane.zadania.map(z => `<span title="${esc(z.nazwa)}">${z.dod ? "+" : ""}${z.lit}</span>`).join("")}<span>${icpc ? "Zadania" : "Suma"}</span></div>
       <div class="fin-okno"><div class="fin-lista">${dane.ludzie.map(u => `<div class="fin-wiersz" data-id="${esc(u.id)}"><b>${esc(u.nick)}${u.id === ja ? "<em>Ty</em>" : ""}</b>${
         dane.zadania.map(() => "<span></span>").join("")}<output></output></div>`).join("")}</div></div></div>`;
   function zbuduj(){

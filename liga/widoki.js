@@ -113,31 +113,32 @@ function podium(s){
 const hm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
 /* rating po konkursie: nowa wartość i zmiana; kto nie startował, ma kreskę */
 const zmiana = z => z && Number.isFinite(z.po) ? `<b>${z.po}</b><small>${z.po >= z.przed ? "+" : "−"}${Math.abs(z.po - z.przed)}</small>` : "–";
-function ranking({ k, f, ja, zadania, tabela, bladZadan, rating }){
+function ranking({ k, f, ja, zadania, kolumny, tabela, bladZadan, rating }){
   if(!zadania) return pusto(esc(bladZadan) || "Ładowanie…");
   if(!tabela.length) return pusto(f === "koniec" ? "Nikt nie wystartował w tym konkursie." : "Nikt jeszcze nie wysłał rozwiązania. Każdy pojawi się tu po swoim pierwszym zgłoszeniu.");
   const icpc = k.punktacja === "icpc";
   const pole = p => !p ? "<td></td>" : icpc
     ? `<td class="${p.ok ? "ok" : "zle"}"><b>${p.ok ? "+" + (p.proby || "") : "−" + p.proby}</b>${p.ok ? `<small>${hm(p.t)}</small>` : ""}</td>`
     : `<td class="${p.ok ? "ok" : p.p ? "cz" : "zle"}"><b>${p.p}</b>${p.p ? `<small>${hm(p.t)}</small>` : ""}</td>`;
-  return `<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${icpc ? "Zadania" : "Punkty"}</th><th>${icpc ? "Czas (min)" : "Czas"}</th>${rating ? "<th>Rating</th>" : ""}${zadania.map(z => `<th title="${esc(z.nazwa)}">${z.lit}</th>`).join("")}</tr></thead>
+  return `<div class="tabela"><table><thead><tr><th>#</th><th class="l">Uczestnik</th><th>${icpc ? "Zadania" : "Punkty"}</th><th>${icpc ? "Czas (min)" : "Czas"}</th>${rating ? "<th>Rating</th>" : ""}${kolumny.map(z => `<th title="${esc(zadania.includes(z) ? z.nazwa : "Zadanie dodatkowe")}">${z.dod ? "+" : ""}${z.lit}</th>`).join("")}</tr></thead>
     <tbody>${tabela.map(x => `<tr class="${ja && x.id === ja.idK ? "ja" : ""}"><td>${x.miejsce}</td><th scope="row" class="l"><span>${ranga(x.liga || k.liga)}${esc(x.nick)}</span></th>
       <td class="suma">${x.suma}</td><td>${!x.suma ? "–" : icpc ? Math.round(x.czas / 60000) : hm(x.czas)}</td>${rating ? `<td>${zmiana(rating[x.id])}</td>` : ""}${x.pola.map(pole).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="nota">${PUNKTACJE[k.punktacja].opis}${ostatnie(k) ? " " + LICZY.ostatnie.opis : ""}</p>`;
+    <p class="nota">${PUNKTACJE[k.punktacja].opis}${ostatnie(k) ? " " + LICZY.ostatnie.opis : ""}${kolumny.some(z => z.dod) ? " Zadania z plusem są dodatkowe: pokazują się temu, kto ma komplet punktów za pozostałe." : ""}</p>`;
 }
 
 /* ─ zadania ─ */
 
 function litery({ k, zadania, wybrane, moje, bezPunktow, probne }){
+  const dod = z => z.dod ? "<small>dodatkowe</small>" : "";
   return (zadania || []).map((z, i) => {
     const l = moje.filter(x => x.k === z.k), w = zaZadanie(k, l);
     if(bezPunktow){
       const o = l.length ? probne(l[l.length - 1]) : null;
       return `<button type="button" role="tab" aria-selected="${i === wybrane}" data-zad="${i}" class="${o && o.w && o.w !== "OK" ? "zle" : ""}"><b>${z.lit}</b><span>${esc(z.nazwa)}</span>${
-        l.length ? `<small>${!o || !o.w ? "wysłane" : o.w === "OK" ? "przykładowe OK" : o.w === "CE" ? "błąd kompilacji" : "przykładowe źle"}</small>` : ""}</button>`;
+        l.length ? `<small>${!o || !o.w ? "wysłane" : o.w === "OK" ? "przykładowe OK" : o.w === "CE" ? "błąd kompilacji" : "przykładowe źle"}</small>` : dod(z)}</button>`;
     }
     return `<button type="button" role="tab" aria-selected="${i === wybrane}" data-zad="${i}" class="${!w ? "" : w.ok ? "ok" : w.p && k.punktacja === "oi" ? "cz" : "zle"}"><b>${z.lit}</b><span>${esc(z.nazwa)}</span>${
-      w ? `<small>${k.punktacja === "icpc" ? (w.ok ? "zaliczone" : w.proby + " " + plural(w.proby, "próba", "próby", "prób")) : w.p + " pkt"}</small>` : ""}</button>`;
+      w ? `<small>${k.punktacja === "icpc" ? (w.ok ? "zaliczone" : w.proby + " " + plural(w.proby, "próba", "próby", "prób")) : w.p + " pkt"}</small>` : dod(z)}</button>`;
   }).join("");
 }
 
@@ -156,7 +157,7 @@ function zadanie(s, r){
   const prawa = s.f === "koniec"
     ? `<p class="nota">Konkurs się skończył.${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>${z.z === "szkopul" ? poRundzie(s, z) : ""}` : wysylanie(s, z);
   return `<div class="zadanie${z.z === "szkopul" ? " szkopul" : ""}"><section class="obudowa tresc"><h2>${z.lit}. ${esc(z.nazwa)}</h2>
-      <p class="limity">${esc([z.skad || SKAD[z.z], z.czas && "limit czasu " + z.czas, z.pamiec && "pamięć " + z.pamiec].filter(Boolean).join(" · "))}</p>${tresc}</section>
+      <p class="limity">${esc([z.dod && "Zadanie dodatkowe", z.skad || SKAD[z.z], z.czas && "limit czasu " + z.czas, z.pamiec && "pamięć " + z.pamiec].filter(Boolean).join(" · "))}</p>${tresc}</section>
     <section class="obudowa wyslij">${prawa}<div id="moje">${r.moje}</div></section></div>`;
 }
 const logowanieSzk = (napis, klasa) => `<form id="szk"><p class="nota">${napis} Hasła nie zapisujemy.</p>

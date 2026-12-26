@@ -69,19 +69,22 @@ function odtwarzacz(wZapasie){
 }
 
 /** Zaczyna grać. odStartu() = sekundy od startu prezentacji, żeby wszyscy słyszeli to samo miejsce utworu.
-    stan("gra" | "cisza" | "brak") mówi, co się dzieje. Zwraca { przelacz(), wycisz() }; wycisz() = koniec, dźwięk cichnie przez CICHNIE_MS.
+    stan("gra" | "cisza" | "brak") mówi, co się dzieje. Zwraca { przelacz(), wycisz(), gotowa }; wycisz() = koniec, dźwięk cichnie przez CICHNIE_MS;
+    gotowa = Promise: odtwarzacz się wczytał albo wiadomo, że nic z tego. Wczytywanie potrafi zatrzymać obraz na pół sekundy, więc dobrze przeczekać je przed animacją.
     Odtwarzacz jest na stronie, a nie w oknie prezentacji, bo gra jeszcze chwilę po jego zamknięciu. */
 export function graj(odStartu, stan){
   const o = zapas && !zapas.blad ? zapas : odtwarzacz(false);
   if(zapas && zapas !== o) zapas.zniszcz();
   zapas = null;
   grajace++;
-  let koniec = false, zatrzymane = false, zgrane = false, gra = false;
+  let koniec = false, zatrzymane = false, zgrane = false, gra = false, juz;
+  const gotowa = new Promise(r => { juz = r; });
   const brak = e => { if(!koniec){ console.warn("Muzyka:", e); stop(); stan("brak"); } };
   const limit = setTimeout(() => brak("YouTube nie odpowiada"), 10000);
   function stop(){
     if(zatrzymane) return;
     zatrzymane = koniec = true;
+    juz();
     grajace--;
     clearTimeout(limit);
     o.zniszcz();
@@ -102,6 +105,7 @@ export function graj(odStartu, stan){
   function wlacz(){
     if(koniec) return;
     clearTimeout(limit);
+    juz();
     const p = o.p;
     o.czeka = false;
     p.setVolume(GLOSNOSC);
@@ -126,5 +130,5 @@ export function graj(odStartu, stan){
     }
   };
   if(o.gotowy) wlacz();
-  return { wycisz, przelacz(){ if(!o.p || !o.p.playVideo) return; if(gra) o.p.pauseVideo(); else{ zgrane = false; o.p.unMute(); o.p.playVideo(); } } };
+  return { wycisz, gotowa, przelacz(){ if(!o.p || !o.p.playVideo) return; if(gra) o.p.pauseVideo(); else{ zgrane = false; o.p.unMute(); o.p.playVideo(); } } };
 }

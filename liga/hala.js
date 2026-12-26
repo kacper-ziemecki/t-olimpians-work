@@ -1,8 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians League — styl „Hala” (hala.css): glitch, który go włącza
 
-   Pierwsza strona ligi wczytuje się w stylu klawiatury. Sekundę po narysowaniu treści, gdy obrazy i kroje nowego stylu są już pobrane,
-   glitch włącza klasę „hala” na <html>. Kto przychodzi ze strony, która już ją miała, dostaje ją od razu (hala-od-razu.js).
+   Pierwsza strona ligi wczytuje się w stylu klawiatury. Pół sekundy po narysowaniu treści, gdy obrazy i kroje nowego stylu są już pobrane
+   (zaczynają się pobierać razem ze stroną, w hala-od-razu.js), glitch włącza klasę „hala” na <html>. Kto przychodzi ze strony, która już ją miała, dostaje ją od razu (hala-od-razu.js).
 
    Glitch: najpierw przez WSTEP kroków psuje się stara strona (filtr SVG na .wrap: przesunięte pasy
    i rozjechane kolory). Potem View Transition: przeglądarka robi zdjęcie starej strony, a nową odsłaniają moduły, jak na ścianie LED.
@@ -10,8 +10,10 @@
    Gdy na wierzchu jest okno (np. prezentacja rundy), psuje się ono, a nie strona pod nim. Bez View Transitions styl zmienia się bez migania.
    ══════════════════════════════════════════════════════════════════ */
 
+import { spokoj } from "/liga/kulisy.js";
+
 const html = document.documentElement, KLASA = "hala";
-const CZEKA_MS = 1000, POBIERA_MAX_MS = 4000, KROK_MS = 60, WSTEP = 6, KROKI = 15, ILE_F = 6;
+const CZEKA_MS = 500, POBIERA_MAX_MS = 4000, KROK_MS = 45, WSTEP = 6, KROKI = 13, ILE_F = 6;
 const KROJE = ['900 60px "Big Shoulders Display"', '800 30px "Big Shoulders Display"', '500 16px "Saira Semi Condensed"', '700 16px "Saira Semi Condensed"'];
 /** Telefon i tablet w pionie: górna sekcja ma wtedy osobny kadr hali (te same warunki co w hala.css). */
 export const pionowo = matchMedia("(max-width:760px),(max-width:1000px) and (max-aspect-ratio:1/1)");
@@ -25,6 +27,8 @@ export const poWlaczeniu = f => html.classList.contains(KLASA) ? f() : html.addE
 /* ═══ ZAMIANA STYLU ═══ */
 
 let obrazy = [];                                                          // odwołania, żeby przeglądarka nie wyrzuciła rozkodowanych obrazów przed zamianą
+const ROZGRZEWKA = ["hala-blacha.webp", "hala-rama.webp", "hala-blacha-czerwona.webp", "hala-rysy.webp", "hala-gabloty-swieca.webp"];       // tych używają próbki w hala.css
+const pobierz = l => Promise.allSettled(l.map(n => { const i = new Image(); i.src = "/img/liga/" + n; obrazy.push(i); return i.decode(); }));
 const PLIKI = () => {
   const tel = pionowo.matches ? "-tel" : "", gdy = (s, ...l) => document.querySelector(s) ? l : [];
   const ligi = new Set([...document.querySelectorAll('img[src*="/klawisz-"]')].map(i => /klawisz-(\w+)/.exec(i.src)[1]));
@@ -38,19 +42,20 @@ const narysowana = () => new Promise(ok => {
   o.observe(document.querySelector("#tresc"), { childList: true });
 });
 async function start(){
+  let ostudz = () => {};
+  const kroje = Promise.allSettled(KROJE.map(k => document.fonts.load(k, "T-Olimpians Łączę Ąśćż")));
+  const rozgrzane = Promise.all([pobierz(ROZGRZEWKA), kroje]).then(() => { ostudz = rozgrzej(); return spokoj(180, 1200); }).then(() => ostudz());
   await narysowana();
   const minelo = spij(CZEKA_MS);
-  obrazy = PLIKI().map(n => { const i = new Image(); i.src = "/img/liga/" + n; return i; });
-  await Promise.race([Promise.allSettled([...obrazy.map(i => i.decode()), ...KROJE.map(k => document.fonts.load(k, "T-Olimpians Łączę Ąśćż"))]), spij(POBIERA_MAX_MS)]);
+  await Promise.race([Promise.all([pobierz(PLIKI()), rozgrzane]), spij(POBIERA_MAX_MS)]);
+  await minelo;
   while(document.hidden) await new Promise(r => document.addEventListener("visibilitychange", r, { once: true }));
-  const ostudz = rozgrzej();
-  await Promise.all([minelo, spij(350)]);
   ostudz();
   await glitch();
-  setTimeout(() => { obrazy = []; }, 5000);
+  setTimeout(() => { obrazy = window.halaObrazy = []; }, 5000);
 }
 /* Przy pierwszej wizycie Chrome kompiluje program karty graficznej dla każdego rodzaju efektu dopiero wtedy, gdy ma go narysować: po 60–250 ms,
-   więc glitch i pierwsze przewinięcie strony się zacinały. Dlatego jeszcze przed glitchem, gdy na stronie nic się nie rusza, rysujemy po jednym
+   więc glitch i pierwsze przewinięcie strony się zacinały. Dlatego jeszcze przed glitchem, zwykle gdy strona dopiero czeka na dane, rysujemy po jednym
    małym, niewidocznym przykładzie każdego efektu z nowego stylu (.hl-rozgrzewka w hala.css). Przy następnych wizytach programy są już w pamięci przeglądarki. */
 function rozgrzej(){
   if(!document.startViewTransition || spokojnie.matches) return () => {};
@@ -158,14 +163,15 @@ async function glitch(){
       stare.push({ ...wspolne, transform: `translateX(${Math.random() < .6 ? calk(-26, 26) : 0}px)` });
       nowe.push({ ...wspolne, clipPath: odsloniete(siatka, T(i)) });
     }
-    const opcje = w => ({ duration: CZAS, fill: "both", pseudoElement: `::view-transition-${w}(root)` });
-    html.animate(stare, opcje("old")); html.animate(nowe, opcje("new"));
+    /* animacje stoją i skaczą tylko przy zmianie kroku: biegnąc, przeliczałyby całą stronę w każdej klatce ekranu. Dopóki są, trwa też przejście */
+    const ruch = [["old", stare], ["new", nowe]].map(([w, k]) => { const a = html.animate(k, { duration: CZAS, fill: "both", pseudoElement: `::view-transition-${w}(root)` }); a.pause(); return a; });
     const od = performance.now(); let byl = -1;
     (function maluj(){
       const i = Math.floor((performance.now() - od) / KROK_MS), q = i / KROKI;
-      if(i >= KROKI || !trwa){ strona.style.filter = ""; return; }
+      if(i >= KROKI || !trwa){ strona.style.filter = ""; ruch.forEach(a => a.cancel()); return; }
       if(i !== byl){
         byl = i;
+        for(const a of ruch) a.currentTime = i * KROK_MS + 1;
         smieci(c, siatka, szum, T(i));
         if(q < .74) Math.random() < .8 ? zepsuj() : (strona.style.filter = "url(#hlk0)");
         else strona.style.filter = q < .82 ? "url(#hlk0)" : q < .87 ? "" : q < .94 ? "url(#hlk1)" : "";

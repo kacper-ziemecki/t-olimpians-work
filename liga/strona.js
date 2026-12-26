@@ -416,9 +416,11 @@ async function mojeZeSzkopula(z){
   const l = bezWyniku(z.k), zgl = l.length ? await zeWspolnego(ID, ja.hash, z.id, l) : [];
   return { zgl, czekamy: zgl.length < l.length };
 }
+const ponow = new Set();     // zadania, przy których ktoś wysłał poprawkę w trakcie pytania o poprzednie zgłoszenie
 /** Pyta o wyniki, aż nic nie czeka na ocenę (najwyżej ok. 6 minut). */
 async function sprawdz(z, { glosno = false } = {}){
-  if(czeka.has(z.k) || !moge()) return;
+  if(!moge()) return;
+  if(czeka.has(z.k)){ if(glosno) ponow.add(z.k); return; }
   czeka.add(z.k);
   const ktos = z.z === "cf" ? "Codeforces" : "Szkopuł";
   if(glosno) ustawStatus(z, "trwa", z.z === "szkopul" && bezWyniku(z.k).length ? "Wysłane. Szkopuł ocenia…" : "Sprawdzam…");
@@ -454,7 +456,11 @@ async function sprawdz(z, { glosno = false } = {}){
   }catch(e){
     console.error("Wyniki:", e);
     if(glosno || (status[z.k] && status[z.k].ton === "trwa")) ustawStatus(z, "zle", e.message);
-  }finally{ czeka.delete(z.k); }
+  }finally{
+    czeka.delete(z.k);
+    // poprawka wysłana, gdy ostatnia odpowiedź była już w drodze: to pytanie jej nie objęło
+    if(ponow.delete(z.k) && z.z === "szkopul" && bezWyniku(z.k).length) sprawdz(z, { glosno: true });
+  }
 }
 /* Kto wysyła prosto na Codeforces, może nie wrócić do tej karty aż do końca rundy, a Szkopuł czasem ocenia długo, więc pytamy też same z siebie. */
 const CO_ILE_MS = 120000;

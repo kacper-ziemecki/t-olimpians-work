@@ -22,7 +22,7 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, pierwsze100, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
+  faza, poczatek, koniec, pierwsze100, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, napis
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja } from "/liga/prezentacja.js";
@@ -208,9 +208,9 @@ function tik(){
     else if(p.podium.length) zacznijFinal(t, "podium");          // ktoś zagląda później: od razu podium, całość pod guzikiem
     else finalPusty = true;
   }
-  for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
+  for(const el of tresc.querySelectorAll("[data-zegar]")) napis(el, zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t));
   const p = tresc.querySelector("[data-postep]");
-  if(p) p.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000)))})`;
+  if(p){ const x = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000))).toFixed(4)})`; if(p.style.transform !== x) p.style.transform = x; }
 }
 /* ─ „Pierwsze 100 pkt”: raz na rundę wyskakuje u wszystkich ─
    Kto ma stronę otwartą, widzi go od razu, a gdy siedzi w innej karcie, po powrocie, byle nie za późno.

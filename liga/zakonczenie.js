@@ -11,7 +11,7 @@
 
 import { esc, ligaOf, trojkaHTML } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
-import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZadan, zegarek } from "/liga/konkursy.js";
+import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZadan, zegarek, napis } from "/liga/konkursy.js";
 import { graj } from "/liga/muzyka.js";
 import { tlo } from "/liga/tlo.js";
 import { przygotujTla } from "/liga/tla.js";
@@ -100,14 +100,17 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
     const okno = scena.querySelector(".fin-okno");
     tab = { okno, lista: okno.firstChild, pasek: scena.querySelector(".fin-czas s"), czas: scena.querySelector(".fin-czas b"), glowa: [...scena.querySelectorAll(".fin-glowa span")],
       w: new Map([...okno.querySelectorAll(".fin-wiersz")].map(el => [el.dataset.id, { el, pola: [...el.querySelectorAll("span")], suma: el.querySelector("output") }])) };
+    tab.H = okno.clientHeight;                                          // czytane co klatkę wymuszałoby układ strony
+    new ResizeObserver((_, o) => { if(!okno.isConnected) return o.disconnect(); if(tab && tab.okno === okno) tab.H = okno.clientHeight; }).observe(okno);
     ostatniKrok = -1;
   }
-  const napis = (el, t) => { if(el.textContent !== t) el.textContent = t; };
+  /* zapis tylko przy zmianie: w większości klatek rusza się jeden albo dwa wiersze, a każdy zapis kosztuje przeliczenie stylów */
+  const przesun = (el, t) => { if(el.przesuniecie !== t){ el.przesuniecie = t; el.style.transform = t; } };
   function pole(el, p, pkt){
-    if(!p){ napis(el, ""); el.removeAttribute("style"); return; }
+    if(!p){ napis(el, ""); if(el.hasAttribute("style")) el.removeAttribute("style"); el.kolor = null; return; }
     napis(el, icpc ? (p.ok ? "+" + (p.proby || "") : "−" + p.proby) : String(pkt));
     const h = icpc ? (p.ok ? 138 : 4) : 4 + pkt * 1.34;                 // od czerwieni przez żółć do zieleni
-    el.style.cssText = `background:hsl(${h} 34% 25%);color:hsl(${h} 36% 68%)`;
+    if(el.kolor !== h){ el.kolor = h; el.style.cssText = `background:hsl(${h} 34% 25%);color:hsl(${h} 36% 68%)`; }
   }
 
   function wyscig(m){
@@ -133,17 +136,17 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
       }
     }
     // miejsca; gdy osób jest więcej, niż się mieści, okno jedzie za tą, która właśnie zdobywa punkty
-    const ile = tab.w.size, H = tab.okno.clientHeight, h = Math.max(WIERSZ_MIN, Math.min(WIERSZ_MAX, H / ile)), mies = H / h, r = plynnie((u - .62) / .32);
+    const ile = tab.w.size, H = tab.H, h = Math.max(WIERSZ_MIN, Math.min(WIERSZ_MAX, H / ile)), mies = H / h, r = plynnie((u - .62) / .32);
     const kamera = (t, kto) => kto ? Math.max(0, Math.min(ile - mies, t.get(kto).lp - mies / 2 + .5)) : 0;
     const poprz = i > 0 ? P.kroki[Math.min(i, n) - 1].id : null;
     const kam = ile <= mies ? 0 : k1 ? miedzy(miedzy(kamera(A, poprz), kamera(A, k1.id), plynnie(u / .25)), kamera(B, k1.id), r) : miedzy(kamera(A, poprz), 0, plynnie((m - P.stop) / 900));
-    tab.lista.style.transform = `translateY(${-kam * h}px)`;
-    tab.lista.style.setProperty("--h", h + "px");
-    for(const [id, w] of tab.w) w.el.style.transform = `translateY(${miedzy(A.get(id).lp, k1 ? B.get(id).lp : A.get(id).lp, r) * h}px)`;
+    przesun(tab.lista, `translateY(${-kam * h}px)`);
+    if(tab.h !== h) tab.lista.style.setProperty("--h", (tab.h = h) + "px");
+    for(const [id, w] of tab.w) przesun(w.el, `translateY(${miedzy(A.get(id).lp, k1 ? B.get(id).lp : A.get(id).lp, r) * h}px)`);
     // zegar konkursu
     const t0 = i > 0 ? P.kroki[Math.min(i, n) - 1].t : 0, czas = k1 ? miedzy(t0, k1.t, plynnie(u / .3)) : i < 0 ? 0 : miedzy(t0, dlugosc, plynnie((m - P.stop) / 1200));
     napis(tab.czas, zegarek(czas));
-    tab.pasek.style.transform = `scaleX(${ogranicz(czas / dlugosc)})`;
+    przesun(tab.pasek, `scaleX(${ogranicz(czas / dlugosc).toFixed(4)})`);
   }
 
   /* ─ podium: najpierw trzecie miejsce, na końcu pierwsze ─ */
@@ -177,7 +180,9 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
       wyscig(m);
     }
   }
-  const klatka = () => { rysuj(); if(d.open) petla = requestAnimationFrame(klatka); };
+  /* co klatkę rysuje się tylko powtórka; napis i podium stoją (podium rusza się samo w CSS), więc wystarczy sprawdzać, czy nie czas na następną scenę */
+  let zegarek2 = 0;
+  const klatka = () => { rysuj(); if(!d.open) return; if(widac === "wyscig") petla = requestAnimationFrame(klatka); else zegarek2 = setTimeout(klatka, 50); };
 
   nowe(dane);
   tlo(d, () => (zegar() - od) / 1000);
@@ -200,7 +205,7 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
     }
     if(b === calosc){ samoPodium = false; od = zegar(); rysuj(); d.focus(); }
   });
-  d.addEventListener("close", () => { cancelAnimationFrame(petla); muzyka.wycisz(); d.remove(); poZamknieciu(P.kroki.length > 0); }, { once: true });
+  d.addEventListener("close", () => { cancelAnimationFrame(petla); clearTimeout(zegarek2); muzyka.wycisz(); d.remove(); poZamknieciu(P.kroki.length > 0); }, { once: true });
   klatka();
   return { dane: nowe, tik: () => { if(d.open) rysuj(); }, zamknij: () => { if(d.open) d.close(); } };
 }

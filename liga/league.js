@@ -14,12 +14,12 @@ import { LIGI, MAX, ligaOf, esc, banerHTML, karta, czystyProfil, faktyZ, kartyLi
 import { zapiszKonto } from "/progress-app/konta.js";
 import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/szkopul.js";
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
-import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
+import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy, napis as zmienNapis } from "/liga/konkursy.js";
 import { oddajZalegle } from "/liga/oddaj.js";
 import { zalozKonto, zapiszBaner, zapiszTlo, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
 import { idTla, zTlem, oknoTla } from "/liga/tla.js";
 import { hero } from "/liga/hero.js";
-import { swiatlo, halaHTML } from "/liga/hala.js";
+import "/liga/hala.js";
 import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
 
 const tresc = document.querySelector("#tresc"), $ = s => tresc.querySelector(s);
@@ -131,7 +131,6 @@ function doMiejsca(){
 function rysuj(){
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
   hero($(".lw-hero"));
-  swiatlo($(".lw-hero"));
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();
 }
@@ -142,7 +141,7 @@ const ligiHTML = (aktywna, nazwa) => `<div class="lw-ligi" role="group" aria-lab
 const rundySekcja = `<section class="obudowa" id="rundy"><h2>Rundy</h2><div id="lwRundy"></div></section>`;
 
 const goscHTML = () => `
-  <section class="lw-hero">${halaHTML}<div class="lw-start"><h1><span>T-Olimpians</span> <span>League</span></h1>
+  <section class="lw-hero"><img class="pr-tlo" src="/img/liga/tlo.jpg" alt=""><div class="hl-sala" aria-hidden="true"></div><div class="hl-led" aria-hidden="true"></div><div class="lw-start"><h1><span>T-Olimpians</span> <span>League</span></h1>
     <p>Sześć lig programistycznych, otwartych dla każdego. Wybierz poziom, startuj w rundach na żywo i zdobywaj rating.</p>
     <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div>
     <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></div>
@@ -260,7 +259,7 @@ function tik(){
   const t = teraz();
   for(const el of tresc.querySelectorAll("[data-runda]")){
     const k = rundy.find(x => x.id === el.dataset.runda), s = k ? stanRundy(k, t) : "";
-    if(el.textContent !== s) el.textContent = s;
+    zmienNapis(el, s);
   }
 }
 

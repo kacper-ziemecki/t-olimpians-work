@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians League — styl „Hala” (hala.css): glitch, który go włącza, i światło z ekranu w górnej sekcji
+   T-Olimpians League — styl „Hala” (hala.css): glitch, który go włącza
 
    Pierwsza strona ligi wczytuje się w stylu klawiatury. Sekundę po narysowaniu treści, gdy obrazy i kroje nowego stylu są już pobrane,
    glitch włącza klasę „hala” na <html>. Kto przychodzi ze strony, która już ją miała, dostaje ją od razu (hala-od-razu.js).
@@ -13,48 +13,14 @@
 const html = document.documentElement, KLASA = "hala";
 const CZEKA_MS = 1000, POBIERA_MAX_MS = 4000, KROK_MS = 60, WSTEP = 6, KROKI = 15, ILE_F = 6;
 const KROJE = ['900 60px "Big Shoulders Display"', '800 30px "Big Shoulders Display"', '500 16px "Saira Semi Condensed"', '700 16px "Saira Semi Condensed"'];
-const pionowo = matchMedia("(max-width:760px),(max-width:1000px) and (max-aspect-ratio:1/1)"), spokojnie = matchMedia("(prefers-reduced-motion: reduce)");
+/** Telefon i tablet w pionie: górna sekcja ma wtedy osobny kadr hali (te same warunki co w hala.css). */
+export const pionowo = matchMedia("(max-width:760px),(max-width:1000px) and (max-aspect-ratio:1/1)");
+const spokojnie = matchMedia("(prefers-reduced-motion: reduce)");
 const spij = ms => new Promise(r => setTimeout(r, ms));
 const los = (a, b) => a + Math.random() * (b - a), calk = (a, b) => Math.floor(los(a, b + 1)), z = t => t[calk(0, t.length - 1)];
 
-/** Warstwy górnej sekcji, nad filmem (hero.js): siatka ekranu LED, hala z wyciętym ekranem i jego światło na ścianach. W starym stylu ukryte. */
-export const halaHTML = `<div class="hl-led" aria-hidden="true"></div><div class="hl-sala" aria-hidden="true"></div><div class="hl-odbicie" aria-hidden="true"><canvas></canvas></div>`;
-
-/* ═══ ŚWIATŁO Z EKRANU ═══
-   hala-ekran.webp to hala oświetlona samym białym ekranem. Mnożymy ją przez kolory filmu: ściany dostają średni kolor klatki,
-   a mokra podłoga jej lustrzane odbicie. Płótno ma 96 px szerokości, więc nic nie kosztuje i samo się rozmywa.
-   KADR = gdzie na obrazie hali jest ekran (te same liczby co --ex, --ey… w hala.css); y i wys dotyczą odbicia. */
-const KADR = { szeroki: { w: 96, h: 54, x: .3104, sz: .5195, y: .868, wys: .496 }, pion: { w: 54, h: 96, x: .0299, sz: .9402, y: .546, wys: .284 } };
-let odswiezSwiatlo = () => {}, zgas = null;
-/** Podłącza światło do górnej sekcji; null = już jej nie ma. Woła to league.js po każdym narysowaniu strony. */
-export function swiatlo(sekcja){
-  if(zgas) zgas();
-  zgas = null; odswiezSwiatlo = () => {};
-  if(!sekcja) return;
-  const film = sekcja.querySelector(".pr-tlo"), plotno = sekcja.querySelector(".hl-odbicie canvas"), okladka = new Image(), maly = document.createElement("canvas"), koniec = new AbortController();
-  let widac = false, zegar = 0;
-  maly.width = 6; maly.height = 4;
-  okladka.src = film.poster;
-  function klatka(){
-    const k = pionowo.matches ? KADR.pion : KADR.szeroki, g = plotno.getContext("2d"), zr = film.readyState >= 2 ? film : okladka;
-    if(zr === okladka && !okladka.naturalWidth) return;
-    if(plotno.width !== k.w){ plotno.width = k.w; plotno.height = k.h; }
-    maly.getContext("2d").drawImage(zr, 0, 0, 6, 4);
-    g.imageSmoothingQuality = "high";
-    g.drawImage(maly, -k.w * .1, -k.h * .1, k.w * 1.2, k.h * 1.2);
-    g.save(); g.translate(0, (k.y * 2 + k.wys) * k.h); g.scale(1, -1); g.drawImage(zr, k.x * k.w, k.y * k.h, k.sz * k.w, k.wys * k.h); g.restore();
-  }
-  odswiezSwiatlo = () => {
-    clearInterval(zegar);
-    if(!html.classList.contains(KLASA)) return;
-    klatka();
-    if(widac && !document.hidden && !spokojnie.matches) zegar = setInterval(klatka, 90);
-  };
-  const oko = new IntersectionObserver(([x]) => { widac = x.isIntersecting; odswiezSwiatlo(); });
-  oko.observe(sekcja);
-  for(const [co, n] of [[document, "visibilitychange"], [pionowo, "change"], [film, "loadeddata"], [okladka, "load"]]) co.addEventListener(n, () => odswiezSwiatlo(), { signal: koniec.signal });
-  zgas = () => { clearInterval(zegar); oko.disconnect(); koniec.abort(); };
-}
+/** Woła f, gdy styl jest już włączony: od razu albo po glitchu. */
+export const poWlaczeniu = f => html.classList.contains(KLASA) ? f() : html.addEventListener("hala", f, { once: true });
 
 /* ═══ ZAMIANA STYLU ═══ */
 
@@ -62,8 +28,8 @@ let obrazy = [];                                                          // odw
 const PLIKI = () => {
   const tel = pionowo.matches ? "-tel" : "", gdy = (s, ...l) => document.querySelector(s) ? l : [];
   const ligi = new Set([...document.querySelectorAll('img[src*="/klawisz-"]')].map(i => /klawisz-(\w+)/.exec(i.src)[1]));
-  return ["hala-tlo", "hala-blacha", "hala-blacha-ciemna", "hala-blacha-czerwona", "hala-rama", ...gdy(".lw-hero", "hala" + tel, `hala${tel}-ekran`), ...gdy(".lw-ligi", "hala-gabloty", "hala-gabloty-swieca"),
-    ...gdy(innerWidth > 1000 ? ".hl-okno, #lwRanking, .bn-brak" : ".bn-brak", "hala-bok"), ...[...ligi].map(x => "odznaka-" + x)].map(n => n + ".webp").concat("hala-rysy.svg");
+  return ["hala-tlo", "hala-blacha", "hala-blacha-ciemna", "hala-blacha-czerwona", "hala-rama", ...gdy(".lw-hero", "hala-film" + tel, "hala-przod" + tel), ...gdy(".lw-ligi", "hala-gabloty", "hala-gabloty-swieca"),
+    ...gdy(innerWidth > 1000 ? ".hl-okno, #lwRanking, .bn-brak" : ".bn-brak", "hala-bok"), ...[...ligi].map(x => "odznaka-" + x), "hala-rysy"].map(n => n + ".webp");
 };
 const laduje = document.querySelector("#tresc > .pusto");                 // „Ładowanie…” z pliku html; znika, gdy strona narysuje treść
 const narysowana = () => new Promise(ok => {
@@ -77,9 +43,24 @@ async function start(){
   obrazy = PLIKI().map(n => { const i = new Image(); i.src = "/img/liga/" + n; return i; });
   await Promise.race([Promise.allSettled([...obrazy.map(i => i.decode()), ...KROJE.map(k => document.fonts.load(k, "T-Olimpians Łączę Ąśćż"))]), spij(POBIERA_MAX_MS)]);
   while(document.hidden) await new Promise(r => document.addEventListener("visibilitychange", r, { once: true }));
-  await minelo;
+  const ostudz = rozgrzej();
+  await Promise.all([minelo, spij(350)]);
+  ostudz();
   await glitch();
   setTimeout(() => { obrazy = []; }, 5000);
+}
+/* Przy pierwszej wizycie Chrome kompiluje program karty graficznej dla każdego rodzaju efektu dopiero wtedy, gdy ma go narysować: po 60–250 ms,
+   więc glitch i pierwsze przewinięcie strony się zacinały. Dlatego jeszcze przed glitchem, gdy na stronie nic się nie rusza, rysujemy po jednym
+   małym, niewidocznym przykładzie każdego efektu z nowego stylu (.hl-rozgrzewka w hala.css). Przy następnych wizytach programy są już w pamięci przeglądarki. */
+function rozgrzej(){
+  if(!document.startViewTransition || spokojnie.matches) return () => {};
+  const f = filtry(), r = document.createElement("div");
+  r.className = "hl-rozgrzewki";
+  r.setAttribute("aria-hidden", "true");
+  r.innerHTML = `<div class="hl-rozgrzewka">${"<i>Ł</i>".repeat(9)}<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/></svg></div><div class="hl-rozgrzewka proste">${"<i>Ł</i>".repeat(5)}</div>`;      // osobno proste, bo obok wycinanych kształtów te same efekty mają inny program
+  for(const x of f.children) for(const [k, v] of [["x", 0], ["y", 0], ["width", 400], ["height", 100]]) x.setAttribute(k, v);
+  document.body.append(f, r);
+  return () => { f.remove(); r.remove(); };
 }
 /* Nowy styl ma inne wysokości. Kto zdążył zjechać niżej (np. z adresu #konto), dalej widzi to samo miejsce. */
 function wlacz(){
@@ -88,7 +69,7 @@ function wlacz(){
   const bylo = el && el.getBoundingClientRect().top;
   html.classList.add(KLASA);
   if(el) scrollBy({ top: el.getBoundingClientRect().top - bylo, behavior: "instant" });
-  odswiezSwiatlo();
+  html.dispatchEvent(new Event("hala"));
 }
 
 /* ─ filtry: pasy przesunięte w bok i rozjechany czerwony z niebieskim ─ */

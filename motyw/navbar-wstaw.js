@@ -27,6 +27,7 @@ const STRONY = {
 for (const d of ['c++_logika', 'algorytmy']) for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.html')) STRONY[d + '/' + f] = {};
 
 const HEAD = `<!-- NAVBAR-HEAD:START -->
+<script src="/motyw/glitch-z-ligi.js"></script>
 <link rel="stylesheet" href="/motyw/navbar.css">
 <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); } catch (e) {}</script>
 <script src="/motyw/menu-algorytmy.js" defer></script>

@@ -17,5 +17,13 @@
     window.halaObrazy = ["hala-blacha", "hala-rama", "hala-blacha-czerwona", "hala-rysy", "hala-gabloty-swieca", "hala-tlo", "hala-blacha-ciemna", ...(gosc ? ["hala-film" + tel, "hala-przod" + tel, "hala-gabloty"] : [])]
       .map(n => { const i = new Image(); i.fetchPriority = "low"; i.src = "/img/liga/" + n + ".webp"; return i; });
   }
-  addEventListener("pagehide", () => { try{ sessionStorage.setItem("hala", html.classList.contains("hala") ? "1" : "0"); }catch(e){} });
+  const zapisz = () => { try{ sessionStorage.setItem("hala", html.classList.contains("hala") ? "1" : "0"); }catch(e){} };
+  addEventListener("pagehide", () => { zapisz(); html.classList.remove("glitch"); });
+  /* Wyjście na stronę w stylu klawiatury: tam czeka glitch (motyw/glitch-z-ligi.js), więc przeglądarka robi jedno zdjęcie całej strony, razem z paskiem.
+     pageswap jest przed zdjęciem, a pagehide może przyjść już po starcie nowej strony, dlatego wpis „hala” robią oba. */
+  addEventListener("pageswap", e => {
+    zapisz();
+    const cel = e.activation && e.activation.entry && e.activation.entry.url;
+    if(cel && html.classList.contains("hala") && !/^\/liga(\/|$)/.test(new URL(cel).pathname)) html.classList.add("glitch");
+  });
 })();

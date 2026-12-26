@@ -139,7 +139,7 @@ html.hala .fin[data-scena=podium]{--film:linear-gradient(90deg,#05060780,#050607
   & .fin-podium{position:absolute;inset:0;}
   & .fin-podium::before{content:"";position:absolute;inset:auto 0 0;height:38%;background:linear-gradient(#0000,#050607e6);}
   & .pb-trojka{display:block;padding:0;}
-  & .pb-trojka li{--kw:min(34cqw,(100cqh - 50px)*.75);--luz:calc(100cqh - var(--kw)*1.3334);--sk:.4;--tx:0px;--ty:0px;position:absolute;left:5.5cqw;bottom:calc(var(--luz)/4);width:var(--kw);transform-origin:0 100%;animation:fin-wejdz .78s cubic-bezier(.5,0,.75,.35) var(--od) backwards;}
+  & .pb-trojka li{--kw:min(34cqw,(100cqh - 50px)*.75);--luz:calc(100cqh - var(--kw)*1.3334);--sk:.46;--tx:0px;--ty:0px;position:absolute;left:5.5cqw;bottom:calc(var(--luz)/4);width:var(--kw);transform-origin:0 100%;animation:fin-wejdz .78s cubic-bezier(.5,0,.75,.35) var(--od) backwards;}
   & .pb-trojka[data-n="1"] li{left:calc(50cqw - var(--kw)*.8);}
   & li .bn{z-index:1;box-shadow:0 34px 40px -14px #000;}
   & .pb-kto{position:absolute;z-index:3;right:0;bottom:calc(100% + 8px);min-height:0;padding:0;transform-origin:100% 100%;}
@@ -149,13 +149,16 @@ html.hala .fin[data-scena=podium]{--film:linear-gradient(90deg,#05060780,#050607
   & .m1 .fin-stopien b{font-size:calc(var(--kw)*1.3);}
   & .fin-stopien span{display:block;margin-top:.12em;padding-top:.18em;border-top:3px solid #ffffff52;font:800 calc(var(--kw)*.155)/1.12 var(--display);letter-spacing:.01em;white-space:nowrap;color:#f4f2ee;}
   & .m1 .fin-stopien span{border-color:var(--czerwien);}
-  /* odsunięci: karta ciemnieje, drobne napisy znikają, a nick i „Ty” rosną, żeby dało się je przeczytać. fin-wejdz jest ostatnie, bo fin-odjazd trzyma swój początek już od wejścia */
+  /* odsunięci: karta ciemnieje, a nick, „Ty” i statystyki rosną, żeby dało się je przeczytać; odznaki ustępują im trochę miejsca, znika tylko ranga (wszyscy są z tej samej ligi). fin-wejdz jest ostatnie, bo fin-odjazd trzyma swój początek już od wejścia */
   & .pb-trojka :is(.m2,.m3){transform:translate(var(--tx),var(--ty)) scale(var(--sk));animation:fin-odjazd 1.15s cubic-bezier(.6,0,.12,1) calc(var(--od) + 2.35s) backwards,fin-wejdz .78s cubic-bezier(.5,0,.75,.35) var(--od) backwards;}
   & .pb-trojka .m2{--tx:62.5cqw;--ty:calc(var(--kw)*-1.3334*(1 - var(--sk)));} & .pb-trojka .m3{--tx:62.5cqw;}
-  & :is(.m2,.m3) .bn{filter:brightness(.72);animation:fin-ciemniej 1.15s linear calc(var(--od) + 2.35s) backwards;}
+  & :is(.m2,.m3) .bn{filter:brightness(.85);animation:fin-ciemniej 1.15s linear calc(var(--od) + 2.35s) backwards;}
   & :is(.m2,.m3) .fin-stopien span{font-size:calc(var(--kw)*.19);}
   & :is(.m2,.m3) :is(.pb-kto,.bn-nick){scale:calc(1/var(--sk));animation:fin-skala 1.15s cubic-bezier(.6,0,.12,1) calc(var(--od) + 2.35s) backwards;} & :is(.m2,.m3) .bn-nick{scale:1.35;transform-origin:0 0;}
-  & :is(.m2,.m3) :is(.bn-staty,.bn-odz,.bn-liga){opacity:0;animation:fin-drobne .5s linear calc(var(--od) + 2.35s) backwards;}
+  & :is(.m2,.m3) .bn-liga{opacity:0;animation:fin-drobne .5s linear calc(var(--od) + 2.35s) backwards;}
+  & :is(.m2,.m3) :is(.bn-staty,.bn-odz){scale:1.25;transform-origin:0 100%;animation:fin-skala 1.15s cubic-bezier(.6,0,.12,1) calc(var(--od) + 2.35s) backwards;}
+  & :is(.m2,.m3) .bn-odz{scale:.78;translate:0 6.6cqw;transform-origin:0 0;}
+  & .bn-staty{display:flex;}                                               /* na telefonie baner z grubą ramką jest tak wąski, że hala-konto.css by je schowało */
   /* pierwsze miejsce uderza mocniej: wstrząs karty i pył spod krawędzi (24 klatki w obrazie 4 × 6) */
   & .m1{z-index:4;}
   & .m1 .bn{animation:fin-wstrzas .42s linear calc(var(--od) + .76s);}
@@ -165,7 +168,7 @@ html.hala .fin[data-scena=podium]{--film:linear-gradient(90deg,#05060780,#050607
 }
 @keyframes fin-wejdz{from{transform:translate(-14vw,46vh) scale(2.5);opacity:0;}30%{opacity:1;}}
 @keyframes fin-odjazd{from{transform:none;}}
-@keyframes fin-skala{from{scale:1;}}
+@keyframes fin-skala{from{scale:1;translate:0 0;}}
 @keyframes fin-drobne{from{opacity:1;}}
 @keyframes fin-ciemniej{from{filter:none;}}
 @keyframes fin-numer{from{transform:translateX(-9vw);opacity:0;}}
@@ -174,7 +177,6 @@ html.hala .fin[data-scena=podium]{--film:linear-gradient(90deg,#05060780,#050607
 @keyframes fin-pyl-x{from{background-position-x:0;}to{background-position-x:100%;}}
 @keyframes fin-pyl-y{from{background-position-y:0;}to{background-position-y:100%;}}
 @keyframes fin-pyl{from,to{opacity:1;}}
-@media (max-height:560px) and (orientation:landscape){ html.hala .fin[data-scena=podium] .pb-trojka li{--sk:.45;} }
 /* pionowo: zwycięzca u góry, odsunięci pod nim obok siebie, z numerem i punktami pod kartą */
 @media (orientation:portrait){ html.hala .fin[data-scena=podium]{
   & .pb-trojka li,& .pb-trojka[data-n="1"] li{--kw:min(62cqw,(100cqh - 60px)/2.34);--sk:.62;left:5cqw;bottom:auto;top:calc(8px + (100cqh - 60px - var(--kw)*2.34)/4);transform-origin:0 0;}
@@ -184,6 +186,21 @@ html.hala .fin[data-scena=podium]{--film:linear-gradient(90deg,#05060780,#050607
   & .pb-trojka .m2,& .pb-trojka .m3{--tx:0px;--ty:calc(var(--kw)*1.3334 + 34px);} & .pb-trojka .m3{--tx:46cqw;}
   & :is(.m2,.m3) .pb-kto{left:auto;right:0;top:calc(100% - 14px);transform-origin:100% 14px;}
   & :is(.m2,.m3) .fin-stopien{left:0;bottom:auto;top:calc(100% + 10px);display:flex;align-items:center;gap:12px;} & :is(.m2,.m3) .fin-stopien b{font-size:calc(var(--kw)*.36);} & :is(.m2,.m3) .fin-stopien span{margin:0;padding:0;border:0;font-size:calc(var(--kw)*.17);}
+} }
+/* wąski baner: nazwa i liczba w jednym wierszu, żeby nad statystykami zmieściły się pełne odznaki */
+@container bn (max-width:300px) and (max-aspect-ratio:1/1){ html.hala .fin[data-scena=podium] .pb-trojka .bn{
+  & .bn-staty{left:3.4cqw;right:3.4cqw;gap:1.5cqw;}
+  & .bn-staty > span{flex-direction:row;align-items:center;justify-content:space-between;gap:6px;height:20px;padding-block:0;}
+  & .bn-staty small{min-width:0;} & .bn-staty b{flex:none;max-width:60%;font-size:15px;line-height:20px;}
+  & .bn-odz > *{height:min(24.4cqw,(110cqw - 62px)/3);}
+} }
+@container bn (max-width:300px) and (max-aspect-ratio:1/1){ @media (min-width:561px) and (min-height:561px){
+  html.hala .fin[data-scena=podium] .pb-trojka :is(.m2,.m3) .bn .bn-staty{right:auto;width:74cqw;}      /* rosną 1,25 raza, a mają się zmieścić w ramce */
+} }
+/* telefon: na odsuniętych kartach statystyki byłyby nieczytelne (widać je, gdy ta osoba wchodzi), więc całe miejsce dostają odznaki */
+@media (max-width:560px),(max-height:560px){ html.hala .fin[data-scena=podium] :is(.m2,.m3){
+  & .bn-staty{opacity:0;scale:1;animation:fin-drobne .5s linear calc(var(--od) + 2.35s) backwards;}
+  & .bn-odz{scale:1.35;translate:0 7cqw;}
 } }
 @media (prefers-reduced-motion:reduce){ html.hala .fin-podium :is(*,*::before,*::after){animation:none !important;} }
 

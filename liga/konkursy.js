@@ -220,9 +220,10 @@ export function rozdzielWyniki(docs){
 /** Uczestnicy: zamrożony skład ze zdjęciami i animowanymi tłami z kart ligi; bez składu po prostu cała liga. */
 export function uczestnicy(sklad, karty){
   if(!sklad) return karty;
-  const zywe = new Map(karty.map(x => [x.id, { baner: x.baner, film: x.film, tlo: x.tlo }]));
+  const zywe = new Map(karty.map(x => [x.id, { baner: x.baner, film: x.film, tlo: x.tlo }])), zLigi = new Map(karty.map(x => [x.id, x]));
+  const albo = (x, co) => x[co].length ? x[co] : (zLigi.get(x.id) || x)[co];            // kto założył odznaki albo statystyki dopiero po starcie, też je ma
   // dopiero po ranking(), bo jego czystaKarta() przepuszcza tylko zdjęcia, a plakat tła (tla.js) jest zwykłym plikiem
-  return ranking(sklad.map(x => ({ id: x.id, data: () => x }))).map(x => ({ ...x, baner: "", film: "", ...zywe.get(x.id) }));
+  return ranking(sklad.map(x => ({ id: x.id, data: () => x }))).map(x => ({ ...x, odznaki: albo(x, "odznaki"), staty: albo(x, "staty"), baner: "", film: "", ...zywe.get(x.id) }));
 }
 /** Czy ktoś wysłał w czasie konkursu choć jedno zgłoszenie (także z błędem kompilacji). */
 export const wystartowal = (k, wyniki, id) => zgloszenia(k, wyniki.get(id)).length > 0;

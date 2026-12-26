@@ -135,7 +135,7 @@ function lista(){
     return `<li><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
       <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile), stan].filter(Boolean).join(" · "))}</small></div>
       <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${k.ukryjRanking && f === "trwa" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
-        <button type="button" class="btn-ghost" data-link="${k.id}">Kopiuj link</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
+        <button type="button" class="btn-ghost" data-link="${k.id}">${f === "koniec" ? "Kopiuj link" : "Kopiuj zaproszenie"}</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
   // konta są niżej w osobnym miejscu: odświeżanie listy konkursów nie rysuje ich od nowa
   if(!$("#listaKonkursow")){
@@ -146,6 +146,17 @@ function lista(){
   $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div>
     ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
       : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
+}
+const W_DNIU = ["w niedzielę", "w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę"];
+/** Gotowa wiadomość do wysłania zawodnikom; po konkursie nie ma już na co zapraszać, więc zostaje sam link do wyników. */
+function zaproszenie(k){
+  const link = location.origin + adresKonkursu(k.id), f = faza(k), dla = "dla ligi " + ligaOf(k.liga).nazwa;
+  if(f === "koniec") return link;
+  const data = t => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "long" }), godzina = t => new Date(t).toLocaleTimeString("pl-PL", { hour: "numeric", minute: "2-digit" });
+  const runda = /^runda\s+\d/i.test(k.nazwa) ? k.nazwa.replace(/^runda/i, "rundę") : "rundę „" + k.nazwa + "”";      // „Runda 5” → „na rundę 5”
+  const kiedyJest = f === "przed" ? `, która odbędzie się ${W_DNIU[new Date(k.start).getDay()]} ${data(k.start)} o ${godzina(k.start)} ${dla}`
+    : ` ${dla}, która właśnie ` + (f === "trwa" ? `trwa (do ${data(koniec(k))}, ${godzina(koniec(k))})` : "się zaczyna");
+  return `Zapraszamy na ${runda}${kiedyJest}.\n\nLink do rundy: ${link}`;
 }
 async function usun(k){
   const trwa = !["przed", "koniec"].includes(faza(k));
@@ -687,8 +698,9 @@ tresc.addEventListener("click", async e => {
   if(!b) return;
   const d = b.dataset, przesun = (i, o) => { const l = ed.zadania; [l[i], l[i + o]] = [l[i + o], l[i]]; zmieniono(); rysujWybrane(); };
   if(d.link){
-    try{ await navigator.clipboard.writeText(location.origin + adresKonkursu(d.link)); dymek("Link skopiowany"); }
-    catch(err){ dymek("Nie udało się skopiować linku"); }
+    const k = konkursy.find(x => x.id === d.link);
+    try{ await navigator.clipboard.writeText(zaproszenie(k)); dymek(faza(k) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
+    catch(err){ dymek("Nie udało się skopiować"); }
   }
   else if(d.blokada) zmienBlokade(d.blokada);
   else if(d.baner){

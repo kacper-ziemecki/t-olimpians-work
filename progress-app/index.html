@@ -877,7 +877,6 @@
   /* ── pasek (linki: motyw/pasek.css) ── */
   .pasek{position:sticky;top:14px;z-index:10;display:flex;align-items:center;gap:14px;min-height:66px;margin:14px 0 clamp(30px,5vw,52px);padding:9px 12px;border-radius:20px;}
   .pasek-logo{display:flex;align-items:center;gap:11px;margin-right:auto;color:var(--k-ink);text-decoration:none;}
-  .pasek-logo img{width:46px;height:32px;flex:none;}
   .pasek-logo span{display:flex;flex-direction:column;line-height:1.12;}
   .pasek-logo b{font:700 17px/1.15 var(--display);letter-spacing:-.02em;white-space:nowrap;}
   .pasek-logo small{font-size:13px;font-weight:500;color:var(--k-ink2);}
@@ -1083,12 +1082,17 @@
 <link rel="stylesheet" href="/progress-app/liga.css">
 <link rel="stylesheet" href="/progress-app/baner.css">
 <link rel="stylesheet" href="/motyw/pasek.css">
+<style>@view-transition{navigation:auto;}</style>
+<script type="speculationrules">{"prefetch":[{"urls":["/liga/"],"eagerness":"moderate"}]}</script>
 <script src="/motyw/pasek.js" defer></script>
 </head>
 <body>
 <div class="pasek">
-  <a class="pasek-logo" href="/"><img src="/img/logo/t-olimpians-znak.svg" alt="" width="46" height="32"><span><b>T-Olimpians</b><small>Team Poland</small></span></a>
-  <nav class="pasek-linki" aria-label="T-Olimpians"><a href="/materialy.html">C++/logika</a><a href="/net.html">Algorytmy</a><a href="/liga/" id="navLiga">Liga</a><button type="button" class="blok" id="navLigaBlok" aria-haspopup="dialog" title="Najpierw połącz konto Szkopuł" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Liga</button><a href="/progress-app/" aria-current="page">Profil Olimpijczyka</a></nav>
+  <a class="pasek-logo" href="/"><svg viewBox="-81.93 -66 163.89 115.5" width="46" height="32" fill="none" stroke="#F2EFE9" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="M37 23.81A44 44 0 0 1 -15.94 41.01M-38.47 21.36A44 44 0 1 1 43.68 -5.33"/><path d="M44.36 -33.45A80 24 -18 1 1 -55.55 -0.98"/><circle cx="50" cy="-52" r="8.5" fill="#4FC787" stroke="none"/></svg><span><b>T-Olimpians</b><small>Team Poland</small></span></a>
+  <nav class="pasek-linki" id="pasekLinki" aria-label="T-Olimpians"><a href="/materialy.html">C++/logika</a><a href="/net.html">Algorytmy<span class="ma-strz" aria-hidden="true"></span></a><a href="/liga/" id="navLiga">Liga</a><button type="button" class="blok" id="navLigaBlok" aria-haspopup="dialog" title="Najpierw połącz konto Szkopuł" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Liga</button><a href="/progress-app/" aria-current="page">Profil Olimpijczyka</a></nav>
+  <button type="button" class="pasek-burger" aria-label="Menu" aria-expanded="false" aria-controls="pasekLinki"><span></span><span></span></button>
+  <script>/* kłódka od razu, jeśli ostatnio była; dane ucznia przychodzą dopiero po chwili (blokada-ligi.js) */
+    try{ if(localStorage.getItem("tol_liga_blok")){ document.getElementById("navLiga").hidden = true; document.getElementById("navLigaBlok").hidden = false; } }catch(e){}</script>
 </div>
 <div class="wrap">
 
@@ -3467,6 +3471,7 @@ function setGateMsg(text, isErr){
   gateMsg.classList.toggle("err", !!isErr);
 }
 function showGate(text, isErr){
+  zablokujLige(false);
   appEl.hidden = true;
   gateEl.hidden = false;
   gateBtn.disabled = false;
@@ -3512,7 +3517,8 @@ async function signIn(hash, { remember = null, preview = false } = {}){
   document.getElementById("liga").hidden = zLigi;
   document.getElementById("ligaOtwarta").hidden = !zLigi;
   openSzkopul(hash, zLigi);
-  if(!zLigi) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: () => { renderAvatar(); zablokujLige(polaczonySzkopul() === false); } });
+  if(!zLigi) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: () => { renderAvatar(); zablokujLige(polaczonySzkopul() === false, !preview); } });
+  else zablokujLige(false, !preview);
   // profil na żywo: zmiana imienia, przeniesienie danych przez admina albo usunięcie ucznia
   unsubProfile = onSnapshot(profileRef(hash), (snap) => {
     if(!session || session.hash !== hash) return;
@@ -3535,7 +3541,7 @@ function signOut(text, isErr){
   closeSzkopul();
   zamknijProfil();
   closeLiga();
-  zablokujLige(false);
+  zablokujLige(false, !(session && session.preview));
   if(session){
     if(session.preview) endPreview();
     else{ forgetStudentHash(); zapomnijSzkopul(); }

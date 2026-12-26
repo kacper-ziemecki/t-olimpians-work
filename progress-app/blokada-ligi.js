@@ -11,10 +11,12 @@ const ODSTEP = 18;                 // między dymkiem a formularzem; mieści si�
 
 let dymek = null, dziura = null;   // otwarty dymek i jasne miejsce, w którym jest formularz
 
-/** tak = uczeń nie połączył jeszcze konta Szkopuł */
-export function zablokujLige(tak){
+/** tak = uczeń nie połączył jeszcze konta Szkopuł
+    zapamietaj = następnym razem index.html pokaże kłódkę od pierwszej klatki, zanim przyjdą dane; w podglądzie z panelu admina nie */
+export function zablokujLige(tak, zapamietaj = true){
   link.hidden = tak;
   klawisz.hidden = !tak;
+  if(zapamietaj) try{ tak ? localStorage.setItem("tol_liga_blok", "1") : localStorage.removeItem("tol_liga_blok"); }catch(e){}
   if(!tak) zamknij();
 }
 

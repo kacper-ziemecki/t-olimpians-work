@@ -80,7 +80,8 @@
   const cien = panel.attachShadow({ mode: 'open' });
   cien.innerHTML = `<style>${STYL}</style><div class="lista"><ul>${WYBORY.map(w => `<li><a href="${adres(w.id)}">${znak(w)}<span><span class="n">${w.nazwa}</span><span class="o">${w.opis}</span></span><span class="s"></span></a></li>`).join('')}</ul></div>`;
   link.after(panel);
-  link.insertAdjacentHTML('beforeend', '<span class="ma-strz" aria-hidden="true"></span>');
+  /* pasek Ligi i listy postępów ma strzałkę już w HTML, żeby linki nie przesuwały się po wczytaniu */
+  if (!link.querySelector('.ma-strz')) link.insertAdjacentHTML('beforeend', '<span class="ma-strz" aria-hidden="true"></span>');
   link.setAttribute('role', 'button');
   link.setAttribute('aria-expanded', 'false');
   link.setAttribute('aria-controls', panel.id);

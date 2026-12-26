@@ -5,9 +5,21 @@
    Ładowane na końcu, po liga/strona.css albo po stylach listy postępów (stamtąd obudowa paska i logo).
    aria-current = strona, na której jesteśmy: wciśnięty jasny klawisz.
    .blok        = zablokowana Liga na liście postępów (progress-app/blokada-ligi.js).
+
+   Przy przejściu między tymi stronami pasek ma wyglądać, jakby stał w miejscu. Dlatego:
+     - logo (svg), strzałka przy „Algorytmy” i burger są od razu w HTML; nic nie dochodzi z pliku ani ze skryptu po pierwszej klatce,
+     - miejsce na pasek przewijania jest zawsze, więc krótka treść „Ładowanie…” nie przesuwa paska w bok,
+     - przeglądarka przenika tylko treść, a pasek zostaje na wierzchu (view-transition). Włącza to @view-transition w <head> obu stron;
+       musi być tam, bo z osobnego pliku CSS Chrome czyta je za późno i pomija przejście.
    ══════════════════════════════════════════════════════════════════ */
+html{overflow-y:scroll;}
+.pasek{view-transition-name:pasek;}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.2s;}
+@media (prefers-reduced-motion:reduce){ ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none !important;} }
 .pasek{width:100%;max-width:1240px;margin-inline:auto;}
+.pasek .pasek-logo svg{flex:none;width:46px;height:32px;}
 .pasek .pasek-linki{display:flex;gap:8px;}
+.pasek .ma-strz{display:inline-block;flex:none;width:7px;height:7px;margin:0 1px 3px 8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);vertical-align:middle;}   /* jak w motyw/menu-algorytmy.js */
 .pasek .pasek-linki :is(a,button){
   --t:var(--k-g1);--w:var(--k-g2);--b:var(--k-g3);--l:var(--k-g4);--kb:6px;--ks:4px;--drop:0 2px 0 #121314,0 12px 16px -8px rgba(0,0,0,.65);
   display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 13px 12px;border:0;border-radius:11px;
@@ -37,4 +49,4 @@
   .pasek.otwarty .pasek-linki [aria-current],.pasek.otwarty .pasek-linki .blok{--kb:4px;}
   .pasek.otwarty .pasek-linki .blok svg{width:15px;height:15px;}
 }
-@media (max-width:359px){ .pasek{padding-left:10px;} .pasek .pasek-logo{gap:8px;} .pasek .pasek-logo img{width:38px;height:27px;} .pasek .pasek-burger{width:40px;} }
+@media (max-width:359px){ .pasek{padding-left:10px;} .pasek .pasek-logo{gap:8px;} .pasek .pasek-logo svg{width:38px;height:27px;} .pasek .pasek-burger{width:40px;} }

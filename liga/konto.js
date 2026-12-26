@@ -8,6 +8,7 @@
                          więc admin nie widzi jego hasza. Wszystko, co admin musi zapisać, leży pod ID karty:
 
      training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada, zadania: { zrobione, proby } }
+        liga     = to ona się liczy, a nie dokument „liga” pod haszem: admin nie zna hasza, więc przenosi konto do innej ligi tylko tutaj
         historia = jak w dokumencie „liga” ucznia (opis w rating.js); dopisuje ją admin, gdy nalicza rating
         blokada  = true, gdy admin zablokował konto
         zadania  = klucze zadań ze Szkopuła, żeby panel konkursów pokazywał, kto co już robił (zrobione.js).
@@ -81,8 +82,9 @@ export async function wejdz(hash, zmiana = () => {}){
     const przelicz = () => {
       if(!d || konto === undefined) return;
       const przed = u.liga;
-      u.dokumenty = konto && d.liga ? { ...d, liga: { ...d.liga, historia: Array.isArray(konto.historia) ? konto.historia : [] } } : d;
-      u.liga = d.liga && ligaOf(d.liga.liga) ? d.liga.liga : "";
+      const zKonta = konto && ligaOf(konto.liga) ? { liga: konto.liga } : {};
+      u.dokumenty = konto && (d.liga || zKonta.liga) ? { ...d, liga: { ...d.liga, ...zKonta, historia: Array.isArray(konto.historia) ? konto.historia : [] } } : d;
+      u.liga = u.dokumenty.liga && ligaOf(u.dokumenty.liga.liga) ? u.dokumenty.liga.liga : "";
       u.cf = d.cf && typeof d.cf.login === "string" ? d.cf.login : "";
       u.blokada = !!(konto && konto.blokada);
       u.zadania = konto && konto.zadania || null;
@@ -117,11 +119,19 @@ export async function wejdz(hash, zmiana = () => {}){
 export async function zmienLige(u, liga){
   const stara = u.liga ? (await getDoc(kartaLigiRef(u.liga, u.idK))).data() : null, b = writeBatch(db);
   const k = stara || karta(czystyProfil(u.dokumenty.profil, u.imie), { ...faktyZ(u.dokumenty, null), liga });      // stara karta ucznia ma więcej statystyk
-  b.set(doc(db, ligaCollection(u.hash), "liga"), { liga, wybrano: teraz() }, { merge: true });
+  if(u.hash) b.set(doc(db, ligaCollection(u.hash), "liga"), { liga, wybrano: teraz() }, { merge: true });
   skasujKarty(b, u.idK, liga);
-  b.set(kartaLigiRef(liga, u.idK), { ...k, liga, rating: faktyZ(u.dokumenty, null).rating, t: teraz() });
+  // bez hasza (panel admina) nie znamy banera konta otwartego, więc brakującą kartę dopisze dopiero jego wejście na /liga/
+  if(stara || u.hash) b.set(kartaLigiRef(liga, u.idK), { ...k, liga, rating: faktyZ(u.dokumenty, null).rating, t: teraz() });
   if(u.otwarte) b.set(kontoRef(u.idK), { liga }, { merge: true });
   await b.commit();
+}
+/** To samo z panelu admina. Uczeń: { hash, idK, imie, dokumenty }, konto otwarte: { idK, imie } (hasza nie znamy).
+    Obecną ligę czytamy na świeżo, bo zawodnik mógł ją przed chwilą zmienić sam. */
+export async function przeniesDoLigi({ hash = "", idK, imie, dokumenty = {} }, liga){
+  const d = (await getDoc(hash ? doc(db, ligaCollection(hash), "liga") : kontoRef(idK))).data();
+  if(!hash && !d) throw doOsoby("Tego konta już nie ma. Odśwież stronę.");
+  await zmienLige({ hash, idK, imie, otwarte: !hash, liga: d && ligaOf(d.liga) ? d.liga : "", dokumenty: { ...dokumenty, liga: d } }, liga);
 }
 
 /** Zapisuje zadania ze Szkopuła, przy koncie otwartym także dla panelu konkursów. Kartę konta otwartego odświeża od razu, a ucznia robi to lista postępów, bo zna więcej statystyk. */

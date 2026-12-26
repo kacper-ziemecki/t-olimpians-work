@@ -70,7 +70,7 @@ function odtwarzacz(wZapasie){
 
 /** Zaczyna grać. odStartu() = sekundy od startu prezentacji, żeby wszyscy słyszeli to samo miejsce utworu.
     stan("gra" | "cisza" | "brak") mówi, co się dzieje. Zwraca { przelacz(), wycisz(), gotowa }; wycisz() = koniec, dźwięk cichnie przez CICHNIE_MS;
-    gotowa = Promise: odtwarzacz się wczytał albo wiadomo, że nic z tego. Wczytywanie potrafi zatrzymać obraz na pół sekundy, więc dobrze przeczekać je przed animacją.
+    gotowa = Promise: odtwarzacz ruszył albo wiadomo, że nic z tego. Jego start potrafi zatrzymać obraz na pół sekundy, więc dobrze przeczekać je przed animacją.
     Odtwarzacz jest na stronie, a nie w oknie prezentacji, bo gra jeszcze chwilę po jego zamknięciu. */
 export function graj(odStartu, stan){
   const o = zapas && !zapas.blad ? zapas : odtwarzacz(false);
@@ -105,7 +105,6 @@ export function graj(odStartu, stan){
   function wlacz(){
     if(koniec) return;
     clearTimeout(limit);
-    juz();
     const p = o.p;
     o.czeka = false;
     p.setVolume(GLOSNOSC);
@@ -113,7 +112,7 @@ export function graj(odStartu, stan){
     if(Math.abs(p.getCurrentTime() - tutaj()) > 1) p.seekTo(tutaj(), true);
     p.playVideo();
     // przeglądarka bez kliknięcia na stronie nie pozwala na dźwięk; odtwarzacz wtedy po prostu stoi, więc pokazujemy „Włącz muzykę”
-    setTimeout(() => { if(!gra && !koniec) stan("cisza"); }, 1500);
+    setTimeout(() => { juz(); if(!gra && !koniec) stan("cisza"); }, 1500);
   }
   o.na = {
     gotowy: wlacz,
@@ -123,6 +122,7 @@ export function graj(odStartu, stan){
       gra = s === YT.PlayerState.PLAYING;
       if(s === YT.PlayerState.PAUSED) stan("cisza");
       if(!gra) return;
+      juz();
       stan("gra");
       if(zgrane) return;
       zgrane = true;

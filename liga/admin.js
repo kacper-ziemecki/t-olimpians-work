@@ -336,7 +336,7 @@ async function rating(k){
 async function czytajLudzi(tr, ludzie){
   return Promise.all(ludzie.filter(u => u.zapis).map(async u => {
     const d = (await tr.get(historiaRef(u))).data();
-    if(!d) return null;
+    if(!d || d.usuniete) return null;
     const karta = ligaOf(d.liga) ? kartaLigiRef(d.liga, u.id) : null;
     return { ...u, historia: czystaHistoria(d), karta: karta && (await tr.get(karta)).exists() ? karta : null };
   })).then(l => l.filter(Boolean));

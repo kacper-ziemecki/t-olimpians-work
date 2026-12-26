@@ -100,6 +100,7 @@ function tloOkno(){
 /* zmiana w bazie: naliczony rating, zmiana ligi, blokada, nowy baner albo tło */
 function zmiana(u){
   if(nowyHasz || u !== ja) return;
+  if(u.usuniete){ forgetStudentHash(); return location.reload(); }
   tabela = null; wszyscy = false;
   rysuj();
 }

@@ -10,12 +10,15 @@
                          Wszystko, co admin musi zapisać, leży pod ID karty:
 
      training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada, zadania: { zrobione, proby } }
+                                            albo samo { usuniete: czas }, gdy admin usunął konto (usunKonto)
         liga     = to ona się liczy, a nie dokument „liga” pod haszem: admin może nie znać hasza, więc przenosi konto do innej ligi tylko tutaj
         historia = jak w dokumencie „liga” ucznia (opis w rating.js); dopisuje ją admin, gdy nalicza rating
         blokada  = true, gdy admin zablokował konto
         zadania  = klucze zadań ze Szkopuła, żeby panel konkursów pokazywał, kto co już robił (zrobione.js).
                    Tę kolekcję może przeczytać każdy, więc nie trafia tu ani login do Szkopuła, ani hasz.
                    Pola nie ma, dopóki konto nie połączy Szkopuła i nie wejdzie na /liga/.
+        usuniete = ślad po usuniętym koncie. Hasza często nie znamy, więc jego profil może zostać w bazie. Dzięki śladowi fetchProfile
+                   (uczniowie.js) nikogo nim nie wpuści, a wejście na stronę nie odtworzy karty.
 
    ID karty to skrót hasza (idKarty). Konto z nowym haszem zachowuje stare ID: ma je w profilu, w polu idK. Dzięki temu zostają mu
    rating, karta i wyniki rund. Stary hasz dalej prowadzi do tego samego konta.
@@ -30,13 +33,13 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, PREFIX, newHash, profileRef, fetchProfile, ligaCollection, haszeLigi, podajHasz } from "/progress-app/uczniowie.js";
-import { MAX, ligaOf, idKarty, karta, czystyProfil, faktyZ, kartaLigiRef, skasujKarty, dopiszKarte } from "/progress-app/baner.js";
+import { db, PREFIX, PROFILE_ID, newHash, parseHash, profileRef, fetchProfile, studentCollection, ligaCollection, haszeLigi, podajHasz, idKarty, idKonta, kontoRef } from "/progress-app/uczniowie.js";
+import { MAX, ligaOf, karta, czystyProfil, faktyZ, kartaLigiRef, skasujKarty, dopiszKarte } from "/progress-app/baner.js";
 import { teraz } from "/liga/konkursy.js";
 import { idTla } from "/liga/tla.js";
 
 export const kontaCol = () => collection(db, PREFIX + "konta_ligi");
-export const kontoRef = idK => doc(db, PREFIX + "konta_ligi", idK);
+export { kontoRef };
 
 /** Część dokumentu „szkopul”, którą wolno pokazać publicznie. */
 const publiczne = s => ({ zrobione: s.zrobione || [], proby: s.proby || [] });
@@ -86,7 +89,7 @@ export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
     i wyniki rund zostają. Lista postępów, połączenie ze Szkopułem i nazwisko leżą pod starym haszem, więc zaczynają się od nowa. Zwraca hasz. */
 export async function nadajHasz(idK, panel){
   const konto = (await getDoc(kontoRef(idK))).data();
-  if(!konto) throw doOsoby("Tego konta już nie ma. Odśwież stronę.");
+  if(!konto || konto.usuniete) throw doOsoby("Tego konta już nie ma. Odśwież stronę.");
   const liga = ligaOf(konto.liga) ? konto.liga : "", k = liga && (await getDoc(kartaLigiRef(liga, idK))).data() || {}, hash = newHash(), t = teraz(), b = writeBatch(db);
   const dok = id => doc(db, ligaCollection(hash), id);
   b.set(profileRef(hash), { name: konto.nick, createdAt: konto.t || t, itemsCollection: null, zrodlo: "liga", idK });
@@ -98,14 +101,37 @@ export async function nadajHasz(idK, panel){
   return hash;
 }
 
-/** Wejście haszem: { hash, idK, imie, otwarte, blokada, liga, cf, dokumenty, zadania } na żywo albo null, gdy nie ma takiego konta.
+/** Usuwa konto otwarte na zawsze (panel admina o ID panel): nick, ligę, rating, kartę i hasz. Gdy panel zna hasz, także wszystko, co pod nim leży:
+    listę postępów, zadania ze Szkopuła, baner i nazwisko. Wyniki rund zostają, bo od nich zależą miejsca i rating innych. */
+export async function usunKonto(idK, panel){
+  const wpis = doc(db, haszeLigi(panel), idK), hash = parseHash(((await getDoc(wpis)).data() || {}).hasz), profil = hash && (await getDoc(profileRef(hash))).data();
+  const b = writeBatch(db);
+  if(profil && profil.zrodlo === "liga"){
+    const [lista, reszta] = await Promise.all([studentCollection(hash), ligaCollection(hash)].map(async k => (await getDocs(collection(db, k))).docs));
+    const elementy = lista.filter(d => d.id !== PROFILE_ID);      // profil na końcu: gdy coś się urwie, konto zostaje w panelu i można spróbować jeszcze raz
+    for(let i = 0; i < elementy.length; i += 400){
+      const c = writeBatch(db);
+      elementy.slice(i, i + 400).forEach(d => c.delete(d.ref));
+      await c.commit();
+    }
+    reszta.forEach(d => b.delete(d.ref));
+    b.delete(profileRef(hash));
+  }
+  b.delete(wpis);
+  skasujKarty(b, idK);
+  b.set(kontoRef(idK), { usuniete: teraz() });
+  await b.commit();
+}
+
+/** Wejście haszem: { hash, idK, imie, otwarte, blokada, usuniete, liga, cf, dokumenty, zadania } na żywo albo null, gdy nie ma takiego konta.
     dokumenty = { szkopul, liga, profil, cf, cc } ucznia; w koncie otwartym historia ratingu jest już dołączona do „liga”.
+    usuniete = admin usunął konto, gdy było otwarte na stronie (wtedy blokada też jest true, więc nic się już nie zapisze).
     zadania = to, co o zadaniach konta otwartego wie już panel konkursów (konta_ligi).
     zmiana(u, poprzednia liga) woła się po każdej późniejszej zmianie w bazie. */
 export async function wejdz(hash, zmiana = () => {}){
   const p = await fetchProfile(hash);
   if(!p) return null;
-  const u = { hash, idK: p.zrodlo === "liga" && /^[0-9a-f]{24}$/.test(p.idK) ? p.idK : await idKarty(hash), imie: typeof p.name === "string" && p.name.trim() || "Uczeń", otwarte: p.zrodlo === "liga", blokada: false, liga: "", cf: "", dokumenty: {} };
+  const u = { hash, idK: await idKonta(hash, p), imie: typeof p.name === "string" && p.name.trim() || "Uczeń", otwarte: p.zrodlo === "liga", blokada: false, usuniete: false, liga: "", cf: "", dokumenty: {} };
   let d = null, konto = u.otwarte ? undefined : null, gotowe = false;      // undefined = jeszcze się wczytuje
   await new Promise((ok, zle) => {
     const przelicz = () => {
@@ -115,7 +141,8 @@ export async function wejdz(hash, zmiana = () => {}){
       u.dokumenty = konto && (d.liga || zKonta.liga) ? { ...d, liga: { ...d.liga, ...zKonta, historia: Array.isArray(konto.historia) ? konto.historia : [] } } : d;
       u.liga = u.dokumenty.liga && ligaOf(u.dokumenty.liga.liga) ? u.dokumenty.liga.liga : "";
       u.cf = d.cf && typeof d.cf.login === "string" ? d.cf.login : "";
-      u.blokada = !!(konto && konto.blokada);
+      u.usuniete = !!(konto && konto.usuniete);
+      u.blokada = u.usuniete || !!(konto && konto.blokada);
       u.zadania = konto && konto.zadania || null;
       if(konto && konto.nick) u.imie = konto.nick;
       if(gotowe) return zmiana(u, przed);
@@ -176,7 +203,7 @@ export async function zmienLige(u, liga){
     Obecną ligę czytamy na świeżo, bo zawodnik mógł ją przed chwilą zmienić sam. */
 export async function przeniesDoLigi({ hash = "", idK, imie, dokumenty = {} }, liga){
   const d = (await getDoc(hash ? doc(db, ligaCollection(hash), "liga") : kontoRef(idK))).data();
-  if(!hash && !d) throw doOsoby("Tego konta już nie ma. Odśwież stronę.");
+  if(!hash && (!d || d.usuniete)) throw doOsoby("Tego konta już nie ma. Odśwież stronę.");
   await zmienLige({ hash, idK, imie, otwarte: !hash, liga: d && ligaOf(d.liga) ? d.liga : "", dokumenty: { ...dokumenty, liga: d } }, liga);
 }
 

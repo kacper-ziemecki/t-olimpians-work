@@ -448,7 +448,7 @@ import {
 import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, elementSzkopul, katalogOij, ileDopisanych } from "/progress-app/postep.js";
 import { czystyDok, nazwySzkopula } from "/progress-app/szkopul.js";
 import { idKarty, skasujKarty, ligaOf, faktyZ } from "/progress-app/baner.js";
-import { kontaCol, nadajHasz } from "/liga/konto.js";
+import { kontaCol, nadajHasz, usunKonto } from "/liga/konto.js";
 import { DISCORD } from "/liga/nowe-konto.js";
 import { filmRef } from "/progress-app/film.js";
 import { zapiszKonto } from "/progress-app/konta.js";
@@ -1077,6 +1077,7 @@ function kontoLigiHTML(idK, k){
         </div>
         <div class="det-actions">
           ${hash ? `<button type="button" class="btn-sm" data-act="open">Otwórz listę postępów ↗</button>` : `<button type="button" class="btn-sm" data-act="nowy">Nadaj nowy hasz</button>`}
+          <button type="button" class="btn-sm danger" data-act="usun">Usuń konto</button>
         </div>
       </div>`;
   return `
@@ -1143,6 +1144,23 @@ $("#ligaKonta").addEventListener("click", async (ev) => {
       renderLiga();
       toast("Nowy hasz: " + formatHash(nowy));
     }catch(err){ console.error(err); toast(err && err.doOsoby ? err.message : "Nie udało się nadać hasza — spróbuj ponownie.", true); }
+  }else if(act === "usun"){
+    const yes = await ask({
+      title: `Usunąć konto: ${k.nick}?`,
+      html: `<p>${hash ? "Znikną nick, hasz, liga, rating, baner i lista postępów." : "Znikną nick, liga, rating i baner. Nie znamy hasza tej osoby, więc jej lista postępów zostanie w bazie, ale nikt już do niej nie wejdzie."}
+             Ta osoba nie zaloguje się już na to konto, a jej nick będzie wolny.</p>
+             <p>Wyniki rozegranych rund zostają w tabelach, żeby innym nie zmieniły się miejsca.</p>
+             <p><b>Tego nie da się cofnąć.</b> Jeśli chcesz wyłączyć konto tylko na jakiś czas, zablokuj je w <a href="/liga/admin.html#konta" target="_blank">panelu ligi</a>.</p>`,
+      ok: "Usuń na zawsze", danger: true, confirmText: k.nick.trim() || "usuń"
+    });
+    if(!yes) return;
+    el.disabled = true;
+    try{
+      await usunKonto(id, panelId);
+      openRows.delete(id);
+      shownHashes.delete(id);
+      toast("Usunięto konto: " + k.nick);
+    }catch(err){ console.error(err); toast("Nie udało się usunąć konta — spróbuj ponownie.", true); el.disabled = false; }
   }
 });
 

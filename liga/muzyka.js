@@ -69,19 +69,22 @@ function odtwarzacz(wZapasie){
 }
 
 /** Zaczyna grać. odStartu() = sekundy od startu prezentacji, żeby wszyscy słyszeli to samo miejsce utworu.
-    stan("gra" | "cisza" | "brak") mówi, co się dzieje. Zwraca { przelacz(), wycisz() }; wycisz() = koniec, dźwięk cichnie przez CICHNIE_MS.
+    stan("gra" | "cisza" | "brak") mówi, co się dzieje. Zwraca { przelacz(), wycisz(), gotowa }; wycisz() = koniec, dźwięk cichnie przez CICHNIE_MS;
+    gotowa = Promise: odtwarzacz ruszył albo wiadomo, że nic z tego. Jego start potrafi zatrzymać obraz na pół sekundy, więc dobrze przeczekać je przed animacją.
     Odtwarzacz jest na stronie, a nie w oknie prezentacji, bo gra jeszcze chwilę po jego zamknięciu. */
 export function graj(odStartu, stan){
   const o = zapas && !zapas.blad ? zapas : odtwarzacz(false);
   if(zapas && zapas !== o) zapas.zniszcz();
   zapas = null;
   grajace++;
-  let koniec = false, zatrzymane = false, zgrane = false, gra = false;
+  let koniec = false, zatrzymane = false, zgrane = false, gra = false, juz;
+  const gotowa = new Promise(r => { juz = r; });
   const brak = e => { if(!koniec){ console.warn("Muzyka:", e); stop(); stan("brak"); } };
   const limit = setTimeout(() => brak("YouTube nie odpowiada"), 10000);
   function stop(){
     if(zatrzymane) return;
     zatrzymane = koniec = true;
+    juz();
     grajace--;
     clearTimeout(limit);
     o.zniszcz();
@@ -109,7 +112,7 @@ export function graj(odStartu, stan){
     if(Math.abs(p.getCurrentTime() - tutaj()) > 1) p.seekTo(tutaj(), true);
     p.playVideo();
     // przeglądarka bez kliknięcia na stronie nie pozwala na dźwięk; odtwarzacz wtedy po prostu stoi, więc pokazujemy „Włącz muzykę”
-    setTimeout(() => { if(!gra && !koniec) stan("cisza"); }, 1500);
+    setTimeout(() => { juz(); if(!gra && !koniec) stan("cisza"); }, 1500);
   }
   o.na = {
     gotowy: wlacz,
@@ -119,6 +122,7 @@ export function graj(odStartu, stan){
       gra = s === YT.PlayerState.PLAYING;
       if(s === YT.PlayerState.PAUSED) stan("cisza");
       if(!gra) return;
+      juz();
       stan("gra");
       if(zgrane) return;
       zgrane = true;
@@ -126,5 +130,5 @@ export function graj(odStartu, stan){
     }
   };
   if(o.gotowy) wlacz();
-  return { wycisz, przelacz(){ if(!o.p || !o.p.playVideo) return; if(gra) o.p.pauseVideo(); else{ zgrane = false; o.p.unMute(); o.p.playVideo(); } } };
+  return { wycisz, gotowa, przelacz(){ if(!o.p || !o.p.playVideo) return; if(gra) o.p.pauseVideo(); else{ zgrane = false; o.p.unMute(); o.p.playVideo(); } } };
 }

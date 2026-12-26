@@ -18,6 +18,8 @@
      training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p, pr } } }
                                               k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100,
                                               pr = werdykt samych testów przykładowych (tylko zadania T-Olimpians przy ukrytych punktach)
+     training_items_konkurs_<id>/_pierwszy    { kto (id karty), nick, k, t } — kto jako pierwszy wysłał rozwiązanie (komunikat z pierwszy-submit.js);
+                                              zapisany w chwili wysłania, przed oceną, więc nie mówi nic o wyniku
      training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
      zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
 
@@ -56,7 +58,7 @@ export const konkursRef = id => doc(db, PREFIX + "konkursy", id);
 export const wynikiCol = id => collection(db, PREFIX + "konkurs_" + id);
 export const wynikRef = (id, kto) => doc(db, PREFIX + "konkurs_" + id, kto);
 export const zadaniaRef = id => doc(db, PREFIX + "konkurs_" + id + "_zadania", "lista");
-export const SKLAD = "_sklad", RATING = "_rating";
+export const SKLAD = "_sklad", RATING = "_rating", PIERWSZY = "_pierwszy";
 export const adresKonkursu = id => "/liga/?k=" + encodeURIComponent(id);
 
 export function noweId(nazwa){
@@ -145,6 +147,21 @@ export async function zamrozSklad(k, karty){
 const MAX_SKLAD = 300;               // limit dokumentu w bazie; kto jest dalej, trafia na tablicę po pierwszym zgłoszeniu
 export const czystySklad = d => (Array.isArray(d && d.karty) ? d.karty : []).filter(x => x && typeof x.id === "string").slice(0, MAX_SKLAD).map(x => czystaKarta(x.id, x));
 
+/* ─ pierwszy submit ─ */
+
+/** Kto jako pierwszy wysłał rozwiązanie: { kto, nick, k, t } albo null (także wtedy, gdy admin przesunął konkurs i stary zapis jest spoza niego). */
+export function czystyPierwszy(k, d){
+  const nick = tekst(d && d.nick, 40).trim();
+  return nick && typeof d.k === "string" && d.t >= poczatek(k) && d.t < koniec(k) ? { kto: tekst(d.kto, 80), nick, k: d.k, t: d.t } : null;
+}
+/** Zapisuje pierwszy submit, jeśli nikt nie był szybszy. Transakcja: przy dwóch zgłoszeniach naraz zostaje jedno i wszyscy widzą tę samą osobę. */
+export async function zapiszPierwszy(k, x){
+  await runTransaction(db, async tr => {
+    const r = wynikRef(k.id, PIERWSZY);
+    if(!czystyPierwszy(k, (await tr.get(r)).data())) tr.set(r, x);
+  });
+}
+
 /* ─ punktacja ─ */
 
 export const WERDYKTY = {
@@ -172,12 +189,13 @@ export function zaZadanie(k, zgl){
   const p = Math.max(...l.map(s => s.p)), i = l.findIndex(s => s.p === p);
   return { p, ok: p === 100, proby: p === 100 ? i : l.length, t: l[i].t - poczatek(k) };
 }
-/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, wyniki: Map(id karty → dokument) }. */
+/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, pierwszy: dokument (sprawdza go czystyPierwszy), wyniki: Map(id karty → dokument) }. */
 export function rozdzielWyniki(docs){
   const d = new Map(docs.map(x => [x.id, x.data()])), r = d.get(RATING);
   const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null;
-  d.delete(SKLAD); d.delete(RATING);
-  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, wyniki: d };
+  const pierwszy = d.get(PIERWSZY);
+  d.delete(SKLAD); d.delete(RATING); d.delete(PIERWSZY);
+  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, pierwszy, wyniki: d };
 }
 /** Uczestnicy: zamrożony skład ze zdjęciami z kart ligi; bez składu po prostu cała liga. */
 export function uczestnicy(sklad, karty){

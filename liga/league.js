@@ -16,6 +16,7 @@ import { zapomnijSzkopul, sesjaSzkopul, zapamietajSesje } from "/progress-app/sz
 import { otworzProfil, zrodloProfilu } from "/progress-app/profil.js";
 import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu, ileZadan, ileOsob, ileTrwa, zaIle, zegarek, kiedy } from "/liga/konkursy.js";
 import { zalozKonto, zapiszBaner, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
+import { hero } from "/liga/hero.js";
 import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswiezSzkopul } from "/liga/szkopul-konto.js";
 
 const tresc = document.querySelector("#tresc"), $ = s => tresc.querySelector(s);
@@ -111,6 +112,7 @@ function doMiejsca(){
 
 function rysuj(){
   tresc.innerHTML = nowyHasz ? nowyHaszHTML() : !ja ? goscHTML() : ja.blokada ? blokadaHTML() : ja.liga ? mojeHTML() : bezLigiHTML();
+  hero($(".lw-hero"));
   rysujRundy();
   if(ja && ja.liga && !ja.blokada && !nowyHasz) wczytajTabele();
 }
@@ -121,10 +123,11 @@ const ligiHTML = (aktywna, nazwa) => `<div class="lw-ligi" role="group" aria-lab
 const rundySekcja = `<section class="obudowa" id="rundy"><h2>Rundy</h2><div id="lwRundy"></div></section>`;
 
 const goscHTML = () => `
-  <section class="lw-start"><h1>T-Olimpians League</h1>
+  <section class="lw-hero"><div class="lw-start"><h1>T-Olimpians League</h1>
     <p>Sześć lig programistycznych, otwartych dla każdego. Wybierz poziom, startuj w rundach na żywo i zdobywaj rating.</p>
     <div class="guziki"><a class="btn-primary" href="#konto">Załóż konto</a><a class="btn-ghost" href="#hasz">Mam już hasz</a></div>
-    <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></section>
+    <p class="nota lw-potrzebne">Wystarczy nick i konto na Szkopule. Zakładanie trwa około minuty.</p></div>
+    <button type="button" class="btn-ghost lw-muzyka" data-muzyka="cisza"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="fale" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="iks" d="m16 9.5 5 5m0-5-5 5"/></svg><span>Włącz muzykę</span></button></section>
   ${ligiHTML(wybrana, "Ligi")}
   ${rundySekcja}
   <section class="obudowa"><h2>Jak to działa</h2><ol class="lw-kroki">

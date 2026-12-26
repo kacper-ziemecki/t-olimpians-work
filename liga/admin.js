@@ -11,6 +11,7 @@
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Zadania dodatkowe to osobna, nieobowiązkowa lista: pokazują się w rundzie tylko temu, kto zdobył 100 punktów za każde zwykłe (liga/maks.js).
    Zadania z OI i OIJ filtruje się po etapie, trudności i edycji, a wszystkie listy z trudnością sortuje po niej albo po dacie.
+   Zadania z dnia próbnego mają oznaczenie, które widzi tylko admin.
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy. O kontach otwartych wiemy ze Szkopuła i z konkursów.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -445,6 +446,7 @@ async function edytor(k, kopia = false){
     <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz konkurs"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
   rysujLigi(); rysujWybrane(); rysujWyniki(); ustawUkrywanie(); rysujKontoSzk();
   wczytajZrobione(moj);
+  wczytajProby(moj);
 }
 /* w rankingu widać punkty, więc ukryte punkty ukrywają go zawsze */
 function ustawUkrywanie(){
@@ -496,10 +498,24 @@ function skadWiem(){
     + (nieznane.length ? " Konta z zewnątrz, których zadań ze Szkopuła jeszcze nie znamy: " + wymien(nieznane) + ". Dopiszą się, gdy wejdą na /liga/ i połączą Szkopuł." : "");
 }
 
+/* ─ dzień próbny ─
+   Pole „proba” w zadania-oi.json i zadania-oij.json: true = zadanie z dnia próbnego, null = nie wiadomo (dawne OIG bez zachowanych tabel wyników), brak pola = zadanie z zawodów.
+   Nie zapisujemy go w konkursie, bo zadania konkursu czytają też uczestnicy; przy zapisanych zadaniach szukamy go od nowa na listach. */
+const probaZadania = z => {
+  if(z.z !== "szkopul") return;
+  for(const s of ["oi", "oij"]){ const x = Array.isArray(zrodla[s]) && zrodla[s].find(x => x.id === z.id); if(x) return x.proba; }
+};
+const probaHTML = z => { const p = probaZadania(z); return p ? `<em class="proba">Dzień próbny</em>` : p === null ? `<em class="proba-nw">nie wiadomo, czy z dnia próbnego</em>` : ""; };
+async function wczytajProby(moj){
+  if(![...moj.zadania, ...moj.dodatkowe].some(z => z.z === "szkopul")) return;
+  await Promise.allSettled([zrodlo("oi"), zrodlo("oij")]);
+  if(ed === moj) rysujWybrane();
+}
+
 function rysujWybrane(){
   if(!$("#wybrane")) return;
   const spis = (co, od) => `<ol class="wybrane">${ed[co].map((z, i) => `<li><b>${String.fromCharCode(65 + od + i)}</b>
-      <div><input type="text" value="${esc(z.nazwa)}" data-nazwa="${i}" data-co="${co}" maxlength="120" aria-label="Nazwa zadania ${String.fromCharCode(65 + od + i)}"><small><a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">${esc(z.skad || "Zadanie")}</a>${robilHTML(z)}</small></div>
+      <div><input type="text" value="${esc(z.nazwa)}" data-nazwa="${i}" data-co="${co}" maxlength="120" aria-label="Nazwa zadania ${String.fromCharCode(65 + od + i)}"><small><a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">${esc(z.skad || "Zadanie")}</a>${probaHTML(z)}${robilHTML(z)}</small></div>
       <span><button type="button" class="kl" data-gora="${i}" data-co="${co}" aria-label="Wyżej" ${i ? "" : "disabled"}>↑</button><button type="button" class="kl" data-dol="${i}" data-co="${co}" aria-label="Niżej" ${i < ed[co].length - 1 ? "" : "disabled"}>↓</button><button type="button" class="kl" data-wyjmij="${i}" data-co="${co}">Usuń</button></span></li>`).join("")}</ol>`;
   $("#wybrane").innerHTML = ed.zadania.length ? spis("zadania", 0) : `<div class="pusto">Wybierz zadania z listy poniżej. Uczniowie zobaczą je dopiero po prezentacji.</div>`;
   $("#wybraneDod").innerHTML = ed.dodatkowe.length ? spis("dodatkowe", ed.zadania.length) : `<div class="pusto">Bez zadań dodatkowych. Dodasz je z listy poniżej przyciskiem „Dodatkowe”.</div>`;
@@ -513,7 +529,7 @@ const pobierz = async url => { const r = await fetch(url); if(!r.ok) throw new E
 const rokSzkolny = (z, n) => { const r = n + (z === "oi" ? 1992 : 2005); return r + "/" + (r + 1); };
 /* data służy tylko do sortowania: nowsza edycja później, a w edycji kolejne etapy po sobie */
 const olimpiada = (nazwa, l) => l.map(x => ({
-  z: "szkopul", etap: x.stage || 0, edycja: x.year, lata: rokSzkolny(nazwa.toLowerCase(), x.year), data: x.year * 10 + (x.stage || 0), id: (/\/problem\/([^/]+)/.exec(x.url) || [])[1], nazwa: x.name.replace(/^Zadanie /, ""), rating: x.rating, tagi: x.tags || [],
+  z: "szkopul", etap: x.stage || 0, edycja: x.year, lata: rokSzkolny(nazwa.toLowerCase(), x.year), data: x.year * 10 + (x.stage || 0), id: (/\/problem\/([^/]+)/.exec(x.url) || [])[1], nazwa: x.name.replace(/^Zadanie /, ""), rating: x.rating, tagi: x.tags || [], proba: x.proba,
   skad: rzymska(x.year) + " " + nazwa + (x.stage ? ", etap " + x.stage : "")
 })).filter(x => x.id);
 const WCZYTAJ = {
@@ -624,7 +640,7 @@ async function rysujWyniki(){
       l = (await zrodlo(s.z)).filter(z => {
         if(s.z !== "tol" && (z.rating < od || z.rating > po)) return false;
         if(olimp && (s.etapy.length && !s.etapy.includes(z.etap) || z.edycja < edycje[0] || z.edycja > edycje[1])) return false;
-        const opis = z.opis ||= norma([z.nazwa, z.skad, z.lata || "", z.tagi.join(" "), z.id].join(" "));
+        const opis = z.opis ||= norma([z.nazwa, z.skad, z.proba ? "dzień próbny" : "", z.lata || "", z.tagi.join(" "), z.id].join(" "));
         return slowa.every(x => opis.includes(x));
       });
       if(s.z !== "tol") posortuj(l);
@@ -639,10 +655,10 @@ async function rysujWyniki(){
   const przed = l.length;
   if(s.ukryj && !link) l = l.filter(z => { const r = ktoRobil(z); return !r.zrobione.length && !r.proby.length; });
   const jest = new Set([...ed.zadania, ...ed.dodatkowe].map(kluczZadania)), ukryte = przed - l.length;
-  const czysc = !link && saFiltry() ? ` <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "";
+  const probnych = l.filter(z => z.proba).length, czysc = !link && saFiltry() ? ` <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "";
   el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}${czysc}</div>`
-    : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}${czysc && " ·" + czysc}</p>
-      <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b><small>${esc([z.skad, z.lata, z.rating ? "trudność " + z.rating + (z.lata && PROGI[s.z] ? " (" + poziomZadania(z) + ")" : "") : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${robilHTML(z)}</small></div>
+    : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}${probnych ? ` · ${probnych} z dnia próbnego` : ""}${czysc && " ·" + czysc}</p>
+      <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b>${z.proba ? " " + probaHTML(z) : ""}<small>${esc([z.skad, z.lata, z.rating ? "trudność " + z.rating + (z.lata && PROGI[s.z] ? " (" + poziomZadania(z) + ")" : "") : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${z.proba ? "" : probaHTML(z)}${robilHTML(z)}</small></div>
         <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<span><button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}" data-co="zadania">Dodaj</button><button type="button" class="kl" data-dodaj="${esc(kluczZadania(z))}" data-co="dodatkowe">Dodatkowe</button></span>`}</li>`).join("")}</ul>
       ${l.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : ""}`;
   znalezione = new Map(l.slice(0, s.ile).map(z => [kluczZadania(z), z]));

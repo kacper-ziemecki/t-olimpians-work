@@ -1,17 +1,32 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians League — film i muzyka w górnej sekcji strony gościa (/liga/ bez konta)
 
-   Film: ten sam co w prezentacji rundy (tlo.js), bez dźwięku, w kółko. Muzyka: sound/liga-hero.mp3.
+   Film: ekran w hali z filmikiem z AMPPZ, razem ze światłem, które rzuca na ściany i podłogę (img/liga/hala-film*.mp4), bez dźwięku, w kółko.
+   Na nim leży nieruchoma hala (hala-przod*.webp w hala.css). Światło jest w filmie, bo liczone na żywo w przeglądarce zacinało stronę.
+   Rusza razem ze stylem „Hala”; przed glitchem jest nieruchomy obrazek. Skrypt, który składa ten film: liga/hala-film.mjs.
+   Muzyka: sound/liga-hero.mp3.
    Przeglądarki nie pozwalają na dźwięk, dopóki ktoś nie kliknie na stronie, więc muzyka próbuje ruszyć od razu,
    a jak się nie uda, rusza po pierwszym kliknięciu albo klawiszu. Obok jest przycisk, a wyciszenie zapamiętujemy.
    Gdy sekcja zniknie z ekranu albo karta z widoku, muzyka cichnie i film staje; po powrocie grają dalej.
    ══════════════════════════════════════════════════════════════════ */
 
-import { nowyFilm } from "/liga/tlo.js";
+import { bezRuchu } from "/liga/tlo.js";
+import { pionowo, poWlaczeniu } from "/liga/hala.js";
 
 const UTWOR = "/sound/liga-hero.mp3", GLOSNOSC = .5, NARASTA_MS = 900, PAMIEC = "liga-muzyka";
 const cisza = () => { try{ return localStorage.getItem(PAMIEC) === "0"; }catch(e){ return false; } };
 const zapamietaj = gra => { try{ gra ? localStorage.removeItem(PAMIEC) : localStorage.setItem(PAMIEC, "0"); }catch(e){} };
+
+/** Film do hali: osobny kadr na telefon. Bez pliku (ograniczone animacje, oszczędzanie danych) zostaje pierwsza klatka. */
+function filmHali(){
+  const v = document.createElement("video");
+  v.className = "hl-film";
+  v.muted = v.loop = v.playsInline = v.disablePictureInPicture = true;
+  v.tabIndex = -1;
+  v.setAttribute("aria-hidden", "true");
+  v.preload = "auto";
+  return v;
+}
 
 let posprzataj = null;
 /** Ożywia sekcję (element z [data-muzyka] w środku). Wywołane z null albo inną sekcją sprząta po poprzedniej. */
@@ -20,7 +35,7 @@ export function hero(sekcja){
   posprzataj = null;
   if(!sekcja) return;
 
-  const film = nowyFilm(), guzik = sekcja.querySelector("[data-muzyka]"), napis = guzik.querySelector("span");
+  const film = filmHali(), guzik = sekcja.querySelector("[data-muzyka]"), napis = guzik.querySelector("span");
   const audio = new Audio(), koniec = new AbortController(), na = { signal: koniec.signal };
   audio.preload = "none";
   audio.loop = true;
@@ -29,6 +44,11 @@ export function hero(sekcja){
   sekcja.prepend(film);
 
   let chce = !cisza(), widac = false, gra = false, zegar = 0;
+  function kadr(){
+    const plik = "/img/liga/hala-film" + (pionowo.matches ? "-tel" : "");
+    film.poster = plik + ".webp";
+    if(!bezRuchu()) setTimeout(() => { if(!koniec.signal.aborted){ film.src = plik + ".mp4"; odswiez(); } }, document.documentElement.classList.contains("glitch") ? 1000 : 0);      // w trakcie glitchu karta graficzna i tak ma co robić
+  }
 
   function podpisz(){
     guzik.dataset.muzyka = gra ? "gra" : "cisza";
@@ -72,6 +92,7 @@ export function hero(sekcja){
   const oko = new IntersectionObserver(([x]) => { widac = x.isIntersecting; odswiez(); }, { rootMargin: "-90px 0px 0px" });
   oko.observe(sekcja);
   podpisz();
+  poWlaczeniu(() => { if(koniec.signal.aborted) return; kadr(); pionowo.addEventListener("change", kadr, na); });
 
   posprzataj = () => {
     koniec.abort();

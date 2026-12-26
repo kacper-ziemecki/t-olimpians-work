@@ -247,6 +247,19 @@ dialog.pr{padding:0;border:0;color:var(--k-ink);background:var(--k-bg);}
 .pr-gora button{flex:none;margin-left:6px;padding:8px 15px 14px;font-size:14.5px;}
 .pr-gora button[hidden]{display:none;}
 .pr-scena{flex:1;min-height:0;display:grid;place-items:center;}
+/* scena za kulisami (kulisy.js): pełny rozmiar, ale jej nie widać. Zera nie może być, bo przeglądarka nic by wtedy nie narysowała */
+.pr-kulisy{position:fixed;inset:0;z-index:9;box-sizing:border-box;display:flex;flex-direction:column;opacity:.01;pointer-events:none;background:none;will-change:opacity,transform;contain:strict;}
+.pr > .pr-kulisy{position:absolute;}
+.pr > .pr-kulisy::after{display:none;}
+.pr-kulisy:not(.pr-gra) :is(*,*::before,*::after){animation:none !important;transition:none !important;}
+.pr-gra .pb-trojka li{--od:0ms;}
+.pr-wjazd .pb-trojka li{transform:translate(-14vw,46vh) scale(2.5) !important;}
+.pr-wjazd .pb-trojka :is(.bn,.fin-stopien,.pb-kto,.bn-nick,.bn-staty,.bn-odz,.bn-liga){will-change:transform,opacity;}      /* na podium każde z nich rusza się osobno */
+.pr-kulisy .pb-trojka li::before,.pr-kulisy .pb-trojka .m1::after{opacity:1 !important;}
+.pr-kulisy:not([data-scena=wyscig]) > .pr-scena{padding:0 !important;}
+/* pod prezentacją zakrywającą cały ekran strona nie musi się rysować: stają animowane ramki, filmiki i odliczanie. Wysokość zostaje, więc przewinięcie też */
+.wrap{contain-intrinsic-size:auto none;}
+html:has(.pr[open]) .wrap{content-visibility:hidden;}
 .pr-dol{flex:none;display:flex;gap:min(7px,.6vw);padding:18px clamp(16px,3.4vw,48px) 24px;}
 .pr-dol i{flex:1;min-width:0;height:8px;border-radius:9px;background:var(--k-case-e);box-shadow:0 0 0 1px rgba(233,229,219,.16);overflow:hidden;}
 .pr-dol s{display:block;height:100%;background:var(--k-c4);transform:scaleX(0);transform-origin:left;}
@@ -282,7 +295,7 @@ dialog.pr{padding:0;border:0;color:var(--k-ink);background:var(--k-bg);}
 .fin-czas{flex:none;display:flex;align-items:center;gap:22px;margin:4px 0 14px;}
 .fin-czas i{flex:1;height:10px;border-radius:9px;background:var(--k-case-e);box-shadow:0 0 0 1px rgba(233,229,219,.16);overflow:hidden;}
 .fin-czas s{display:block;height:100%;background:var(--k-c4);transform:scaleX(0);transform-origin:left;}
-.fin-czas b{min-width:5.2em;text-align:right;font:700 clamp(20px,2.2vw,32px)/1 var(--mono);letter-spacing:-.04em;}
+.fin-czas b{flex:none;width:5.2em;height:1em;contain:layout size style;text-align:right;font:700 clamp(20px,2.2vw,32px)/1 var(--mono);letter-spacing:-.04em;}
 .fin-glowa,.fin-wiersz{display:grid;grid-template-columns:var(--kol);align-items:center;gap:clamp(5px,.8vw,14px);padding:0 clamp(10px,1.2vw,20px);}
 .fin-glowa{flex:none;padding-block:4px 10px;font-weight:700;font-size:clamp(14px,1.2vw,18px);color:var(--k-ink2);text-align:center;}
 .fin-glowa span{transition:color .2s;}
@@ -291,6 +304,10 @@ dialog.pr{padding:0;border:0;color:var(--k-ink);background:var(--k-bg);}
 .fin-okno{position:relative;flex:1;min-height:0;overflow:hidden;}
 .fin-lista{position:absolute;inset:0;}
 .fin-wiersz{position:absolute;left:0;right:0;top:3px;height:calc(var(--h) - 6px);border-radius:min(17px,calc(var(--h)*.26));background:var(--k-g3);transition:background-color .2s,color .2s;}
+/* jadące wiersze to osobne warstwy: przesuwa je karta graficzna, a tabela nie maluje się co klatkę od nowa. Zmiana liczby nie rusza układu reszty strony */
+.warstwy .fin-wiersz{will-change:transform;}
+.fin-wiersz{contain:layout size style;}
+.fin-czas s{will-change:transform;}
 .fin-wiersz b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 min(30px,calc(var(--h)*.42),5vw)/1.25 var(--sans);}
 .fin-wiersz em{margin-left:10px;padding:2px 9px 4px;border-radius:8px;background:var(--k-c1);color:var(--k-ci);font-size:.62em;font-style:normal;vertical-align:middle;}
 .fin-wiersz span,.fin-wiersz output{display:grid;place-items:center;height:calc(100% - min(14px,calc(var(--h)*.2)));border-radius:min(11px,calc(var(--h)*.2));background:#1b1c1e;font:700 min(26px,calc(var(--h)*.4),4vw)/1 var(--mono);letter-spacing:-.04em;}

@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians League — styl „Hala”: ciemna hala zawodów, panele ze stali, ligi w podświetlanych gablotach
 
-   Działa dopiero z klasą „hala” na <html>. Pierwsza strona ligi wczytuje się w stylu klawiatury, a po sekundzie hala.js zamienia ją glitchem na ten.
+   Działa dopiero z klasą „hala” na <html>. Pierwsza strona ligi wczytuje się w stylu klawiatury, a po chwili hala.js zamienia ją glitchem na ten.
    Przy przejściu ze strony, która już go ma, następna dostaje klasę od razu (hala-od-razu.js).
    hala.css        kolory, pasek, logo, przyciski, panele, strona gościa
    hala-konto.css  po zalogowaniu, nowe konto, wybór ligi, baner
@@ -11,28 +11,52 @@
    Obrazy img/liga/hala*.webp i odznaka-*.webp są wyrenderowane z własnych scen 3D.
    Lista postępów (progress-app) zostaje w stylu klawiatury.
    ══════════════════════════════════════════════════════════════════ */
-.hl-led,.hl-sala,.hl-odbicie,.hl-glab,.hl-okno,.pasek .hl-logo{display:none;}
+.hl-led,.hl-film,.hl-sala,.hl-glab,.hl-okno,.pasek .hl-logo{display:none;}
 
 /* ─ glitch (hala.js): reguły przejścia tylko na czas zamiany, bo pasek.css ma własne dla przejść między stronami ─ */
 html.glitch .pasek{view-transition-name:none;}
 html.glitch::view-transition{background:#08090a;pointer-events:none;}
-html.glitch::view-transition-group(root){animation-duration:.9s;}
-html.glitch::view-transition-old(root),html.glitch::view-transition-new(root){animation:hl-trwa .9s linear both;mix-blend-mode:normal;}
+html.glitch::view-transition-group(root){animation:none;}
+html.glitch::view-transition-old(root),html.glitch::view-transition-new(root){animation:hl-trwa .3s linear both;mix-blend-mode:normal;}
 @keyframes hl-trwa{from,to{opacity:1;}}
 .hl-plotno{position:fixed;inset:0;z-index:90;width:100vw;height:100vh;pointer-events:none;view-transition-name:hl-plotno;}
 html.glitch::view-transition-old(hl-plotno){display:none;}
 html.glitch::view-transition-new(hl-plotno),html.glitch::view-transition-group(hl-plotno){animation:none;mix-blend-mode:normal;}
 
+/* próbki efektów do rozgrzania karty graficznej przed glitchem (rozgrzej w hala.js) */
+.hl-rozgrzewka{position:fixed;left:0;bottom:0;z-index:89;display:flex;gap:6px;width:400px;height:60px;overflow:hidden;opacity:.01;pointer-events:none;will-change:transform;color:#f4f2ee;font:900 34px/1 "Big Shoulders Display",sans-serif;
+  & > *{position:relative;flex:none;width:30px;height:40px;margin-top:6px;}
+  & :nth-child(1){background:linear-gradient(115deg,#0a0b0d40,#0a0b0d8c 34%,#0a0b0da6),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;clip-path:polygon(4px 0,26px 0,30px 4px,30px 36px,26px 40px,4px 40px,0 36px,0 4px);}
+  & :nth-child(2){border:10px solid transparent;border-image:url(/img/liga/hala-rama.webp) 66/10px stretch;}
+  & :nth-child(3){background:url(/img/liga/hala-blacha-czerwona.webp) 0 0/cover;filter:grayscale(.75) brightness(.62) drop-shadow(-4px 6px 6px #000c);}
+  & :nth-child(4){background:linear-gradient(90deg,#111,#222 10%,#333 20%,#444 40%,#555 60%,#666 80%,#777);box-shadow:inset 0 2px 8px #000a,0 6px 10px #000c;}
+  & :nth-child(5){-webkit-mask:url(/img/liga/hala-rysy.webp) 0 0/520px 260px;mask:url(/img/liga/hala-rysy.webp) 0 0/520px 260px;}
+  & :nth-child(6){overflow:hidden;border:2px solid #fff;border-radius:50%;background:#a3120d;}
+  & :nth-child(6)::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff;}
+  & :nth-child(7){background:#c33;filter:url(#hlg0);} & :nth-child(8){background:#3c3;filter:url(#hlk0);}
+  & :nth-child(9){background:url(/img/liga/hala-gabloty-swieca.webp) 0 0/600% 100%;filter:brightness(1.75) contrast(1.05);}
+  & svg{fill:none;stroke:currentColor;stroke-width:2;}
+}
+.hl-rozgrzewka.proste{bottom:60px;
+  & > *{clip-path:none !important;background:none;border:0;border-radius:0;box-shadow:none;filter:none;-webkit-mask:none;mask:none;}
+  & :nth-child(1){background:radial-gradient(closest-side,#000b,#0007 55%,#0000);}
+  & :nth-child(2){width:60px;font-size:260px;}
+  & :nth-child(3){background:linear-gradient(90deg,#111,#222 10%,#333 20%,#444 40%,#555 60%,#666 80%,#777);box-shadow:0 4px 9px #000c;}
+  & :nth-child(4){background:linear-gradient(#0000,#0008),url(/img/liga/hala-blacha.webp) 0 0/cover;}
+  & :nth-child(5){-webkit-mask:url(/img/liga/hala-rysy.webp) 0 0/520px 260px;mask:url(/img/liga/hala-rysy.webp) 0 0/520px 260px;}
+}
+
 html.hala{--wneka:none;--drop:0 0 #0000;--sans:"Saira Semi Condensed",sans-serif;--display:"Big Shoulders Display",sans-serif;
   --k-bg:#08090b;--k-case:#101114;--k-plate:#0b0c0e;--k-ink:#f1f0ec;--k-ink2:#b9babd;--k-g1:#17181c;--k-g4:#24262b;
   --k-c1:#8f120d;--k-c4:#ff6a5c;--k-ci:#fff;--pole:#08090bd9;--pole-i:#f4f3ef;--zle:#ff8d80;--znak:#d8231d;
-  --czerwien:#e0342a;--ok:#7fbf8e;--cz:#d9b46a;--linia:#ffffff2b;--rysy:url(/img/liga/hala-rysy.svg);}
+  --czerwien:#e0342a;--ok:#7fbf8e;--cz:#d9b46a;--linia:#ffffff2b;--rysy:url(/img/liga/hala-rysy.webp);}
 html.hala body{position:relative;isolation:isolate;background:var(--k-bg);font-size:17px;}
-/* głąb hali za panelami: przesuwa się wolniej niż strona */
-html.hala .hl-glab{--okres:max(56.25vw,560px);display:block;position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;}
-html.hala .hl-glab::before{content:"";position:absolute;inset:-60vh 0 0;background:linear-gradient(#08090b,#08090b4d 22% 70%,#08090b) 0 0/100% var(--okres),url(/img/liga/hala-tlo.webp) 50% 0/calc(var(--okres)*16/9) var(--okres);}
-@supports (animation-timeline:scroll()){ @media (prefers-reduced-motion:no-preference){ html.hala .hl-glab::before{animation:hl-glab linear both;animation-timeline:scroll(root);} } }
-@keyframes hl-glab{to{transform:translateY(60vh);}}
+/* głąb hali za panelami: jedna warstwa niewiele większa od okna, która przesuwa się wolniej niż strona.
+   Rozciągnięta na całą wysokość strony musiała się dorysowywać w trakcie przewijania i zacinała je */
+html.hala .hl-glab{--okres:max(56.25vw,560px);display:block;position:fixed;inset:0 0 auto;height:calc(100vh + 40vh);height:calc(100lvh + 40vh);z-index:-1;pointer-events:none;will-change:transform;
+  background:linear-gradient(#08090b,#08090b4d 22% 70%,#08090b) 0 0/100% var(--okres),url(/img/liga/hala-tlo.webp) 50% 0/calc(var(--okres)*16/9) var(--okres);}
+@supports (animation-timeline:scroll()){ @media (prefers-reduced-motion:no-preference){ html.hala .hl-glab{animation:hl-glab linear both;animation-timeline:scroll(root);} } }
+@keyframes hl-glab{to{transform:translateY(-40vh);}}
 html.hala :is(h1,h2,h3,.lw-kroki b,.lw-krok > legend,.lw-wybor b,.lw-liga b){font-weight:900;text-transform:uppercase;letter-spacing:.005em;}
 html.hala :is(.pasek,.obudowa,.lw-hero) ::selection{background:#a3120d;color:#fff;}
 
@@ -47,7 +71,7 @@ html.hala .lw-liga[aria-pressed=true]{transform:none;outline:0;}
 html.hala input:not([type=checkbox],[type=radio]){background:var(--pole);color:var(--pole-i);}
 html.hala ::placeholder{opacity:1;}
 html.hala .lw-krok > legend::before{border-radius:0;box-shadow:none;}
-html.hala .lw-hero .pr-tlo{-webkit-mask-image:none;mask-image:none;}
+html.hala .lw-hero .pr-tlo{display:none;}
 html.hala .lw-hero .lw-start :is(h1,p){text-shadow:none;}
 html.hala .lw-hero h1 span{display:block;width:fit-content;}
 
@@ -85,19 +109,17 @@ html.hala .pasek + #tresc > :first-child:not(.lw-hero){margin-top:clamp(20px,3vw
 /* ─ hero: scena ─ */
 html.hala .lw-hero{--sw:max(100vw,1200px);--ex:.3104;--ey:.1752;--esz:.5195;--ewy:.4964;--prop:calc(9/16);--lw:clamp(520px,45vw,900px);
   display:block;min-height:clamp(640px,56.25vw,max(680px,94svh));margin-top:-74px;margin-bottom:0;padding:74px 20px 0;overflow:hidden;background:#050607;box-shadow:0 70px 90px 30px #08090b;}
-html.hala .lw-hero .pr-tlo{inset:auto;left:calc(50% - var(--sw)/2 + var(--sw)*(var(--ex) - .004));top:calc(var(--sw)*var(--prop)*(var(--ey) - .004));width:calc(var(--sw)*(var(--esz) + .008));height:calc(var(--sw)*var(--prop)*(var(--ewy) + .008));
-  filter:brightness(2.15) contrast(1.18) saturate(.55);}
-html.hala :is(.hl-sala,.hl-odbicie){display:block;position:absolute;z-index:-1;left:calc(50% - var(--sw)/2);top:0;width:var(--sw);height:calc(var(--sw)*var(--prop));pointer-events:none;}
+/* pod spodem film z ekranem i jego światłem (hero.js), na nim nieruchoma, częściowo przezroczysta hala i siatka modułów ekranu */
+html.hala :is(.hl-film,.hl-sala){display:block;position:absolute;z-index:-1;left:calc(50% - var(--sw)/2);top:0;width:var(--sw);height:calc(var(--sw)*var(--prop));object-fit:fill;pointer-events:none;}
+html.hala .hl-sala{background:url(/img/liga/hala-przod.webp) 0 0/100% 100%;}
 html.hala .hl-led{display:block;position:absolute;z-index:-1;left:calc(50% - var(--sw)/2 + var(--sw)*var(--ex));top:calc(var(--sw)*var(--prop)*var(--ey));width:calc(var(--sw)*var(--esz));height:calc(var(--sw)*var(--prop)*var(--ewy));pointer-events:none;
   background:linear-gradient(90deg,#0006 1px,#0000 1px) 0 0/calc(100%/8) 100%,linear-gradient(#0006 1px,#0000 1px) 0 0/100% 25%,repeating-linear-gradient(#0000 0 2px,#0000001f 2px 3px);}
-html.hala .hl-sala{background:url(/img/liga/hala.webp) 0 0/100% 100%;}
-html.hala .hl-odbicie{isolation:isolate;mix-blend-mode:screen;background:url(/img/liga/hala-ekran.webp) 0 0/100% 100%;}
-.hl-odbicie canvas{display:block;width:100%;height:100%;mix-blend-mode:multiply;filter:brightness(3.1) saturate(.75);}
 html.hala .lw-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#050607a6,#05060780 40%,#05060700 70%),linear-gradient(#0000 66%,#08090b80 84%,#08090b);}
 
 /* ─ hero: napis i tekst ─ */
 html.hala .lw-hero .lw-start{max-width:1240px;margin:0 auto;padding:calc(var(--sw)*var(--prop)*.245 - 74px) 0 40px;text-align:left;}
-html.hala .lw-start h1{position:relative;width:var(--lw);line-height:.8;letter-spacing:0;color:#f4f2ee;filter:drop-shadow(0 6px 10px #000a) drop-shadow(0 0 34px #000c);}
+html.hala .lw-start h1{position:relative;width:var(--lw);line-height:.8;letter-spacing:0;color:#f4f2ee;}
+html.hala .lw-start h1::before{content:"";position:absolute;z-index:-1;inset:-14% -9%;background:radial-gradient(closest-side,#000b,#0007 55%,#0000);}
 html.hala .lw-hero h1 span{font-size:calc(var(--lw)/4.87);line-height:.86;margin-left:-.01em;white-space:nowrap;-webkit-mask:var(--rysy) 0 0/100% 210%;mask:var(--rysy) 0 0/100% 210%;}
 html.hala .lw-hero h1 span + span{margin:.02em 0 0 -.012em;font-size:calc(var(--lw)/2.665);-webkit-mask-position:0 78%;mask-position:0 78%;-webkit-mask-size:100% 150%;mask-size:100% 150%;}
 html.hala .lw-hero .lw-start p{max-width:31em;margin:20px 0 24px;font-size:clamp(17px,1.35vw,20px);font-weight:500;line-height:1.5;color:#e4e4e2;}
@@ -179,7 +201,7 @@ html.hala .dymek{border:1px solid #ffffff52;border-left:3px solid var(--czerwien
 /* ─ telefon i tablet w pionie: osobny kadr hali ─ */
 @media (max-width:760px),(max-width:1000px) and (max-aspect-ratio:1/1){
   html.hala .lw-hero{--sw:100vw;--prop:calc(16/9);--ex:.0299;--ey:.1496;--esz:.9402;--ewy:.2843;--lw:min(calc(100vw - 40px),620px);min-height:0;padding-bottom:0;}
-  html.hala .hl-sala{background-image:url(/img/liga/hala-tel.webp);} html.hala .hl-odbicie{background-image:url(/img/liga/hala-tel-ekran.webp);}
+  html.hala .hl-sala{background-image:url(/img/liga/hala-przod-tel.webp);}
   html.hala .lw-hero::after{background:linear-gradient(#0000 calc(100vw*.5),#050607b0 calc(100vw*.78),#050607c7 calc(100vw*1.2),#08090b calc(100vw*1.75));}
   html.hala .lw-hero .lw-start{padding:calc(100vw*.62 - 64px) 0 0;}
   html.hala .lw-hero .lw-muzyka{margin:22px 0 56px;align-self:flex-start;}

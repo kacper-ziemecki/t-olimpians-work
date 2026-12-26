@@ -265,6 +265,12 @@ export function ileTrwa(min){
   return [h && h + " h", m && m + " min"].filter(Boolean).join(" ");
 }
 /** 3:07:05 albo 07:05 */
+/** Zmienia sam tekst w el. textContent wstawiałoby nowy węzeł, a po każdym wstawieniu przeglądarka (przez reguły z :has) przelicza style całej strony. */
+export function napis(el, t){
+  const w = el.firstChild;
+  if(w && w === el.lastChild && w.nodeType === 3){ if(w.data !== t) w.data = t; }
+  else if(el.textContent !== t) el.textContent = t;
+}
 export function zegarek(ms){
   const s = Math.max(0, Math.floor(ms / 1000)), dw = x => String(x).padStart(2, "0"), h = Math.floor(s / 3600);
   return (h ? h + ":" : "") + dw(Math.floor(s / 60) % 60) + ":" + dw(s % 60);

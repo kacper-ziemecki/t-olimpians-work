@@ -23,11 +23,12 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, pierwsze100, kiedyKomplet, kolumnyTablicy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek
+  faza, poczatek, koniec, pierwsze100, kiedyKomplet, kolumnyTablicy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, napis
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
-import { prezentacja } from "/liga/prezentacja.js";
-import { przebieg, zakonczenie } from "/liga/zakonczenie.js";
+import { prezentacja, probneSceny as probaStartu } from "/liga/prezentacja.js";
+import { przebieg, zakonczenie, probneSceny as probaKonca } from "/liga/zakonczenie.js";
+import { proba, poProbie } from "/liga/kulisy.js";
 import { wczytajMuzyke } from "/liga/muzyka.js";
 import { wczytajTlo } from "/liga/tlo.js";
 import { zTlami, przygotujTla, ozywTla } from "/liga/tla.js";
@@ -164,6 +165,21 @@ function moje(){
 /** Moje zgłoszenia na Szkopule, które czekają na wynik (z = klucz zadania albo wszystkie). */
 const bezWyniku = z => ja ? czekajace(k, ja.idK, wyniki.get(ja.idK), moje()).filter(x => !z || x.k === z) : [];
 
+/* Niewidoczna próba obu prezentacji (kulisy.js): w poczekalni pod koniec odliczania. Kto otworzył stronę dopiero w trakcie rundy na przeglądarce,
+   która jeszcze nie miała próby, ma ją parę sekund po wejściu. */
+const wejscie = performance.now();
+let probaByla = false;
+function probaPokazow(f, t){
+  const doStartu = k.start - t, styl = document.documentElement.classList;
+  if(probaByla || !kartySa || !karty.length || document.hidden || !styl.contains("hala") || styl.contains("glitch") || !(f === "przed" ? doStartu < 25000 && doStartu > 4000 : performance.now() - wejscie > 3000 && koniec(k) - t > 60000)) return;
+  probaByla = true;
+  if(f === "trwa" && poProbie()) return;
+  const osoby = uczestnicy(sklad, karty), idK = ja ? ja.idK : "";
+  let ukryta = false;                                              // w karcie w tle nic się nie rysuje, więc próba się nie liczy i odbędzie się od nowa
+  const dalej = ms => !(ukryta ||= document.hidden) && !document.querySelector("dialog[open]") && faza(k) === f && (f === "trwa" || k.start - teraz() > ms + 700);
+  proba([...probaStartu(k, osoby, idK), ...probaKonca(k, osoby, idK)], dalej).then(() => { if(ukryta) probaByla = false; }).catch(e => console.warn("Próba:", e));
+}
+
 let bylaFaza = "", filmyOd = 30000 + Math.random() * 60000;
 function tik(){
   if(!k) return;
@@ -192,6 +208,7 @@ function tik(){
     W.odliczaj($("#odliczanie"), k.start - t);
     if(k.start - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
   }
+  if(f === "przed" || f === "trwa") probaPokazow(f, t);
   if(f === "przed" && kartySa && k.start - t < filmyOd){      // filmiki pierwszych osób; każdy zaczyna pobieranie w innej chwili
     filmyOd = 0;
     przygotujFilmy(karty.slice(0, 4)); przygotujTla(karty.slice(0, 4));
@@ -214,9 +231,9 @@ function tik(){
     else if(p.podium.length) zacznijFinal(t, "podium");          // ktoś zagląda później: od razu podium, całość pod guzikiem
     else finalPusty = true;
   }
-  for(const el of tresc.querySelectorAll("[data-zegar]")) el.textContent = zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t);
+  for(const el of tresc.querySelectorAll("[data-zegar]")) napis(el, zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t));
   const p = tresc.querySelector("[data-postep]");
-  if(p) p.style.transform = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000)))})`;
+  if(p){ const x = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000))).toFixed(4)})`; if(p.style.transform !== x) p.style.transform = x; }
 }
 /* ─ „Pierwsze 100 pkt”: raz na rundę wyskakuje u wszystkich ─
    Kto ma stronę otwartą, widzi go od razu, a gdy siedzi w innej karcie, po powrocie, byle nie za późno.

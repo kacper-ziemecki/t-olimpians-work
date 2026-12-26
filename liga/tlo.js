@@ -1,6 +1,6 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — ruchome tło prezentacji uczestników i zakończenia konkursu: filmik z AMPPZ na cały ekran, bez dźwięku, w kółko
-   Ten sam filmik leci w górnej sekcji strony ligi (hero.js).
+   Ten sam filmik leci na ekranie w hali, w górnej sekcji strony ligi (hero.js), ale tam jest częścią innego pliku.
 
    Pliki img/liga/tlo*.mp4 są już przyciemnione, żeby napisy były czytelne i żeby przeglądarka nie musiała tego liczyć.
    Miejsce w filmiku wynika z zegara, więc wszyscy widzą to samo. Gdy filmik się nie wczyta, zostaje obrazek albo zwykłe tło.
@@ -8,10 +8,10 @@
    ══════════════════════════════════════════════════════════════════ */
 
 const ADRES = "/img/liga/tlo";
-const bezRuchu = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!(navigator.connection && navigator.connection.saveData);
+export const bezRuchu = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!(navigator.connection && navigator.connection.saveData);
 
-/** Nowy element z filmikiem (sam obrazek, gdy ktoś ma ograniczone animacje albo oszczędzanie danych). */
-export function nowyFilm(){
+/* sam obrazek, gdy ktoś ma ograniczone animacje albo oszczędzanie danych */
+function nowyFilm(){
   const v = document.createElement("video");
   v.className = "pr-tlo";
   v.muted = v.loop = v.playsInline = true;

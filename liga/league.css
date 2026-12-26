@@ -7,6 +7,16 @@ html{scroll-padding-top:96px;}
 .lw-start p{max-width:36em;margin:20px auto 28px;font-size:clamp(17px,1.6vw,20px);color:var(--k-ink2);text-wrap:balance;}
 .lw-start .guziki{justify-content:center;}
 
+/* góra strony gościa: film na całą szerokość okna, od paska do klawiszy lig, z muzyką (hero.js) */
+html:has(.lw-hero) body{overflow-x:clip;}
+.lw-hero{--gora:clamp(22px,3.4vw,38px);--dol:clamp(26px,4vw,46px);position:relative;isolation:isolate;margin:calc(-1*var(--gora)) calc(50% - 50vw) 0;padding:var(--gora) 20px 1px;}
+.lw-hero .pr-tlo{-webkit-mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 90px),transparent);mask-image:linear-gradient(transparent,#000 70px,#000 calc(100% - 90px),transparent);}
+.lw-hero .lw-start :is(h1,p){color:var(--k-ink);text-shadow:0 2px 18px rgba(0,0,0,.55);}
+.lw-muzyka{position:absolute;right:max(20px,calc(50% - 620px));bottom:calc(var(--dol) + 6px);display:inline-flex;align-items:center;gap:9px;padding:8px 15px 14px;font-size:14.5px;}
+.lw-muzyka svg{flex:none;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.lw-muzyka :is(.fale,.iks){fill:none;}
+.lw-muzyka[data-muzyka=gra] .iks,.lw-muzyka[data-muzyka=cisza] .fale{display:none;}
+
 /* sześć klawiszy w jednym rzędzie klawiatury */
 .lw-ligi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:28px;padding:14px 14px 18px;border-radius:28px;background:var(--k-case);box-shadow:var(--k-case-sh);}
 .lw-liga{--t:var(--k-g1);--w:var(--k-g2);--b:var(--k-g3);--l:var(--k-g4);--kb:12px;display:flex;flex-direction:column;align-items:center;min-width:0;padding:14px 8px 26px;border:0;border-radius:18px;color:var(--k-ink);text-align:center;background:var(--t);
@@ -109,6 +119,11 @@ html{scroll-padding-top:96px;}
   .lw-ligi{grid-template-columns:repeat(3,minmax(0,1fr));}
   .lw-dwa,.lw-wejscie{grid-template-columns:minmax(0,1fr);gap:0;}
 }
+@media (max-width:1000px){
+  .lw-muzyka{position:static;margin:0 auto var(--dol);}               /* wąsko: pod napisem, żeby na niego nie wchodził */
+  .lw-hero{display:flex;flex-direction:column;}
+  .lw-hero .lw-start{margin-bottom:18px;}
+}
 @media (max-width:760px){
   .lw-ja,.lw-kroki{grid-template-columns:minmax(0,1fr);}
   .lw-baner{width:min(100%,300px);margin-inline:auto;}
@@ -117,6 +132,7 @@ html{scroll-padding-top:96px;}
   body{padding-inline:12px;}
   .obudowa{padding:20px 16px;border-radius:22px;}
   .lw-start{margin-top:4px;}
+  .lw-hero{padding-inline:12px;}
   .lw-start p{margin:14px auto 22px;font-size:16.5px;}
   .lw-start p.lw-potrzebne{margin:14px auto 0;font-size:14px;}
   /* sześć lig w dwóch rzędach po trzy, żeby formularz nie był daleko */

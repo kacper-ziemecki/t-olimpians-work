@@ -1,5 +1,6 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — ruchome tło prezentacji uczestników i zakończenia konkursu: filmik z AMPPZ na cały ekran, bez dźwięku, w kółko
+   Ten sam filmik leci w górnej sekcji strony ligi (hero.js).
 
    Pliki img/liga/tlo*.mp4 są już przyciemnione, żeby napisy były czytelne i żeby przeglądarka nie musiała tego liczyć.
    Miejsce w filmiku wynika z zegara, więc wszyscy widzą to samo. Gdy filmik się nie wczyta, zostaje obrazek albo zwykłe tło.
@@ -9,10 +10,8 @@
 const ADRES = "/img/liga/tlo";
 const bezRuchu = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!(navigator.connection && navigator.connection.saveData);
 
-let gotowe = null;
-/** Zaczyna pobierać filmik. Można zawołać chwilę wcześniej, żeby ruszył od razu. */
-export function wczytajTlo(){
-  if(gotowe) return gotowe;
+/** Nowy element z filmikiem (sam obrazek, gdy ktoś ma ograniczone animacje albo oszczędzanie danych). */
+export function nowyFilm(){
   const v = document.createElement("video");
   v.className = "pr-tlo";
   v.muted = v.loop = v.playsInline = true;
@@ -24,8 +23,12 @@ export function wczytajTlo(){
     v.preload = "auto";
     v.src = ADRES + (Math.min(innerWidth, innerHeight) < 560 ? "-telefon" : "") + ".mp4";
   }
-  return gotowe = v;
+  return v;
 }
+
+let gotowe = null;
+/** Zaczyna pobierać filmik. Można zawołać chwilę wcześniej, żeby ruszył od razu. */
+export const wczytajTlo = () => gotowe ||= nowyFilm();
 
 /** Wstawia tło do okna prezentacji d; minelo() = sekundy od jej początku. */
 export function tlo(d, minelo){

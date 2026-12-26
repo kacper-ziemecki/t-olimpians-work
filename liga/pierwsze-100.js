@@ -30,6 +30,7 @@ export function wczytajObrazy(icpc){
 
 /* ─ komunikat ─ */
 let trwa = null;
+export const trwaPierwsze100 = () => !!trwa;
 /** d = { nick, lit (litera zadania), po (czas od początku rundy, np. „4:12”), icpc }; poZamknieciu() woła się, gdy komunikat zniknie. */
 export async function pokazPierwsze100(d, poZamknieciu = () => {}){
   if(trwa) return;
@@ -171,14 +172,15 @@ export function odlozDzwiek(){
 }
 
 /** Gra cały efekt; zwraca funkcję, która go szybko wycisza. Bez zgody przeglądarki milczy, zamiast odezwać się za późno. */
-function zagraj(){
-  if(!ac || ac.state !== "running") return () => {};
-  const c = ac, g = c.createGain(), kom = c.createDynamicsCompressor(), koniec = c.createWaveShaper();
+function zagraj(){ return ac && ac.state === "running" ? graj(ac, efekt) : () => {}; }
+/** Gra przepis(F, chwila) na karcie dźwiękowej c, F = klocki niżej (korzysta z tego też maks.js). Zwraca funkcję wyciszającą. */
+export function graj(c, przepis){
+  const g = c.createGain(), kom = c.createDynamicsCompressor(), koniec = c.createWaveShaper();
   g.gain.value = .8;
   kom.threshold.value = -14; kom.ratio.value = 5; kom.attack.value = .002; kom.release.value = .2;
   koniec.curve = Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 1023 * 2 - 1) * 1.3) * .55);      // zaokrągla szczyty, żeby nic nie trzeszczało
   g.connect(kom).connect(koniec).connect(c.destination);
-  efekt(klocki(c, g), c.currentTime + .02);
+  przepis(klocki(c, g), c.currentTime + .02);
   return () => { g.gain.setTargetAtTime(0, c.currentTime, .06); };
 }
 function klocki(c, wyj){

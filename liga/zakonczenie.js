@@ -55,7 +55,7 @@ const miedzy = (a, b, u) => a + (b - a) * u;
 const NAPIS = `<div class="fin-napis"><h2>Runda została zakończona</h2></div>`;
 const tabela = (zadania, ludzie, ja, icpc, klasa = "") => `<div class="fin-tabela${zadania.length > 4 ? " duzo" : ""}${ludzie.length > 40 ? "" : " warstwy"}${klasa}" style="--z:${zadania.length}" aria-hidden="true">
       <div class="fin-czas"><i><s></s></i><b></b></div>
-      <div class="fin-glowa"><span>Uczestnik</span>${zadania.map(z => `<span title="${esc(z.nazwa)}">${z.lit}</span>`).join("")}<span>${icpc ? "Zadania" : "Suma"}</span></div>
+      <div class="fin-glowa"><span>Uczestnik</span>${zadania.map(z => `<span title="${esc(z.nazwa)}">${z.dod ? "+" : ""}${z.lit}</span>`).join("")}<span>${icpc ? "Zadania" : "Suma"}</span></div>
       <div class="fin-okno"><div class="fin-lista">${ludzie.map(u => `<div class="fin-wiersz" data-id="${esc(u.id)}"><b>${esc(u.nick)}${u.id === ja ? "<em>Ty</em>" : ""}</b>${
         zadania.map(() => "<span></span>").join("")}<output></output></div>`).join("")}</div></div></div>`;
 /* osoby = od najlepszej, z polem miejsce; kiedy która wchodzi, mówi dopiero --od z ustawWejscia() */

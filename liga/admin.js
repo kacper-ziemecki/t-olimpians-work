@@ -9,6 +9,7 @@
      #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), zmiana ligi, blokowanie
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
+   Zadania dodatkowe to osobna, nieobowiązkowa lista: pokazują się w rundzie tylko temu, kto zdobył 100 punktów za każde zwykłe (liga/maks.js).
    Zadania z OI i OIJ filtruje się po etapie, trudności i edycji, a wszystkie listy z trudnością sortuje po niej albo po dacie.
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy. O kontach otwartych wiemy ze Szkopuła i z konkursów.
    ══════════════════════════════════════════════════════════════════ */
@@ -24,8 +25,8 @@ import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
 import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
 import { idTla, zTlem, zTlami, ozywTla } from "/liga/tla.js";
 import {
-  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE, LICZY,
-  faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
+  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, MAX_DODATKOWYCH, PUNKTACJE, LICZY,
+  faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy
 } from "/liga/konkursy.js";
 
 const $ = s => document.querySelector(s);
@@ -38,7 +39,7 @@ let konta = new Map();       // id karty → { imie: nick, liga, t, historia, bl
 let karty = null;            // id karty → karta ligi (baner) ze wszystkich lig; null = wczytuje się, false = błąd
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
-let ed = null;               // otwarty edytor: { id, stary, zadania: [...], zmiana }
+let ed = null;               // otwarty edytor: { id, stary, zadania: [...], dodatkowe: [...], zmiana }
 let kontoSzk = null;         // czy działa wspólne konto na Szkopule: { ok, powod }; null = sprawdzamy
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let szukaj = { z: "oij", tekst: "", etapy: [], od: "", do: "", edOd: "", edDo: "", sort: "nowe", ukryj: false, ile: 30 };
@@ -138,7 +139,7 @@ function lista(){
     const f = faza(k, t), liga = ligaOf(k.liga);
     const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
     return `<li${f === "przed" || f === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
-      <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile), stan].filter(Boolean).join(" · "))}</small></div>
+      <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile) + (k.dodatkowe ? " + " + ileDodatkowych(k.dodatkowe) : ""), stan].filter(Boolean).join(" · "))}</small></div>
       <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${k.ukryjRanking && f === "trwa" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
         <button type="button" class="btn-ghost" data-link="${k.id}">${f === "koniec" ? "Kopiuj link" : "Kopiuj zaproszenie"}</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
@@ -393,7 +394,7 @@ const dw = x => String(x).padStart(2, "0");
 const dzien = d => d.getFullYear() + "-" + dw(d.getMonth() + 1) + "-" + dw(d.getDate());
 
 async function edytor(k, kopia = false){
-  const moj = ed = { id: k && !kopia ? k.id : null, stary: k && !kopia ? k : null, zadania: [], zmiana: false };
+  const moj = ed = { id: k && !kopia ? k.id : null, stary: k && !kopia ? k : null, zadania: [], dodatkowe: [], zmiana: false };
   let zad = [];
   if(k){
     tresc.innerHTML = `<div class="pusto">Ładowanie…</div>`;
@@ -401,7 +402,7 @@ async function edytor(k, kopia = false){
     catch(e){ console.error(e); if(ed === moj) tresc.innerHTML = `<div class="pusto">Nie udało się wczytać zadań tego konkursu. Odśwież stronę.</div>`; return; }
     if(ed !== moj) return;
   }
-  ed.zadania = zad;
+  ed.zadania = zad.filter(z => !z.dod); ed.dodatkowe = zad.filter(z => z.dod);
   robili = null; robiliBlad = false;
   const po = ed.stary && faza(ed.stary) !== "przed";
   const d = k && !kopia ? new Date(k.start) : new Date(new Date(teraz() + 86400000).setHours(17, 0, 0, 0));
@@ -424,7 +425,8 @@ async function edytor(k, kopia = false){
         <label><input type="checkbox" id="eBezRankingu" ${k && k.ukryjRanking ? "checked" : ""}><span><b>Ukryj ranking</b>Nikt nie wie, kto prowadzi, aż do prezentacji na koniec. Ty widzisz ranking w panelu przez „Ranking na żywo”.</span></label></div></fieldset>
       <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
 
-    <section class="obudowa"><h2>Zadania</h2><div id="wybrane"></div></section>
+    <section class="obudowa"><h2>Zadania</h2><div id="wybrane"></div>
+      <h3 class="dod-tytul">Zadania dodatkowe</h3><p class="nota">Nieobowiązkowe. Kto zdobędzie 100 punktów za każde zadanie z listy powyżej, zobaczy gratulacje, a zaraz po nich te zadania, także gdy punkty są ukryte. Pozostali dowiedzą się o nich, gdy ktoś wyśle pierwsze rozwiązanie, bo w rankingu przybędzie kolumna. Punkty za nie liczą się jak za inne.</p><div id="wybraneDod"></div></section>
     <section class="obudowa szukanie"><h2>Dodaj zadania</h2>
       <div class="zakladki" role="tablist">${[["oij", "OIJ"], ["oi", "OI"], ["tol", "T-Olimpians"], ["cf", "Codeforces"]].map(([z, n]) => `<button type="button" role="tab" data-zrodlo="${z}" aria-selected="${z === szukaj.z}">${n}</button>`).join("")}</div>
       <div class="pola filtry"><div class="szeroko"><label for="sTekst">Szukaj albo wklej link do zadania</label><input type="search" id="sTekst" autocomplete="off" spellcheck="false" value="${esc(szukaj.tekst)}"></div>
@@ -495,12 +497,12 @@ function skadWiem(){
 }
 
 function rysujWybrane(){
-  const el = $("#wybrane");
-  if(!el) return;
-  el.innerHTML = ed.zadania.length ? `<ol class="wybrane">${ed.zadania.map((z, i) => `<li><b>${String.fromCharCode(65 + i)}</b>
-      <div><input type="text" value="${esc(z.nazwa)}" data-nazwa="${i}" maxlength="120" aria-label="Nazwa zadania ${String.fromCharCode(65 + i)}"><small><a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">${esc(z.skad || "Zadanie")}</a>${robilHTML(z)}</small></div>
-      <span><button type="button" class="kl" data-gora="${i}" aria-label="Wyżej" ${i ? "" : "disabled"}>↑</button><button type="button" class="kl" data-dol="${i}" aria-label="Niżej" ${i < ed.zadania.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="kl" data-wyjmij="${i}">Usuń</button></span></li>`).join("")}</ol>`
-    : `<div class="pusto">Wybierz zadania z listy poniżej. Uczniowie zobaczą je dopiero po prezentacji.</div>`;
+  if(!$("#wybrane")) return;
+  const spis = (co, od) => `<ol class="wybrane">${ed[co].map((z, i) => `<li><b>${String.fromCharCode(65 + od + i)}</b>
+      <div><input type="text" value="${esc(z.nazwa)}" data-nazwa="${i}" data-co="${co}" maxlength="120" aria-label="Nazwa zadania ${String.fromCharCode(65 + od + i)}"><small><a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">${esc(z.skad || "Zadanie")}</a>${robilHTML(z)}</small></div>
+      <span><button type="button" class="kl" data-gora="${i}" data-co="${co}" aria-label="Wyżej" ${i ? "" : "disabled"}>↑</button><button type="button" class="kl" data-dol="${i}" data-co="${co}" aria-label="Niżej" ${i < ed[co].length - 1 ? "" : "disabled"}>↓</button><button type="button" class="kl" data-wyjmij="${i}" data-co="${co}">Usuń</button></span></li>`).join("")}</ol>`;
+  $("#wybrane").innerHTML = ed.zadania.length ? spis("zadania", 0) : `<div class="pusto">Wybierz zadania z listy poniżej. Uczniowie zobaczą je dopiero po prezentacji.</div>`;
+  $("#wybraneDod").innerHTML = ed.dodatkowe.length ? spis("dodatkowe", ed.zadania.length) : `<div class="pusto">Bez zadań dodatkowych. Dodasz je z listy poniżej przyciskiem „Dodatkowe”.</div>`;
 }
 
 /* ─ skąd zadania ─ */
@@ -636,12 +638,12 @@ async function rysujWyniki(){
   rysujFiltry();                       // lista edycji jest znana dopiero po wczytaniu zadań
   const przed = l.length;
   if(s.ukryj && !link) l = l.filter(z => { const r = ktoRobil(z); return !r.zrobione.length && !r.proby.length; });
-  const jest = new Set(ed.zadania.map(kluczZadania)), ukryte = przed - l.length;
+  const jest = new Set([...ed.zadania, ...ed.dodatkowe].map(kluczZadania)), ukryte = przed - l.length;
   const czysc = !link && saFiltry() ? ` <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "";
   el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}${czysc}</div>`
     : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}${czysc && " ·" + czysc}</p>
       <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b><small>${esc([z.skad, z.lata, z.rating ? "trudność " + z.rating + (z.lata && PROGI[s.z] ? " (" + poziomZadania(z) + ")" : "") : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${robilHTML(z)}</small></div>
-        <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}">Dodaj</button>`}</li>`).join("")}</ul>
+        <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<span><button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}" data-co="zadania">Dodaj</button><button type="button" class="kl" data-dodaj="${esc(kluczZadania(z))}" data-co="dodatkowe">Dodatkowe</button></span>`}</li>`).join("")}</ul>
       ${l.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : ""}`;
   znalezione = new Map(l.slice(0, s.ile).map(z => [kluczZadania(z), z]));
 }
@@ -661,17 +663,17 @@ async function zapiszKonkurs(){
   if(!po && start < teraz() + 30000) return info("Ta godzina już minęła. Ustaw późniejszą.", true);
   if(!(minuty >= 5 && minuty <= 20160)) return info("Czas na zadania musi mieć od 5 minut do 14 dni.", true);
   if(!ed.zadania.length) return info("Dodaj przynajmniej jedno zadanie.", true);
-  if(ed.zadania.some(z => !z.nazwa.trim())) return info("Jedno z zadań nie ma nazwy.", true);
+  if([...ed.zadania, ...ed.dodatkowe].some(z => !z.nazwa.trim())) return info("Jedno z zadań nie ma nazwy.", true);
 
   const moj = ed, id = ed.id || noweId(nazwa), b = writeBatch(db), przycisk = $("#eZapisz");
-  const wspolne = { nazwa, minuty, opis, punktacja, liczy, ukryjPunkty: $("#eBezPunktow").checked, ukryjRanking: $("#eBezRankingu").checked, ile: ed.zadania.length, wersja: teraz() };
+  const wspolne = { nazwa, minuty, opis, punktacja, liczy, ukryjPunkty: $("#eBezPunktow").checked, ukryjRanking: $("#eBezRankingu").checked, ile: ed.zadania.length, dodatkowe: ed.dodatkowe.length, wersja: teraz() }, zapisz = l => l.map(z => doBazy({ ...z, nazwa: z.nazwa.trim() }));
   przycisk.disabled = true;
   info("Zapisuję…");
   try{
     // po starcie tylko podmieniamy pola, żeby nie skasować długości prezentacji
     if(po) b.update(konkursRef(id), wspolne);
     else b.set(konkursRef(id), { ...wspolne, liga, start, utworzono: stary ? stary.utworzono : teraz() });
-    b.set(zadaniaRef(id), { lista: ed.zadania.map(z => doBazy({ ...z, nazwa: z.nazwa.trim() })) });
+    b.set(zadaniaRef(id), { lista: zapisz(ed.zadania), dodatkowe: zapisz(ed.dodatkowe) });
     await b.commit();
   }catch(e){
     console.error(e);
@@ -717,7 +719,7 @@ tresc.addEventListener("click", async e => {
   if(a && a.getAttribute("href") === "#"){ e.preventDefault(); location.hash = ""; return; }
   const b = e.target.closest("button");
   if(!b) return;
-  const d = b.dataset, przesun = (i, o) => { const l = ed.zadania; [l[i], l[i + o]] = [l[i + o], l[i]]; zmieniono(); rysujWybrane(); };
+  const d = b.dataset, przesun = (i, o) => { const l = ed[d.co]; [l[i], l[i + o]] = [l[i + o], l[i]]; zmieniono(); rysujWybrane(); };
   if(d.link){
     const k = konkursy.find(x => x.id === d.link);
     try{ await navigator.clipboard.writeText(zaproszenie(k)); dymek(faza(k) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
@@ -742,12 +744,13 @@ tresc.addEventListener("click", async e => {
   else if("wiecej" in d){ szukaj.ile += 60; rysujWyniki(); }
   else if("ponow" in d) rysujWyniki();
   else if(d.dodaj){
-    if(ed.zadania.length >= MAX_ZADAN) return dymek("Konkurs może mieć najwyżej " + MAX_ZADAN + " zadań");
-    ed.zadania.push({ ...znalezione.get(d.dodaj) });
+    if(d.co === "zadania" && ed.zadania.length >= MAX_ZADAN) return dymek("Konkurs może mieć najwyżej " + MAX_ZADAN + " zadań");
+    if(d.co === "dodatkowe" && ed.dodatkowe.length >= MAX_DODATKOWYCH) return dymek("Konkurs może mieć najwyżej " + MAX_DODATKOWYCH + " zadań dodatkowych");
+    ed[d.co].push({ ...znalezione.get(d.dodaj) });
     zmieniono(); rysujWybrane();
-    b.outerHTML = `<span class="jest">Dodane</span>`;
+    b.parentElement.outerHTML = `<span class="jest">Dodane</span>`;
   }
-  else if(d.wyjmij){ ed.zadania.splice(+d.wyjmij, 1); zmieniono(); rysujWybrane(); rysujWyniki(); }
+  else if(d.wyjmij){ ed[d.co].splice(+d.wyjmij, 1); zmieniono(); rysujWybrane(); rysujWyniki(); }
   else if(d.gora) przesun(+d.gora, -1);
   else if(d.dol) przesun(+d.dol, 1);
 });
@@ -755,7 +758,7 @@ tresc.addEventListener("change", e => { if(e.target.dataset.przenies) przenies(e
 let szukajZegar = 0;
 tresc.addEventListener("input", e => {
   const t = e.target;
-  if(t.dataset.nazwa){ ed.zadania[+t.dataset.nazwa].nazwa = t.value; zmieniono(); return; }
+  if(t.dataset.nazwa){ ed[t.dataset.co][+t.dataset.nazwa].nazwa = t.value; zmieniono(); return; }
   if(t.id === "szukajKonta"){ filtrKont.tekst = t.value; filtrujKonta(); return; }
   const pole = { sTekst: "tekst", sOd: "od", sDo: "do" }[t.id];
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }

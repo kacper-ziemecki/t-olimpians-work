@@ -6,7 +6,7 @@
      #nowy        nowy konkurs        #kopia=<id>   nowy na wzór starego
      #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
      #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
-     #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), blokowanie
+     #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), zmiana ligi, blokowanie
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Zadania z OI i OIJ filtruje się po etapie, trudności i edycji, a wszystkie listy z trudnością sortuje po niej albo po dacie.
@@ -20,7 +20,7 @@ import {
 import { LIGI, ligaOf, esc, karta, czystyProfil, faktyZ, banerHTML, pokazBaner, dopiszKarte, skasujKarty, idKarty, kartyLigiCol, kartaLigiRef, ranking } from "/progress-app/baner.js";
 import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
 import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
-import { kontaCol, kontoRef } from "/liga/konto.js";
+import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
 import {
   teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE,
   faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
@@ -206,14 +206,15 @@ function rysujKonta(){
   osoby = new Map(l.map(x => [x.id, x]));
   $("#ileKont").textContent = l.length ? ileOsob(l.length) + [[n("uczen"), "z listy uczniów"], [n("otwarte"), "z zewnątrz"], [n(""), "bez konta w spisie"]].filter(x => x[0]).map(x => ", " + x[0] + " " + x[1]).join("") : "";
   const opis = x => [{ uczen: "Uczeń", otwarte: "Z zewnątrz" }[x.kto] || "Nie ma w spisie", x.rundy === null ? "" : x.rundy + " " + plural(x.rundy, "runda", "rundy", "rund"), x.kto === "otwarte" && x.t ? "od " + new Date(x.t).toLocaleDateString("pl-PL") : ""].filter(Boolean).join(" · ");
-  const bez = [...uczniowie.values()].filter(u => !osoby.has(u.idK)).map(u => u.imie).sort((a, b) => a.localeCompare(b, "pl")), zablokowane = [...konta].filter(([, u]) => u.blokada);
+  const wyborLigi = (id, imie, liga) => `<select data-przenies="${esc(id)}" aria-label="Liga: ${esc(imie)}">${liga ? "" : `<option value="" selected>Wybierz ligę</option>`}${LIGI.map(g => `<option value="${g.id}"${g.id === liga ? " selected" : ""}>${g.nazwa}</option>`).join("")}</select>`;
+  const bez = [...uczniowie.values()].filter(u => !osoby.has(u.idK)).sort((a, b) => a.imie.localeCompare(b.imie, "pl")), zablokowane = [...konta].filter(([, u]) => u.blokada);
   el.innerHTML = (l.length ? `<div class="kb-ligi">` + LIGI.map(g => {
       const w = l.filter(x => x.liga === g.id);
       return w.length ? `<section class="kb-liga" style="--lk:${g.kolor}"><h3><img src="/img/rangi/klawisz-${g.id}.svg" alt="">${g.nazwa} <span>${w.length}</span></h3><ul class="kb-lista">${w.map(x => `<li data-kto="${x.kto}" data-szukaj="${esc((x.imie + " " + x.karta.nick).toLowerCase())}">
         <button type="button" class="kb-baner" data-baner="${esc(x.id)}" aria-label="Powiększ baner: ${esc(x.karta.nick)}">${banerHTML({ ...x.karta, film: "" })}</button>
-        <div><b>${esc(x.imie)}</b><small>${opis(x)}</small>${x.kto === "otwarte" ? `<button type="button" class="kl usun" data-blokada="${esc(x.id)}">Zablokuj</button>` : ""}</div></li>`).join("")}</ul></section>` : "";
+        <div><b>${esc(x.imie)}</b><small>${opis(x)}</small>${x.kto ? wyborLigi(x.id, x.imie, x.liga) : ""}${x.kto === "otwarte" ? `<button type="button" class="kl usun" data-blokada="${esc(x.id)}">Zablokuj</button>` : ""}</div></li>`).join("")}</ul></section>` : "";
     }).join("") + `</div><div class="pusto" id="niktKont" hidden>Nikt nie pasuje do tego wyszukiwania.</div>` : `<div class="pusto">Nikt nie wybrał jeszcze ligi.</div>`)
-    + (bez.length ? `<section class="kb-reszta"><h3>Uczniowie bez wybranej ligi <span>${bez.length}</span></h3><p>${esc(bez.join(", "))}</p><p class="nota">Nie wystartują w rundzie, dopóki nie wybiorą ligi na <a href="/liga/" target="_blank">stronie ligi</a>.</p></section>` : "")
+    + (bez.length ? `<section class="kb-reszta"><h3>Uczniowie bez wybranej ligi <span>${bez.length}</span></h3><ul>${bez.map(u => `<li><b>${esc(u.imie)}</b>${wyborLigi(u.idK, u.imie, "")}</li>`).join("")}</ul><p class="nota">Bez ligi nie wystartują w rundzie. Wybierz im ligę tutaj albo poczekaj, aż zrobią to sami na <a href="/liga/" target="_blank">stronie ligi</a>.</p></section>` : "")
     + (zablokowane.length ? `<section class="kb-reszta"><h3>Zablokowane konta <span>${zablokowane.length}</span></h3><ul>${zablokowane.map(([id, u]) => `<li><b>${esc(u.imie)}</b><button type="button" class="kl" data-blokada="${esc(id)}">Odblokuj</button></li>`).join("")}</ul></section>` : "");
   filtrujKonta();
 }
@@ -224,6 +225,22 @@ function filtrujKonta(){
   for(const x of tresc.querySelectorAll(".kb-liga")) x.hidden = !x.querySelector("li:not([hidden])");
   if($("#niktKont")) $("#niktKont").hidden = wszystkie.some(li => !li.hidden);
   for(const b of tresc.querySelectorAll("[data-kto]:is(button)")) for(const c of ["aria-selected", "aria-pressed"]) b.setAttribute(c, b.dataset.kto === filtrKont.kto);
+}
+/* wybór ligi przy koncie; bez potwierdzenia wystarczyłaby strzałka na klawiaturze, żeby kogoś przenieść */
+async function przenies(el){
+  const id = el.dataset.przenies, cel = ligaOf(el.value), [hash, u] = [...uczniowie].find(([, x]) => x.idK === id) || ["", konta.get(id)];
+  const wroc = () => { el.value = el.querySelector("[selected]").value; el.disabled = false; };
+  if(!cel || !u) return wroc();
+  if(!await zapytaj("Przenieść „" + u.imie + "” do ligi " + cel.nazwa + "?", "Będzie startować w rundach tej ligi. Rating i historia rund zostają.", "Przenieś")) return wroc();
+  el.disabled = true;
+  try{
+    await przeniesDoLigi({ hash, idK: id, imie: u.imie, dokumenty: u.dokumenty }, cel.id);
+    u.liga = cel.id;
+    if(u.dokumenty) u.dokumenty.liga = { ...u.dokumenty.liga, liga: cel.id };
+    if(karty.has(id)) karty.set(id, { ...karty.get(id), liga: cel.id });
+    dymek(u.imie + ": liga " + cel.nazwa);
+    rysujKonta();
+  }catch(e){ console.error("Zmiana ligi:", e); wroc(); dymek(e.doOsoby ? e.message : "Nie udało się zmienić ligi. Spróbuj ponownie."); }
 }
 async function zmienBlokade(id){
   const u = konta.get(id), blokada = !u.blokada;
@@ -701,6 +718,7 @@ tresc.addEventListener("click", async e => {
   else if(d.gora) przesun(+d.gora, -1);
   else if(d.dol) przesun(+d.dol, 1);
 });
+tresc.addEventListener("change", e => { if(e.target.dataset.przenies) przenies(e.target); });
 let szukajZegar = 0;
 tresc.addEventListener("input", e => {
   const t = e.target;

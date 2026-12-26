@@ -1,25 +1,31 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians League — styl „Hala”: strona rundy (/liga/?k=…), HTML w widoki.js
 
-   Tu czyta się treści i pisze kod przez dwie godziny: pod tekstem, kodem i tabelą stal jest prawie czarna, rysy zostają na ramkach i w nagłówku.
-   Stan zadania widać nie tylko po kolorze: litera wypełniona cała = zaliczone, do połowy = część punktów, pusta = zero; w rankingu pole pełne, sama ramka, puste.
+   Tu czyta się treści i pisze kod przez dwie godziny: pod tekstem i kodem stal jest prawie czarna, rysy zostają na ramkach, w rankingu i na ścianie z zegarem.
+   Stan zadania widać nie tylko po kolorze: litera wypełniona cała = zaliczone, do połowy = część punktów, przekreślona = zero; w rankingu płytka w gnieździe cała, do połowy, żadna.
    Nagłówek z nazwą i komunikaty na całą stronę mają style w hala-konto.css. Zegary są w --mono, bo oba kroje „Hali” mają cyfry różnej szerokości.
    ══════════════════════════════════════════════════════════════════ */
 html.hala .ok{--st:var(--ok);--wyp:100%;} html.hala .cz{--st:var(--cz);--wyp:50%;} html.hala .zle{--st:var(--zle);}
 
-html.hala .obudowa:is(.tresc,.wyslij,:has(> #ranking,> #uczestnicy))::before{background:linear-gradient(#0c0d0fe6,#0c0d0ff0),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;}
+html.hala .obudowa:is(.tresc,.wyslij,:has(> #uczestnicy))::before{background:linear-gradient(#0c0d0fe6,#0c0d0ff0),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;}
 
-/* ─ nagłówek rundy, zegar i zakładki ─ */
-html.hala .pulpit{margin-bottom:18px;padding-block:30px 28px;}
-html.hala .pulpit h1{font-size:clamp(32px,3.6vw,50px);line-height:1.08;} html.hala .pulpit .naglowek p{font-size:17px;}
-html.hala .czas{position:relative;min-width:236px;padding:12px 20px 19px;border:1px solid var(--linia);border-radius:0;background:#0b0c0ed9;}
-html.hala .czas small{font-size:16px;font-weight:600;color:var(--k-ink2);}
-html.hala .czas b{font-size:42px;letter-spacing:-.05em;color:#fff;}
-html.hala .czas small + b:last-child{font:700 25px/1.4 var(--sans);letter-spacing:0;}
-html.hala .czas i{position:absolute;left:0;right:0;bottom:0;height:5px;margin:0;border-radius:0;background:#ffffff24;}
-html.hala .czas s{background:var(--czerwien);}
+/* ─ góra strony: zegar namalowany na betonowej ścianie, czerwone światło ([data-postep]) przesuwa się po niej razem z czasem. Zadania są na tej samej ścianie ─ */
+html.hala .pulpit{display:grid;margin-bottom:26px;padding:30px 44px 14px;}
+html.hala .pulpit:has(+ .litery){margin-bottom:0;padding-bottom:6px;}
+html.hala .pulpit::before{margin:0;clip-path:none;background:linear-gradient(90deg,#08090ba6,#08090b40 40%,#08090b00 70%),linear-gradient(#08090b59,#08090b1a 40%,#08090b80),url(/img/liga/hala-sciana.webp) 0 0/cover;}
+html.hala .pulpit::after{border:0;border-image:none;box-shadow:inset 0 1px 0 #ffffff59;}
+html.hala .gora{display:contents;}
+html.hala .pulpit .naglowek{grid-area:1/1;margin-right:340px;} html.hala .pulpit .naglowek img{width:70px;}
+html.hala .pulpit h1{font-size:clamp(32px,3.6vw,50px);line-height:1.08;} html.hala .pulpit .naglowek p{font-size:17px;color:#d4d5d6;}
 
-html.hala .zakladki{gap:0;margin-top:22px;border-bottom:1px solid var(--linia);}
+html.hala .czas{grid-area:2/1;display:flex;align-items:baseline;gap:22px;min-width:0;padding:0;border-radius:0;background:none;}
+html.hala .czas small{order:2;font:900 30px/1 var(--display);text-transform:uppercase;color:#e2e0da;}
+html.hala .czas b{margin-left:-.05em;font-size:clamp(84px,14.4vw,212px);line-height:1.04;letter-spacing:-.075em;color:#e2e0da;-webkit-mask:var(--rysy) 30% 40%/900px 450px;mask:var(--rysy) 30% 40%/900px 450px;}
+html.hala .czas small + b:last-child{margin:0;font:900 clamp(60px,9vw,130px)/1.2 var(--display);letter-spacing:0;}
+html.hala .czas i{position:absolute;inset:0;z-index:-1;height:auto;margin:0;border-radius:0;background:none;mix-blend-mode:color;opacity:.82;}
+html.hala .czas s{background:linear-gradient(90deg,#7a1510,#b01a12 60%,#d8231a);}
+
+html.hala .zakladki{grid-area:1/1;place-self:start end;gap:0;margin-top:6px;}
 html.hala .zakladki button{--t:#0000;min-height:50px;padding:8px 24px;border-radius:0;box-shadow:none !important;color:#c9cacc;font:600 17px/1.2 var(--sans);}
 html.hala .zakladki button:hover{--t:#ffffff0d;color:#fff;}
 html.hala .zakladki [aria-selected=true],html.hala .zakladki [aria-selected=true]:hover{--t:linear-gradient(#a3120d00 10%,#a3120d70);color:#fff;box-shadow:inset 0 -3px 0 var(--czerwien) !important;}
@@ -27,19 +33,27 @@ html.hala :is(.zakladki,.litery) button:active{transform:none !important;}
 html.hala :is(.zakladki,.litery) button:focus-visible{outline:3px solid #fff;outline-offset:-5px;}
 
 /* ─ litery zadań ─ */
-html.hala .litery{grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:10px;margin-bottom:18px;}
-html.hala .litery button[data-zad]{--t:#0b0c0ef2;grid-template-columns:62px minmax(0,1fr);gap:0 14px;min-height:72px;padding:0 14px 0 0;border:1px solid #ffffff3d;border-radius:0;box-shadow:none !important;color:#f1f0ec;}
-html.hala .litery button[data-zad]:hover{--t:#1a1c20;border-color:#ffffff8c;}
-html.hala .litery b{align-self:stretch;display:grid;place-items:center;border-right:1px solid #ffffff2b;background:linear-gradient(0deg,color-mix(in srgb,var(--st,#fff) 42%,#0b0c0e) var(--wyp,0%),#0000 0);font:900 38px/1 var(--display);}
+html.hala .litery{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0;margin-bottom:18px;padding:0 26px 18px;background:linear-gradient(#08090b80,#08090bd9),url(/img/liga/hala-sciana.webp) 0 100%/cover;}
+html.hala .litery:has(> :nth-child(5)){grid-template-columns:repeat(4,minmax(0,1fr));} html.hala .litery > :only-child{max-width:340px;}
+html.hala .litery button[data-zad]{--t:none;gap:0 14px;min-height:108px;padding:10px 18px;border-top:1px solid #ffffff40;border-radius:0;box-shadow:none !important;color:#f1f0ec;}
+html.hala .litery button[data-zad]:hover{--t:#ffffff12;}
+html.hala .litery b{position:relative;font:900 88px/.95 var(--display);color:#0000;-webkit-text-stroke:2px #e2e0da;background:linear-gradient(0deg,#e2e0da var(--wyp,0%),#0000 0);-webkit-background-clip:text;background-clip:text;}
+html.hala .litery button:not(:has(small)) b{-webkit-text-stroke-color:#8d9096;}                      /* nic jeszcze nie wysłane */
+html.hala .litery .zle b::after{content:"";position:absolute;left:-10%;right:-10%;top:50%;height:4px;background:#ff5a48;transform:rotate(-38deg);}
 html.hala .litery span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;align-self:end;white-space:normal;font-size:17px;font-weight:600;line-height:1.2;}
 html.hala .litery span:last-child{align-self:center;}
-html.hala .litery small{align-self:start;margin-top:3px;font-size:16px;line-height:1.2;font-weight:600;color:var(--st);}
-html.hala .litery button[aria-selected=true][data-zad],html.hala .litery button[aria-selected=true][data-zad]:hover{--t:#1c1e22;border-color:#f4f2ee;box-shadow:inset 0 -4px 0 var(--czerwien) !important;}
-html.hala .litery [aria-selected=true] b{margin-bottom:4px;}
+html.hala .litery small{align-self:start;margin-top:3px;font-size:16px;line-height:1.2;font-weight:600;color:#e2e0da;}
+html.hala .litery button[aria-selected=true][data-zad],html.hala .litery button[aria-selected=true][data-zad]:hover{--t:linear-gradient(0deg,#a3120d00,#a3120d59);box-shadow:inset 0 5px 0 var(--czerwien) !important;}
+
+@media (min-width:981px){                                                 /* pełne rzędy przy pięciu i sześciu zadaniach; od dziewięciu niżej, żeby treść zadania nie uciekała z ekranu */
+  html.hala .litery:has(> :nth-child(5):last-child),html.hala .litery:has(> :nth-child(9)){grid-template-columns:repeat(5,minmax(0,1fr));} html.hala .litery:has(> :nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr));}
+  html.hala .litery:has(> :nth-child(9)) button[data-zad]{gap:0 12px;min-height:80px;padding:6px 12px;} html.hala .litery:has(> :nth-child(9)) b{font-size:58px;} html.hala .litery:has(> :nth-child(9)) :is(span,small){font-size:16px;}
+}
+@media (min-width:981px) and (max-width:1200px){ html.hala .litery button[data-zad]{gap:0 10px;padding-inline:12px;} html.hala .litery b{font-size:68px;} }
 
 /* ─ treść zadania ─ */
 html.hala .zadanie{gap:18px;}
-@media (min-width:561px){ html.hala .zadanie .obudowa{padding:38px;} html.hala .pulpit{padding-inline:clamp(38px,3.6vw,50px);} }
+@media (min-width:561px){ html.hala .zadanie .obudowa{padding:38px;} }
 html.hala :is(#kod,.zadanie pre){font-variant-ligatures:none;}                     /* bez tego <= i ++ zlewają się w jeden znak */
 html.hala .tresc{font-size:17px;line-height:1.6;color:#e8e7e3;}
 html.hala .tresc > h2{margin-bottom:10px;font-size:clamp(34px,3.3vw,46px);}
@@ -88,26 +102,46 @@ html.hala .zgl li + li{border-color:#ffffff1f;}
 html.hala .zgl li b{font-weight:600;color:var(--st);}
 html.hala .zgl time{font-size:15px;}
 
-/* ─ ranking ─ */
-html.hala .tabela{border:1px solid var(--linia);border-radius:0;background:#0a0b0de6;box-shadow:none;}
-html.hala .tabela :is(th,td){height:58px;padding:6px 12px;}
-html.hala .tabela thead th{height:46px;padding-block:0;background:#08090b;font-size:16px;font-weight:600;color:var(--k-ink2);}
-html.hala .tabela tbody tr{border-top:1px solid #ffffff1c;}
-html.hala .tabela td:first-child{font:800 26px/1 var(--display);color:#c9cacc;}
-html.hala .tabela tbody th{font-size:18px;font-weight:600;color:#f4f2ee;}
-html.hala .tabela tbody th img{width:40px;}
-html.hala .tabela .suma{font:900 30px/1 var(--display);color:#fff;}
+/* ─ ranking: każdy wiersz to listwa ze stali (hala-listwy.webp: sześć zwykłych, siódma czerwona), a wynik zadania to płytka w gnieździe (hala-gniazda.webp: puste, cała, połowa, zero) ─
+   --y która listwa, --x i --s jej przesunięcie i szerokość, --m pole z miejscem, --g szerokość gniazda. Listwa nie rozciąga się z tabelą, bo szczelina za numerem miejsca wypadałaby na nicku: lewy kawałek jest od lewej, prawy od prawej, a w połowie przechodzą jeden w drugi.
+   Gdy tabela się nie mieści, przewija się w bok: nick stoi, a na prawym brzegu jest cień ze strzałką, który znika przy ostatniej kolumnie. */
+html.hala .obudowa:has(> #ranking){padding:0;}
+html.hala .obudowa:has(> #ranking)::before,html.hala .obudowa:has(> #ranking)::after{display:none;}
+html.hala .tabela{--g:100px;--x:0px;--s:1096px;--m:80px;display:grid;border-radius:0;background:none;scrollbar-width:thin;scrollbar-color:#8d9096 #17181b;}
+html.hala .tabela table{grid-area:1/1;border-collapse:separate;border-spacing:0;}
+html.hala .tabela::after{content:"";grid-area:1/1;position:sticky;right:0;z-index:4;justify-self:end;width:40px;pointer-events:none;opacity:0;animation:hr-strzalka linear both;animation-timeline:scroll(nearest inline);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='18' fill='none' stroke='%23f4f2ee' stroke-width='2'%3E%3Cpath d='m1 1 8 8-8 8'/%3E%3C/svg%3E") right 6px top 12px no-repeat,linear-gradient(90deg,#08090b00,#08090be6 80%);}
+html.hala .tabela :is(th,td){height:64px;padding:0 8px;}
+html.hala .tabela thead th{height:42px;font-size:16px;font-weight:600;color:var(--k-ink2);}
+html.hala .tabela tbody tr{--y:0;position:relative;z-index:0;}
+html.hala .tabela tbody tr:nth-child(6n+2){--y:3;} html.hala .tabela tbody tr:nth-child(6n+3){--y:1;} html.hala .tabela tbody tr:nth-child(6n+4){--y:5;} html.hala .tabela tbody tr:nth-child(6n+5){--y:2;} html.hala .tabela tbody tr:nth-child(6n){--y:4;}
+html.hala .tabela tbody tr.ja{--y:6;background:none;}
+html.hala .tabela :is(td,th):first-child{width:var(--m);min-width:var(--m);}
+html.hala .tabela td:first-child{font:800 30px/1 var(--display);color:#f4f2ee;}
+html.hala .tabela td:first-child::before,html.hala .tabela td:first-child::after{--l:url(/img/liga/hala-listwy.webp) var(--x) calc(var(--y)*100%/6)/var(--s) 700%;content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0000 30%,#08090b73),var(--l);-webkit-mask:var(--l);mask:var(--l);clip-path:inset(0 44% 0 0);}
+html.hala .tabela td:first-child::after{--x:100%;mask:var(--l),linear-gradient(90deg,#0000 45%,#000 55%);mask-composite:intersect;clip-path:inset(0 0 0 45%);}
+html.hala .tabela .l{position:sticky;left:0;z-index:2;}
+html.hala .tabela .l::before{content:"";position:absolute;inset:0;z-index:-1;background:#0b0c0e;opacity:0;animation:hr-nick linear both;animation-timeline:scroll(nearest inline);}
+html.hala .tabela tbody .l::before{background:linear-gradient(90deg,#0000 92%,#08090b8c),url(/img/liga/hala-listwy.webp) calc(var(--x) - var(--m)) calc(var(--y)*100%/6)/var(--s) 700%;}
+@keyframes hr-strzalka{0%,97%{opacity:1;} to{opacity:0;}}
+@keyframes hr-nick{from{opacity:0;} 1%,to{opacity:1;}}
+html.hala .tabela tbody th{padding-left:14px;font-size:19px;font-weight:600;color:#f4f2ee;}
+html.hala .tabela tbody th span{max-width:min(17em,300px);overflow-wrap:anywhere;}
+html.hala .tabela tbody th img{width:44px;}
+html.hala .tabela .suma{font:900 36px/1 var(--display);color:#fff;}
 html.hala .tabela td b{font:700 19px/1.15 var(--sans);}
 html.hala .tabela td small{margin-top:2px;font-size:14px;color:#c4c5c7;}
-html.hala .tabela td.ok{background:linear-gradient(color-mix(in srgb,var(--ok) 28%,#0b0c0e) 0 0) 50%/calc(100% - 4px) calc(100% - 4px) no-repeat;}
-html.hala .tabela td.cz{outline:1px solid color-mix(in srgb,var(--cz) 55%,#0b0c0e);outline-offset:-3px;}
-html.hala .tabela td:is(.ok,.cz,.zle) b{font:700 18px/1.2 var(--mono);color:var(--st);}
-html.hala .tabela td.ok b{color:#c4e6cc;}
-html.hala .tabela tr.ja{background:#ffffff1f;}
-html.hala .tabela tr.ja td:first-child{box-shadow:inset 4px 0 0 var(--czerwien);color:#fff;}
+html.hala .tabela tr.ja td small{color:#f4f2ee;}
+html.hala .tabela td:is(.ok,.cz,.zle,:empty){position:relative;width:calc(var(--g) + 8px);min-width:calc(var(--g) + 2px);padding:0;}
+html.hala .tabela td:is(.ok,.cz,.zle,:empty)::before{content:"";position:absolute;inset:0;z-index:-1;width:var(--g);height:54px;margin:auto;background:url(/img/liga/hala-gniazda.webp) 0 0/var(--g) 216px;}
+html.hala .tabela td.ok::before{background-position-y:-54px;} html.hala .tabela td.cz::before{background-position-y:-108px;} html.hala .tabela td.zle::before{background-position-y:-162px;}
+html.hala .tabela td:is(.ok,.cz,.zle) b{display:block;font:900 22px/22px var(--display);color:#f4f2ee;} html.hala .tabela td.ok b{color:#0a0b0d;} html.hala .tabela td.zle b{color:#ffa99e;}
+html.hala .tabela tr td:is(.ok,.cz) small{margin:0;font-size:15px;line-height:20px;font-weight:700;color:#101114;}
+/* od siedmiu zadań ciaśniej, żeby cała tabela mieściła się na laptopie */
+@media (min-width:641px){ html.hala .tabela:has(thead th[title]:nth-last-child(7)){--g:79px;} html.hala .tabela:has(thead th[title]:nth-last-child(7)) tbody th span{max-width:180px;} html.hala .tabela:has(thead th[title]:nth-last-child(7)) tbody th img{width:34px;} html.hala .tabela:has(thead th[title]:nth-last-child(7)) .suma{font-size:32px;} }
 html.hala #ranking .nota{margin-top:18px;}
 
-html.hala .podium{margin:0 0 30px;}
+html.hala .podium{margin:0 0 30px;} html.hala .podium .tytul{margin-bottom:16px;}
 html.hala .podium .pb-kto b{font:900 44px/1 var(--display);letter-spacing:0;color:#f4f2ee;}
 html.hala :is(.podium .pb-kto span,.kto em){padding:3px 9px;border-radius:0;background:#a3120d;box-shadow:none;color:#fff;font:600 15px/1.2 var(--sans);}
 
@@ -132,7 +166,8 @@ html.hala .ludzie{gap:10px;}
 html.hala .ludzie li{gap:6px 18px;padding:10px 18px 10px 10px;border:1px solid var(--linia);border-radius:0;background:#0b0c0ed9;box-shadow:none;}
 html.hala .ludzie li.ja{border-color:#f4f2ee;background:#1c1e22e6;box-shadow:inset 0 -3px 0 var(--czerwien);}
 html.hala .foto{border-radius:0;background:#08090b;}
-html.hala .kto b{font:600 21px/1.2 var(--sans);letter-spacing:0;color:#f4f2ee;}
+html.hala .kto b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font:600 21px/1.2 var(--sans);letter-spacing:0;color:#f4f2ee;}
+html.hala .kto em{margin:0;}
 html.hala .kto small{font-size:16px;}
 html.hala .ludzie dl{font-size:16px;}
 html.hala .ludzie dd{font-weight:600;color:#fff;}
@@ -141,25 +176,31 @@ html.hala .komunikat > #hasz .btn-primary{align-self:flex-start;min-width:180px;
 html.hala :is(.tresc,.wyslij,.tytul,.komunikat,.nota) :is(a,button):focus-visible,html.hala :is(.tabela,.zgl):focus-visible{outline:3px solid #fff;outline-offset:3px;}
 
 @media (max-width:980px){
-  html.hala .litery button[data-zad]{grid-template-columns:52px minmax(0,1fr);gap:0 12px;padding-right:10px;}
+  html.hala .pulpit{padding-inline:26px;}
+  html.hala .pulpit .naglowek{margin-right:0;} html.hala .zakladki{grid-row:4;justify-self:start;}      /* w trzecim wierszu jest notka dla admina i gości z innej ligi */
+  html.hala .litery{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));padding:0 18px 12px;}
+  html.hala .litery button[data-zad]{gap:0 10px;min-height:84px;padding:6px 8px;} html.hala .litery b{font-size:62px;}
   html.hala .zadanie{gap:0;}
+  html.hala .tabela{--g:79px;} html.hala .tabela tbody th img{width:34px;}
   html.hala .wyslij{position:relative;top:auto;}
 }
 @media (max-width:640px){
-  html.hala .tabela{background:linear-gradient(90deg,#0a0b0d00,#0a0b0d 70%) 100% 0/56px 100% no-repeat local,linear-gradient(90deg,#f4f2ee00,#f4f2ee59) 100% 0/20px 100% no-repeat scroll,#0a0b0d;}      /* jasny brzeg = tabelę można przewinąć */
-  html.hala .pulpit{padding-block:24px 22px;margin-bottom:12px;}
-  html.hala .czas b{font-size:38px;}
-  html.hala .zakladki{margin-top:18px;} html.hala .zakladki button{flex:1 1 auto;padding-inline:8px;}
-  html.hala .litery{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
-  html.hala .litery button[data-zad]{grid-template-columns:44px minmax(0,1fr);gap:0 10px;min-height:68px;padding-right:8px;} html.hala .litery b{font-size:30px;} html.hala .litery :is(span,small){font-size:15px;}
+  html.hala .pulpit,html.hala .pulpit:has(+ .litery){margin-bottom:0;padding:22px 16px 4px;} html.hala .pulpit:not(:has(+ .litery)){margin-bottom:20px;}
+  html.hala .czas{display:block;margin-top:12px;} html.hala .czas small{font-size:22px;} html.hala .czas b{font-size:20.5vw;} html.hala .czas.dlugi b{font-size:16vw;}
+  html.hala .zakladki button{padding-inline:12px;}
+  html.hala .litery,html.hala .litery:has(> :nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px;padding:0 6px 10px;}
   html.hala .przyklad button{min-height:46px;}
   html.hala #kod{font-size:16px;}                                          /* przy mniejszym iPhone przybliża całą stronę */
   html.hala .wyslij .guziki > *{flex:1 1 130px;padding-inline:14px;}
   html.hala .kartka{margin-inline:-8px;} html.hala .kartka-html{padding-inline:14px;}
-  html.hala .tabela :is(th,td){min-width:54px;height:54px;padding-inline:8px;}
-  html.hala .tabela .l{position:sticky;left:0;min-width:156px;max-width:176px;background:#0e0f11;box-shadow:inset -1px 0 0 var(--linia);overflow-wrap:anywhere;}   /* nick zostaje na ekranie, gdy tabela się przewija */
-  html.hala .tabela tr.ja .l{background:#292a2d;} html.hala .tabela tbody th img{width:26px;} html.hala .tabela tbody th span{gap:7px;font-size:16px;line-height:1.2;}
+  html.hala .tabela table{width:max-content;min-width:100%;}
+  @supports not (animation-timeline:scroll()){ html.hala .tabela table{padding-right:30px;} html.hala .tabela::after{opacity:1;animation:none;} }      /* starszy Safari: strzałka stoi zawsze */
+  html.hala .tabela{--x:-33px;--s:1040px;--m:46px;}
+  html.hala .tabela tbody :is(th,td){height:60px;} html.hala .tabela :is(td,th):first-child{padding:0;}
+  html.hala .tabela .l{min-width:150px;max-width:150px;padding:0 6px 0 8px;} html.hala .tabela tbody th span{gap:7px;} html.hala .tabela tbody .l::before{opacity:1;animation:none;}
+  html.hala .tabela tbody th{font-size:16px;line-height:1.2;} html.hala .tabela tbody th img{width:28px;} html.hala .tabela .suma{font-size:30px;}
   html.hala .odliczanie > div{padding-inline:clamp(8px,3vw,16px);} html.hala .odliczanie b{font-size:clamp(46px,17vw,84px);} html.hala .odliczanie > div:first-child:nth-last-child(4) ~ div b,html.hala .odliczanie > div:first-child:nth-last-child(4) b{font-size:clamp(38px,13vw,64px);} html.hala .odliczanie small{font-size:16px;}
   html.hala .ludzie li{gap:4px 12px;padding:8px 12px 10px 8px;} html.hala .kto b{font-size:19px;}
+  html.hala .tytul .guziki,html.hala .podium .tytul .btn-ghost{width:100%;margin:0 0 6px;} html.hala .tytul .guziki{gap:10px;} html.hala .tytul .guziki > *{flex:1 1 100%;min-height:54px;padding-block:12px;}
 }
 @media (prefers-reduced-motion:reduce){ html.hala .status i{animation:none;} }

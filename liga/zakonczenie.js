@@ -14,6 +14,7 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { teraz as zegar, poczatek, zgloszenia, wierszTablicy, ustawMiejsca, ileZadan, zegarek } from "/liga/konkursy.js";
 import { graj } from "/liga/muzyka.js";
 import { tlo } from "/liga/tlo.js";
+import { przygotujTla } from "/liga/tla.js";
 
 const NAPIS_MS = 2000, WJAZD_MS = 1500, STOP_MS = 3500, PODIUM_MS = 30000, BEZ_PODIUM_MS = 10000;
 const KROK_MS = 1400, WYSCIG_MAX_MS = 80000;        // przy wielu zgłoszeniach kroki są krótsze, żeby całość się nie ciągnęła
@@ -75,7 +76,7 @@ export function zakonczenie(dane, ja, od, tryb, poZamknieciu){
     dane = x; P = p; slad = s;
     tab = null; ostatniKrok = -1;
     if(widac === "wyscig") widac = "";                                  // tabela rysuje się od nowa w tym samym miejscu powtórki
-    przygotujFilmy(P.podium);
+    przygotujFilmy(P.podium); przygotujTla(P.podium);
   }
   function pokaz(co, klasa, html){
     if(co === widac) return false;

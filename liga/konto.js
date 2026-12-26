@@ -15,13 +15,20 @@
                    Tę kolekcję może przeczytać każdy, więc nie trafia tu ani login do Szkopuła, ani hasz.
                    Pola nie ma, dopóki konto nie połączy Szkopuła i nie wejdzie na /liga/.
 
+   Oba rodzaje kont mogą założyć animowane tło banera (tla.js):
+
+     training_items_<hasz>_liga/tlo           { id, t }  id z listy TLA, "" = bez animacji
+     training_items_liga_<liga>/<id karty>    tlo = to samo id. Zapisy karty z merge go nie ruszają, ale progress-app przy zmianie ligi
+                                              tworzy kartę od nowa, więc pole wraca przy najbliższym wejściu haszem (dopiszTlo)
+
    Konta otwarte nie wgrywają zdjęć ani filmików i nie widzą zdjęć uczniów (strona.js): zakłada je każdy, bez sprawdzania.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX, newHash, profileRef, fetchProfile, ligaCollection } from "/progress-app/uczniowie.js";
 import { MAX, ligaOf, idKarty, karta, czystyProfil, faktyZ, kartaLigiRef, skasujKarty, dopiszKarte } from "/progress-app/baner.js";
 import { teraz } from "/liga/konkursy.js";
+import { idTla } from "/liga/tla.js";
 
 export const kontaCol = () => collection(db, PREFIX + "konta_ligi");
 export const kontoRef = idK => doc(db, PREFIX + "konta_ligi", idK);
@@ -91,7 +98,7 @@ export async function wejdz(hash, zmiana = () => {}){
       if(konto && konto.nick) u.imie = konto.nick;
       if(gotowe) return zmiana(u, przed);
       gotowe = true;
-      if(!u.blokada) dopiszKarte(hash, u.imie, u.dokumenty).catch(e => console.error("Karta:", e));
+      if(!u.blokada) dopiszKarte(hash, u.imie, u.dokumenty).then(() => dopiszTlo(u)).catch(e => console.error("Karta:", e));
       ok();
     };
     // Pierwsza odpowiedź bywa z pamięci podręcznej i ma tylko to, co strona już czytała (np. dokument „strona” z konto/konto.js), bez ligi.
@@ -115,10 +122,26 @@ export async function wejdz(hash, zmiana = () => {}){
   return u;
 }
 
-/** Przenosi zawodnika do innej ligi razem z kartą. Rating i historia zostają. */
+/** Zapisuje animowane tło banera; id z listy TLA albo "" = bez animacji. */
+export async function zapiszTlo(u, id){
+  if(u.blokada) throw doOsoby("To konto jest zablokowane.");      // blokada przy otwartym oknie: zapis przywróciłby skasowaną kartę
+  if(u.liga) await dopiszKarte(u.hash, u.imie, u.dokumenty);      // bez karty samo pole zrobiłoby z niej pustą, bez nicku i ligi
+  const b = writeBatch(db);
+  b.set(doc(db, ligaCollection(u.hash), "tlo"), { id, t: teraz() });
+  if(u.liga) b.set(kartaLigiRef(u.liga, u.idK), { tlo: id }, { merge: true });
+  await b.commit();
+}
+/** Przywraca pole tlo na karcie, gdy nie zgadza się z wyborem zawodnika. */
+async function dopiszTlo(u){
+  if(!u.liga || !u.dokumenty.tlo) return;
+  const ref = kartaLigiRef(u.liga, u.idK), k = (await getDoc(ref)).data(), id = idTla(u.dokumenty);
+  if(k && (k.tlo || "") !== id) await updateDoc(ref, { tlo: id });
+}
+
+/** Przenosi zawodnika do innej ligi razem z kartą i animowanym tłem. Rating i historia zostają. */
 export async function zmienLige(u, liga){
   const stara = u.liga ? (await getDoc(kartaLigiRef(u.liga, u.idK))).data() : null, b = writeBatch(db);
-  const k = stara || karta(czystyProfil(u.dokumenty.profil, u.imie), { ...faktyZ(u.dokumenty, null), liga });      // stara karta ucznia ma więcej statystyk
+  const k = { tlo: idTla(u.dokumenty), ...(stara || karta(czystyProfil(u.dokumenty.profil, u.imie), { ...faktyZ(u.dokumenty, null), liga })) };      // stara karta ucznia ma więcej statystyk
   if(u.hash) b.set(doc(db, ligaCollection(u.hash), "liga"), { liga, wybrano: teraz() }, { merge: true });
   skasujKarty(b, u.idK, liga);
   // bez hasza (panel admina) nie znamy banera konta otwartego, więc brakującą kartę dopisze dopiero jego wejście na /liga/
@@ -153,6 +176,7 @@ export async function dopiszZadania(u){
 
 /** Zapisuje baner konta otwartego (okno z profil.js). */
 export async function zapiszBaner(u, p){
+  if(u.blokada) throw doOsoby("To konto jest zablokowane.");
   const bez = { ...p, avatar: "", baner: "", film: "" }, b = writeBatch(db);
   bez.nick = await sprawdzNick(p.nick, u.idK);
   b.set(doc(db, ligaCollection(u.hash), "profil"), { ...bez, t: teraz() });

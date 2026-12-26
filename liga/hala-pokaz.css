@@ -2,11 +2,11 @@
    T-Olimpians League — styl „Hala”: okna i pokazy na cały ekran
 
    Okno „Połącz konto Szkopuł” (.lw-okno), edytor banera (.pf), podgląd banera (.pb), prezentacja uczestników (.pr),
-   zakończenie rundy (.fin), „Pierwszy submit” (.ps) i dymek. Układ i animacje są w strona.css, baner.css i league.css.
+   zakończenie rundy (.fin) i dymek. Układ i animacje są w strona.css, baner.css i league.css.
    Sam baner (.bn) ma styl w hala-konto.css.
    ══════════════════════════════════════════════════════════════════ */
 
-html.hala :is(.lw-okno,.pf,.pb,.ps) :is(button,a,canvas,summary):focus-visible{outline:3px solid #fff;outline-offset:2px;}
+html.hala :is(.lw-okno,.pf,.pb) :is(button,a,canvas,summary):focus-visible{outline:3px solid #fff;outline-offset:2px;}
 html.hala :is(.lw-okno,.pf)::backdrop{background:#050607d9;}
 
 /* ─ okna: stalowa tablica jak .obudowa, ale rama jest prawdziwą krawędzią, bo treść się przewija ─ */
@@ -47,7 +47,6 @@ html.hala :is(.pf-ramka,.pf-odznaka:not(:disabled)):hover{border-color:#ffffff8c
 html.hala :is(.pf-ramka,.pf-odznaka) b{font-size:15px;}
 html.hala :is(.pf-ramka[aria-pressed=true],.pf-odznaka[aria-pressed=true],.pf-staty li:has([aria-pressed=true])){border-color:#f4f2ee;background:#24262b;box-shadow:inset 0 -3px 0 var(--czerwien);}
 html.hala .pf-odznaka[aria-pressed=true] small:not(.pf-cel){color:#fff;}
-html.hala :is(.pf-odznaka:not(:disabled),.pf-slot) img:not(.brak){filter:saturate(.72) contrast(1.1) brightness(.96);}
 html.hala .pf-odznaka:disabled{background:none;} html.hala .pf-odznaka:disabled b{color:#a9abaf;}
 html.hala .rm-prob{border-radius:0;} html.hala .rm-prob.cienka{box-shadow:none;} html.hala .rm-prob i{border-radius:0;}
 /* bez ramki kolor na banerze jest spokojniejszy (hala-konto.css), więc próbka „Cienka” i kolor domyślny też */
@@ -131,10 +130,62 @@ html.hala .fin-wiersz.teraz{background:linear-gradient(90deg,#b3170f,#6d0f0a 55%
 html.hala .fin-wiersz.teraz output{background:#f4f2ee;color:#0b0c0e;}
 html.hala .fin-wiersz em:is(.teraz em){background:#f4f2ee;color:#8f120d;}
 
-/* podium: stopnie ze stali, pierwszy malowany */
-html.hala .fin .fin-stopien{--farba:#0a0b0d40,#0a0b0db3;gap:.7em;border-radius:0;background:linear-gradient(var(--farba)),url(/img/liga/hala-blacha.webp) 0 0/900px;box-shadow:inset 0 2px 0 #d5d7da,inset 0 0 0 1px #ffffff1f,0 -10px 24px #0009;color:#f4f2ee;font-size:clamp(16px,1.6vw,25px);}
-html.hala .fin-podium .m1 .fin-stopien{--farba:#a3120dd9,#4a0a07f0;box-shadow:inset 0 2px 0 #ffb3a8,inset 0 0 0 1px #ffffff1f,0 -10px 24px #0009;color:#fff;}
-html.hala .fin-stopien b{--rs:300px 170px;padding:.08em .06em 0;font:900 calc(var(--s)*.86)/.86 var(--display);}
+/* podium: każdy ma chwilę dla siebie (karta i wielki numer), potem odsuwa się na prawo i robi miejsce następnej osobie; na końcu zostaje zwycięzca.
+   Kiedy kto wchodzi, mówi --od z zakonczenie.js (ujemne, gdy ktoś dołącza w trakcie). Rozmiary liczą się z miejsca pod nagłówkiem (cqw, cqh), bo na telefonie nagłówek ma czasem dwa rzędy.
+   --kw = szerokość karty, --luz = wolna wysokość, --sk, --tx, --ty = gdzie i jak małe jest odsunięte miejsce 2. i 3. */
+html.hala .fin[data-scena=podium]{--film:linear-gradient(90deg,#05060780,#05060799 60%,#050607d9);
+  & .pr-gora{position:relative;z-index:5;}
+  & .pr-scena{container-type:size;position:relative;display:block;}
+  & .fin-podium{position:absolute;inset:0;}
+  & .fin-podium::before{content:"";position:absolute;inset:auto 0 0;height:38%;background:linear-gradient(#0000,#050607e6);}
+  & .pb-trojka{display:block;padding:0;}
+  & .pb-trojka li{--kw:min(34cqw,(100cqh - 50px)*.75);--luz:calc(100cqh - var(--kw)*1.3334);--sk:.4;--tx:0px;--ty:0px;position:absolute;left:5.5cqw;bottom:calc(var(--luz)/4);width:var(--kw);transform-origin:0 100%;animation:fin-wejdz .78s cubic-bezier(.5,0,.75,.35) var(--od) backwards;}
+  & .pb-trojka[data-n="1"] li{left:calc(50cqw - var(--kw)*.8);}
+  & li .bn{z-index:1;box-shadow:0 34px 40px -14px #000;}
+  & .pb-kto{position:absolute;z-index:3;right:0;bottom:calc(100% + 8px);min-height:0;padding:0;transform-origin:100% 100%;}
+  & .fin-stopien{position:absolute;left:calc(100% + 2.2cqw);bottom:0;display:block;height:auto;margin:0;border-radius:0;background:none;box-shadow:none;animation:fin-numer .5s cubic-bezier(.16,1,.3,1) calc(var(--od) + .74s) backwards;}
+  /* numer jest wycięty z jasnej, popękanej blachy; kolor widać tylko do chwili, gdy obraz się wczyta */
+  & .fin-stopien b{--rs:900px 520px;display:block;padding:.04em .04em 0;background:url(/img/liga/hala-jasna.webp) 30% 20%/auto 135% #cfd2d6;-webkit-background-clip:text;background-clip:text;color:transparent;font:900 calc(var(--kw)*1.24)/.8 var(--display);}
+  & .m1 .fin-stopien b{font-size:calc(var(--kw)*1.3);}
+  & .fin-stopien span{display:block;margin-top:.12em;padding-top:.18em;border-top:3px solid #ffffff52;font:800 calc(var(--kw)*.155)/1.12 var(--display);letter-spacing:.01em;white-space:nowrap;color:#f4f2ee;}
+  & .m1 .fin-stopien span{border-color:var(--czerwien);}
+  /* odsunięci: karta ciemnieje, drobne napisy znikają, a nick i „Ty” rosną, żeby dało się je przeczytać. fin-wejdz jest ostatnie, bo fin-odjazd trzyma swój początek już od wejścia */
+  & .pb-trojka :is(.m2,.m3){transform:translate(var(--tx),var(--ty)) scale(var(--sk));animation:fin-odjazd 1.15s cubic-bezier(.6,0,.12,1) calc(var(--od) + 2.35s) backwards,fin-wejdz .78s cubic-bezier(.5,0,.75,.35) var(--od) backwards;}
+  & .pb-trojka .m2{--tx:62.5cqw;--ty:calc(var(--kw)*-1.3334*(1 - var(--sk)));} & .pb-trojka .m3{--tx:62.5cqw;}
+  & :is(.m2,.m3) .bn{filter:brightness(.72);animation:fin-ciemniej 1.15s linear calc(var(--od) + 2.35s) backwards;}
+  & :is(.m2,.m3) .fin-stopien span{font-size:calc(var(--kw)*.19);}
+  & :is(.m2,.m3) :is(.pb-kto,.bn-nick){scale:calc(1/var(--sk));animation:fin-skala 1.15s cubic-bezier(.6,0,.12,1) calc(var(--od) + 2.35s) backwards;} & :is(.m2,.m3) .bn-nick{scale:1.35;transform-origin:0 0;}
+  & :is(.m2,.m3) :is(.bn-staty,.bn-odz,.bn-liga){opacity:0;animation:fin-drobne .5s linear calc(var(--od) + 2.35s) backwards;}
+  /* pierwsze miejsce uderza mocniej: wstrząs karty i pył spod krawędzi (24 klatki w obrazie 4 × 6) */
+  & .m1{z-index:4;}
+  & .m1 .bn{animation:fin-wstrzas .42s linear calc(var(--od) + .76s);}
+  & li::before{content:"";position:absolute;z-index:0;inset:-30% -60%;background:radial-gradient(closest-side,#ffffff8c,#ffb9a82e 45%,#0000);opacity:0;pointer-events:none;animation:fin-blysk .7s ease-out calc(var(--od) + .74s);}
+  & .m1::after{content:"";position:absolute;z-index:3;left:-25%;bottom:-16%;width:150%;aspect-ratio:640/200;background:url(/img/liga/hala-pyl.webp) 0 0/400% 600%;opacity:0;pointer-events:none;
+    animation:fin-pyl-x .2668s steps(4,jump-none) calc(var(--od) + .74s) 6,fin-pyl-y 1.6s steps(6,jump-none) calc(var(--od) + .74s),fin-pyl 1.6s linear calc(var(--od) + .74s);}
+}
+@keyframes fin-wejdz{from{transform:translate(-14vw,46vh) scale(2.5);opacity:0;}30%{opacity:1;}}
+@keyframes fin-odjazd{from{transform:none;}}
+@keyframes fin-skala{from{scale:1;}}
+@keyframes fin-drobne{from{opacity:1;}}
+@keyframes fin-ciemniej{from{filter:none;}}
+@keyframes fin-numer{from{transform:translateX(-9vw);opacity:0;}}
+@keyframes fin-wstrzas{0%{transform:translate(0,7px);}18%{transform:translate(3px,-5px);}36%{transform:translate(-2px,3px);}58%{transform:translate(1px,-2px);}80%{transform:translate(0,1px);}}
+@keyframes fin-blysk{0%{opacity:1;}}
+@keyframes fin-pyl-x{from{background-position-x:0;}to{background-position-x:100%;}}
+@keyframes fin-pyl-y{from{background-position-y:0;}to{background-position-y:100%;}}
+@keyframes fin-pyl{from,to{opacity:1;}}
+@media (max-height:560px) and (orientation:landscape){ html.hala .fin[data-scena=podium] .pb-trojka li{--sk:.45;} }
+/* pionowo: zwycięzca u góry, odsunięci pod nim obok siebie, z numerem i punktami pod kartą */
+@media (orientation:portrait){ html.hala .fin[data-scena=podium]{
+  & .pb-trojka li,& .pb-trojka[data-n="1"] li{--kw:min(62cqw,(100cqh - 60px)/2.34);--sk:.62;left:5cqw;bottom:auto;top:calc(8px + (100cqh - 60px - var(--kw)*2.34)/4);transform-origin:0 0;}
+  & .pb-trojka[data-n="1"] li{top:calc((100cqh - var(--kw)*1.3334)*.38);}
+  & .pb-kto{left:calc(100% + 4cqw);right:auto;bottom:auto;top:0;}
+  & .fin-stopien{left:calc(100% + 4cqw);} & .fin-stopien b,& .m1 .fin-stopien b{font-size:calc(var(--kw)*.86);} & .fin-stopien span{font-size:calc(var(--kw)*.115);}
+  & .pb-trojka .m2,& .pb-trojka .m3{--tx:0px;--ty:calc(var(--kw)*1.3334 + 34px);} & .pb-trojka .m3{--tx:46cqw;}
+  & :is(.m2,.m3) .pb-kto{left:auto;right:0;top:calc(100% - 14px);transform-origin:100% 14px;}
+  & :is(.m2,.m3) .fin-stopien{left:0;bottom:auto;top:calc(100% + 10px);display:flex;align-items:center;gap:12px;} & :is(.m2,.m3) .fin-stopien b{font-size:calc(var(--kw)*.36);} & :is(.m2,.m3) .fin-stopien span{margin:0;padding:0;border:0;font-size:calc(var(--kw)*.17);}
+} }
+@media (prefers-reduced-motion:reduce){ html.hala .fin-podium :is(*,*::before,*::after){animation:none !important;} }
 
 @media (orientation:portrait){
   html.hala .pr{--bw:min(88vw,640px,calc((100dvh - 230px)*.75));}
@@ -149,32 +200,6 @@ html.hala .fin-stopien b{--rs:300px 170px;padding:.08em .06em 0;font:900 calc(va
 @media (max-width:820px){                                                 /* edytor na cały ekran, bez ramy */
   html.hala .pf{--r:0px;clip-path:none;} html.hala .pf-gora{padding:14px 16px 12px;} html.hala .pf-srodek{padding:0 16px;} html.hala .pf-dol{padding:12px 16px 14px;border-top:1px solid var(--linia);background:#0b0c0e;}
   html.hala .pf-opcje{margin-bottom:18px;}
-}
-
-/* ─ „Pierwszy submit” ─ */
-html.hala .ps-obudowa{isolation:isolate;gap:24px;padding:26px 30px 28px 28px;border-radius:0;background:none;box-shadow:0 30px 60px #000d;}
-html.hala .ps-obudowa::before{content:"";position:absolute;inset:2px;z-index:-2;background:linear-gradient(115deg,#0a0b0d1a,#0a0b0d8c 45%,#0a0b0da6),url(/img/liga/hala-blacha.webp) 0 0/cover,#0d0e10;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);}
-html.hala .ps-obudowa::after{content:"";position:absolute;inset:0;z-index:-1;border:26px solid transparent;border-image:url(/img/liga/hala-rama.webp) 66/26px stretch;pointer-events:none;}
-html.hala .ps-gniazdo{border:1px solid #ffffff2b;border-radius:0;background:#050607;box-shadow:inset 0 10px 24px #000;}
-/* klawisz ze stali: ciemny bok, jasna krawędź, na wierzchu blacha z rysami (jasność obrazu jako maska) */
-html.hala .ps-spada > path:nth-child(1){fill:#000;opacity:1;}
-html.hala .ps-spada > path:nth-child(2){fill:#17181b;stroke:#4a4d53;stroke-width:1;}
-html.hala .ps-czapka path:nth-child(1){fill:#26282c;stroke:#8f9399;stroke-width:1.2;}
-html.hala .ps-czapka path:nth-child(2){fill:#e3e5e8;-webkit-mask:linear-gradient(160deg,#000,#0006 60%,#0003),url(/img/liga/hala-blacha.webp) 0 0/210% auto;mask:linear-gradient(160deg,#000,#0006 60%,#0003),url(/img/liga/hala-blacha.webp) 0 0/210% auto;mask-mode:alpha,luminance;mask-composite:intersect;}
-html.hala .ps-czapka path:nth-child(3){stroke:#f4f2ee;stroke-width:8;stroke-linecap:butt;stroke-linejoin:miter;-webkit-mask:var(--rysy) 34% 62%/420px 230px;mask:var(--rysy) 34% 62%/420px 230px;}
-html.hala .ps-gniazdo text{fill:#f4f2ee;font:800 30px var(--display);letter-spacing:.02em;text-transform:uppercase;}
-html.hala .ps-tekst b{font:900 48px/.9 var(--display);letter-spacing:.005em;text-transform:uppercase;color:#f4f2ee;}
-html.hala .ps-tekst p{min-height:52px;border:1px solid #ffffff52;border-radius:0;background:#08090bd9;box-shadow:inset 0 -3px 0 var(--czerwien);font:700 24px/1.3 var(--sans);letter-spacing:0;color:#f4f2ee;}
-html.hala .ps-tekst i{width:3px;height:26px;margin-left:5px;background:var(--czerwien);}
-html.hala .ps-tekst small{gap:10px;font:600 17px/1.2 var(--sans);color:#d3d4d5;}
-html.hala .ps-tekst kbd{min-width:34px;padding:4px 9px;border:1px solid #ffffff80;border-radius:0;background:#0b0c0e;box-shadow:none;font:900 22px/1.1 var(--display);text-align:center;color:#fff;}
-html.hala .ps-zamknij{top:-42px;right:14px;padding:0;border:1px solid #ffffff73;border-radius:0;background:#17181c;box-shadow:0 8px 18px #000a;color:#fff;}
-html.hala .ps-zamknij:hover{filter:none;background:#a3120d;}
-@media (max-width:640px){
-  html.hala .ps-obudowa{gap:14px;padding:20px 20px 22px 16px;} html.hala .ps-obudowa::after{border-width:18px;border-image-width:18px;}
-  html.hala .ps-tekst b{font-size:min(40px,calc((100vw - 176px)/6.9));}
-  html.hala .ps-tekst p{min-height:42px;font-size:min(20px,5vw);} html.hala .ps-obudowa.dlugi p{font-size:min(17px,4.2vw);}
-  html.hala .ps-tekst small{font-size:16px;} html.hala .ps-tekst kbd{font-size:20px;}
 }
 
 

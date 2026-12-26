@@ -22,6 +22,7 @@ import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.
 import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
 import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
 import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
+import { idTla, zTlem, zTlami, ozywTla } from "/liga/tla.js";
 import {
   teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, PUNKTACJE, LICZY,
   faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileOsob, ileTrwa, zaIle, kiedy
@@ -67,6 +68,7 @@ const logowanie = (blad = "") => { tresc.innerHTML = `<section class="obudowa ko
 
 (async function start(){
   ustawZegar();
+  ozywTla();
   const id = savedPanelId();
   if(!id) return logowanie();
   try{
@@ -204,7 +206,7 @@ const KONTA_HTML = `<div class="tytul"><div><h2>Konta gotowe na rundy</h2><p cla
 async function wczytajKarty(){
   try{
     const l = await Promise.all(LIGI.map(x => getDocs(kartyLigiCol(x.id))));
-    karty = new Map(l.flatMap(s => ranking(s.docs)).map(k => [k.id, k]));
+    karty = new Map(l.flatMap(s => zTlami(ranking(s.docs), s.docs)).map(k => [k.id, k]));
   }catch(e){ console.error("Karty:", e); karty = false; }
   rysujKonta();
 }
@@ -213,7 +215,7 @@ function gotowi(){
   const bylo = new Set(), l = [];
   const dodaj = (id, u, kto, zapas) => {
     bylo.add(id);
-    const karta = karty.get(id) || (u.liga ? ranking([{ id, data: zapas }])[0] : null);
+    const karta = karty.get(id) || (u.liga ? zTlem(ranking([{ id, data: zapas }])[0], idTla(u.dokumenty)) : null);
     if(karta && karta.liga) l.push({ id, kto, imie: u.imie, liga: karta.liga, karta, t: u.t, rundy: kto === "uczen" ? czystaHistoria(u.dokumenty.liga).length : u.historia.length });
   };
   for(const [hash, u] of uczniowie) dodaj(u.idK, u, "uczen", () => karta(czystyProfil(u.dokumenty.profil, u.imie), faktyZ(u.dokumenty, null)));

@@ -4,16 +4,21 @@
    Są dwa rodzaje kont, oba loguje ten sam rodzaj hasza (progress-app/uczniowie.js):
      uczeń T-Olimpians   konto zakłada admin w panelu uczniów; ma też listę postępów
      konto otwarte       zakłada je sobie każdy na /liga/ albo na stronie Materiały, tam jeszcze bez ligi (zalozKonto). Też ma listę
-                         postępów (progress-app). W profilu ma zrodlo: "liga". Nie zna go panel uczniów,
-                         więc admin nie widzi jego hasza. Wszystko, co admin musi zapisać, leży pod ID karty:
+                         postępów (progress-app). W profilu ma zrodlo: "liga". W panelu uczniów jest w osobnej sekcji „Konta z ligi”.
+                         Hasz podaje panelowi jego przeglądarka (podajHasz w uczniowie.js), więc admin zna go dopiero po wejściu
+                         na stronę; gdy ktoś go zgubi wcześniej, admin nadaje nowy (nadajHasz).
+                         Wszystko, co admin musi zapisać, leży pod ID karty:
 
      training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada, zadania: { zrobione, proby } }
-        liga     = to ona się liczy, a nie dokument „liga” pod haszem: admin nie zna hasza, więc przenosi konto do innej ligi tylko tutaj
+        liga     = to ona się liczy, a nie dokument „liga” pod haszem: admin może nie znać hasza, więc przenosi konto do innej ligi tylko tutaj
         historia = jak w dokumencie „liga” ucznia (opis w rating.js); dopisuje ją admin, gdy nalicza rating
         blokada  = true, gdy admin zablokował konto
         zadania  = klucze zadań ze Szkopuła, żeby panel konkursów pokazywał, kto co już robił (zrobione.js).
                    Tę kolekcję może przeczytać każdy, więc nie trafia tu ani login do Szkopuła, ani hasz.
                    Pola nie ma, dopóki konto nie połączy Szkopuła i nie wejdzie na /liga/.
+
+   ID karty to skrót hasza (idKarty). Konto z nowym haszem zachowuje stare ID: ma je w profilu, w polu idK. Dzięki temu zostają mu
+   rating, karta i wyniki rund. Stary hasz dalej prowadzi do tego samego konta.
 
    Oba rodzaje kont mogą założyć animowane tło banera (tla.js):
 
@@ -25,7 +30,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, PREFIX, newHash, profileRef, fetchProfile, ligaCollection } from "/progress-app/uczniowie.js";
+import { db, PREFIX, newHash, profileRef, fetchProfile, ligaCollection, haszeLigi, podajHasz } from "/progress-app/uczniowie.js";
 import { MAX, ligaOf, idKarty, karta, czystyProfil, faktyZ, kartaLigiRef, skasujKarty, dopiszKarte } from "/progress-app/baner.js";
 import { teraz } from "/liga/konkursy.js";
 import { idTla } from "/liga/tla.js";
@@ -73,6 +78,23 @@ export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
   b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [], ...(szkopul ? { zadania: publiczne(szkopul) } : {}) });
   if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga }, szkopul }, null)), t });
   await b.commit();
+  podajHasz(hash);
+  return hash;
+}
+
+/** Nadaje kontu otwartemu nowy hasz: robi to panel admina o ID panel, gdy ktoś zgubił stary, a panel go nie zna. Nick, liga, rating, karta
+    i wyniki rund zostają. Lista postępów, połączenie ze Szkopułem i nazwisko leżą pod starym haszem, więc zaczynają się od nowa. Zwraca hasz. */
+export async function nadajHasz(idK, panel){
+  const konto = (await getDoc(kontoRef(idK))).data();
+  if(!konto) throw doOsoby("Tego konta już nie ma. Odśwież stronę.");
+  const liga = ligaOf(konto.liga) ? konto.liga : "", k = liga && (await getDoc(kartaLigiRef(liga, idK))).data() || {}, hash = newHash(), t = teraz(), b = writeBatch(db);
+  const dok = id => doc(db, ligaCollection(hash), id);
+  b.set(profileRef(hash), { name: konto.nick, createdAt: konto.t || t, itemsCollection: null, zrodlo: "liga", idK });
+  if(liga) b.set(dok("liga"), { liga, wybrano: t });
+  b.set(dok("profil"), { ...czystyProfil(k, konto.nick), t });
+  if(k.tlo) b.set(dok("tlo"), { id: k.tlo, t });
+  b.set(doc(db, haszeLigi(panel), idK), { hasz: hash, t, nowy: true });
+  await b.commit();
   return hash;
 }
 
@@ -83,7 +105,7 @@ export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
 export async function wejdz(hash, zmiana = () => {}){
   const p = await fetchProfile(hash);
   if(!p) return null;
-  const u = { hash, idK: await idKarty(hash), imie: typeof p.name === "string" && p.name.trim() || "Uczeń", otwarte: p.zrodlo === "liga", blokada: false, liga: "", cf: "", dokumenty: {} };
+  const u = { hash, idK: p.zrodlo === "liga" && /^[0-9a-f]{24}$/.test(p.idK) ? p.idK : await idKarty(hash), imie: typeof p.name === "string" && p.name.trim() || "Uczeń", otwarte: p.zrodlo === "liga", blokada: false, liga: "", cf: "", dokumenty: {} };
   let d = null, konto = u.otwarte ? undefined : null, gotowe = false;      // undefined = jeszcze się wczytuje
   await new Promise((ok, zle) => {
     const przelicz = () => {
@@ -98,7 +120,8 @@ export async function wejdz(hash, zmiana = () => {}){
       if(konto && konto.nick) u.imie = konto.nick;
       if(gotowe) return zmiana(u, przed);
       gotowe = true;
-      if(!u.blokada) dopiszKarte(hash, u.imie, u.dokumenty).then(() => dopiszTlo(u)).catch(e => console.error("Karta:", e));
+      if(!u.blokada) dopiszKarte(hash, u.imie, u.dokumenty, u.idK).then(() => dopiszTlo(u)).catch(e => console.error("Karta:", e));
+      if(u.otwarte && !u.blokada) podajHasz(hash);
       ok();
     };
     // Pierwsza odpowiedź bywa z pamięci podręcznej i ma tylko to, co strona już czytała (np. dokument „strona” z konto/konto.js), bez ligi.
@@ -125,7 +148,7 @@ export async function wejdz(hash, zmiana = () => {}){
 /** Zapisuje animowane tło banera; id z listy TLA albo "" = bez animacji. */
 export async function zapiszTlo(u, id){
   if(u.blokada) throw doOsoby("To konto jest zablokowane.");      // blokada przy otwartym oknie: zapis przywróciłby skasowaną kartę
-  if(u.liga) await dopiszKarte(u.hash, u.imie, u.dokumenty);      // bez karty samo pole zrobiłoby z niej pustą, bez nicku i ligi
+  if(u.liga) await dopiszKarte(u.hash, u.imie, u.dokumenty, u.idK);      // bez karty samo pole zrobiłoby z niej pustą, bez nicku i ligi
   const b = writeBatch(db);
   b.set(doc(db, ligaCollection(u.hash), "tlo"), { id, t: teraz() });
   if(u.liga) b.set(kartaLigiRef(u.liga, u.idK), { tlo: id }, { merge: true });

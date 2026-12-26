@@ -50,7 +50,7 @@ function wejscieHTML(){
       <button class="btn btn-main">Stwórz konto</button></form>`}
     <p>Konto zostanie na tym komputerze, dopóki nie klikniesz „Wyloguj się”.</p>`;
 }
-const nowyHTML = () => `<p>To Twój hasz. Tylko nim zalogujesz się na innym urządzeniu, a zgubionego nie da się odzyskać. <b>Zapisz go i nikomu nie pokazuj.</b></p>
+const nowyHTML = () => `<p>To Twój hasz. Nim logujesz się na innym urządzeniu, także na liście postępów i w lidze. <b>Zapisz go i nikomu nie pokazuj.</b> Gdy go zapomnisz, zadzwoń: <a href="tel:+48720854368" style="white-space:nowrap">+48 720 854 368</a>.</p>
   ${haszHTML(nowyHasz)}
   <div class="konto-guziki"><button type="button" class="btn" data-kopiuj>Kopiuj</button><button type="button" class="btn" data-pobierz>Pobierz plik</button></div>
   <button type="button" class="btn btn-main" data-zapisany>Mam go zapisanego</button>`;

@@ -236,11 +236,11 @@ export async function idKarty(hash){
   return Array.from(new Uint8Array(d).slice(0, 12), b => b.toString(16).padStart(2, "0")).join("");
 }
 /** Dopisuje kartę uczniowi, który wybrał ligę, ale jeszcze jej nie ma (np. nie wchodził na listę postępów od czasu wprowadzenia kart).
-    dokumenty = { szkopul, liga, profil }. Istniejącej karty nie rusza, bo ta z listy postępów ma więcej statystyk. */
-export async function dopiszKarte(hash, imie, dokumenty){
+    dokumenty = { szkopul, liga, profil }. Istniejącej karty nie rusza, bo ta z listy postępów ma więcej statystyk. idK podaje konto otwarte (liga/konto.js). */
+export async function dopiszKarte(hash, imie, dokumenty, idK = ""){
   const f = faktyZ(dokumenty, null);
   if(!f.liga) return false;
-  const ref = kartaLigiRef(f.liga, await idKarty(hash));
+  const ref = kartaLigiRef(f.liga, idK || await idKarty(hash));
   if((await getDoc(ref)).exists()) return false;
   await setDoc(ref, { ...karta(czystyProfil(dokumenty.profil, imie), f), t: Date.now() });
   return true;

@@ -1268,7 +1268,7 @@ import {
   deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  db, PROFILE_ID, parseHash, formatHash, profileRef, stronaRef, szkopulRef, fetchProfile, itemsCollectionOf,
+  db, PROFILE_ID, parseHash, formatHash, podajHasz, profileRef, stronaRef, szkopulRef, fetchProfile, itemsCollectionOf,
   savedStudentHash, saveStudentHash, forgetStudentHash, takePreviewHash, endPreview
 } from "/progress-app/uczniowie.js";
 import {
@@ -3517,6 +3517,7 @@ async function signIn(hash, { remember = null, preview = false } = {}){
   document.getElementById("liga").hidden = zLigi;
   document.getElementById("ligaOtwarta").hidden = !zLigi;
   openSzkopul(hash, zLigi);
+  if(zLigi && !preview) podajHasz(hash);
   if(!zLigi) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: () => { renderAvatar(); zablokujLige(polaczonySzkopul() === false, !preview); } });
   else zablokujLige(false, !preview);
   // profil na żywo: zmiana imienia, przeniesienie danych przez admina albo usunięcie ucznia

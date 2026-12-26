@@ -244,6 +244,22 @@
   .olimp-form button{flex:none;width:auto;}
   .det-actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;}
 
+  /* konta z ligi: te same karty co u uczniów, bez paska postępu, bo listę wczytujemy dopiero po rozwinięciu */
+  #zLigi{scroll-margin-top:110px;}
+  a.stat{display:block;color:inherit;text-decoration:none;}
+  a.stat:hover span{color:var(--text);text-decoration:underline;}
+  .lg-lead{margin:-8px 0 16px;max-width:75ch;color:var(--muted);font-size:15px;}
+  .lg-szukaj{display:flex;gap:10px;flex-wrap:wrap;}
+  .lg-szukaj input{flex:1 1 180px;width:auto;}
+  .lg-uwaga{margin:0 0 16px;padding:14px 16px;border-radius:14px;background:var(--amber-dim);font-size:14.5px;}
+  .lg-uwaga code{font-size:13.5px;}
+  .st-row.lg{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 112px 140px;grid-template-areas:"who prog last btns";}
+  .lg .st-prog{font-size:14.5px;}
+  .lg .st-prog small{display:block;color:var(--muted);font-size:13.5px;}
+  .badge.zle{background:var(--danger-dim);color:var(--danger);}
+  @media (max-width:900px){ .st-row.lg{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"who last btns" "prog prog prog";} }
+  @media (max-width:560px){ .st-row.lg{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who btns" "prog last";} }
+
   .rm{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 4px;border-top:1px solid var(--border);}
   .rm:first-child{border-top:none;}
   .rm-who{flex:1 1 200px;min-width:0;}
@@ -377,6 +393,23 @@
       <div class="students" id="students"><div class="empty">Ładowanie…</div></div>
     </section>
 
+    <section class="card" id="zLigi">
+      <div class="card-head">
+        <h2>Konta z ligi, nie uczniowie</h2>
+        <div class="lg-szukaj">
+          <input type="text" id="ligaSzukaj" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Szukaj nicku" aria-label="Szukaj nicku">
+          <select id="ligaSort" aria-label="Sortowanie kont z ligi">
+            <option value="nowe">Najnowsze konta</option>
+            <option value="nick">Nick</option>
+            <option value="rating">Rating</option>
+          </select>
+        </div>
+      </div>
+      <p class="lg-lead">Te osoby same założyły konto w lidze albo na stronie Materiały. Jednym haszem wchodzą do ligi i na swoją listę postępów. Ligę zmienisz, a konto zablokujesz w <a href="/liga/admin.html#konta">panelu konkursów</a>.</p>
+      <div class="lg-uwaga" id="ligaUwaga" role="status" hidden></div>
+      <div class="students" id="ligaKonta"><div class="empty">Ładowanie…</div></div>
+    </section>
+
     <section class="card" id="removedCard" hidden>
       <h2>Usunięci uczniowie</h2>
       <p class="muted" style="margin:-6px 0 12px;font-size:14px;">Ich hasze nie działają, ale dane zostały w bazie — możesz ich przywrócić z tym samym haszem.</p>
@@ -410,11 +443,13 @@ import {
 import {
   db, PROFILE_ID, PANEL_ID_RE, LEGACY_ID_RE, parseHash, formatHash, maskHash, newHash,
   studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, szkopulRef, panelIdFromKey, panelCollection,
-  panelMetaRef, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
+  panelMetaRef, haszeLigi, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
 import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, elementSzkopul, katalogOij, ileDopisanych } from "/progress-app/postep.js";
 import { czystyDok, nazwySzkopula } from "/progress-app/szkopul.js";
-import { idKarty, skasujKarty } from "/progress-app/baner.js";
+import { idKarty, skasujKarty, ligaOf, faktyZ } from "/progress-app/baner.js";
+import { kontaCol, nadajHasz } from "/liga/konto.js";
+import { DISCORD } from "/liga/nowe-konto.js";
 import { filmRef } from "/progress-app/film.js";
 import { zapiszKonto } from "/progress-app/konta.js";
 import { czysteImie, znajdz, dokument, wynikiZ, nazwaWyniku, miejsce, szczegoly, opisOsoby } from "/olimpiady/olimp.js";
@@ -427,7 +462,9 @@ import { czysteImie, znajdz, dokument, wynikiZ, nazwaWyniku, miejsce, szczegoly,
        jedną paczką zapisów (writeBatch), więc się nie rozjeżdżają
    • „Usuń” kasuje tylko profil (hasz przestaje działać), dane listy zostają — można przywrócić.
      „Usuń na zawsze” kasuje też elementy listy.
-   Model danych: patrz komentarz na początku uczniowie.js.
+   • konta z ligi (nie uczniowie) mają osobną sekcję: spis z training_items_konta_ligi, hasze z training_items_admin_<ID>_liga.
+     Hasz podaje przeglądarka tej osoby (netlify/functions/liga-konto.mjs); gdy go nie znamy, panel nadaje nowy.
+   Model danych: patrz komentarz na początku uczniowie.js i liga/konto.js.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 const LEGACY_IDS = ["gryglo", "pankubix_79997"];   // stare strony progress-app/<id>.html (przed logowaniem haszem)
@@ -489,6 +526,12 @@ function studentMessage(name, hash){
   return `Cześć ${name}! Twój hasz do platformy T-Olimpians: ${formatHash(hash)}\n`
     + `Wejdź na ${SITE}/progress-app/ i wpisz go, żeby zobaczyć swoją listę postępów (zadania, tematy, kursy). `
     + `Hasz działa jak hasło — nie pokazuj go innym.`;
+}
+
+function ligaMessage(nick, hash){
+  return `Cześć ${nick}! Twój hasz do T-Olimpians: ${formatHash(hash)}\n`
+    + `Zalogujesz się nim do ligi: ${SITE}/liga/ i na swoją listę postępów: ${SITE}/progress-app/\n`
+    + `Hasz działa jak hasło — nie pokazuj go innym.\nNasz Discord: ${DISCORD}`;
 }
 
 /* ─ okno potwierdzenia / pytania ─
@@ -624,13 +667,34 @@ let lastAdded = null;                // hasz ucznia dodanego przed chwilą (ramk
 const rosterRef = (hash) => doc(db, panelCollection(panelId), hash);
 const isLegacy = (e) => !!(e && e.itemsCollection);
 
-function stopSub(hash){
-  const s = subs.get(hash);
+function stopSub(hash, skad = subs){
+  const s = skad.get(hash);
   if(s && s.unsub) s.unsub();
   if(s && s.unsubStrona) s.unsubStrona();
   if(s && s.unsubSzkopul) s.unsubSzkopul();
   if(s && s.unsubOlimp) s.unsubOlimp();
-  subs.delete(hash);
+  skad.delete(hash);
+}
+/* nasłuch jednej listy: elementy, zadania ze strony i ze Szkopuła, wyniki z olimpiad */
+function nasluchuj(hash, path){
+  const sub = { path, items: [], strona: null, szkopul: null, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubSzkopul: null, unsubOlimp: null };
+  sub.unsubOlimp = onSnapshot(doc(db, ligaCollection(hash), "olimp"), snap => { sub.olimp = snap.data() || null; scheduleRender(); },
+    err => console.error("Wyniki olimpiad, uczeń " + hash.slice(0, 4) + "…:", err));
+  sub.unsubStrona = onSnapshot(stronaRef(hash), snap => { sub.strona = snap.data() || null; scheduleRender(); },
+    err => console.error("Zadania ze strony, uczeń " + hash.slice(0, 4) + "…:", err));
+  sub.unsubSzkopul = onSnapshot(szkopulRef(hash), snap => { sub.szkopul = czystyDok(snap.data()); scheduleRender(); },
+    err => console.error("Zadania ze Szkopuła, uczeń " + hash.slice(0, 4) + "…:", err));
+  sub.unsub = onSnapshot(collection(db, path), (snap) => {
+    sub.items = snap.docs.filter(d => d.id !== PROFILE_ID).map(d => ({ id: d.id, ...d.data() }));
+    sub.loaded = true;
+    sub.error = null;
+    scheduleRender();
+  }, (err) => {
+    console.error("Lista ucznia " + hash.slice(0, 4) + "…:", err);
+    sub.error = err;
+    scheduleRender();
+  });
+  return sub;
 }
 /* nasłuch list wszystkich aktywnych uczniów; zmiana miejsca danych (przeniesienie) = nowy nasłuch */
 function syncSubs(){
@@ -640,24 +704,7 @@ function syncSubs(){
     const cur = subs.get(hash);
     if(cur && cur.path === path) continue;
     stopSub(hash);
-    const sub = { path, items: [], strona: null, szkopul: null, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubSzkopul: null, unsubOlimp: null };
-    sub.unsubOlimp = onSnapshot(doc(db, ligaCollection(hash), "olimp"), snap => { sub.olimp = snap.data() || null; scheduleRender(); },
-      err => console.error("Wyniki olimpiad, uczeń " + hash.slice(0, 4) + "…:", err));
-    sub.unsubStrona = onSnapshot(stronaRef(hash), snap => { sub.strona = snap.data() || null; scheduleRender(); },
-      err => console.error("Zadania ze strony, uczeń " + hash.slice(0, 4) + "…:", err));
-    sub.unsubSzkopul = onSnapshot(szkopulRef(hash), snap => { sub.szkopul = czystyDok(snap.data()); scheduleRender(); },
-      err => console.error("Zadania ze Szkopuła, uczeń " + hash.slice(0, 4) + "…:", err));
-    sub.unsub = onSnapshot(collection(db, path), (snap) => {
-      sub.items = snap.docs.filter(d => d.id !== PROFILE_ID).map(d => ({ id: d.id, ...d.data() }));
-      sub.loaded = true;
-      sub.error = null;
-      scheduleRender();
-    }, (err) => {
-      console.error("Lista ucznia " + hash.slice(0, 4) + "…:", err);
-      sub.error = err;
-      scheduleRender();
-    });
-    subs.set(hash, sub);
+    subs.set(hash, nasluchuj(hash, path));
   }
   for(const hash of [...subs.keys()]){
     const e = roster.get(hash);
@@ -683,11 +730,13 @@ function openPanel(id){
     console.error(err);
     $("#students").innerHTML = `<div class="empty err">⚠ Nie udało się wczytać listy uczniów — odśwież stronę.</div>`;
   });
+  otworzLige(id);
 }
 function closePanel(){
   if(unsubRoster) unsubRoster();
   unsubRoster = null;
   for(const h of [...subs.keys()]) stopSub(h);
+  zamknijLige();
   roster = new Map();
   rosterLoaded = false;
   panelId = null;
@@ -723,6 +772,7 @@ function renderAll(){
   renderSummary(list);
   renderChart(list);
   renderStudents(list);
+  renderLiga();
   renderRemoved();
   renderNewStudent();
   updateOldHint();
@@ -738,7 +788,8 @@ function renderSummary(list){
     <div class="stat"><b>${list.length}</b><span>${plural(list.length, "uczeń", "uczniowie", "uczniów")}</span></div>
     <div class="stat"><b>${activeWeek}</b><span>aktywni w 7 dni</span></div>
     <div class="stat"><b>${week}</b><span>ukończone w 7 dni</span></div>
-    <div class="stat"><b>${done}<small style="font-size:15px;color:var(--muted);font-weight:700;"> / ${total}</small></b><span>wykonane elementy</span></div>`;
+    <div class="stat"><b>${done}<small style="font-size:15px;color:var(--muted);font-weight:700;"> / ${total}</small></b><span>wykonane elementy</span></div>
+    ${kontaLigi ? `<a class="stat" href="#zLigi"><b>${kontaLigi.size}</b><span>${plural(kontaLigi.size, "konto", "konta", "kont")} z ligi</span></a>` : ""}`;
 }
 
 function renderChart(list){
@@ -862,6 +913,30 @@ async function przypiszOlimp(hash, imie){
   return o ? "Zapisano, wyniki z olimpiad: " + o.wyniki.length : "Zapisano. W wynikach olimpiad nie ma tej osoby.";
 }
 
+/* rozwinięta karta: ostatnio ukończone, do zrobienia i kursy; tak samo u ucznia i w koncie z ligi */
+function postepyHTML(st){
+  const ev = st ? st.events.slice(0, 8) : [];
+  const todo = st ? st.open.slice(0, 6) : [];
+  return `<div class="det-grid">
+          <section>
+            <h3>Ostatnio ukończone</h3>
+            <ul class="ev">${ev.length ? ev.map(x => `<li>
+              <span class="ev-when">${esc(fmtAgo(x.t))}</span>
+              <span class="tag ${x.kind}">${KIND_LABEL[x.kind] || x.kind}</span>
+              <span class="ev-title" title="${esc(x.title)}">${esc(x.title)}${x.from ? `<small> · ${esc(x.via || "kurs")} „${esc(x.from)}”</small>` : ""}</span>
+            </li>`).join("") : `<li class="none">jeszcze nic</li>`}</ul>
+          </section>
+          <section>
+            <h3>Do zrobienia${st ? ` (${st.open.length})` : ""}</h3>
+            <ul class="ev">${todo.length ? todo.map(i => `<li>
+              <span class="tag ${i.type === "kurs" ? "kurs" : i.type === "temat" ? "temat" : "zadanie"}">${i.type === "kurs" ? "kurs" : i.type === "temat" ? "temat" : "zadanie"}</span>
+              <span class="ev-title" title="${esc(i.title)}">${esc(i.title || "(bez nazwy)")}</span>
+            </li>`).join("") + (st.open.length > todo.length ? `<li class="none">…i jeszcze ${st.open.length - todo.length}</li>` : "") : `<li class="none">${!st ? "…" : st.total ? "wszystko zrobione 🎉" : "lista jest pusta"}</li>`}</ul>
+          </section>
+        </div>
+        ${st && st.courses.length ? `<div class="courses">${st.courses.map(courseHTML).join("")}</div>` : ""}`;
+}
+
 function studentHTML({ hash, e, sub, st }){
   const name = String(e.name || "Uczeń");
   const open = openRows.has(hash);
@@ -890,28 +965,9 @@ function studentHTML({ hash, e, sub, st }){
 
   let details = "";
   if(open){
-    const ev = st ? st.events.slice(0, 8) : [];
-    const todo = st ? st.open.slice(0, 6) : [];
     details = `
       <div class="st-details">
-        <div class="det-grid">
-          <section>
-            <h3>Ostatnio ukończone</h3>
-            <ul class="ev">${ev.length ? ev.map(x => `<li>
-              <span class="ev-when">${esc(fmtAgo(x.t))}</span>
-              <span class="tag ${x.kind}">${KIND_LABEL[x.kind] || x.kind}</span>
-              <span class="ev-title" title="${esc(x.title)}">${esc(x.title)}${x.from ? `<small> · ${esc(x.via || "kurs")} „${esc(x.from)}”</small>` : ""}</span>
-            </li>`).join("") : `<li class="none">jeszcze nic</li>`}</ul>
-          </section>
-          <section>
-            <h3>Do zrobienia${st ? ` (${st.open.length})` : ""}</h3>
-            <ul class="ev">${todo.length ? todo.map(i => `<li>
-              <span class="tag ${i.type === "kurs" ? "kurs" : i.type === "temat" ? "temat" : "zadanie"}">${i.type === "kurs" ? "kurs" : i.type === "temat" ? "temat" : "zadanie"}</span>
-              <span class="ev-title" title="${esc(i.title)}">${esc(i.title || "(bez nazwy)")}</span>
-            </li>`).join("") + (st.open.length > todo.length ? `<li class="none">…i jeszcze ${st.open.length - todo.length}</li>` : "") : `<li class="none">${st ? "wszystko zrobione 🎉" : "…"}</li>`}</ul>
-          </section>
-        </div>
-        ${st && st.courses.length ? `<div class="courses">${st.courses.map(courseHTML).join("")}</div>` : ""}
+        ${postepyHTML(st)}
         <div class="det-info">
           <div><span class="k">Hasz</span><span class="v"><code>${formatHash(hash)}</code>
             <button type="button" class="link" data-act="copy">kopiuj</button>
@@ -962,6 +1018,133 @@ function renderStudents(list){
   if(!list.length){ box.innerHTML = `<div class="empty">Nie ma jeszcze uczniów — dodaj pierwszego powyżej.</div>`; return; }
   box.innerHTML = sortStudents(list).map(studentHTML).join("");
 }
+
+/* ═══ KONTA Z LIGI (nie uczniowie) ═══ */
+let kontaLigi = null;                // id karty → konto (opis w liga/konto.js); null = wczytywanie, false = błąd
+let hasze = new Map();               // id karty → hasz
+let unsubKonta = null, unsubHasze = null;
+const subsLigi = new Map();          // hasz → nasłuch listy, tylko dla rozwiniętych kont (stopSub, nasluchuj)
+const UWAGI = {
+  brak: "Hasze tych osób jeszcze tu nie trafiają. W Netlify (Project configuration → Environment variables) dodaj zmienną <code>KLUCZ_ADMINA</code> ze swoim kluczem admina i wdróż stronę od nowa.",
+  inny: "Hasze tych osób trafiają do innego panelu. Popraw w Netlify zmienną <code>KLUCZ_ADMINA</code>: ma w niej być klucz, którym otwierasz ten panel. Potem wdróż stronę od nowa."
+};
+
+function otworzLige(id){
+  zamknijLige();
+  unsubKonta = onSnapshot(kontaCol(), snap => {
+    kontaLigi = new Map(snap.docs.map(d => [d.id, d.data()]).filter(([, k]) => typeof k.nick === "string"));
+    scheduleRender();
+  }, err => { console.error("Konta z ligi:", err); kontaLigi = false; scheduleRender(); });
+  unsubHasze = onSnapshot(collection(db, haszeLigi(id)), snap => {
+    hasze = new Map(snap.docs.map(d => [d.id, parseHash(d.data().hasz)]).filter(x => x[1]));
+    scheduleRender();
+  }, err => console.error("Hasze kont z ligi:", err));
+  fetch("/api/liga-konto/stan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ panel: id }) })
+    .then(r => r.json()).then(d => {
+      if(panelId !== id) return;
+      $("#ligaUwaga").hidden = d.ok || !UWAGI[d.powod];
+      $("#ligaUwaga").innerHTML = UWAGI[d.powod] || "";
+    }).catch(e => console.warn("Zapisywanie haszy:", e));
+}
+function zamknijLige(){
+  if(unsubKonta) unsubKonta();
+  if(unsubHasze) unsubHasze();
+  unsubKonta = unsubHasze = null;
+  for(const h of [...subsLigi.keys()]) stopSub(h, subsLigi);
+  kontaLigi = null;
+  hasze = new Map();
+  $("#ligaUwaga").hidden = true;
+}
+
+const wiecej = (n, a, b, c) => n + " " + plural(n, a, b, c);
+function kontoLigiHTML(idK, k){
+  const hash = hasze.get(idK), open = openRows.has(idK), shown = shownHashes.has(idK), l = ligaOf(k.liga);
+  const f = faktyZ({ liga: { liga: k.liga, historia: k.historia } }, null), zad = k.zadania && Array.isArray(k.zadania.zrobione) ? k.zadania.zrobione.length : null;
+  const sub = hash && subsLigi.get(hash), st = sub && sub.loaded ? studentStats(sub.items, sub.strona, sub.szkopul) : null;
+  let details = "";
+  if(open) details = `
+      <div class="st-details">
+        ${!hash ? `<p style="margin:0">Nie znamy jeszcze hasza tej osoby. Zapisze się tu sam, gdy wejdzie na stronę z urządzenia, na którym jest zalogowana. Jeśli zgubiła hasz i nie może wejść, nadaj jej nowy.</p>`
+          : sub && sub.error ? `<p style="margin:0;color:var(--danger)">⚠ Nie udało się wczytać listy postępów.</p>` : postepyHTML(st)}
+        <div class="det-info">
+          ${hash ? `<div><span class="k">Hasz</span><span class="v"><code>${formatHash(hash)}</code>
+            <button type="button" class="link" data-act="copy">kopiuj</button>
+            <button type="button" class="link" data-act="msg">kopiuj wiadomość z haszem</button></span></div>` : ""}
+          <div><span class="k">Założone</span><span class="v">${esc(fmtDate(k.t))}</span></div>
+          ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? wiecej(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań") : "jeszcze nic"}</span></div>` : ""}
+          <div><span class="k">Szkopuł</span><span class="v">${sub && sub.szkopul ? szkopulHTML(sub.szkopul) : zad === null ? "konto niepołączone" : wiecej(zad, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}</span></div>
+          ${sub && sub.olimp && czysteImie(sub.olimp.imie) ? `<div><span class="k">Olimpiady</span><span class="v">${esc(czysteImie(sub.olimp.imie))}${wynikiZ(sub.olimp).length ? wynikiHTML(wynikiZ(sub.olimp)) : ""}</span></div>` : ""}
+        </div>
+        <div class="det-actions">
+          ${hash ? `<button type="button" class="btn-sm" data-act="open">Otwórz listę postępów ↗</button>` : `<button type="button" class="btn-sm" data-act="nowy">Nadaj nowy hasz</button>`}
+        </div>
+      </div>`;
+  return `
+    <article class="st${open ? " open" : ""}" data-id="${esc(idK)}">
+      <div class="st-row lg" data-act="toggle" title="Kliknij, żeby rozwinąć szczegóły">
+        <div class="st-who">
+          <span class="av" aria-hidden="true">${esc(k.nick.charAt(0))}</span>
+          <div>
+            <div class="st-name"><span title="${esc(k.nick)}">${esc(k.nick)}</span>${k.blokada ? `<span class="badge zle">zablokowane</span>` : ""}</div>
+            <div class="st-hash">${hash ? `<code>${shown ? formatHash(hash) : maskHash(hash)}</code>
+              <button type="button" class="link" data-act="show">${shown ? "ukryj" : "pokaż"}</button>
+              <button type="button" class="link" data-act="copy">kopiuj</button>` : "hasz jeszcze nieznany"}</div>
+          </div>
+        </div>
+        <div class="st-prog">${l ? `Liga ${l.nazwa}` : "Bez ligi"}<small>${l ? `rating ${f.rating}, ${wiecej(f.zawody, "runda", "rundy", "rund")}` : "konto ze strony Materiały"}</small></div>
+        <div class="st-metric wide m-last"><b>${k.t ? new Date(k.t).toLocaleDateString("pl-PL") : "—"}</b><span>założone</span></div>
+        <div class="st-btns">
+          <button type="button" class="btn-sm" data-act="${hash ? "open" : "nowy"}">${hash ? "Lista ↗" : "Nadaj hasz"}</button>
+          <span class="chev" aria-hidden="true">▾</span>
+        </div>
+      </div>
+      ${details}
+    </article>`;
+}
+function renderLiga(){
+  const box = $("#ligaKonta");
+  // listy wczytujemy tylko rozwiniętym kontom: jest ich dużo, a każda to kilka zapytań
+  const czynne = new Set([...hasze].filter(([id]) => kontaLigi && kontaLigi.has(id) && openRows.has(id)).map(x => x[1]));
+  for(const h of [...subsLigi.keys()]) if(!czynne.has(h)) stopSub(h, subsLigi);
+  for(const h of czynne) if(!subsLigi.has(h)) subsLigi.set(h, nasluchuj(h, studentCollection(h)));
+  if(!kontaLigi){ box.innerHTML = kontaLigi === false ? `<div class="empty err">⚠ Nie udało się wczytać kont z ligi — odśwież stronę.</div>` : `<div class="empty">Ładowanie…</div>`; return; }
+  const szukane = $("#ligaSzukaj").value.trim().toLocaleLowerCase("pl"), rating = k => faktyZ({ liga: { historia: k.historia } }, null).rating;
+  const po = { nowe: (a, b) => num(b[1].t) - num(a[1].t), nick: (a, b) => a[1].nick.localeCompare(b[1].nick, "pl"), rating: (a, b) => rating(b[1]) - rating(a[1]) || po.nick(a, b) };
+  const l = [...kontaLigi].filter(([, k]) => k.nick.toLocaleLowerCase("pl").includes(szukane)).sort(po[$("#ligaSort").value]);
+  box.innerHTML = l.length ? l.map(([id, k]) => kontoLigiHTML(id, k)).join("") : `<div class="empty">${kontaLigi.size ? "Nie ma konta z takim nickiem." : "Nikt spoza uczniów nie założył jeszcze konta."}</div>`;
+}
+$("#ligaSzukaj").addEventListener("input", renderLiga);
+$("#ligaSort").addEventListener("change", renderLiga);
+$("#ligaKonta").addEventListener("click", async (ev) => {
+  const el = ev.target.closest("[data-act]"), card = ev.target.closest(".st"), k = card && kontaLigi && kontaLigi.get(card.dataset.id);
+  if(!el || !k) return;
+  const id = card.dataset.id, hash = hasze.get(id), act = el.dataset.act;
+  if(act === "toggle" || act === "show"){
+    if(act === "toggle" && window.getSelection && String(window.getSelection()).length) return;
+    const zbior = act === "show" ? shownHashes : openRows;
+    if(!zbior.delete(id)) zbior.add(id);
+    renderLiga();
+  }else if(act === "copy") copyText(formatHash(hash), "Skopiowano hasz: " + k.nick);
+  else if(act === "msg") copyText(ligaMessage(k.nick, hash), "Skopiowano wiadomość");
+  else if(act === "open") openStudentList(hash);
+  else if(act === "nowy"){
+    const yes = await ask({
+      title: `Nadać nowy hasz: ${k.nick}?`,
+      html: `<p>Zrób to, gdy ta osoba zgubiła hasz. Zostają: nick, liga, rating, baner i wyniki rund.</p>
+             <p><b>Od nowa zaczyna się lista postępów</b>, bo leży pod starym haszem. Szkopuł trzeba będzie połączyć jeszcze raz. Stary hasz, jeśli się znajdzie, dalej będzie działać.</p>`,
+      ok: "Nadaj nowy hasz"
+    });
+    if(!yes) return;
+    try{
+      const nowy = await nadajHasz(id, panelId);
+      openRows.add(id);
+      shownHashes.add(id);
+      hasze.set(id, nowy);
+      renderLiga();
+      toast("Nowy hasz: " + formatHash(nowy));
+    }catch(err){ console.error(err); toast(err && err.doOsoby ? err.message : "Nie udało się nadać hasza — spróbuj ponownie.", true); }
+  }
+});
 
 function renderRemoved(){
   const removed = [...roster].filter(([, e]) => e.removedAt).sort((a, b) => num(b[1].removedAt) - num(a[1].removedAt));

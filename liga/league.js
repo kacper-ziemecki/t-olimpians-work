@@ -132,8 +132,8 @@ const goscHTML = () => `
   ${rundySekcja}
   <section class="obudowa"><h2>Jak to działa</h2><ol class="lw-kroki">
     <li><b>Zakładasz konto</b><p>Podajesz nick i łączysz konto ze Szkopuła. Dostajesz hasz, czyli 16 znaków, którymi się logujesz.</p></li>
-    <li><b>Startujesz w rundzie</b><p>O ustalonej godzinie wszyscy widzą banery zawodników, a potem rozwiązują te same zadania w C++.</p></li>
-    <li><b>Zdobywasz rating</b><p>Liczymy go jak na Codeforces. Ligę możesz zmienić, kiedy chcesz, a rating zostaje.</p></li></ol></section>
+    <li><b>Startujesz w rundzie</b><p>Konkurujesz z najlepszymi w Polsce i na świecie. W wyższych ligach rozwiązujesz zadania z OI, OIJ, BOI i IOI, a w niższych z <span style="white-space:nowrap">T-Olimpians</span>, Codeforces, CodeChef i LeetCode.</p></li>
+    <li><b>Zdobywasz rating</b><p>Na koniec rundy oglądasz jej przebieg: jaką taktykę wybrali najlepsi, co odpuścili, a co zrobili szybko. Potem liczymy rating jak na Codeforces i układamy ranking, w którym każdy chce być pierwszy.</p></li></ol></section>
   <div class="lw-wejscie">
     <section class="obudowa" id="konto"><h2>Załóż konto</h2><form id="nowe" novalidate>
       <fieldset class="lw-krok"><legend>Nick i imię</legend>

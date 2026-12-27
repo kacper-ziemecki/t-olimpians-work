@@ -27,10 +27,12 @@ export async function zeWspolnego(k, hash, z, lista){
     return { nr, t, p, w: p === 100 ? "OK" : ["CE", "TLE", "MLE", "RE"].includes(r.status) ? r.status : "WA" };
   }).filter(Boolean);
 }
-/** Wynik samych testów przykładowych zgłoszenia o numerze id: { w, test } (test = nazwa pierwszego złego testu) albo null, gdy Szkopuł jeszcze ich nie sprawdził. */
+/** Wynik samych testów przykładowych zgłoszenia o numerze id: { w, test, testy: [{ nazwa, w, czas, uwaga }] } (test = nazwa pierwszego złego testu) albo null, gdy Szkopuł jeszcze ich nie sprawdził. */
 export async function probneWspolnego(k, hash, z, id){
   const d = await wspolne("probne", { k, hash, z, nr: [id] });
-  return d.czekamy ? null : { w: String(d.w || ""), test: ((d.testy || []).find(t => t.w !== "OK") || {}).nazwa || "" };
+  if(d.czekamy) return null;
+  const testy = (Array.isArray(d.testy) ? d.testy : []).map(t => ({ nazwa: String(t.nazwa), w: String(t.w), czas: String(t.czas || ""), uwaga: String(t.uwaga || "") }));
+  return { w: String(d.w || ""), test: (testy.find(t => t.w !== "OK") || {}).nazwa || "", testy };
 }
 /** Czy wspólne konto działa (dla panelu admina): { ok, powod }. */
 export async function stanWspolnego(){

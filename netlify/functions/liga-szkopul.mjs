@@ -12,7 +12,8 @@
      GET  /api/liga-szkopul/stan      → { ok: true } | { ok: false, powod: "brak" | "haslo" | "siec" }   (dla panelu admina)
      POST /api/liga-szkopul/wyslij    { k, hash, z, kod } → { id }                               id = numer zgłoszenia
      POST /api/liga-szkopul/wyniki    { k, hash, z, nr: [id…] } → { zgl: [{ nr, status, score }] }    tak jak na Szkopule; czego nie ma na liście, tego nie znamy
-     POST /api/liga-szkopul/probne    { k, hash, z, nr: [id] } → { w, testy: [{ nazwa, w }] } | { czekamy: true }   same testy przykładowe
+     POST /api/liga-szkopul/probne    { k, hash, z, nr: [id] } → { w, testy: [{ nazwa, w, czas, uwaga }] } | { czekamy: true }   same testy przykładowe;
+                                                                    czas = „0.01 s / 1.00 s”, uwaga = komentarz sprawdzaczki (po angielsku) albo ""
        k = id konkursu, z = klucz zadania na Szkopule, hash = hasz uczestnika
 
    Wpuszczamy tylko uczestnika tego konkursu, tylko z zadaniem z tego konkursu, a z wysyłaniem tylko w trakcie. Konkurs czytamy z tej samej
@@ -84,9 +85,10 @@ export function raportWstepny(html){
     .find(x => /initial|wstępn/i.test(tekst((/<h4[^>]*>([\s\S]*?)<\/h4>/.exec(x) || [])[1] || "")));
   if(!r) return null;
   if(!/table-report/.test(r)) return { w: "CE", testy: [] };                          // zamiast tabeli jest komunikat kompilatora
-  const testy = [...r.matchAll(/<tr[^>]*class="[^"]*test-row[\s\S]*?<\/tr>/g)].map(([wiersz]) => {
-    const pola = [...wiersz.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)], stan = pola.map(p => /submission--([A-Z]+)/.exec(p[1])).filter(Boolean).pop();
-    return { nazwa: tekst((pola[1] || [])[2] || "").split(" ")[0].slice(0, 20), w: stan ? stan[1] : "" };
+  const testy = r.split(/(?=<tr[^>]*class="[^"]*test-row)/).slice(1).map(kawalek => {       // wiersz testu, a za nim czasem drugi, z komentarzem sprawdzaczki
+    const wiersz = kawalek.split("</tr>")[0], pola = [...wiersz.matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)], stan = pola.map(p => /submission--([A-Z]+)/.exec(p[1])).filter(Boolean).pop();
+    const czas = pola.map(p => /^(-\.--|\d+\.\d+)\s*s\s*\/\s*(\d+\.\d+)\s*s/.exec(tekst(p[2]))).find(Boolean), uwaga = /class="test-feedback [^>]*>([\s\S]*?)<\/div>/.exec(kawalek);
+    return { nazwa: tekst((pola[1] || [])[2] || "").split(" ")[0].slice(0, 20), w: stan ? stan[1] : "", czas: czas ? czas[1] + " s / " + czas[2] + " s" : "", uwaga: uwaga ? tekst(uwaga[1]).slice(0, 300) : "" };
   }).filter(t => t.w);
   const zly = testy.find(t => t.w !== "OK");
   return { w: zly ? zly.w : testy.length ? "OK" : "", testy };

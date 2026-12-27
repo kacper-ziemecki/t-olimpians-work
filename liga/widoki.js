@@ -29,9 +29,9 @@ const SEKRETY = {
   punkty: "W trakcie konkursu zobaczysz tylko wynik testów przykładowych. Punkty poznasz po jego końcu.",
   ranking: "Ranking jest ukryty do końca konkursu."
 };
-/** Co wolno pokazać o zgłoszeniu, gdy punkty są ukryte. w = { w, test } z testów przykładowych albo null, gdy ich nie znamy. */
+/** Co wolno pokazać o zgłoszeniu, gdy punkty są ukryte. w = { w, test, testy } z testów przykładowych albo null, gdy ich nie znamy. */
 export const opisProbny = w => !w || !w.w ? "Wysłane" : w.w === "CE" ? WERDYKTY.CE : w.w === "OK" ? "Testy przykładowe zaliczone"
-  : `Testy przykładowe: ${(WERDYKTY[w.w] || "błąd").toLowerCase()}${w.test ? " (test " + w.test + ")" : ""}`;
+  : w.testy && w.testy.length > 1 ? `Testy przykładowe: ${w.testy.filter(t => t.w === "OK").length} z ${w.testy.length} zaliczone` : `Testy przykładowe: ${(WERDYKTY[w.w] || "błąd").toLowerCase()}${w.test ? " (test " + w.test + ")" : ""}`;
 
 const szczegoly = k => esc(["Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–\u2060100 punktów za zadanie"].filter(Boolean).join(" · "));
 const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.liga).nazwa)}<div><h1>${esc(k.nazwa)}</h1><p>${szczegoly(k)}</p></div></div>`;
@@ -166,7 +166,7 @@ function zadanie(s, r){
     ? `<p class="nota">Konkurs się skończył.${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>${z.z === "szkopul" ? poRundzie(s, z) : ""}` : wysylanie(s, z);
   return `<div class="zadanie${z.z === "szkopul" ? " szkopul" : ""}"><section class="obudowa tresc"><h2>${z.lit}. ${esc(z.nazwa)}</h2>
       <p class="limity">${esc([z.dod && "Zadanie dodatkowe", z.skad || SKAD[z.z], z.czas && "limit czasu " + z.czas, z.pamiec && "pamięć " + z.pamiec].filter(Boolean).join(" · "))}</p>${tresc}</section>
-    <section class="obudowa wyslij">${prawa}<div id="moje">${r.moje}</div></section></div>`;
+    <section class="obudowa wyslij"><div class="prawa">${prawa}<div id="moje">${r.moje}</div></div></section></div>`;
 }
 const logowanieSzk = (napis, klasa) => `<form id="szk"><p class="nota">${napis} Hasła nie zapisujemy.</p>
     <label for="szkL">Login na Szkopule</label><input type="text" id="szkL" name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required>
@@ -191,12 +191,69 @@ function wysylanie(s, z){
   return edytor("Wyślij") + zasada + `<p class="nota">Rozwiązania wysyła konto T-Olimpians, a zgłoszenia prosto na Szkopule się nie liczą. Po rundzie najlepsze trafią na Twoje konto na Szkopule. <button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`
     + (s.sesjaSzk ? "" : logowanieSzk("Na tym urządzeniu nie masz zalogowanego Szkopuła. Możesz wysyłać i bez tego, ale zaloguj się przed końcem rundy, żeby rozwiązania trafiły na Twoje konto.", "btn-ghost"));
 }
-function moje({ k, zadania, wybrane, moje, status, bezPunktow, probne }){
+/* ─ testy przykładowe (testyZadania() w strona.js) ─ */
+
+const WIERSZY = 40, ZNAKOW = 300;       // dłuższy test pokazujemy we fragmencie, najlepiej wokół pierwszej różnicy
+const przytnij = (w, inny) => {
+  if(w.length <= ZNAKOW) return esc(w);
+  let c = 0; if(inny !== undefined) while(c < w.length && w[c] === inny[c]) c++;
+  const od = c < ZNAKOW - 40 ? 0 : Math.min(c - 60, w.length - ZNAKOW + 60);
+  return (od ? "…" : "") + esc(w.slice(od, od + ZNAKOW)) + (od + ZNAKOW < w.length ? "…" : "");
+};
+/** Tekst testu do <pre>. nr = wiersz z pierwszą różnicą (-1 = bez), drugi = tekst, z którym porównujemy. */
+function doPre(t, nr = -1, drugi = ""){
+  const l = t.replace(/\s+$/, "").split("\n"), d = drugi.split("\n"), od = l.length <= WIERSZY || nr < WIERSZY - 5 ? 0 : Math.min(nr - 5, l.length), k = l.length <= WIERSZY ? l.length : od + WIERSZY - 10;
+  const w = l.slice(od, k).map((x, i) => od + i === nr ? `<mark>${przytnij(x, d[nr]) || "(pusty wiersz)"}</mark>` : przytnij(x));
+  if(nr >= l.length || !t.trim()) w.push(nr >= 0 ? `<mark>(tu wyjście się kończy)</mark>` : "");
+  return (od ? `<i>… wiersze 1–${od} pominięte</i>\n` : "") + w.join("\n") + (k < l.length ? `\n<i>… i jeszcze ${l.length - k} ${plural(l.length - k, "wiersz", "wiersze", "wierszy")}</i>` : "");
+}
+const pole = (napis, klucz, html) => `<div><span>${napis}${klucz ? `<button type="button" data-kopiuj="${klucz}">Kopiuj</button>` : ""}</span><pre tabindex="0">${html}</pre></div>`;
+/* jedno zdanie o tym, co zrobił program */
+function coZrobil({ test, bieg, wiersz, tresc }){
+  if(bieg.wolno) return "Program nie skończył działania. Niżej jest to, co zdążył wypisać.";
+  if(bieg.kod) return `Program ${bieg.powod || "zakończył się błędem (kod " + bieg.kod + ")"}.${bieg.wy.trim() ? " Niżej jest to, co zdążył wypisać." : ""}`;
+  if(typeof tresc.wy !== "string") return "";
+  if(wiersz >= 0) return bieg.wy.trim() ? `Pierwsza różnica jest w wierszu ${wiersz + 1}.` : "Program nic nie wypisał.";
+  if(bieg.uciete) return "W pierwszych 32 tysiącach znaków nie ma różnicy, dalszego ciągu nie widzimy.";
+  return test.w === "TLE" ? "Odpowiedź jest dobra, ale na Szkopule program działał za długo." : test.w === "MLE" ? "Odpowiedź jest dobra, ale na Szkopule program zużył za dużo pamięci."
+    : "Tutaj Twój program odpowiedział dobrze, a na Szkopule nie. Zwykle winna jest zmienna bez wartości początkowej albo wyjście poza tablicę.";
+}
+function oknoTestu(t){
+  const { test, plik, tresc, bieg, wiersz, maly, kod } = t, uwaga = test.uwaga ? `<p class="nota">Sprawdzaczka Szkopuła: ${esc(test.uwaga)}</p>` : "";
+  if(plik === undefined) return `<p class="nota">Wczytuję test…</p>`;
+  const paczka = plik && plik.paczka ? `<a href="https://szkopul.edu.pl${esc(plik.paczka)}" target="_blank" rel="noopener">paczce z testami na Szkopule</a>` : "";
+  if(!tresc) return `<p class="nota">Szkopuł nie udostępnia wejścia i wyjścia tego testu. Jego opis bywa na końcu treści zadania.</p>${uwaga}`;
+  const wy = typeof tresc.wy === "string" ? tresc.wy : null, jest = bieg && bieg.stan === "jest" && !bieg.ce, duzy = x => `${x.pocz.split("\n").slice(0, 20).map(w => przytnij(w)).join("\n")}\n<i>… to tylko początek, cały ma ${(x.ile / 1e6).toFixed(1).replace(".", ",")} MB</i>`;
+  const moje = jest ? pole("Wyjście Twojego programu", bieg.wy.trim() ? "moje" : "", doPre(bieg.wy, wiersz, wy || "")) : "";
+  const stan = !maly ? `<p class="nota">Ten test jest za duży, żeby uruchomić na nim Twój program tutaj. Cały jest w ${paczka}.</p>`
+    : !kod && !bieg ? `<p class="nota">Kodu tego zgłoszenia nie ma w tej przeglądarce, więc nie wiemy, co wypisał program.</p>`
+    : !bieg || bieg.stan === "trwa" ? `<p class="nota">Uruchamiam Twój program na tym teście…</p>`
+    : bieg.stan === "blad" ? `<p class="nota">Nie udało się uruchomić programu. <button type="button" class="link" data-odpal>Spróbuj ponownie</button></p>`
+    : bieg.ce ? `<p class="nota">Poza Szkopułem ten program się nie kompiluje, więc nie wiemy, co wypisał.</p><pre class="log">${esc(bieg.ce.slice(0, 1500))}</pre>`
+    : `<p class="co">${coZrobil(t)}</p>`;
+  const roznia = jest && wiersz >= 0;             // widać różnicę, więc angielski komentarz sprawdzaczki nic nie wnosi
+  return `<div class="przyklad">${pole("Wejście", maly ? "we" : "", maly ? doPre(tresc.we) : duzy(tresc.we))}</div>${stan}
+    <div class="przyklad">${pole("Oczekiwane wyjście", wy === null ? "" : "wy", wy === null ? duzy(tresc.wy) : doPre(wy, wiersz, jest ? bieg.wy : ""))}${moje}</div>
+    ${plik.wiele ? `<p class="nota">W tym zadaniu dobrych odpowiedzi może być kilka, tu jest jedna z nich.</p>` : ""}${roznia ? "" : uwaga}`;
+}
+function testy(t, k){
+  if(!t || t.p && !t.p.testy.length) return "";
+  const tytul = `<h3>Testy przykładowe${t.najnowsze ? "" : ` <small>zgłoszenie z ${zegarek(t.t - poczatek(k))}</small>`}</h3>`;
+  if(!t.p) return t.ocenione ? tytul + `<p class="nota">Wczytuję wyniki testów…</p>` : "";
+  return tytul + `<ul class="testy">${t.p.testy.map(x => {
+    const ok = x.w === "OK", otwarty = t.test === x, w = `<b>${esc(x.nazwa)}</b><span>${ok ? "OK" : WERDYKTY[x.w] || "Błąd"}</span><time>${esc(x.czas.replace(/^-\.-- s \//, "limit").replaceAll(".", ","))}</time>`;
+    return `<li class="${ok ? "ok" : "zle"}">${ok ? `<div>${w}</div>` : `<button type="button" data-test="${esc(x.nazwa)}" aria-expanded="${otwarty}">${w}</button>`}${otwarty ? `<div class="okno-testu">${oknoTestu(t)}</div>` : ""}</li>`;
+  }).join("")}</ul>`;
+}
+
+function moje({ k, zadania, wybrane, moje, status, bezPunktow, probne, testy: t }){
   const z = zadania && zadania[wybrane];
   if(!z) return "";
   const s = status[z.k], l = moje.filter(x => x.k === z.k).reverse();
-  return `${s ? `<div class="status ${s.ton}" role="status">${s.ton === "trwa" ? "<i></i>" : ""}<span>${esc(s.tekst)}</span>${s.log ? `<pre>${esc(s.log)}</pre>` : ""}</div>` : ""}
-    ${bezPunktow ? (l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => { const w = probne(x); return `<li class="${!w || !w.w ? "" : w.w === "OK" ? "ok" : "zle"}"><b>${esc(opisProbny(w))}</b><time>${zegarek(x.t - poczatek(k))}</time></li>`; }).join("")}</ul>` : "") + `<p class="nota">${SEKRETY.punkty}</p>`
-      : l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => `<li class="${x.w === "OK" ? "ok" : x.p && k.punktacja === "oi" ? "cz" : "zle"}"><b>${WERDYKTY[x.w]}</b>${
-      k.punktacja === "oi" && x.w !== "CE" ? `<span>${x.p} pkt</span>` : ""}<time>${zegarek(x.t - poczatek(k))}</time></li>`).join("")}</ul>` : ""}`;
+  /* przy zadaniach ze Szkopuła kliknięcie zgłoszenia pokazuje jego testy przykładowe */
+  const wiersz = (x, klasa, w) => `<li class="${klasa}">${t && z.z === "szkopul" && x.w !== "CE" && l.length > 1 ? `<button type="button" data-zgl="${esc(x.nr)}" aria-pressed="${t.nr === x.nr}">${w}</button>` : w}</li>`;
+  return `${s ? `<div class="status ${s.ton}" role="status">${s.ton === "trwa" ? "<i></i>" : ""}<span>${esc(s.tekst)}</span>${s.log ? `<pre>${esc(s.log)}</pre>` : ""}</div>` : ""}${testy(t, k)}
+    ${bezPunktow ? (l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => { const w = probne(x); return wiersz(x, !w || !w.w ? "" : w.w === "OK" ? "ok" : "zle", `<b>${esc(opisProbny(w))}</b><time>${zegarek(x.t - poczatek(k))}</time>`); }).join("")}</ul>` : "") + `<p class="nota">${SEKRETY.punkty}</p>`
+      : l.length ? `<h3>Zgłoszenia</h3><ul class="zgl">${l.map(x => wiersz(x, x.w === "OK" ? "ok" : x.p && k.punktacja === "oi" ? "cz" : "zle", `<b>${WERDYKTY[x.w]}</b>${
+      k.punktacja === "oi" && x.w !== "CE" ? `<span>${x.p} pkt</span>` : ""}<time>${zegarek(x.t - poczatek(k))}</time>`)).join("")}</ul>` : ""}`;
 }

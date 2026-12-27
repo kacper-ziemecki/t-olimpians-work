@@ -3,7 +3,7 @@
 
    Plik albo HTML pobiera za nas funkcja netlify/functions/szkopul-tresc.mjs.
      PDF   rysuje pdf.js, strona po stronie, z warstwą tekstu do kopiowania (działa też na telefonach)
-     HTML  przechodzi przez listę dozwolonych znaczników; obrazki ze wzorami ładują się ze Szkopuła
+     HTML  przechodzi przez listę dozwolonych znaczników; obrazki ze wzorami (także limity) są już w treści, wkleja je funkcja
    ══════════════════════════════════════════════════════════════════ */
 
 const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/";
@@ -24,7 +24,7 @@ async function wczytaj(id, el){
   el.className = "kartka pusta";
   el.innerHTML = "<p>Wczytuję treść…</p>";
   try{
-    const r = await fetch("/api/szkopul-tresc/" + encodeURIComponent(id));
+    const r = await fetch("/api/szkopul-tresc/" + encodeURIComponent(id) + "?w=2");      // w=2: treść z wklejonymi wzorami, a nie dawna z pamięci przeglądarki
     if(!r.ok) throw new Error("Treść: " + r.status);
     if((r.headers.get("Content-Type") || "").startsWith("application/pdf")) await zPdf(await r.arrayBuffer(), el);
     else{
@@ -91,6 +91,13 @@ function zadrukowane(g, w, h){
 
 const DOBRE = new Set("P DIV SPAN H1 H2 H3 H4 B STRONG I EM U TT CODE PRE SUP SUB BR HR UL OL LI DL DT DD TABLE THEAD TBODY TR TD TH IMG CENTER BLOCKQUOTE".split(" "));
 const PRECZ = new Set("SCRIPT STYLE FORM BUTTON INPUT SELECT TEXTAREA IFRAME OBJECT EMBED LINK META TEMPLATE NOSCRIPT SVG MATH TITLE".split(" "));
+/** Wzór, którego nie udało się wkleić, ładuje się ze Szkopuła: próbujemy trzy razy, a potem w jego miejscu widać napis zamiast pustki. */
+function pilnuj(img, adres, proba = 1){
+  img.addEventListener("error", () => {
+    if(proba > 2){ img.alt = "[wzór się nie wczytał, zobacz treść na Szkopule]"; return; }
+    setTimeout(() => { pilnuj(img, adres, proba + 1); img.src = adres + "?proba=" + proba; }, 1500 * proba);
+  }, { once: true });
+}
 /** Przepisuje tylko dozwolone znaczniki, bez atrybutów. Z nieznanych zostaje sam tekst. */
 function oczysc(html, id){
   const dok = new DOMParser().parseFromString(html, "text/html"), wynik = document.createDocumentFragment();
@@ -103,9 +110,11 @@ function oczysc(html, id){
         if(!DOBRE.has(n.tagName)){ przepisz(n, dokad); continue; }
         const e = document.createElement(n.tagName);
         if(n.tagName === "IMG"){
-          const u = new URL(n.getAttribute("src") || "", SZKOPUL + id + "/site/");
-          if(u.origin !== "https://szkopul.edu.pl") continue;
-          e.referrerPolicy = "no-referrer"; e.alt = n.getAttribute("alt") || ""; e.src = u.href;
+          const u = new URL(n.getAttribute("src") || "", SZKOPUL + id + "/site/"), wklejony = /^data:image\/(png|gif|jpeg);base64,/.test(u.href);
+          if(!wklejony && u.origin !== "https://szkopul.edu.pl") continue;
+          e.referrerPolicy = "no-referrer"; e.alt = n.getAttribute("alt") || "";
+          if(!wklejony) pilnuj(e, u.href);
+          e.src = u.href;
         }
         for(const a of ["colspan", "rowspan"]) if(/^\d{1,2}$/.test(n.getAttribute(a) || "")) e.setAttribute(a, n.getAttribute(a));
         przepisz(n, e);

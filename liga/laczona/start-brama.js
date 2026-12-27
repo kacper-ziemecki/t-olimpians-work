@@ -2,7 +2,7 @@
    Wrota to dwie połówki, z których każda ma całą planszę ligi (uciętą w połowie), więc napis rozjeżdża się razem z nimi. Opis planu: okno.js. */
 
 import { esc, trojkaHTML } from "/progress-app/baner.js";
-import { koniec, godzina, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
+import { koniec, wlasnaNazwa, godzina, ileOsob, ileZadan, ileTrwa } from "/liga/konkursy.js";
 import { odznaka, kolorLigi, przezCaly, kropkami } from "/liga/laczona/okno.js";
 
 export const klasa = "lz-brama";
@@ -21,8 +21,8 @@ export function plan({ k, ja, R, d }){
   for(let s = Math.ceil((R.koniec - R.final) / 1000); s > 0; s--) sceny.push({ id: "f" + s, klasa: "final", od: Math.max(R.final, R.koniec - s * 1000), ms: 1000, html: () => `<div class="pr-final"><p>Zadania za</p><b>${s}</b></div>` });
 
   const plansze = [
-    { od: 0, html: `<div class="bm-odznaki">${R.rozdzialy.map(r => odznaka(r.liga)).join("")}</div><h2 style="--len:${k.nazwa.length}">${esc(k.nazwa)}</h2><p>${ileOsob(R.ile)}, wspólny koniec ${godzina(koniec(k))}</p>` },
-    ...R.rozdzialy.map(r => ({ od: r.od, liga: r.liga, html: `${odznaka(r.liga)}<h2 style="--len:${r.liga.nazwa.length}">${r.liga.nazwa}</h2><p>${kropkami([ileOsob(r.osoby.length), "start " + godzina(r.k.start), r.k.ile ? ileZadan(r.k.ile) : "", ileTrwa(r.k.minuty)])}</p>` })),
+    { od: 0, html: `<div class="bm-odznaki">${R.rozdzialy.map(r => odznaka(r.liga)).join("")}</div><h2 style="--len:${k.runda.length}">${esc(k.runda)}</h2><p>${ileOsob(R.ile)}, wspólny koniec ${godzina(koniec(k))}</p>` },
+    ...R.rozdzialy.map(r => ({ od: r.od, liga: r.liga, html: `${odznaka(r.liga)}<h2 style="--len:${r.liga.nazwa.length}">${r.liga.nazwa}</h2><p>${wlasnaNazwa(r.k) ? `<b>${esc(r.k.nazwa)}</b>` : ""}${kropkami([ileOsob(r.osoby.length), "start " + godzina(r.k.start), r.k.ile ? ileZadan(r.k.ile) : "", ileTrwa(r.k.trwa)])}</p>` })),
     { od: R.final, html: "" }
   ];
   if(!d) return { sceny };

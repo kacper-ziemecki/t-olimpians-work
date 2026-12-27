@@ -236,7 +236,7 @@ function rundyHTML(){
   const t = teraz(), moja = ja ? ja.liga : "", wiersz = k => {
     const f = faza(k, t), l = ligaOf(k.liga);
     return `<li><a href="${adresKonkursu(k.id)}" class="${f === "przed" || f === "koniec" ? f : "trwa"}">${ranga(l)}<div><b>${esc(k.nazwa)}</b>
-      <small>${esc(twarde(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join("\u00a0· ")))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
+      <small>${esc(twarde(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.trwa), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join("\u00a0· ")))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
   };
   /* plakat mistrzostw zajmuje dwa rzędy kafelków, a gdy zostałoby wolne miejsce, ostatni kafelek jest na całą szerokość */
   const plakaty = mistrzostwa.map(Z => chwila(Z, t)).filter(S => S.lista.length && (fazaMistrzostw(S) !== "koniec" || t - S.ostatnia.termin.od - S.ostatnia.wynik.ms < PLAKAT_MS)).sort((a, b) => a.lista[0].termin.od - b.lista[0].termin.od);

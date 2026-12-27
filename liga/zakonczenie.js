@@ -23,7 +23,7 @@ const KROK_MS = 1400, WYSCIG_MAX_MS = 80000;        // przy wielu zgłoszeniach 
 const WIERSZ_MIN = 34, WIERSZ_MAX = 84;
 
 /** Powtórka konkursu: lista kroków, w każdym jedna osoba zmienia wynik za jedno zadanie. ludzie = wiersze z tablicaKonkursu().
-    wstep = ile ms do pierwszego kroku, dlugoscKroku i maks = tempo; runda łączona ma je krótsze (laczona/koniec.js). */
+    wstep = ile ms do pierwszego kroku, dlugoscKroku i maks = tempo; runda łączona ma je krótsze (laczona/koniec-po-lidze.js). */
 export function przebieg({ k, zadania, ludzie, wyniki }, { wstep = NAPIS_MS + WJAZD_MS, dlugoscKroku = KROK_MS, maks = WYSCIG_MAX_MS } = {}){
   const icpc = k.punktacja === "icpc", stan = new Map(ludzie.map(u => [u.id, { u, zgl: [], w: wierszTablicy(k, zadania, []) }]));
   const migawka = () => {

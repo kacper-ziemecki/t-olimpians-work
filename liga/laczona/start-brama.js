@@ -1,4 +1,4 @@
-/* Prezentacja na starcie rundy łączonej, wersja „Brama”: stalowe wrota z odznaką ligi zatrzaskują się i rozsuwają, a zza nich wychodzą po kolei uczestnicy.
+/* Prezentacja na starcie rundy łączonej, wygląd „Brama”: stalowe wrota z odznaką ligi zatrzaskują się i rozsuwają, a zza nich wychodzą po kolei uczestnicy.
    Wrota to dwie połówki, z których każda ma całą planszę ligi (uciętą w połowie), więc napis rozjeżdża się razem z nimi. Opis planu: okno.js. */
 
 import { esc, trojkaHTML } from "/progress-app/baner.js";
@@ -12,7 +12,7 @@ export function plan({ k, ja, R, d }){
   const naRaz = R.osoba >= 2400 ? 1 : R.osoba >= 1400 ? 2 : 3;          // w wielkiej rundzie po dwie albo trzy osoby, żeby dało się ich zobaczyć
   const sceny = [{ id: "wstep", klasa: "bm-wstep", od: 0, ms: R.intro, html: () => "" }];
   for(const r of R.rozdzialy){
-    sceny.push({ id: "liga-" + r.liga.id, klasa: "bm-liga", od: r.od, ms: R.liga, html: () => `<i class="bm-pyl"></i>` });
+    sceny.push({ id: "liga-" + r.liga.id, klasa: "bm-liga", od: r.od, ms: R.liga, html: () => "" });
     for(let i = 0; i < r.osoby.length; i += naRaz){
       const g = r.osoby.slice(i, i + naRaz);
       sceny.push({ id: "o" + g[0].nr, klasa: "osoba", od: g[0].od, ms: g.length * R.osoba, html: () => trojkaHTML(g.map(o => o.karta), ja) });

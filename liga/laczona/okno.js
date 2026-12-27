@@ -5,13 +5,13 @@
    a kto się spóźni, dołącza w środku.
      scena   { id, klasa, od, ms, html(), wejdz(scena, ms), klatka(scena, ms) }   klasa trafia do data-scena okna;
              wejdz woła się raz, gdy scena wchodzi na ekran, klatka przy każdym rysowaniu; ms = ile minęło od początku sceny.
-             wejdz może zwrócić animacje z przezCaly(), a klatkowa: true każe rysować co klatkę zamiast co 50 ms.
+             klatkowa: true każe rysować co klatkę zamiast co 50 ms.
              Animacje CSS w scenie zaczynają się od var(--t0) (ujemne, gdy ktoś dołącza w środku), a var(--ms) to długość sceny.
      odcinek { liga, od, ms }   kawałek paska na dole, w kolorze ligi
    Następna scena szykuje się za kulisami (kulisy.js), żeby wjazd się nie zacinał.
    ══════════════════════════════════════════════════════════════════ */
 
-import { esc, LIGI } from "/progress-app/baner.js";
+import { esc } from "/progress-app/baner.js";
 import { napis } from "/liga/konkursy.js";
 import { zaKulisami, naScene } from "/liga/kulisy.js";
 import { graj } from "/liga/muzyka.js";
@@ -23,7 +23,7 @@ export const kolorLigi = l => `--lk:${l.kolor}`;
 export const kropkami = l => l.filter(Boolean).map(x => x.replace(/ /g, "\u00a0")).join(" · ");
 export const ogranicz = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
-/** Otwiera okno. guziki = dodatkowe przyciski w nagłówku, odMuzyki() = ms od początku muzyki (w zakończeniu inne niż minelo, bo podgląd podium przeskakuje). */
+/** Otwiera okno. guziki = dodatkowe przyciski w nagłówku, odMuzyki() = ms od początku muzyki (w zakończeniu inne niż minelo, bo „Pomiń” przeskakuje). */
 export function otworzOkno({ klasa, nazwa, opis, guziki = "", minelo, odMuzyki = minelo, zamkniete = () => {} }){
   const d = document.createElement("dialog");
   d.className = "pb pr lz " + klasa;
@@ -70,7 +70,7 @@ export function przezCaly(el, punkty, dlugosc){
     naZmiane(scena) woła się, gdy wchodzi następna. */
 export function odtwarzaj(d, plan, minelo, naZmiane = () => {}){
   const scena = d.querySelector(".pr-scena"), dol = d.querySelector(".lz-dol");
-  let teraz = null, gotowa = null, ruchy = [], sceniczne = [], petla = 0, klatkowa = false;
+  let teraz = null, gotowa = null, ruchy = [], petla = 0, klatkowa = false;
   function przygotuj(){
     for(const a of ruchy) a.cancel();
     const o = plan.odcinki || [];
@@ -80,7 +80,7 @@ export function odtwarzaj(d, plan, minelo, naZmiane = () => {}){
   }
   /* animacje na cały pokaz idą same; zegar tylko pilnuje, żeby się nie rozjechały */
   function wyrownaj(m){
-    for(const a of [...ruchy, ...sceniczne]){
+    for(const a of ruchy){
       if(a.playState === "paused" || Math.abs((a.currentTime || 0) - m) > 120){ a.currentTime = m; if(a.playState !== "finished") a.play(); a.currentTime = m; }
     }
   }
@@ -98,8 +98,7 @@ export function odtwarzaj(d, plan, minelo, naZmiane = () => {}){
       if(el) naScene(scena, el); else scena.innerHTML = s.html();
       if(gotowa) gotowa.el.remove();
       gotowa = null;
-      for(const a of sceniczne) a.cancel();
-      sceniczne = s.wejdz && s.wejdz(scena, odWejscia) || [];
+      if(s.wejdz) s.wejdz(scena, odWejscia);
       naZmiane(s);
     }
     teraz = s;
@@ -129,4 +128,3 @@ export function odtwarzaj(d, plan, minelo, naZmiane = () => {}){
 
 /** Do próby w poczekalni (kulisy.js): po jednej scenie każdego rodzaju. */
 export const sceny1 = (klasa, plan) => [...new Map(plan.sceny.map(s => [s.klasa, s])).values()].map(s => ["pb pr lz " + klasa, s.klasa, s.html()]);
-export { LIGI };

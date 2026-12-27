@@ -3,23 +3,18 @@
 
    Pokazują się wszyscy uczestnicy ze wszystkich lig: ligi od najłatwiejszej do najtrudniejszej, a w lidze od najniższego ratingu do najwyższego.
    Leci osobno na starcie każdej ligi, bo ligi startują o różnych godzinach. Długość (k.prez) ustala admin, więc im więcej osób, tym krócej każda jest na ekranie.
-   Kolejne części, wspólne dla wszystkich wersji: wstęp → dla każdej ligi zapowiedź i jej uczestnicy → odliczanie do odsłonięcia zadań.
-   Jak to wygląda, decyduje wersja: { klasa, plan(p) }; p = { k, ligi, ja, R, d }, a plan jest opisany w okno.js.
+   Kolejne części: wstęp → dla każdej ligi zapowiedź i jej uczestnicy → odliczanie do odsłonięcia zadań.
+   Tu jest rozkład w czasie, a jak to wygląda, mówi plan() w start-brama.js.
    ══════════════════════════════════════════════════════════════════ */
 
 import { przygotujFilmy } from "/progress-app/film.js";
 import { teraz, tempoLaczonej, LACZONA } from "/liga/konkursy.js";
 import { przygotujTla } from "/liga/tla.js";
 import { otworzOkno, odtwarzaj, sceny1 } from "/liga/laczona/okno.js";
-import * as brama from "/liga/laczona/start-brama.js";
-import * as sciana from "/liga/laczona/start-sciana.js";
-import * as winda from "/liga/laczona/start-winda.js";
-
-export const WERSJE = { brama, sciana, winda };
-const WYBRANA = "brama";
+import { klasa, plan as planBramy } from "/liga/laczona/start-brama.js";
 
 /** Kto kiedy jest na ekranie: { osoba, liga, intro, ile, final, koniec, rozdzialy: [{ k, liga, od, osoby: [{ karta, od, nr }], ms }] }; czasy w ms od początku. */
-export function rozklad(k, ligi){
+function rozklad(k, ligi){
   const ile = ligi.reduce((s, l) => s + l.karty.length, 0), t = tempoLaczonej(k.prez, ile, ligi.length);
   let od = LACZONA.intro, nr = 0;
   const rozdzialy = ligi.map(l => {
@@ -31,10 +26,10 @@ export function rozklad(k, ligi){
 }
 
 /** ligi = [{ k, liga, karty }] z laczona.js, ja = id karty ucznia. Zwraca { tik(), zamknij() }, tak jak prezentacja() w prezentacja.js. */
-export function prezentacjaLaczona(k, ligi, ja, wersja = WYBRANA){
-  const W = WERSJE[wersja], R = rozklad(k, ligi), minelo = () => teraz() - k.start, wszyscy = R.rozdzialy.flatMap(r => r.osoby.map(o => ({ ...o, r })));
-  const d = otworzOkno({ klasa: W.klasa, nazwa: k.nazwa, opis: "Prezentacja uczestników", minelo });
-  const plan = W.plan({ k, ligi, ja, R, d });
+export function prezentacjaLaczona(k, ligi, ja){
+  const R = rozklad(k, ligi), minelo = () => teraz() - k.start, wszyscy = R.rozdzialy.flatMap(r => r.osoby.map(o => ({ ...o, r })));
+  const d = otworzOkno({ klasa, nazwa: k.nazwa, opis: "Prezentacja uczestników", minelo });
+  const plan = planBramy({ k, ja, R, d });
   plan.odcinki = R.rozdzialy;
   let pobrane = -1, kto = -2;
   const wlasny = plan.tik;
@@ -53,4 +48,4 @@ export function prezentacjaLaczona(k, ligi, ja, wersja = WYBRANA){
   return { tik: odtwarzaj(d, plan, minelo).tik, zamknij(){ if(d.open) d.close(); } };
 }
 /** Sceny do próby w poczekalni. */
-export const probneSceny = (k, ligi, ja, wersja = WYBRANA) => sceny1(WERSJE[wersja].klasa, WERSJE[wersja].plan({ k, ligi, ja, R: rozklad(k, ligi), d: null }));
+export const probneSceny = (k, ligi, ja) => sceny1(klasa, planBramy({ k, ja, R: rozklad(k, ligi), d: null }));

@@ -6,6 +6,7 @@
        a kont otwartych z konta_ligi (pole „zadania”, opis w liga/konto.js), bo ich haszy nie znamy,
      • lista postępów: wszystko, co uczeń odhaczył (zwykłe zadania, kursy, OIJ, kompendium, lekcje C++) i co ma link do zadania,
      • strona: zadania zaliczone w sprawdzarce i odhaczone zadania z OIJ (dokument „strona”, opis w konto/konto.js),
+       a kont otwartych: zadania ze sprawdzarki z konta_ligi (pole „tol”),
      • wcześniejsze konkursy ligi: wysłane rozwiązania.
    Zadanie rozpoznajemy po kluczu z konkursy.js (kluczZadania), np. „szkopul:<id>”, „cf:4/A”, „tol:<id>”.
    ══════════════════════════════════════════════════════════════════ */
@@ -54,7 +55,7 @@ async function wyslaneW(k){
 
 /** Zbiera wszystko naraz: { robili: Map(klucz zadania → Map(hasz → true = zrobione | false = tylko próba)), blad }.
     Konto otwarte (konto.js) ma tam zamiast hasza id swojej karty.
-    uczniowie = Map(hasz → { wpis, zrobione, proby }), konta = Map(id karty → { zrobione, proby }), konkursy = te, z których bierzemy wysłane rozwiązania.
+    uczniowie = Map(hasz → { wpis, zrobione, proby }), konta = Map(id karty → { zrobione, proby, tol }), konkursy = te, z których bierzemy wysłane rozwiązania.
     Gdy czegoś nie da się wczytać, blad = true, a reszta i tak wraca. */
 export async function ktoCoRobil(uczniowie, konta, konkursy){
   const robili = new Map();
@@ -73,6 +74,7 @@ export async function ktoCoRobil(uczniowie, konta, konkursy){
   for(const [kto, u] of [...ludzie, ...konta]){
     for(const id of u.proby) dopisz("szkopul:" + id, kto, false);
     for(const id of u.zrobione) dopisz("szkopul:" + id, kto, true);
+    for(const id of u.tol || []) dopisz("tol:" + id, kto, true);
   }
   ludzie.forEach(([hash], i) => { for(const klucz of listy[i] || []) dopisz(klucz, hash, true); });
   const hasze = new Map(karty);

@@ -9,12 +9,13 @@
                          na stronę; gdy ktoś go zgubi wcześniej, admin nadaje nowy (nadajHasz).
                          Wszystko, co admin musi zapisać, leży pod ID karty:
 
-     training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada, zadania: { zrobione, proby } }
+     training_items_konta_ligi/<id karty>   { nick, nickMaly, liga, t, historia: [wpis ratingu], blokada, zadania: { zrobione, proby }, tol }
                                             albo samo { usuniete: czas }, gdy admin usunął konto (usunKonto)
         liga     = to ona się liczy, a nie dokument „liga” pod haszem: admin może nie znać hasza, więc przenosi konto do innej ligi tylko tutaj
         historia = jak w dokumencie „liga” ucznia (opis w rating.js); dopisuje ją admin, gdy nalicza rating
         blokada  = true, gdy admin zablokował konto
         zadania  = klucze zadań ze Szkopuła, żeby panel konkursów pokazywał, kto co już robił (zrobione.js).
+        tol      = id zadań T-Olimpians zaliczonych na stronie (z dokumentu „strona”, konto/konto.js), do tego samego.
                    Tę kolekcję może przeczytać każdy, więc nie trafia tu ani login do Szkopuła, ani hasz.
                    Pola nie ma, dopóki konto nie połączy Szkopuła i nie wejdzie na /liga/.
         usuniete = ślad po usuniętym koncie. Hasza często nie znamy, więc jego profil może zostać w bazie. Dzięki śladowi fetchProfile
@@ -144,6 +145,7 @@ export async function wejdz(hash, zmiana = () => {}){
       u.usuniete = !!(konto && konto.usuniete);
       u.blokada = u.usuniete || !!(konto && konto.blokada);
       u.zadania = konto && konto.zadania || null;
+      u.tol = konto && konto.tol || null;
       if(konto && konto.nick) u.imie = konto.nick;
       if(gotowe) return zmiana(u, przed);
       gotowe = true;
@@ -156,7 +158,11 @@ export async function wejdz(hash, zmiana = () => {}){
     const zSerwera = s => gotowe || !s.metadata || !s.metadata.fromCache;
     onSnapshot(collection(db, ligaCollection(hash)), s => {
       if(!zSerwera(s)) return;
-      if(d && s.docChanges().every(z => z.doc.id === "strona")) return;      // zrobione zadanie, nic z ligi (konto/konto.js)
+      if(d && s.docChanges().every(z => z.doc.id === "strona")){             // zrobione zadanie, nic z ligi (konto/konto.js)
+        const x = s.docs.find(z => z.id === "strona");
+        d.strona = x && x.data(); u.dokumenty = { ...u.dokumenty, strona: d.strona };
+        return;
+      }
       const samSzkopul = d && s.docChanges().every(z => ["strona", "szkopul"].includes(z.doc.id));
       d = Object.fromEntries(s.docs.map(x => [x.id, x.data()]));
       if(samSzkopul && gotowe){ u.dokumenty = { ...u.dokumenty, szkopul: d.szkopul }; return; }      // synchronizacja zadań: strona nie musi się przerysować
@@ -164,9 +170,9 @@ export async function wejdz(hash, zmiana = () => {}){
     }, zle);
     if(u.otwarte) onSnapshot(kontoRef(u.idK), s => {
       if(!zSerwera(s)) return;
-      const nowe = s.data() || {}, bez = k => JSON.stringify({ ...k, zadania: undefined }), tylkoZadania = gotowe && bez(nowe) === bez(konto);
+      const nowe = s.data() || {}, bez = k => JSON.stringify({ ...k, zadania: undefined, tol: undefined }), tylkoZadania = gotowe && bez(nowe) === bez(konto);
       konto = nowe;
-      if(tylkoZadania) u.zadania = konto.zadania || null; else przelicz();
+      if(tylkoZadania){ u.zadania = konto.zadania || null; u.tol = konto.tol || null; } else przelicz();
     }, zle);
   });
   return u;
@@ -216,12 +222,15 @@ export async function zapiszSzkopul(u, zadania){
   await b.commit();
   u.dokumenty = { ...u.dokumenty, szkopul: zadania };
 }
-/** Dopisuje zadania dla panelu konkursów, gdy ich tam nie ma albo są stare: konto połączyło Szkopuł, zanim je zapisywaliśmy, albo na liście postępów. */
+/** Dopisuje zadania dla panelu konkursów, gdy ich tam nie ma albo są stare: konto połączyło Szkopuł, zanim je zapisywaliśmy, albo na liście postępów.
+    Tak samo zadania T-Olimpians zaliczone na stronie. Pusta lista też się zapisuje, bo wtedy wiadomo, że konto niczego jeszcze nie zrobiło. */
 export async function dopiszZadania(u){
-  const s = u.dokumenty.szkopul;
-  if(!u.otwarte || !s || !s.login) return;
-  const zadania = publiczne(s);
-  if(!u.zadania || JSON.stringify(publiczne(u.zadania)) !== JSON.stringify(zadania)) await setDoc(kontoRef(u.idK), { zadania }, { merge: true });
+  if(!u.otwarte) return;
+  const s = u.dokumenty.szkopul, nowe = {};
+  const tol = Object.entries((u.dokumenty.strona || {}).zad || {}).filter(([, t]) => t).map(([id]) => id).sort();
+  if(!Array.isArray(u.tol) || u.tol.join() !== tol.join()) nowe.tol = tol;
+  if(s && s.login && (!u.zadania || JSON.stringify(publiczne(u.zadania)) !== JSON.stringify(publiczne(s)))) nowe.zadania = publiczne(s);
+  if(Object.keys(nowe).length) await setDoc(kontoRef(u.idK), nowe, { merge: true });
 }
 
 /** Zapisuje baner konta otwartego (okno z profil.js). */

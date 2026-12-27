@@ -6,7 +6,7 @@
 
 import { esc, ligaOf, odznakaOf, odznakaUrl, nazwaHTML, trojkaHTML } from "/progress-app/baner.js";
 import {
-  MAX_PREZ, poczatek, koniec, PUNKTACJE, LICZY, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy, godzina
+  MAX_PREZ, poczatek, koniec, adresKonkursu, PUNKTACJE, LICZY, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy, godzina
 } from "/liga/konkursy.js";
 
 const ranga = (l, alt = "") => `<img src="/img/rangi/klawisz-${esc(l)}.svg" alt="${alt}">`;
@@ -36,7 +36,17 @@ export const opisProbny = w => !w || !w.w ? "Wysłane" : w.w === "CE" ? WERDYKTY
 const szczegoly = k => esc(["Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–\u2060100 punktów za zadanie"].filter(Boolean).join(" · "));
 const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.liga).nazwa)}<div><h1>${esc(k.nazwa)}</h1><p>${szczegoly(k)}</p></div></div>`;
 const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ? ""
-  : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz. <a href="/liga/#ligi">Zmień ligę</a></p>`;
+  : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz. ${mojaCzesc(s) ? `<a href="${adresKonkursu(mojaCzesc(s).id)}">Przejdź do swojej ligi</a>` : `<a href="/liga/#ligi">Zmień ligę</a>`}</p>`;
+
+/* ─ runda łączona: kilka lig, wspólny koniec (laczona.js) ─ */
+
+const mojaCzesc = s => s.ja && s.czesci.find(k => k.liga === s.ja.liga);
+/** Ligi rundy łączonej jako plan godzin: od której startuje każda, a koniec wspólny. moj = konkurs z tej strony. */
+const planLig = (l, moj = "") => `<ol class="lr-plan">${l.map(k => `<li${k.id === moj ? ` class="ta" aria-current="page"` : ""}><a href="${adresKonkursu(k.id)}">${ranga(k.liga)}<b>${ligaOf(k.liga).nazwa}</b><time>${godzina(k.start)}</time><small>${esc([ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join(" · "))}</small></a></li>`).join("")}</ol>`;
+/** Strona pod linkiem do całej rundy, gdy nie wiadomo, do której ligi kogoś przenieść. */
+export const runda = (l, ja) => `<section class="obudowa"><div class="tytul"><h1>${esc(l[0].nazwa)}</h1></div>
+  <p class="nota">${ja ? ja.liga ? `Twoja liga (${ligaOf(ja.liga).nazwa}) nie startuje w tej rundzie. Możesz obejrzeć pozostałe.` : `Nie masz jeszcze wybranej ligi. <a href="/liga/#ligi">Wybierz ligę</a>, a potem wróć tutaj.` : "Oglądasz jako admin. Każda liga ma swój konkurs, a uczestnicy trafiają z tego linku od razu do swojego."}</p>
+  ${planLig(l)}<p class="lr-koniec">Wszystkie ligi kończą: <b>${esc(kiedy(koniec(l[0])))}</b></p></section>`;
 
 const ostatnie = k => k.liczy === "ostatnie";      // o zwykłej zasadzie (najlepsze) nie trzeba przypominać
 
@@ -45,8 +55,9 @@ export function konkurs(s, zakladki, r){
   if(f === "przed") return `<section class="obudowa">${glowka(k)}
       <div class="odliczanie" id="odliczanie" role="timer"></div>
       <p class="kiedy">Start: <b>${esc(kiedy(k.start))}</b></p>${gosc(s)}
+      ${s.czesci.length > 1 ? `${planLig(s.czesci, k.id)}<p class="lr-koniec">Każda liga startuje o swojej godzinie, a wszystkie kończą razem o <b>${godzina(koniec(k))}</b>.</p>` : ""}
       ${k.opis ? `<p class="opis">${esc(k.opis)}</p>` : ""}
-      <ul class="zasady"><li>Zaczynamy od prezentacji ${s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}, baner po banerze. Zadania odsłonią się zaraz po niej.</li><li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li>${ostatnie(k) ? `<li>${LICZY.ostatnie.opis}</li>` : ""}${k.ukryjPunkty ? `<li>${SEKRETY.punkty}</li>` : ""}${k.ukryjRanking ? `<li>${SEKRETY.ranking}</li>` : ""}</ul></section>
+      <ul class="zasady"><li>Zaczynamy od prezentacji ${k.grupa ? "wszystkich uczestników rundy, od najłatwiejszej ligi do najtrudniejszej" : s.ludzie.length > MAX_PREZ ? MAX_PREZ + " zawodników z najwyższym ratingiem" : "wszystkich uczestników"}${k.grupa ? "" : ", baner po banerze"}. Zadania odsłonią się zaraz po niej.</li>${k.grupa ? "<li>Po wspólnym końcu zobaczysz wyniki i podium każdej ligi.</li>" : ""}<li>Podczas prezentacji gra muzyka. Kliknij wcześniej gdziekolwiek na tej stronie, bo inaczej przeglądarka może ją zablokować.</li><li>${PUNKTACJE[k.punktacja].opis}</li>${ostatnie(k) ? `<li>${LICZY.ostatnie.opis}</li>` : ""}${k.ukryjPunkty ? `<li>${SEKRETY.punkty}</li>` : ""}${k.ukryjRanking ? `<li>${SEKRETY.ranking}</li>` : ""}</ul></section>
     <section class="obudowa"><div class="tytul"><h2>Uczestnicy</h2>${s.moge ? `<div class="guziki"><a class="btn-ghost" href="/liga/#tlo">Animowane tło</a><a class="btn-ghost" href="${s.ja.otwarte ? "/liga/#baner" : "/progress-app/"}">Edytuj swój baner</a></div>` : ""}</div><div id="uczestnicy">${r.uczestnicy}</div></section>`;
   if(f === "sklad" || f === "prezentacja") return `<section class="obudowa">${glowka(k)}${gosc(s)}
       ${pusto(f === "prezentacja" ? `Trwa prezentacja uczestników. Zadania za <b data-zegar></b>` : s.moge ? "Zaczynamy…" : "Konkurs ruszy, gdy wejdzie pierwszy uczestnik.")}</section>`;
@@ -56,6 +67,7 @@ export function konkurs(s, zakladki, r){
       ${po ? `<div class="czas"><small>Koniec</small><b>${esc(new Date(koniec(k)).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></div>`
         : `<div class="czas${k.minuty >= 600 ? " dlugi" : ""}"><small>Zostało</small><b data-zegar role="timer"></b><i><s data-postep></s></i></div>`}</div>
       ${po ? "" : gosc(s) + `<div id="powiadomienia">${r.powiadomienia}</div>`}
+      ${po && s.czesci.length > 1 ? `<p class="nota lr-inne">Wyniki innych lig: ${s.czesci.filter(x => x.id !== k.id).map(x => `<a href="${adresKonkursu(x.id)}">${ligaOf(x.liga).nazwa}</a>`).join(", ")}</p>` : ""}
       <div class="zakladki" role="tablist">${zakladki.map(z => `<button type="button" role="tab" aria-selected="${z === s.zakladka}" data-zak="${z}">${N[z]}</button>`).join("")}</div></section>
     ${s.zakladka === "uczestnicy" ? `<section class="obudowa"><div id="uczestnicy">${r.uczestnicy}</div></section>`
       : s.zakladka === "ranking" ? `${po ? `<div id="podium">${r.podium}</div>` : ""}<section class="obudowa"><div id="ranking">${r.ranking}</div></section>`
@@ -101,8 +113,9 @@ export function odliczaj(el, ms){
   });
 }
 
-function uczestnicy({ k, f, ja, ludzie, kartySa }){
+function uczestnicy({ k, f, ja, ludzie, kartySa, ligi }){
   if(!kartySa) return pusto("Ładowanie…");
+  if(ligi && ligi.length) return ligi.map(l => `<section class="lr-liga" style="--lk:${l.liga.kolor}"><h3>${ranga(l.liga.id)}${l.liga.nazwa}</h3>${uczestnicy({ k: l.k, f, ja, ludzie: l.karty, kartySa })}</section>`).join("");
   if(!ludzie.length) return pusto(f === "koniec" ? "Nikt nie wystartował w tym konkursie." : "W tej lidze nie ma jeszcze nikogo.");
   const to = x => !!ja && x.id === ja.idK;
   return `<p class="ilu">${ileOsob(ludzie.length)}</p><ol class="ludzie">${ludzie.map(x => `<li class="${to(x) ? "ja" : ""}">

@@ -7,7 +7,7 @@
    (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
 
    DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
-     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, dodatkowe, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking }
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, dodatkowe, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking, grupa }
                                               ile, dodatkowe = liczba zadań zwykłych i dodatkowych,
                                               liczy = które zgłoszenie do zadania daje wynik (brak pola = najlepsze),
                                               ukryjPunkty = do końca konkursu uczestnik widzi tylko wynik testów przykładowych, a nie punkty,
@@ -15,10 +15,11 @@
                                               wersja rośnie z każdym zapisem w panelu;
                                               prez = długość prezentacji w ms, pojawia się razem ze składem;
                                               rating = kiedy admin naliczył rating (0 albo brak = jeszcze nie)
+                                              grupa = id rundy łączonej („r--…”), do której należy ten konkurs (brak pola = zwykła runda jednej ligi)
      training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…], dodatkowe: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
                                               dodatkowe = odsłaniają się temu, kto zdobył komplet punktów za wszystkie z listy (także gdy punkty są ukryte), a po rundzie każdemu;
                                               punkty za nie liczą się jak za każde inne
-     training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…] }
+     training_items_konkurs_<id>/_sklad       { t, prez, karty: [karta bez zdjęcia…], inni: [karta…] }      inni = pozostałe ligi rundy łączonej, tylko do prezentacji
      training_items_konkurs_<id>/<id karty>   { nick, zgl: { <nr zgłoszenia>: { k, t, w, p, pr } }, czeka: { <nr>: { k, t } } }
                                               k = klucz zadania, w = werdykt (OK, WA…), p = punkty 0–100,
                                               pr = werdykt samych testów przykładowych (tylko zadania T-Olimpians przy ukrytych punktach)
@@ -31,14 +32,20 @@
 
    PRZEBIEG: start → prezentacja (prez) → zadania (minuty) → koniec. Wszystko liczy się z zegara serwera, nie ucznia.
 
+   RUNDA ŁĄCZONA (kilka lig naraz) to po jednym zwykłym konkursie na ligę, z tym samym polem „grupa”. Każda liga ma własne zadania, zasady i czas,
+   więc startuje kiedy indziej, ale panel tak ustawia start, że start + prez + minuty wypada wszystkim w tej samej chwili.
+   Długość prezentacji (prez) jest wtedy znana od razu, a nie dopiero ze składem: inaczej koniec przesuwałby się o liczbę osób.
+   Na starcie każdej ligi pokazują się uczestnicy wszystkich lig, a na koniec wyniki wszystkich (liga/laczona.js).
+   Link do całej rundy to /liga/?k=<grupa>: każdy trafia z niego do konkursu swojej ligi.
+
    Własny serwer jest tylko do wysyłania na Szkopuł (netlify/functions/liga-szkopul.mjs): werdykty zapisuje przeglądarka ucznia, a baza nie pilnuje godziny odsłonięcia zadań.
    Tak samo jest z ukrytymi punktami i rankingiem: wyniki są w bazie od razu (inaczej przepadłyby, gdy ktoś zamknie kartę), tylko strona ich nie pokazuje.
    To zabawa ligowa, a nie system odporny na kogoś, kto umie grzebać w narzędziach deweloperskich.
    ══════════════════════════════════════════════════════════════════ */
 
-import { doc, collection, getDoc, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, collection, getDoc, getDocs, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, PREFIX } from "/progress-app/uczniowie.js";
-import { ligaOf, czystaKarta, ranking } from "/progress-app/baner.js";
+import { LIGI, ligaOf, czystaKarta, ranking } from "/progress-app/baner.js";
 
 /* ─ zegar: komputery uczniów potrafią się spóźniać nawet o godzinę, a start musi być wspólny ─ */
 
@@ -72,6 +79,19 @@ export function noweId(nazwa){
   return (s || "konkurs") + "-" + Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, "0")).join("");
 }
 
+/* ─ runda łączona ─ */
+
+/** Id rundy łączonej zaczyna się od „r--”; noweId() nigdy nie daje dwóch kresek obok siebie, więc nie pomyli się z konkursem. */
+export const czyGrupa = id => /^r--[a-z0-9-]{3,70}$/.test(id || "");
+export const nowaGrupa = nazwa => "r--" + noweId(nazwa);
+export const idCzesci = (grupa, liga) => grupa.slice(3) + "-" + liga;
+export const grupaCol = id => query(konkursyCol(), where("grupa", "==", id));
+/** Od ligi najłatwiejszej do najtrudniejszej. */
+export const wgLigi = l => [...l].sort((a, b) => LIGI.findIndex(x => x.id === a.liga) - LIGI.findIndex(x => x.id === b.liga));
+export async function wczytajGrupe(id){
+  return wgLigi((await getDocs(grupaCol(id))).docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean));
+}
+
 /* ─ porządkowanie danych z bazy (może w nich być cokolwiek) ─ */
 
 const tekst = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
@@ -94,7 +114,7 @@ export function czystyKonkurs(id, d){
     id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
     punktacja: d.punktacja === "icpc" ? "icpc" : "oi", liczy: d.liczy === "ostatnie" ? "ostatnie" : "najlepsze", ile: d.ile > 0 ? Math.floor(d.ile) : 0, dodatkowe: d.dodatkowe > 0 ? Math.floor(d.dodatkowe) : 0, utworzono: Number(d.utworzono) || 0,
     prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0,
-    ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true
+    ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true, grupa: czyGrupa(d.grupa) ? d.grupa : ""
   };
 }
 /** Co widać w trakcie konkursu; po nim nic nie jest już ukryte. */
@@ -133,6 +153,16 @@ export async function wczytajZadania(id){
 export const INTRO_MS = 7000, OSOBA_MS = 7000, FINAL_MS = 5000, MAX_PREZ = 20;
 export const dlugoscPrezentacji = n => INTRO_MS + Math.min(n, MAX_PREZ) * OSOBA_MS + FINAL_MS;
 
+/* w rundzie łączonej pokazują się wszyscy, a długość prezentacji ustala admin, więc zmienia się tylko czas na osobę */
+export const LACZONA = { intro: 6000, liga: 3500, final: 5000, osoba: 12000 };      // osoba = najwyżej tyle, żeby mała runda się nie dłużyła
+/** Ile minut prezentacji proponujemy adminowi: po ok. 4 s na osobę. */
+export const minutyPrezentacji = (n, lig) => Math.max(1, Math.min(10, Math.ceil((LACZONA.intro + LACZONA.final + lig * LACZONA.liga + n * 4000) / 60000)));
+/** Tempo prezentacji, w której przez prez ms pokazuje się n osób z tylu lig: { osoba, liga } w ms (liga = zapowiedź ligi). Nadmiar czasu trafia do zapowiedzi, a reszta do końcowego odliczania. */
+export function tempoLaczonej(prez, n, lig){
+  const wolne = Math.max(0, prez - LACZONA.intro - LACZONA.final - lig * LACZONA.liga), osoba = Math.max(50, Math.min(LACZONA.osoba, wolne / Math.max(1, n)));
+  return { osoba, liga: LACZONA.liga + Math.min(2500, Math.max(0, wolne - n * osoba) / Math.max(1, lig)) };
+}
+
 /** Kiedy ruszają zadania i kiedy się kończą. */
 export const poczatek = k => k.start + k.prez;
 export const koniec = k => poczatek(k) + k.minuty * 60000;
@@ -145,21 +175,22 @@ export function faza(k, t = teraz()){
 }
 
 /** Zamraża skład w chwili startu. Robi to pierwszy uczestnik na stronie; pozostali dostają to samo przez nasłuch.
-    karty = ranking() z baner.js, a więc od najwyższego ratingu. */
-export async function zamrozSklad(k, karty){
+    karty = ranking() z baner.js, a więc od najwyższego ratingu. inni = karty pozostałych lig rundy łączonej, żeby wszyscy zobaczyli tę samą prezentację. */
+export async function zamrozSklad(k, karty, inni = []){
   if(!karty.length) return;
-  const bezZdjec = karty.slice(0, MAX_SKLAD).map(x => ({ id: x.id, nick: x.nick, kolor: x.kolor, ramka: x.ramka, liga: x.liga, rating: x.rating, t: x.t, odznaki: x.odznaki, staty: x.staty }));
+  const bezZdjec = (l, ile) => l.slice(0, ile).map(x => ({ id: x.id, nick: x.nick, kolor: x.kolor, ramka: x.ramka, liga: x.liga, rating: x.rating, t: x.t, odznaki: x.odznaki, staty: x.staty }));
   await runTransaction(db, async tr => {
     const rk = konkursRef(k.id), rs = wynikRef(k.id, SKLAD);
     const [a, b] = [await tr.get(rk), await tr.get(rs)];
     if(!a.exists() || b.exists() || a.data().start !== k.start) return;
-    const prez = dlugoscPrezentacji(karty.length);
-    tr.set(rs, { t: teraz(), prez, karty: bezZdjec });
-    tr.update(rk, { prez });
+    const prez = k.grupa ? k.prez : dlugoscPrezentacji(karty.length);
+    tr.set(rs, { t: teraz(), prez, karty: bezZdjec(karty, MAX_SKLAD), ...(k.grupa ? { inni: bezZdjec(inni, MAX_INNI) } : {}) });
+    if(!k.grupa) tr.update(rk, { prez });
   });
 }
-const MAX_SKLAD = 300;               // limit dokumentu w bazie; kto jest dalej, trafia na tablicę po pierwszym zgłoszeniu
-export const czystySklad = d => (Array.isArray(d && d.karty) ? d.karty : []).filter(x => x && typeof x.id === "string").slice(0, MAX_SKLAD).map(x => czystaKarta(x.id, x));
+const MAX_SKLAD = 300, MAX_INNI = 900;      // limit dokumentu w bazie; kto jest dalej, trafia na tablicę po pierwszym zgłoszeniu
+const czysteKarty = (l, ile) => (Array.isArray(l) ? l : []).filter(x => x && typeof x.id === "string").slice(0, ile).map(x => czystaKarta(x.id, x));
+export const czystySklad = d => czysteKarty(d && d.karty, MAX_SKLAD);
 
 /* ─ punktacja ─ */
 
@@ -218,12 +249,12 @@ export const bezLamania = t => t.replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
 /** Powiadomienia admina od najstarszego: [{ id, t, tekst }]. */
 export const czystePowiadomienia = d => Object.entries(d && d.wpisy && typeof d.wpisy === "object" ? d.wpisy : {})
   .map(([id, p]) => ({ id, t: p && p.t, tekst: bezLamania(tekst(p && p.tekst, MAX_POWIADOMIENIE).trim()) })).filter(p => Number.isFinite(p.t) && p.tekst).sort((a, b) => a.t - b.t);
-/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, powiadomienia: [{ id, t, tekst }], wyniki: Map(id karty → dokument) }. */
+/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, inni: [karta] (pozostałe ligi rundy łączonej), rating: { <id karty>: { przed, po } } | null, powiadomienia: [{ id, t, tekst }], wyniki: Map(id karty → dokument) }. */
 export function rozdzielWyniki(docs){
   const d = new Map(docs.map(x => [x.id, x.data()])), r = d.get(RATING);
-  const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null, powiadomienia = czystePowiadomienia(d.get(POWIADOMIENIA));
+  const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null, inni = czysteKarty((d.get(SKLAD) || {}).inni, MAX_INNI), powiadomienia = czystePowiadomienia(d.get(POWIADOMIENIA));
   for(const nie of [SKLAD, RATING, POWIADOMIENIA, "_pierwszy"]) d.delete(nie);              // to nie są uczestnicy („_pierwszy” mają stare rundy)
-  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, powiadomienia, wyniki: d };
+  return { sklad, inni, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, powiadomienia, wyniki: d };
 }
 /** Uczestnicy: zamrożony skład ze zdjęciami i animowanymi tłami z kart ligi; bez składu po prostu cała liga. */
 export function uczestnicy(sklad, karty){

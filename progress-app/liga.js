@@ -7,6 +7,7 @@
 
    Konkursy tworzy admin w /liga/admin.html dla konkretnej ligi; tutaj pokazują się same (liga/konkursy.js),
    a odliczanie, prezentacja banerów i zadania są na stronie konkursu /liga/?k=<id>.
+   Runda łączona (kilka lig ze wspólnym końcem, pole grupa) ma na liście osobny wpis dla każdej swojej ligi, z jej godziną startu.
    Uczestnikami są wszyscy z ligi, dlatego karta ucznia (baner, baner.js) jest widoczna dla jego ligi od chwili jej wybrania.
 
    HASŁO DO SZKOPUŁA nie jest nigdzie zapisywane. Leci raz przez nasze proxy (szkopul-proxy/worker.js)
@@ -408,13 +409,14 @@ function stanKonkursu(k, t = teraz()){
 function zawodyHTML(id){
   if(zawody === null) return `<div class="lg-pusto">Ładowanie…</div>`;
   if(zawody === false) return `<div class="lg-pusto">⚠ Nie udało się wczytać konkursów — odśwież stronę.</div>`;
-  const t = teraz(), moje = zawody.filter(k => k.liga === id);
+  const t = teraz(), rundy = new Set(zawody.filter(k => k.liga === id && k.grupa).map(k => k.grupa));       // rundy łączone, w których startuje ta liga
+  const moje = zawody.filter(k => k.liga === id || rundy.has(k.grupa));
   const aktualne = moje.filter(k => faza(k, t) !== "koniec").sort((a, b) => a.start - b.start);
   const stare = moje.filter(k => faza(k, t) === "koniec" && t - koniec(k) < WYNIKI_MS).sort((a, b) => b.start - a.start);
   const wiersz = k => {
-    const d = new Date(k.start), f = faza(k, t), trwa = f !== "przed" && f !== "koniec";
-    const opis = [d.toLocaleString("pl-PL", { weekday: "long", hour: "2-digit", minute: "2-digit" }), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join(" · ");
-    return `<li class="${trwa ? "trwa" : f}"><span class="lg-data"><b>${d.getDate()}</b>${esc(d.toLocaleString("pl-PL", { month: "short" }))}</span>
+    const d = new Date(k.start), f = faza(k, t), trwa = f !== "przed" && f !== "koniec" && k.liga === id, l = k.grupa && ligaOf(k.liga);
+    const opis = [l && (k.liga === id ? "Twoja liga" : "Liga " + l.nazwa), d.toLocaleString("pl-PL", { weekday: "long", hour: "2-digit", minute: "2-digit" }), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).map(x => x.replace(/ /g, "\u00a0")).join(" · ");
+    return `<li class="${trwa ? "trwa" : f === "koniec" ? f : "przed"}"><span class="lg-kiedy"><span class="lg-data"><b>${d.getDate()}</b>${esc(d.toLocaleString("pl-PL", { month: "short" }))}</span>${l ? odznakaHTML(l) : ""}</span>
       <div><b>${esc(k.nazwa)}</b><small>${esc(opis)}</small>
         <div class="lg-akcje"><a class="${trwa ? "btn-primary" : "btn-ghost"}" href="${esc(adresKonkursu(k.id))}">${trwa ? "Wejdź na konkurs" : f === "koniec" ? "Wyniki" : "Strona konkursu"}</a>
         ${f === "koniec" ? "" : `<span class="lg-stan" data-odlicz="${esc(k.id)}">${esc(stanKonkursu(k, t))}</span>`}</div></div></li>`;

@@ -6,7 +6,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 import { ligaOf, esc } from "/progress-app/baner.js";
-import { faza, koniec, adresKonkursu, wgLigi, plural, ileZadan, ileDodatkowych, ileTrwa, zaIle, godzina } from "/liga/konkursy.js";
+import { faza, koniec, wlasnaNazwa, adresKonkursu, wgLigi, plural, ileZadan, ileDodatkowych, ileTrwa, zaIle, godzina } from "/liga/konkursy.js";
 
 /** Map(id rundy łączonej → jej konkursy od ligi najłatwiejszej). */
 export function grupyZ(konkursy){
@@ -29,11 +29,11 @@ export function wierszGrupy(id, l, t){
   const czesc = k => {
     const fk = faza(k, t), liga = ligaOf(k.liga);
     const stan = fk === "przed" ? (f === "trwa" ? "startuje " + zaIle(k.start - t) : "") : fk === "trwa" ? "rozwiązuje" : fk === "koniec" ? "" : "prezentacja";
-    return `<li${fk === "przed" || fk === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt=""><div><b>${liga.nazwa}</b><small>${esc(["od " + oKtorej(k.start, kon), ileTrwa(k.minuty), ileZadan(k.ile) + (k.dodatkowe ? " + " + ileDodatkowych(k.dodatkowe) : ""), stan].filter(Boolean).join(" · "))}</small></div>
+    return `<li${fk === "przed" || fk === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt=""><div><b>${liga.nazwa}${wlasnaNazwa(k) ? ": " + esc(k.nazwa) : ""}</b><small>${esc(["od " + oKtorej(k.start, kon), ileTrwa(k.minuty), ileZadan(k.ile) + (k.dodatkowe ? " + " + ileDodatkowych(k.dodatkowe) : ""), stan].filter(Boolean).join(" · "))}</small></div>
       <div class="akcje">${fk === "przed" ? "" : `<a class="btn-ghost" href="#zgloszenia=${k.id}">Zgłoszenia</a>`}${fk === "koniec" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">Wyniki</a><a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>`
         : fk === "przed" ? "" : `${k.ukryjRanking ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}<button type="button" class="btn-ghost" data-powiadom="${k.id}">Powiadom tę ligę</button>`}</div></li>`;
   };
-  return `<li class="lg-runda${f === "trwa" ? " trwa" : ""}"><div class="lg-glowa"><div><b>${esc(l[0].nazwa)}</b><small>${esc(["Runda łączona", ileLig(l.length), dzienSlownie(kon), "wspólny koniec " + godzina(kon), f === "przed" ? zaIle(startGrupy(l) - t) : ""].filter(Boolean).join(" · "))}</small></div>
+  return `<li class="lg-runda${f === "trwa" ? " trwa" : ""}"><div class="lg-glowa"><div><b>${esc(l[0].runda)}</b><small>${esc(["Runda łączona", ileLig(l.length), dzienSlownie(kon), "wspólny koniec " + godzina(kon), f === "przed" ? zaIle(startGrupy(l) - t) : ""].filter(Boolean).join(" · "))}</small></div>
     <div class="akcje">${f === "trwa" ? `<button type="button" class="btn-primary" data-powiadom="${id}">Powiadomienie</button>` : ""}<a class="btn-ghost" href="${adresKonkursu(id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${f === "koniec" ? "" : `<a class="btn-ghost" href="#edytuj=${id}">Edytuj</a>`}
       <button type="button" class="btn-ghost" data-link="${id}">${f === "koniec" ? "Kopiuj link" : "Kopiuj zaproszenie"}</button><a class="btn-ghost" href="#kopia=${id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${id}">Usuń</button></div></div>
     <ul class="lg-czesci">${l.map(czesc).join("")}</ul></li>`;
@@ -42,7 +42,7 @@ export function wierszGrupy(id, l, t){
 /** Druga połowa zaproszenia; pierwszą („Zapraszamy na rundę…”) składa admin.js. */
 export function godzinyLig(l){
   const kon = koniecGrupy(l);
-  return l.map(k => `• ${ligaOf(k.liga).nazwa}: start o ${oKtorej(k.start, kon)}, ${ileTrwa(k.minuty)} na zadania`).join("\n") + `\n\nWszyscy kończą razem o ${godzina(kon)}.`;
+  return l.map(k => `• ${ligaOf(k.liga).nazwa}${wlasnaNazwa(k) ? ` („${k.nazwa}”)` : ""}: start o ${oKtorej(k.start, kon)}, ${ileTrwa(k.minuty)} na zadania`).join("\n") + `\n\nWszyscy kończą razem o ${godzina(kon)}.`;
 }
 
 /** Plan startów: koniec jest wspólny, więc każda liga zaczyna o tyle wcześniej, ile trwa jej prezentacja i zadania.

@@ -28,7 +28,7 @@ function rozklad(k, ligi){
 /** ligi = [{ k, liga, karty }] z laczona.js, ja = id karty ucznia. Zwraca { tik(), zamknij() }, tak jak prezentacja() w prezentacja.js. */
 export function prezentacjaLaczona(k, ligi, ja){
   const R = rozklad(k, ligi), minelo = () => teraz() - k.start, wszyscy = R.rozdzialy.flatMap(r => r.osoby.map(o => ({ ...o, r })));
-  const d = otworzOkno({ klasa, nazwa: k.nazwa, opis: "Prezentacja uczestników", minelo });
+  const d = otworzOkno({ klasa, nazwa: k.runda, opis: "Prezentacja uczestników", minelo });
   const plan = planBramy({ k, ja, R, d });
   plan.odcinki = R.rozdzialy;
   let pobrane = -1, kto = -2;

@@ -7,6 +7,7 @@
      #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
      #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
      #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), zmiana ligi, blokowanie
+   W trakcie rundy przy konkursie jest guzik „Powiadomienie”: wiadomość wyskakuje każdemu, kto ma otwartą stronę rundy (liga/powiadomienia.js).
    Zapisany konkurs sam pokazuje się uczniom tej ligi na liście postępów i w /liga/.
    Zadania dobiera się jak na vjudge: z OIJ i OI (Szkopuł), z zadań T-Olimpians i z Codeforces, także przez wklejenie linku.
    Zadania dodatkowe to osobna, nieobowiązkowa lista: pokazują się w rundzie tylko temu, kto zdobył 100 punktów za każde zwykłe (liga/maks.js).
@@ -15,7 +16,7 @@
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy. O kontach otwartych wiemy ze Szkopuła i z konkursów.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PANEL_ID_RE, PANEL_META_ID, panelIdFromKey, panelCollection, panelMetaRef, savedPanelId, savePanelId, forgetPanelId, ligaCollection
 } from "/progress-app/uczniowie.js";
@@ -26,8 +27,8 @@ import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
 import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
 import { idTla, zTlem, zTlami, ozywTla } from "/liga/tla.js";
 import {
-  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, MAX_DODATKOWYCH, PUNKTACJE, LICZY,
-  faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy
+  teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, POWIADOMIENIA, MAX_POWIADOMIENIE, czystePowiadomienia, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, MAX_DODATKOWYCH, PUNKTACJE, LICZY,
+  faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy, godzina
 } from "/liga/konkursy.js";
 
 const $ = s => document.querySelector(s);
@@ -141,7 +142,7 @@ function lista(){
     const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
     return `<li${f === "przed" || f === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
       <small>${esc([kiedy(k.start), ileTrwa(k.minuty), ileZadan(k.ile) + (k.dodatkowe ? " + " + ileDodatkowych(k.dodatkowe) : ""), stan].filter(Boolean).join(" · "))}</small></div>
-      <div class="akcje"><a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${k.ukryjRanking && f === "trwa" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
+      <div class="akcje">${f === "przed" || f === "koniec" ? "" : `<button type="button" class="btn-primary" data-powiadom="${k.id}">Powiadomienie</button>`}<a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">${f === "koniec" ? "Wyniki" : "Otwórz"}</a>${k.ukryjRanking && f === "trwa" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}${f === "koniec" ? `<a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>` : `<a class="btn-ghost" href="#edytuj=${k.id}">Edytuj</a>`}
         <button type="button" class="btn-ghost" data-link="${k.id}">${f === "koniec" ? "Kopiuj link" : "Kopiuj zaproszenie"}</button><a class="btn-ghost" href="#kopia=${k.id}">Powtórz</a><button type="button" class="btn-ghost usun" data-usun="${k.id}">Usuń</button></div></li>`;
   }).join("")}</ul>` : "";
   // konta są niżej w osobnym miejscu: odświeżanie listy konkursów nie rysuje ich od nowa
@@ -174,7 +175,7 @@ const W_DNIU = ["w niedzielę", "w poniedziałek", "we wtorek", "w środę", "w 
 function zaproszenie(k){
   const link = location.origin + adresKonkursu(k.id), f = faza(k), dla = "dla ligi " + ligaOf(k.liga).nazwa;
   if(f === "koniec") return link;
-  const data = t => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "long" }), godzina = t => new Date(t).toLocaleTimeString("pl-PL", { hour: "numeric", minute: "2-digit" });
+  const data = t => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "long" });
   const runda = /^runda\s+\d/i.test(k.nazwa) ? k.nazwa.replace(/^runda/i, "rundę") : "rundę „" + k.nazwa + "”";      // „Runda 5” → „na rundę 5”
   const kiedyJest = f === "przed" ? `, która odbędzie się ${W_DNIU[new Date(k.start).getDay()]} ${data(k.start)} o ${godzina(k.start)} ${dla}`
     : ` ${dla}, która właśnie ` + (f === "trwa" ? `trwa (do ${data(koniec(k))}, ${godzina(koniec(k))})` : "się zaczyna");
@@ -196,6 +197,49 @@ async function usun(k){
     dymek("Konkurs usunięty");
   }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
 }
+
+/* ═══ POWIADOMIENIA W TRAKCIE RUNDY ═══ */
+
+let powiadamiany = null;     // konkurs, którego okno jest otwarte
+function oknoPowiadomien(k){
+  powiadamiany = k;
+  $("#powDo").textContent = k.nazwa + ", liga " + ligaOf(k.liga).nazwa + ". Wyskoczy każdemu, kto ma otwartą stronę rundy.";
+  $("#powWyslane").innerHTML = "";
+  ilePowiadomienie();
+  $("#powiadom").showModal();
+  $("#powTekst").focus();
+  const odlacz = onSnapshot(wynikRef(k.id, POWIADOMIENIA), s => {
+    const l = czystePowiadomienia(s.data()).reverse();
+    $("#powWyslane").innerHTML = l.length ? `<h3>Wysłane</h3><ul>${l.map(p => `<li><time>${godzina(p.t)}</time><span>${esc(p.tekst)}</span><button type="button" class="kl usun" data-wycofaj="${esc(p.id)}">Wycofaj</button></li>`).join("")}</ul>` : "";
+  }, e => { console.error("Powiadomienia:", e); $("#powWyslane").innerHTML = `<p class="blad">Nie udało się wczytać wysłanych powiadomień.</p>`; });
+  $("#powiadom").addEventListener("close", () => { powiadamiany = null; odlacz(); }, { once: true });
+}
+function ilePowiadomienie(){ $("#powIle").textContent = $("#powTekst").value.length + " z " + MAX_POWIADOMIENIE + " znaków"; }
+const zapiszWpis = (k, id, wpis) => setDoc(wynikRef(k.id, POWIADOMIENIA), { wpisy: { [id]: wpis } }, { merge: true });
+$("#powTekst").maxLength = MAX_POWIADOMIENIE;
+$("#powTekst").addEventListener("input", ilePowiadomienie);
+$("#powTekst").addEventListener("keydown", e => { if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); $("#powForm").requestSubmit(); } });
+$("#powZamknij").addEventListener("click", () => $("#powiadom").close());
+$("#powForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const k = konkursy.find(x => x.id === (powiadamiany || {}).id), tekst = $("#powTekst").value.replace(/\s+/g, " ").trim(), b = $("#powWyslij");
+  if(!tekst || b.disabled) return;
+  if(!k || ["przed", "koniec"].includes(faza(k))) return dymek("Ta runda już nie trwa, więc nikt by tego nie zobaczył.");
+  b.disabled = true;
+  try{
+    await zapiszWpis(k, teraz().toString(36) + "-" + Math.random().toString(36).slice(2, 7), { t: teraz(), tekst });
+    $("#powTekst").value = ""; ilePowiadomienie();
+    dymek("Powiadomienie wysłane");
+  }catch(err){ console.error("Powiadomienie:", err); dymek("Nie udało się wysłać. Spróbuj ponownie."); }
+  b.disabled = false;
+});
+$("#powWyslane").addEventListener("click", async e => {
+  const b = e.target.closest("[data-wycofaj]");
+  if(!b || !powiadamiany) return;
+  b.disabled = true;
+  try{ await zapiszWpis(powiadamiany, b.dataset.wycofaj, deleteField()); dymek("Powiadomienie wycofane"); }
+  catch(err){ console.error("Powiadomienie:", err); b.disabled = false; dymek("Nie udało się wycofać. Spróbuj ponownie."); }
+});
 
 /* ═══ KONTA I BANERY ═══ */
 
@@ -741,6 +785,7 @@ tresc.addEventListener("click", async e => {
     try{ await navigator.clipboard.writeText(zaproszenie(k)); dymek(faza(k) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
     catch(err){ dymek("Nie udało się skopiować"); }
   }
+  else if(d.powiadom) oknoPowiadomien(konkursy.find(x => x.id === d.powiadom));
   else if(d.blokada) zmienBlokade(d.blokada);
   else if(d.baner){
     const x = osoby.get(d.baner);

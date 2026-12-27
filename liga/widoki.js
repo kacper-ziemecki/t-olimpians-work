@@ -6,7 +6,7 @@
 
 import { esc, ligaOf, odznakaOf, odznakaUrl, nazwaHTML, trojkaHTML } from "/progress-app/baner.js";
 import {
-  MAX_PREZ, poczatek, koniec, PUNKTACJE, LICZY, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy
+  MAX_PREZ, poczatek, koniec, PUNKTACJE, LICZY, WERDYKTY, zaZadanie, plural, ileZadan, ileOsob, ileTrwa, zegarek, kiedy, godzina
 } from "/liga/konkursy.js";
 
 const ranga = (l, alt = "") => `<img src="/img/rangi/klawisz-${esc(l)}.svg" alt="${alt}">`;
@@ -55,7 +55,7 @@ export function konkurs(s, zakladki, r){
   return `<section class="obudowa pulpit"><div class="gora">${glowka(k)}
       ${po ? `<div class="czas"><small>Koniec</small><b>${esc(new Date(koniec(k)).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></div>`
         : `<div class="czas${k.minuty >= 600 ? " dlugi" : ""}"><small>Zostało</small><b data-zegar role="timer"></b><i><s data-postep></s></i></div>`}</div>
-      ${po ? "" : gosc(s)}
+      ${po ? "" : gosc(s) + `<div id="powiadomienia">${r.powiadomienia}</div>`}
       <div class="zakladki" role="tablist">${zakladki.map(z => `<button type="button" role="tab" aria-selected="${z === s.zakladka}" data-zak="${z}">${N[z]}</button>`).join("")}</div></section>
     ${s.zakladka === "uczestnicy" ? `<section class="obudowa"><div id="uczestnicy">${r.uczestnicy}</div></section>`
       : s.zakladka === "ranking" ? `${po ? `<div id="podium">${r.podium}</div>` : ""}<section class="obudowa"><div id="ranking">${r.ranking}</div></section>`
@@ -68,11 +68,19 @@ export function konkurs(s, zakladki, r){
 export function ruchome(s){
   const r = {};
   if(s.f === "przed" || s.zakladka === "uczestnicy") r.uczestnicy = uczestnicy(s);
+  if(s.f === "trwa") r.powiadomienia = powiadomienia(s);
   if(s.f === "trwa" || s.f === "koniec"){
     if(s.zakladka === "ranking"){ r.ranking = s.bezRankingu ? pusto(SEKRETY.ranking + " Wyniki i podium pokażą się zaraz po nim.") : ranking(s); if(s.f === "koniec") r.podium = podium(s); }
     if(s.zakladka === "zadania"){ r.litery = litery(s); r.moje = moje(s); }
   }
   return r;
+}
+
+/* to, co admin już wysłał: ostatnie widać od razu, wcześniejsze po rozwinięciu */
+function powiadomienia({ powiadomienia: l }){
+  if(!l.length) return "";
+  const wpis = p => `<time>${godzina(p.t)}</time><span>${esc(p.tekst)}</span>`, [ostatnie, ...reszta] = [...l].reverse();
+  return `<p>${wpis(ostatnie)}</p>${reszta.length ? `<details><summary>Wcześniejsze powiadomienia (${reszta.length})</summary>${reszta.map(p => `<p>${wpis(p)}</p>`).join("")}</details>` : ""}`;
 }
 
 /* odliczanie: każda cyfra to klawisz, który wciska się, gdy się zmienia */

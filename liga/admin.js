@@ -31,9 +31,11 @@ import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
 import { otworzZgloszenia } from "/liga/admin-zgloszenia.js";
 import { grupyZ, fazaGrupy, startGrupy, koniecGrupy, wierszGrupy, godzinyLig, ulozPlan, planHTML } from "/liga/admin-laczona.js";
 import { idTla, zTlem, zTlami, ozywTla } from "/liga/tla.js";
+import { mistrzostwaCol, czysteMistrzostwa, chwila, fazaMistrzostw } from "/liga/mistrz/dane.js";
+import { startMistrzostw, wierszMistrzostw, zaproszenieMistrzostw, dokumentyMistrzostw, edytorMistrzostw, widokWalk } from "/liga/mistrz/admin.js";
 import {
   teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, POWIADOMIENIA, MAX_POWIADOMIENIE, czystePowiadomienia, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, MAX_DODATKOWYCH, PUNKTACJE, LICZY,
-  czyGrupa, nowaGrupa, idCzesci, wlasnaNazwa, tempoLaczonej, minutyPrezentacji, faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy, godzina
+  czyGrupa, czyMistrz, nowaGrupa, idCzesci, wlasnaNazwa, tempoLaczonej, minutyPrezentacji, faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy, godzina
 } from "/liga/konkursy.js";
 
 const $ = s => document.querySelector(s);
@@ -41,12 +43,15 @@ const tresc = $("#tresc");
 
 let panel = null;            // ID panelu (skrót klucza)
 let konkursy = null;         // [konkurs]; null = wczytuje się
+let walki = [];              // walki mistrzostw, czyli konkursy z polem mistrz (konkursy.js)
+let mistrzostwa = [];        // mistrzostwa (mistrz/dane.js); ich edytor i lista walk są w mistrz/admin.js
+let widokMistrzostw = null;  // otwarta lista walk: { id, zamknij }
 let uczniowie = new Map();   // hasz → { idK, imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
 let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada, szkopul, zrobione: Set, proby: Set } kont otwartych; ich haszy nie znamy
 let karty = null;            // id karty → karta ligi (baner) ze wszystkich lig; null = wczytuje się, false = błąd
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
-let ed = null;               // otwarty edytor: { id, stary, zadania: [...], dodatkowe: [...], zmiana }; w rundzie łączonej (laczona: true) jest jeszcze liga i czesci, patrz edytorLaczonej()
+let ed = null;               // otwarty edytor: { id, stary, zadania: [...], dodatkowe: [...], zmiana }; w rundzie łączonej (laczona: true) jest jeszcze liga i czesci, patrz edytorLaczonej(); w mistrzostwach mistrz: true
 let kontoSzk = null;         // czy działa wspólne konto na Szkopule: { ok, powod }; null = sprawdzamy
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let widokZgloszen = null;    // otwarta lista zgłoszeń: { id, rysuj, zamknij }
@@ -90,15 +95,22 @@ const logowanie = (blad = "") => { tresc.innerHTML = `<section class="obudowa ko
 function otworz(id){
   panel = id;
   onSnapshot(konkursyCol(), s => {
-    konkursy = s.docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean);
-    if(widokZgloszen && konkursy.some(k => k.id === widokZgloszen.id)) widokZgloszen.rysuj();
-    else if(!ed && !widokRatingu) trasa();
+    const l = s.docs.map(d => czystyKonkurs(d.id, d.data(), true)).filter(Boolean);
+    konkursy = l.filter(k => !k.mistrz); walki = l.filter(k => k.mistrz);
+    if(widokZgloszen && l.some(k => k.id === widokZgloszen.id)) widokZgloszen.rysuj();
+    else if(!ed && !widokRatingu && !widokMistrzostw) trasa();
   }, e => { console.error(e); tresc.innerHTML = `<div class="pusto">Nie udało się wczytać konkursów. Odśwież stronę.</div>`; });
-  stanWspolnego().then(s => { kontoSzk = s; if(konkursy && !ed && !widokRatingu && !widokZgloszen) lista(); rysujKontoSzk(); });
+  onSnapshot(mistrzostwaCol(), s => {
+    const pierwsze = !mistrzostwa.length;
+    mistrzostwa = s.docs.map(d => czysteMistrzostwa(d.id, d.data())).filter(Boolean);
+    if(naLiscie()) pierwsze && czyMistrz(location.hash.split("=")[1]) ? trasa() : lista();      // link prosto do edycji albo do walk
+  }, e => { console.error("Mistrzostwa:", e); dymek("Nie udało się wczytać mistrzostw. Odśwież stronę."); });
+  stanWspolnego().then(s => { kontoSzk = s; if(naLiscie()) lista(); rysujKontoSzk(); });
   Promise.all([wczytajUczniow(), wczytajKarty()]).then(() => { if(location.hash === "#konta") doKont(); });      // dopiero teraz strona ma pełną wysokość
   addEventListener("hashchange", trasa);
-  setInterval(() => { if(!ed && !widokRatingu && !widokZgloszen && konkursy && !document.hidden) lista(); }, 30000);
+  setInterval(() => { if(naLiscie() && !document.hidden) lista(); }, 30000);
 }
+const naLiscie = () => !!konkursy && !ed && !widokRatingu && !widokZgloszen && !widokMistrzostw;
 async function wczytajUczniow(){
   try{
     const [p, o] = await Promise.all([getDocs(collection(db, panelCollection(panel))), getDocs(kontaCol())]), l = p.docs.filter(d => d.id !== PANEL_META_ID && !d.data().removedAt);
@@ -119,7 +131,7 @@ async function wczytajUczniow(){
 /* listy postępów i wyniki konkursów czytamy dopiero w edytorze, bo tylko tam są potrzebne */
 async function wczytajZrobione(moj){
   if(!uczniowieSa) return;             // wczytajUczniow() zawoła nas, gdy skończy
-  const w = await ktoCoRobil(uczniowie, konta, konkursy.filter(k => !moj.id || k.id !== moj.id && k.grupa !== moj.id));
+  const w = await ktoCoRobil(uczniowie, konta, [...konkursy, ...walki].filter(k => !moj.id || k.id !== moj.id && k.grupa !== moj.id && k.mistrz !== moj.id));
   if(ed !== moj) return;
   robili = w.robili; robiliBlad = w.blad;
   rysujWybrane(); rysujWyniki();
@@ -135,27 +147,39 @@ async function dopiszKarty(liga){
 
 function trasa(){
   if(!konkursy) return;
-  const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id), l = grupyZ(konkursy).get(id) || [];
+  const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id), m = mistrzostwa.find(x => x.id === id), w = walki.find(x => x.id === id), l = grupyZ(konkursy).get(id) || [];
   ed = null; widokRatingu = null;
   if(widokZgloszen){ widokZgloszen.zamknij(); widokZgloszen = null; }
+  if(widokMistrzostw){ widokMistrzostw.zamknij(); widokMistrzostw = null; }
   if(co === "nowy") edytor(null);
+  else if(co === "mistrzostwa" || co === "edytuj" && m) otworzEdytorMistrzostw(m || null);
+  else if(co === "walki" && m) widokMistrzostw = widokWalk(id, { tresc, dymek, zapytaj });
   else if(co === "laczona") edytorLaczonej([]);
   else if((co === "edytuj" || co === "kopia") && l.length) edytorLaczonej(l, co === "kopia");
   else if(co === "edytuj" && k && k.grupa) edytorLaczonej(grupyZ(konkursy).get(k.grupa), false, k.liga);
   else if((co === "edytuj" || co === "kopia") && k) edytor(k, co === "kopia");
   else if(co === "rating" && k && faza(k) === "koniec") rating(k);
-  else if(co === "zgloszenia" && k && faza(k) !== "przed"){
-    let ostatni = k;                                  // gdy konkurs zniknie z bazy, okno zdąży się jeszcze zamknąć
-    widokZgloszen = { id, ...otworzZgloszenia(tresc, { panel, dymek, konkurs: () => ostatni = konkursy.find(x => x.id === id) || ostatni, imie: idK => ([...uczniowie.values()].find(u => u.idK === idK) || {}).imie || "" }) };
+  else if(co === "zgloszenia" && (k || w) && faza(k || w) !== "przed"){
+    let ostatni = k || w;                                  // gdy konkurs zniknie z bazy, okno zdąży się jeszcze zamknąć
+    widokZgloszen = { id, ...otworzZgloszenia(tresc, { panel, dymek, konkurs: () => ostatni = [...konkursy, ...walki].find(x => x.id === id) || ostatni, imie: idK => ([...uczniowie.values()].find(u => u.idK === idK) || {}).imie || "" }) };
   }
   else{ lista(); if(co === "konta") doKont(); }
+}
+/* edytor mistrzostw korzysta z tej samej wyszukiwarki zadań: ed.zadania to zadania walki wybranej na liście */
+function otworzEdytorMistrzostw(m){
+  robili = null; robiliBlad = false;
+  edytorMistrzostw(m, {
+    tresc, dymek, zapytaj, zadaniaHTML, doBazy, ktoRobil, ed: () => ed, ludzie: () => uczniowieSa && karty ? gotowi() : null, rysujZadania: () => { rysujWybrane(); rysujWyniki(); }, znalezione: () => pasujace,
+    koniec(moj, napis){ dopiszKarty(moj.liga).catch(e => console.error("Karty:", e)); if(ed === moj){ ed = null; location.hash = ""; trasa(); } dymek(napis); }
+  }, x => { ed = x; }).then(moj => { if(moj && ed === moj){ rysujKontoSzk(); wczytajZrobione(moj); wczytajProby(moj); } });
 }
 const doKont = () => { const el = $("#kontaSekcja"); if(el) el.scrollIntoView(); };
 function lista(){
   // runda łączona jest na liście jednym wpisem: { start, faza, id, czesci }, a zwykły konkurs: { start, faza, k }
-  const t = teraz(), wpisy = [...konkursy.filter(k => !k.grupa).map(k => ({ start: k.start, faza: faza(k, t), k })), ...[...grupyZ(konkursy)].map(([id, czesci]) => ({ start: startGrupy(czesci), faza: fazaGrupy(czesci, t), id, czesci }))];
+  const t = teraz(), wpisy = [...konkursy.filter(k => !k.grupa).map(k => ({ start: k.start, faza: faza(k, t), k })), ...[...grupyZ(konkursy)].map(([id, czesci]) => ({ start: startGrupy(czesci), faza: fazaGrupy(czesci, t), id, czesci })), ...mistrzostwa.map(m => ({ start: startMistrzostw(m), faza: fazaMistrzostw(chwila(m, t)), m }))];
   const jest = f => wpisy.filter(w => f(w.faza)).sort((a, b) => a.start - b.start);
-  const grupa = (tytul, l) => l.length ? `<h2>${tytul}</h2><ul class="konkursy">${l.map(({ k, id, czesci }) => {
+  const grupa = (tytul, l) => l.length ? `<h2>${tytul}</h2><ul class="konkursy">${l.map(({ k, id, czesci, m }) => {
+    if(m) return wierszMistrzostw(m);
     if(czesci) return wierszGrupy(id, czesci, t);
     const f = faza(k, t), liga = ligaOf(k.liga);
     const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
@@ -170,8 +194,8 @@ function lista(){
     filtrKont = { tekst: "", kto: "" };
     rysujKonta();
   }
-  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-ghost" href="#laczona">Runda łączona</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div><p id="kontoSzk"></p>
-    ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
+  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-ghost" href="#laczona">Runda łączona</a><a class="btn-ghost" href="#mistrzostwa">Mistrzostwa</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div><p id="kontoSzk"></p>
+    ${wpisy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
       : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
   rysujKontoSzk();
 }
@@ -224,6 +248,14 @@ async function usun(l){
   }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
 }
 
+async function usunMistrzostwa(m){
+  if(!await zapytaj("Usunąć „" + m.nazwa + "”?", "Znikną drabinka, wyniki, zadania, zgłoszenia i kody wszystkich walk. Tego nie da się cofnąć.", "Usuń mistrzostwa")) return;
+  try{
+    const l = await dokumentyMistrzostw(m, id => collection(db, kodyRundy(panel, id)));
+    for(let i = 0; i < l.length; i += 400){ const b = writeBatch(db); l.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }      // same mistrzostwa są na końcu, więc przerwane usuwanie można powtórzyć
+    dymek("Mistrzostwa usunięte");
+  }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
+}
 /** Id konkursu albo rundy łączonej → jej konkursy. */
 const rundaZ = id => czyGrupa(id) ? grupyZ(konkursy).get(id) || [] : konkursy.filter(k => k.id === id);
 
@@ -287,6 +319,7 @@ async function wczytajKarty(){
     karty = new Map(l.flatMap(s => zTlami(ranking(s.docs), s.docs)).map(k => [k.id, k]));
   }catch(e){ console.error("Karty:", e); karty = false; }
   rysujKonta();
+  if(ed && ed.mistrz) ed.rysujLudzi();
 }
 /** Wszyscy, którzy mają wybraną ligę: { id, imie, kto, liga, karta, rundy, t }. */
 function gotowi(){
@@ -674,9 +707,10 @@ function ustawUkrywanie(){
   else if(zmusza) r.checked = true;
   r.disabled = zmusza;
 }
-const wybranaLiga = () => { if(ed.laczona) return ed.liga; const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
+const wybranaLiga = () => { if(ed.laczona || ed.mistrz) return ed.liga; const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
 
 function rysujLigi(){
+  if(ed && ed.mistrz) return ed.rysujLudzi && ed.rysujLudzi();
   for(const el of tresc.querySelectorAll("[data-ilu]")){
     el.textContent = uczniowieSa ? ileOsob(zLigi(el.dataset.ilu).length + otwarteZLigi(el.dataset.ilu).length) : "";
   }
@@ -726,7 +760,7 @@ const probaZadania = z => {
 };
 const probaHTML = z => { const p = probaZadania(z); return p ? `<em class="proba">Dzień próbny</em>` : p === null ? `<em class="proba-nw">nie wiadomo, czy z dnia próbnego</em>` : ""; };
 async function wczytajProby(moj){
-  if(!(moj.czesci ? [...moj.czesci.values()] : [moj]).some(x => [...x.zadania, ...x.dodatkowe].some(z => z.z === "szkopul"))) return;
+  if(!(moj.czesci ? [...moj.czesci.values()] : moj.mistrz ? [{ zadania: Object.values(moj.zad).flat(), dodatkowe: [] }] : [moj]).some(x => [...x.zadania, ...x.dodatkowe].some(z => z.z === "szkopul"))) return;
   await Promise.allSettled([zrodlo("oi"), zrodlo("oij")]);
   if(ed === moj) rysujWybrane();
 }
@@ -871,9 +905,10 @@ async function rysujWyniki(){
   }
   if(nr !== rysowanie) return;
   rysujFiltry();                       // lista edycji jest znana dopiero po wczytaniu zadań
+  pasujace = l;
   const przed = l.length;
   if(s.ukryj && !link) l = l.filter(z => { const r = ktoRobil(z); return !r.zrobione.length && !r.proby.length; });
-  const jest = new Set([...ed.zadania, ...ed.dodatkowe].map(kluczZadania)), ukryte = przed - l.length;
+  const jest = new Set((ed.mistrz ? Object.values(ed.zad).flat() : [...ed.zadania, ...ed.dodatkowe]).map(kluczZadania)), ukryte = przed - l.length;
   const probnych = l.filter(z => z.proba).length, czysc = !link && saFiltry() ? ` <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "";
   el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}${czysc}</div>`
     : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}${probnych ? ` · ${probnych} z dnia próbnego` : ""}${czysc && " ·" + czysc}</p>
@@ -882,7 +917,7 @@ async function rysujWyniki(){
       ${l.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : ""}`;
   znalezione = new Map(l.slice(0, s.ile).map(z => [kluczZadania(z), z]));
 }
-let znalezione = new Map();
+let znalezione = new Map(), pasujace = [];      // pokazane na liście i wszystkie, które pasują do filtrów
 
 /* ─ zapis ─ */
 
@@ -928,12 +963,12 @@ $("#logoutBtn").addEventListener("click", async () => {
   forgetPanelId();
   location.href = location.pathname;
 });
-const zmieniono = () => { if(!ed) return; ed.zmiana = true; if(ed.laczona) rysujLaczona(); };
+const zmieniono = () => { if(!ed) return; ed.zmiana = true; if(ed.laczona) rysujLaczona(); if(ed.mistrz) ed.odswiez(); };
 addEventListener("beforeunload", e => { if(ed && ed.zmiana) e.preventDefault(); });
 
 tresc.addEventListener("submit", async e => {
   e.preventDefault();
-  if(e.target.id === "edytor") return ed.laczona ? zapiszLaczona() : zapiszKonkurs();
+  if(e.target.id === "edytor") return ed.mistrz ? ed.zapisz() : ed.laczona ? zapiszLaczona() : zapiszKonkurs();
   const raw = e.target.klucz.value.trim(), pamietaj = e.target.pamietaj.checked;
   e.target.querySelector("button").disabled = true;
   try{
@@ -956,8 +991,8 @@ tresc.addEventListener("click", async e => {
   if(!b) return;
   const d = b.dataset, przesun = (i, o) => { const l = ed[d.co]; [l[i], l[i + o]] = [l[i + o], l[i]]; zmieniono(); rysujWybrane(); };
   if(d.link){
-    const k = konkursy.find(x => x.id === d.link), l = grupyZ(konkursy).get(d.link);
-    try{ await navigator.clipboard.writeText(l ? zaproszenieGrupy(d.link, l) : zaproszenie(k)); dymek((l ? fazaGrupy(l, teraz()) : faza(k)) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
+    const k = konkursy.find(x => x.id === d.link), l = grupyZ(konkursy).get(d.link), m = mistrzostwa.find(x => x.id === d.link);
+    try{ await navigator.clipboard.writeText(m ? zaproszenieMistrzostw(m) : l ? zaproszenieGrupy(d.link, l) : zaproszenie(k)); dymek((m ? fazaMistrzostw(chwila(m)) : l ? fazaGrupy(l, teraz()) : faza(k)) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
     catch(err){ dymek("Nie udało się skopiować"); }
   }
   else if(d.powiadom){ const l = trwajace(rundaZ(d.powiadom)); if(l.length) oknoPowiadomien(l); else lista(); }
@@ -967,7 +1002,7 @@ tresc.addEventListener("click", async e => {
     pokazBaner({ tytul: x.imie, opis: "Liga " + ligaOf(x.liga).nazwa + " · rating " + x.karta.rating, karta: x.karta });
   }
   else if("kto" in d){ filtrKont.kto = d.kto; filtrujKonta(); }
-  else if(d.usun) usun(rundaZ(d.usun));
+  else if(d.usun) czyMistrz(d.usun) ? usunMistrzostwa(mistrzostwa.find(x => x.id === d.usun)) : usun(rundaZ(d.usun));
   else if("nalicz" in d) zmienRating(b, naliczRating, "Rating naliczony");
   else if("cofnij" in d){
     if(await zapytaj("Cofnąć rating?", "Uczniowie wrócą do ratingu sprzed tego konkursu. Możesz go potem naliczyć od nowa.", "Cofnij rating")) zmienRating(b, cofnijRating, "Rating cofnięty");
@@ -987,6 +1022,7 @@ tresc.addEventListener("click", async e => {
   else if("wiecej" in d){ szukaj.ile += 60; rysujWyniki(); }
   else if("ponow" in d) rysujWyniki();
   else if(d.dodaj){
+    if(ed.max && ed.zadania.length >= ed.max) return dymek("Walka może mieć najwyżej " + ed.max + " zadań");
     if(d.co === "zadania" && ed.zadania.length >= MAX_ZADAN) return dymek("Konkurs może mieć najwyżej " + MAX_ZADAN + " zadań");
     if(d.co === "dodatkowe" && ed.dodatkowe.length >= MAX_DODATKOWYCH) return dymek("Konkurs może mieć najwyżej " + MAX_DODATKOWYCH + " zadań dodatkowych");
     ed[d.co].push({ ...znalezione.get(d.dodaj) });
@@ -1007,6 +1043,7 @@ tresc.addEventListener("input", e => {
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
   else if(t.tagName === "SELECT" && t.closest(".szukanie")){ szukaj[{ sSort: "sort", sEdOd: "edOd", sEdDo: "edDo" }[t.id]] = t.value; szukaj.ile = 30; rysujWyniki(); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }
+  else if(t.closest("#edytor") && ed.mistrz) ed.zmiana = true;                    // resztę robi mistrz/admin.js
   else if(t.closest("#edytor") && ed.laczona){
     if(t.name === "ligi") przelaczLige(t.value, t.checked);
     else if(t.dataset.nazwaLigi) ed.czesci.get(t.dataset.nazwaLigi).nazwa = t.value;

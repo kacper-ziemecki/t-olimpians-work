@@ -19,6 +19,7 @@
                                               runda = wspólna nazwa rundy łączonej; nazwa jest wtedy nazwą konkursu tej jednej ligi (brak pola = obie są takie same)
                                               trwa = ile minut ma cała runda tej ligi, razem z prezentacją na początku; minuty to wtedy sam czas na zadania, czyli trwa minus prezentacja
                                               (brak pola = zwykły konkurs albo starsza runda łączona, w której prezentacja była doliczana przed podanym czasem)
+                                              mistrz, walka, gra = walka mistrzostw (niżej): id mistrzostw („m--…”), id walki w drabince i jej długość w minutach
      training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…], dodatkowe: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
                                               dodatkowe = odsłaniają się temu, kto zdobył komplet punktów za wszystkie z listy (także gdy punkty są ukryte), a po rundzie każdemu;
                                               punkty za nie liczą się jak za każde inne
@@ -42,6 +43,11 @@
    Na starcie każdej ligi pokazują się uczestnicy wszystkich lig, a na koniec wyniki wszystkich (liga/laczona.js).
    Link do całej rundy to /liga/?k=<grupa>: każdy trafia z niego do konkursu swojej ligi.
 
+   MISTRZOSTWA (1 na 1, drabinka z barażami jak w judo) są w kolekcji training_items_mistrzostwa, opis w liga/mistrz/dane.js.
+   Każda walka to osobny konkurs z polem „mistrz”, żeby zadania, wysyłanie na Szkopuł i kody działały tak samo jak w rundzie.
+   minuty takiego konkursu to długość walki i dogrywka; kiedy walka naprawdę się kończy, ustala strona (pole konczy w pamięci, nie w bazie).
+   Listy rund, rating i Profil Olimpijczyka tych konkursów nie widzą, bo czystyKonkurs() bez trzeciego argumentu je odrzuca.
+
    Własny serwer jest tylko do wysyłania na Szkopuł (netlify/functions/liga-szkopul.mjs): werdykty zapisuje przeglądarka ucznia, a baza nie pilnuje godziny odsłonięcia zadań.
    Tak samo jest z ukrytymi punktami i rankingiem: wyniki są w bazie od razu (inaczej przepadłyby, gdy ktoś zamknie kartę), tylko strona ich nie pokazuje.
    To zabawa ligowa, a nie system odporny na kogoś, kto umie grzebać w narzędziach deweloperskich.
@@ -53,8 +59,10 @@ import { LIGI, ligaOf, czystaKarta, ranking } from "/progress-app/baner.js";
 
 /* ─ zegar: komputery uczniów potrafią się spóźniać nawet o godzinę, a start musi być wspólny ─ */
 
-let przesuniecie = 0;
+let przesuniecie = 0, zegarOk = false;
 export const teraz = () => Date.now() + przesuniecie;
+/** Czy zegar został już porównany z serwerem. Wyniku walki nie wolno zapisać według samego zegara komputera (liga/mistrz/dane.js). */
+export const zegarPewny = () => zegarOk;
 /** Ustawia zegar według nagłówka Date naszego serwera (dokładność ok. pół sekundy). Bez sieci zostaje zegar komputera. */
 export async function ustawZegar(){
   try{
@@ -63,6 +71,7 @@ export async function ustawZegar(){
     if(!Number.isFinite(d) || b - a > 8000) return;
     const roznica = d + 500 - (a + b) / 2;
     przesuniecie = Math.abs(roznica) < 1500 ? 0 : Math.round(roznica);     // drobna różnica to błąd zaokrąglenia nagłówka
+    zegarOk = true;
   }catch(e){ console.warn("Zegar:", e); }
 }
 
@@ -96,6 +105,9 @@ export async function wczytajGrupe(id){
   return wgLigi((await getDocs(grupaCol(id))).docs.map(d => czystyKonkurs(d.id, d.data())).filter(Boolean));
 }
 
+/** Id mistrzostw zaczyna się od „m--”. */
+export const czyMistrz = id => /^m--[a-z0-9-]{3,70}$/.test(id || "");
+
 /* ─ porządkowanie danych z bazy (może w nich być cokolwiek) ─ */
 
 const tekst = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
@@ -113,16 +125,18 @@ export const LICZY = {
 
 /** Nazwa, którą liga ma tylko dla siebie w rundzie łączonej; pusta, gdy nazywa się tak jak cała runda. */
 export const wlasnaNazwa = k => k.nazwa === k.runda ? "" : k.nazwa;
-/** Konkurs z bazy albo null, gdy brakuje czegoś ważnego. */
-export function czystyKonkurs(id, d){
+/** Konkurs z bazy albo null, gdy brakuje czegoś ważnego. Walki mistrzostw wracają tylko z walki = true. */
+export function czystyKonkurs(id, d, walki = false){
   if(!dobreId(id) || !d || !ligaOf(d.liga) || !Number.isFinite(d.start) || !(d.minuty > 0)) return null;
+  if(d.mistrz !== undefined && !(walki && czyMistrz(d.mistrz) && typeof d.walka === "string" && d.gra > 0 && d.prez > 0)) return null;
   const nazwa = tekst(d.nazwa, 80).trim() || "Konkurs";
   return {
     id, nazwa, runda: tekst(d.runda, 80).trim() || nazwa, liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
     punktacja: d.punktacja === "icpc" ? "icpc" : "oi", liczy: d.liczy === "ostatnie" ? "ostatnie" : "najlepsze", ile: d.ile > 0 ? Math.floor(d.ile) : 0, dodatkowe: d.dodatkowe > 0 ? Math.floor(d.dodatkowe) : 0, utworzono: Number(d.utworzono) || 0,
     trwa: czyGrupa(d.grupa) && d.trwa > d.minuty ? Math.min(d.trwa, 14 * 1440) : Math.min(d.minuty, 14 * 1440),
     prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0,
-    ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true, grupa: czyGrupa(d.grupa) ? d.grupa : ""
+    ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true, grupa: czyGrupa(d.grupa) ? d.grupa : "",
+    ...(d.mistrz ? { mistrz: d.mistrz, walka: d.walka, gra: d.gra } : {})
   };
 }
 /** Co widać w trakcie konkursu; po nim nic nie jest już ukryte. */
@@ -171,9 +185,9 @@ export function tempoLaczonej(prez, n, lig){
   return { osoba, liga: LACZONA.liga + Math.min(2500, Math.max(0, wolne - n * osoba) / Math.max(1, lig)) };
 }
 
-/** Kiedy ruszają zadania i kiedy się kończą. */
+/** Kiedy ruszają zadania i kiedy się kończą. konczy = walka mistrzostw, o której już wiadomo, kiedy się kończy (ippon, koniec czasu albo dogrywka). */
 export const poczatek = k => k.start + k.prez;
-export const koniec = k => poczatek(k) + k.minuty * 60000;
+export const koniec = k => k.konczy || poczatek(k) + k.minuty * 60000;
 /** "przed" → "sklad" (minął start, ale nikt jeszcze nie zamroził składu) → "prezentacja" → "trwa" → "koniec" */
 export function faza(k, t = teraz()){
   if(t < k.start) return "przed";

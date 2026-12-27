@@ -19,6 +19,8 @@ import { teraz, dobreId, konkursyCol, czystyKonkurs, faza, koniec, adresKonkursu
 import { oddajZalegle } from "/liga/oddaj.js";
 import { zalozKonto, zapiszBaner, zapiszTlo, wejdz, zmienLige, sprawdzNick } from "/liga/konto.js";
 import { idTla, zTlem, oknoTla } from "/liga/tla.js";
+import { mistrzostwaCol, czysteMistrzostwa, chwila, fazaMistrzostw } from "/liga/mistrz/dane.js";
+import { plakat, opisPlakatu } from "/liga/mistrz/widok.js";
 import { oknoNowegoKonta, haszHTML, telefonHTML } from "/liga/nowe-konto.js";
 import { hero } from "/liga/hero.js";
 import "/liga/hala.js";
@@ -26,10 +28,11 @@ import { polaczSzkopul, polaHTML, powodyHTML, brakSzkopula, oknoSzkopula, odswie
 
 const tresc = document.querySelector("#tresc"), $ = s => tresc.querySelector(s);
 const DALEJ = new URLSearchParams(location.search).get("dalej");
-const WYNIKI_MS = 30 * 86400000, TOP = 10;
+const WYNIKI_MS = 30 * 86400000, PLAKAT_MS = 14 * 86400000, TOP = 10;
 
 let ja = null;               // konto z wejdz(); null = gość bez konta
 let rundy = null;            // [konkurs]; null = wczytuje się, false = błąd
+let mistrzostwa = [];        // mistrzostwa lig (mistrz/dane.js), na liście rund jako plakaty
 let ilu = {};                // liga → ile osób
 let tabela = null;           // ranking mojej ligi; null = wczytuje się, false = błąd
 let wszyscy = false;         // ranking rozwinięty
@@ -72,6 +75,7 @@ export async function otworzLeague(hash){
     if(pierwszy) doMiejsca();          // lista rund właśnie urosła i przesunęła to, do czego prowadzi #adres
   },
     e => { console.error("Rundy:", e); rundy = false; rysujRundy(); });
+  onSnapshot(mistrzostwaCol(), s => { mistrzostwa = s.docs.map(d => czysteMistrzostwa(d.id, d.data())).filter(Boolean); rysujRundy(); }, e => console.error("Mistrzostwa:", e));
   policz();
   setInterval(tik, 1000);
   addEventListener("hashchange", doMiejsca);
@@ -234,15 +238,22 @@ function rundyHTML(){
     return `<li><a href="${adresKonkursu(k.id)}" class="${f === "przed" || f === "koniec" ? f : "trwa"}">${ranga(l)}<div><b>${esc(k.nazwa)}</b>
       <small>${esc(twarde(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.trwa), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join("\u00a0· ")))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
   };
-  const grupa = (tytul, l) => l.length ? `${tytul ? `<h3>${tytul}</h3>` : ""}<ul class="lista lw-rundy">${l.map(wiersz).join("")}</ul>` : "";
+  /* plakat mistrzostw zajmuje dwa rzędy kafelków, a gdy zostałoby wolne miejsce, ostatni kafelek jest na całą szerokość */
+  const plakaty = mistrzostwa.map(Z => chwila(Z, t)).filter(S => S.lista.length && (fazaMistrzostw(S) !== "koniec" || t - S.ostatnia.termin.od - S.ostatnia.wynik.ms < PLAKAT_MS)).sort((a, b) => a.lista[0].termin.od - b.lista[0].termin.od);
+  const grupa = (tytul, l, p = []) => {
+    if(!p.length) return l.length ? `${tytul ? `<h3>${tytul}</h3>` : ""}<ul class="lista lw-rundy">${l.map(wiersz).join("")}</ul>` : "";
+    const obok = p.length % 2 ? Math.min(l.length, 2) : 0, reszta = l.length - obok, li = l.map(wiersz);          // obok = kafelki po prawej stronie ostatniego plakatu
+    if(reszta % 2) li[li.length - 1] = li[li.length - 1].replace("<li>", `<li class="caly">`);
+    return `${tytul ? `<h3>${tytul}</h3>` : ""}<ul class="lista lw-rundy z-mistrz">${p.map((S, i) => `<li class="mi${p.length % 2 && i === p.length - 1 ? [" caly", "", " dwa"][obok] : ""}">${plakat(S)}</li>`).join("")}${li.join("")}</ul>`;
+  };
   const czynne = rundy.filter(k => faza(k, t) !== "koniec").sort((a, b) => a.start - b.start);
   const stare = rundy.filter(k => faza(k, t) === "koniec" && t - koniec(k) < WYNIKI_MS).sort((a, b) => b.start - a.start);
-  if(!moja) return (czynne.length ? grupa("", czynne) : pusto("Nie ma jeszcze zaplanowanej rundy. Gdy ją ogłosimy, pojawi się tutaj.")) + grupa("Zakończone", stare.slice(0, 5));
-  const moje = czynne.filter(k => k.liga === moja);
-  return (moje.length ? grupa("", moje) : pusto("Twoja liga nie ma teraz zaplanowanej rundy.")) + grupa("W innych ligach", czynne.filter(k => k.liga !== moja))
+  if(!moja) return (czynne.length || plakaty.length ? grupa("", czynne, plakaty) : pusto("Nie ma jeszcze zaplanowanej rundy. Gdy ją ogłosimy, pojawi się tutaj.")) + grupa("Zakończone", stare.slice(0, 5));
+  const moje = czynne.filter(k => k.liga === moja), mojePl = plakaty.filter(S => S.liga === moja);
+  return (moje.length || mojePl.length ? grupa("", moje, mojePl) : pusto("Twoja liga nie ma teraz zaplanowanej rundy.")) + grupa("W innych ligach", czynne.filter(k => k.liga !== moja), plakaty.filter(S => S.liga !== moja))
     + grupa("Zakończone w Twojej lidze", stare.filter(k => k.liga === moja).slice(0, 8));
 }
-const fazy = () => Array.isArray(rundy) ? rundy.map(k => faza(k)).join() : "";
+const fazy = () => Array.isArray(rundy) ? rundy.map(k => faza(k)).join() + mistrzostwa.map(Z => chwila(Z).lista.map(w => w.stan)).join() : "";
 let stanListy = "";
 function rysujRundy(){
   const el = $("#lwRundy");
@@ -257,6 +268,7 @@ function tik(){
     const k = rundy.find(x => x.id === el.dataset.runda), s = k ? stanRundy(k, t) : "";
     zmienNapis(el, s);
   }
+  for(const el of tresc.querySelectorAll("[data-plakat]")){ const Z = mistrzostwa.find(x => x.id === el.dataset.plakat); if(Z) zmienNapis(el, opisPlakatu(chwila(Z, t))); }
 }
 
 /* ─ ranking mojej ligi ─ */

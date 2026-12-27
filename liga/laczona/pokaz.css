@@ -1,0 +1,263 @@
+/* ══════════════════════════════════════════════════════════════════
+   T-Olimpians League — pokazy rundy łączonej (.lz): prezentacja na starcie i zakończenie, styl „Hala”
+   Okno, nagłówek i pasek na dole biorą się z .pr (strona.css, hala-pokaz.css); tu jest to, co dochodzi. Opis ruchu: okno.js.
+   ══════════════════════════════════════════════════════════════════ */
+
+html.hala .lz{--jasny:#f4f2ee;--stal:url(/img/liga/hala-blacha.webp);}
+html.hala .lz .pr-gora{position:relative;z-index:6;}
+html.hala .lz .pr-gora > img{transition:opacity .2s;}
+html.hala .lz:not([data-liga]) .pr-gora :is(img,span){opacity:0;}
+html.hala .lz .pr-gora span{color:var(--lk);}
+html.hala .lz .pr-scena{position:relative;container-type:size;}
+/* pasek na dole: kawałek na ligę, z jej odznaką nad początkiem */
+html.hala .lz .lz-dol{position:relative;z-index:6;gap:8px;}
+html.hala .lz .lz-dol i{position:relative;flex-basis:0;overflow:visible;}
+html.hala .lz .lz-dol s{background:var(--lk);}
+html.hala .lz .lz-dol img{position:absolute;left:-4px;bottom:calc(100% + 3px);width:26px;height:26px;object-fit:contain;}
+html.hala .lz h2{font:900 min(20vw,30dvh,max(190vw/var(--len,24),min(8.4vw,13dvh)))/.98 var(--display);letter-spacing:.005em;text-transform:uppercase;color:var(--jasny);-webkit-mask:var(--rysy) 20% 60%/1600px 900px;mask:var(--rysy) 20% 60%/1600px 900px;overflow-wrap:anywhere;}
+html.hala .lz .pr-final p{margin:0;}
+/* „Ty”: tak samo w każdej wersji */
+html.hala .lz em{padding:.1em .5em .14em;background:#a3120d;color:#fff;font:700 .5em/1.3 var(--sans);font-style:normal;vertical-align:middle;}
+
+/* ═══ START 1 · BRAMA ═══ */
+html.hala .bm-wrota{position:absolute;inset:0;z-index:3;pointer-events:none;filter:drop-shadow(0 0 30px #000);}
+html.hala .bm-wrota > div{--zab:min(5vw,46px);position:absolute;inset:0;overflow:hidden;will-change:transform;}
+/* połówki: ta sama zębata krawędź pośrodku, więc po zamknięciu pasują do siebie co do piksela */
+html.hala .bm-lewe{clip-path:polygon(0 0,50% 0,50% 24%,calc(50% + var(--zab)) 34%,calc(50% - var(--zab)) 60%,50% 70%,50% 100%,0 100%);}
+html.hala .bm-prawe{clip-path:polygon(100% 0,50% 0,50% 24%,calc(50% + var(--zab)) 34%,calc(50% - var(--zab)) 60%,50% 70%,50% 100%,100% 100%);}
+html.hala .bm-wrota > div::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(90deg,#0009,#0000 14% 86%,#0009),radial-gradient(60% 70% at 50% 42%,color-mix(in srgb,var(--lk,#e0342a) 26%,#0000),#0000),
+    repeating-linear-gradient(90deg,#0000 0 calc(12.5% - 3px),#000000b3 0 calc(12.5% - 1px),#ffffff17 0 12.5%),var(--stal) 50% 40%/cover,#15161a;}
+html.hala .bm-prawe::before{transform:scaleX(-1);}
+/* biało-czerwone… czarno-czerwone pasy wzdłuż krawędzi, jak na drzwiach w „100 punktów” */
+html.hala .bm-wrota > div > i{position:absolute;inset:0;background:linear-gradient(#ffffff26,#0000 30% 80%,#00000080),repeating-linear-gradient(-45deg,#b3170f 0 26px,#111216 0 52px);}
+html.hala .bm-lewe > i{--g:min(2vw,20px);clip-path:polygon(calc(50% - var(--g)) 0,50% 0,50% 24%,calc(50% + var(--zab)) 34%,calc(50% - var(--zab)) 60%,50% 70%,50% 100%,calc(50% - var(--g)) 100%,calc(50% - var(--g)) 70.8%,calc(50% - var(--zab) - var(--g)) 60%,calc(50% + var(--zab) - var(--g)*1.2) 34.4%,calc(50% - var(--g)) 25%);}
+html.hala .bm-prawe > i{--g:min(2vw,20px);clip-path:polygon(calc(50% + var(--g)) 0,50% 0,50% 24%,calc(50% + var(--zab)) 34%,calc(50% - var(--zab)) 60%,50% 70%,50% 100%,calc(50% + var(--g)) 100%,calc(50% + var(--g)) 69%,calc(50% - var(--zab) + var(--g)*1.2) 59.6%,calc(50% + var(--zab) + var(--g)) 34%,calc(50% + var(--g)) 23.2%);}
+html.hala .bm-plansza{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:70px 16px 60px;text-align:center;}
+html.hala .bm-plansza > img{flex:0 1 auto;min-height:0;width:auto;height:min(50dvh,64vw);object-fit:contain;filter:drop-shadow(0 26px 26px #000c);}
+html.hala .bm-plansza h2{flex:none;max-width:96vw;margin-top:-.3em;filter:drop-shadow(0 6px 10px #000);}
+html.hala .bm-plansza .bm-odznaki + h2{margin-top:.1em;font-size:min(20vw,30dvh,max(150vw/var(--len,24),min(8.4vw,13dvh)));}
+html.hala .bm-plansza p{flex:none;margin-top:16px;padding:9px 22px;background:#08090bd9;border-bottom:3px solid var(--lk,var(--czerwien));font-size:clamp(17px,min(4.6vw,2.8dvh),28px);font-weight:600;line-height:1.3;color:#eceae5;}
+html.hala .bm-odznaki{display:flex;justify-content:center;flex-wrap:wrap;}
+html.hala .bm-odznaki img{width:min(20vw,24dvh);height:min(20vw,24dvh);object-fit:contain;filter:drop-shadow(0 14px 14px #000c);}
+html.hala .lz-brama .pr-gora{z-index:7;} html.hala .lz-brama .pr-dol{z-index:7;}
+html.hala .lz-brama[data-scena=bm-wstep] .pr-gora b{opacity:0;}
+html.hala .lz-brama{--film:radial-gradient(ellipse 80% 85% at 50% 50%,#05060700 40%,#050607b3);}
+/* po dwie albo trzy osoby: mniejsze karty, numer nad kartą zamiast wielkiego obok */
+html.hala .lz-brama .pb-trojka{height:100%;align-items:center;}
+html.hala .lz-brama .pb-trojka[data-n="2"]{--bw:min(40vw,560px,calc((100dvh - 250px)*.75));} html.hala .lz-brama .pb-trojka[data-n="3"]{--bw:min(28vw,520px,calc((100dvh - 250px)*.75));}
+html.hala .lz-brama .pb-trojka li{animation:bm-wyjdz .62s cubic-bezier(.16,1,.3,1) calc(var(--t0) + var(--i)*110ms) backwards;}
+@keyframes bm-wyjdz{from{opacity:0;transform:scale(.62) translateY(4vh);}45%{opacity:1;}}
+@media (min-aspect-ratio:5/4){
+  html.hala .lz-brama[data-scena=osoba] .pr-scena:has([data-n="2"],[data-n="3"])::before{width:92vw;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);}
+  html.hala .lz-brama .pb-trojka:not([data-n="1"]) .pb-kto{position:static;flex-direction:row;justify-content:center;align-items:baseline;min-height:58px;padding-bottom:12px;}
+  html.hala .lz-brama .pb-trojka:not([data-n="1"]) .pb-kto b{order:0;font-size:56px;}
+}
+@media (orientation:portrait){
+  html.hala .lz-brama .pb-trojka[data-n="2"]{--bw:min(72vw,calc((100cqh - 130px)*.36));flex-direction:column;} html.hala .lz-brama .pb-trojka[data-n="3"]{--bw:min(56vw,calc((100cqh - 130px)*.23));flex-direction:column;}
+}
+
+/* ═══ START 2 · ŚCIANA ═══ */
+html.hala .lz-sciana .pr-scena{display:block;}
+html.hala .lz-sciana .pr-gora,html.hala .lz-sciana .pr-dol{background:linear-gradient(#050607e6,#05060700);} html.hala .lz-sciana .pr-dol{background:linear-gradient(#05060700,#050607e6);}
+html.hala .sc-kamera,html.hala .sc-tor{position:absolute;inset:-96px 0 -70px;}
+html.hala .sc-kamera{perspective:none;transform-origin:50% 50%;}
+html.hala .lz-sciana .pr-scena{perspective:1500px;}
+html.hala .sc-tor{--bw:min(74cqw,600px,calc((100cqh - 84px)*.75));--u:calc(var(--bw)*1.16);inset:0 auto 0 50%;width:0;will-change:transform;}
+html.hala .sc-panel{position:absolute;top:0;bottom:0;left:calc(var(--x)*var(--u));width:calc(var(--s)*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:96px 0 70px;contain:layout style;
+  background:linear-gradient(#000000b3,#0000 24% 70%,#000000d9),var(--stal) 30% 30%/auto 150%,#141519;box-shadow:inset 2px 0 0 #ffffff24,inset -3px 0 0 #000;}
+/* nity w rogach płyty */
+html.hala .sc-panel::after{content:"";position:absolute;inset:110px 12px 84px;pointer-events:none;--n:radial-gradient(circle at 40% 35%,#8b8e94,#33353a 45%,#0a0b0d 62%,#0000 64%);background:var(--n) 0 0/13px 13px,var(--n) 100% 0/13px 13px,var(--n) 0 100%/13px 13px,var(--n) 100% 100%/13px 13px;background-repeat:no-repeat;}
+html.hala .sc-osoba{justify-content:center;}
+html.hala .sc-baner{position:relative;z-index:1;width:var(--bw);transition:transform .5s cubic-bezier(.16,1,.3,1);transform:scale(.9);}
+html.hala .sc-baner::after{content:"";position:absolute;inset:-2%;background:#07080a;opacity:.62;transition:opacity .5s;pointer-events:none;}
+html.hala .teraz .sc-baner{transform:none;} html.hala .teraz .sc-baner::after{opacity:0;}
+html.hala .sc-baner.ja .bn:not(.z-ramka)::before{background:linear-gradient(155deg,#fff,#d6d4ce 40%,#8f8d88);}
+/* lampa nad banerem świeci w kolorze ligi tylko nad osobą, przy której stoi kamera */
+html.hala .sc-lampa{position:absolute;left:50%;top:0;width:150%;height:100%;transform:translateX(-50%);background:radial-gradient(60% 74% at 50% 0,color-mix(in srgb,var(--lk) 62%,#fff),color-mix(in srgb,var(--lk) 40%,#0000) 34%,#0000 74%);clip-path:polygon(41% 0,59% 0,96% 100%,4% 100%);opacity:0;transition:opacity .35s .12s;}
+html.hala .teraz .sc-lampa{opacity:.6;}
+html.hala .sc-nr{position:relative;z-index:2;display:flex;align-items:center;gap:.24em;margin-top:8px;padding:.06em .3em 0;background:#0b0c0ee6;border-bottom:4px solid var(--lk);font:900 58px/1 var(--display);color:var(--jasny);opacity:.35;transition:opacity .4s;} html.hala .teraz .sc-nr{opacity:1;}
+html.hala .sc-nr em{font-size:.36em;}
+html.hala .sc-filar{--stal:url(/img/liga/hala-sciana.webp);background:linear-gradient(90deg,#000c,#0000 12% 88%,#000c),linear-gradient(#000000a6,#0000 30% 62%,#000000d9),radial-gradient(50% 60% at 50% 40%,color-mix(in srgb,var(--lk) 34%,#0000),#0000),var(--stal) 10% 50%/auto 100%,#17181c;box-shadow:inset 6px 0 0 #2b2d32,inset 9px 0 0 #000,inset -6px 0 0 #2b2d32,inset -9px 0 0 #000,0 0 40px #000;z-index:1;}
+html.hala .sc-filar::before{content:"";position:absolute;inset:0 0 auto;height:100%;background:linear-gradient(90deg,var(--lk),#0000 3px calc(100% - 3px),var(--lk));opacity:.8;}
+html.hala .sc-filar{flex-direction:column;gap:0;text-align:center;}
+html.hala .sc-filar img{width:auto;height:min(46cqh,100cqw);max-width:92%;object-fit:contain;filter:drop-shadow(0 24px 24px #000c);}
+html.hala .sc-filar h2{margin-top:-.28em;font-size:min(24cqh,calc(var(--u)*2*1.5/var(--len)),calc(var(--u)*.5));}
+html.hala .sc-filar p{max-width:90cqw;margin-top:12px;font-size:clamp(17px,2.9cqh,27px);font-weight:600;line-height:1.35;color:#eceae5;}
+
+html.hala .sc-tytul,html.hala .sc-meta{text-align:center;}
+html.hala .sc-tytul h2{max-width:96%;font-size:min(26cqh,calc(var(--u)*2.5*1.7/var(--len)),calc(var(--u)*.42),170cqw/var(--len));}
+html.hala .sc-tytul p{margin-top:16px;padding-top:12px;border-top:3px solid var(--czerwien);font-size:clamp(17px,3cqh,28px);font-weight:600;color:#eceae5;}
+html.hala .sc-odznaki{display:flex;justify-content:center;} html.hala .sc-odznaki img{width:min(calc(var(--u)*.4),22cqh);height:min(calc(var(--u)*.4),22cqh);object-fit:contain;}
+html.hala .sc-meta p{font:800 clamp(26px,4cqw,56px)/1 var(--display);letter-spacing:.02em;text-transform:uppercase;color:#eceae5;}
+html.hala .sc-meta b{font:900 min(90cqw,74cqh)/.86 var(--display);color:var(--jasny);-webkit-mask:var(--rysy) 20% 60%/150% 100%;mask:var(--rysy) 20% 60%/150% 100%;}
+html.hala .sc-podloga{position:absolute;inset:auto 0 -70px;height:64px;background:linear-gradient(#ffffff30,#0000 3px),linear-gradient(#0e0f12,#050607);}
+html.hala .lz-sciana:has(.sc-tytul.teraz) .pr-gora b{opacity:0;}
+
+/* ═══ START 3 · WINDA ═══ */
+html.hala .lz-winda .pr-scena{display:block;overflow:visible;}
+html.hala .lz-winda .pr-gora,html.hala .lz-winda .pr-dol{background:linear-gradient(#050607d9,#05060700);} html.hala .lz-winda .pr-dol{background:linear-gradient(#05060700,#050607d9);}
+html.hala .wd-szyb{position:absolute;inset:-96px 0 -70px;overflow:hidden;}
+html.hala .wd-tor{position:absolute;inset:0;will-change:transform;}
+html.hala .wd-pietro{position:absolute;left:0;right:0;top:calc(var(--p)*-100%);height:100%;overflow:hidden;contain:strict;
+  background:linear-gradient(90deg,#000000d9,#0000 22% 78%,#000000d9),linear-gradient(#000000a6,#0000 26% 66%,#000c 94%),radial-gradient(60% 75% at 50% 16%,color-mix(in srgb,var(--lk,#e0342a) 42%,#0000),#0000),url(/img/liga/hala-sciana.webp) 0 50%/auto 100%,#15161a;}
+/* strop między piętrami */
+html.hala .wd-strop{position:absolute;inset:0 0 auto;height:22px;background:linear-gradient(#0a0b0d,#3a3c42 30%,#1a1b1f 70%,#050607),#111;box-shadow:0 18px 30px #000c;}
+html.hala .wd-strop span{display:none;}
+html.hala .wd-nazwa{position:absolute;left:50%;top:50%;transform:translate(-50%,-58%);font:900 min(64cqh,38cqw)/.8 var(--display);letter-spacing:.01em;text-transform:uppercase;white-space:nowrap;color:color-mix(in srgb,var(--lk) 26%,#0b0c0e);opacity:.55;-webkit-mask:var(--rysy) 20% 60%/1600px 900px;mask:var(--rysy) 20% 60%/1600px 900px;}
+html.hala .wd-szyld{position:absolute;left:50%;top:92px;z-index:2;display:flex;align-items:center;gap:clamp(10px,1.6cqw,26px);transform:translateX(-50%);white-space:nowrap;transition:transform .6s cubic-bezier(.16,1,.3,1),opacity .4s;transform-origin:50% 0;}
+html.hala .wd-szyld img{width:auto;height:min(30cqh,26cqw);object-fit:contain;filter:drop-shadow(0 18px 18px #000c);}
+html.hala .wd-szyld h2{font-size:min(17cqh,13cqw);line-height:.9;color:var(--lk);}
+html.hala .wd-szyld p{margin-top:6px;font-size:clamp(15px,2.7cqh,26px);font-weight:600;color:#eceae5;}
+html.hala .gra .wd-szyld{transform:translateX(-50%) scale(.42);opacity:.0;}
+html.hala .wd-rzad{--b:min(30cqw,calc((100cqh - 60px)*.36));--sr:calc((var(--ile) - 1)/2);position:absolute;left:0;right:0;bottom:calc(70px + 7cqh);height:calc(var(--b)*1.3334);margin:0;padding:0;list-style:none;}
+html.hala .wd-rzad.dlugi{--sr:var(--kto);}
+html.hala .wd-rzad li{position:absolute;left:calc(50% - var(--b)/2);bottom:0;width:var(--b);transform-origin:50% 100%;transform:translateX(calc((var(--i) - var(--sr))*var(--b)*1.1 + var(--odsun,0px))) scale(.94);transition:transform .42s cubic-bezier(.3,.9,.3,1);}
+html.hala .wd-rzad li::before{content:"";position:absolute;z-index:1;inset:-3%;background:#07080a;opacity:.6;transition:opacity .3s;pointer-events:none;}
+html.hala .wd-pietro:not(.gra) .wd-rzad li::before{opacity:.35;}
+html.hala .wd-rzad .przed{--odsun:calc(var(--b)*-.42);} html.hala .wd-rzad .po{--odsun:calc(var(--b)*.42);}
+html.hala .wd-rzad .teraz{z-index:3;transform:translateX(calc((var(--i) - var(--sr))*var(--b)*1.1)) scale(var(--duzy,1.8));}
+html.hala .wd-rzad .teraz::before{opacity:0;}
+html.hala .wd-rzad .ja .bn:not(.z-ramka)::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 .8cqw #f4f2ee;pointer-events:none;}
+html.hala .wd-podpis{position:absolute;left:0;right:0;bottom:62px;z-index:3;text-align:center;opacity:0;transition:opacity .3s;} html.hala .gra .wd-podpis{opacity:1;}
+html.hala .wd-podpis div{display:inline-flex;align-items:baseline;gap:16px;padding:4px 22px 5px;background:#08090bd9;border-bottom:3px solid var(--lk);white-space:nowrap;}
+html.hala .wd-podpis :is(i,b){font:900 min(6cqh,7cqw)/1.05 var(--display);color:var(--jasny);} html.hala .wd-podpis i{color:var(--lk);}
+html.hala .wd-podpis em{align-self:center;font-size:16px;} html.hala .wd-podpis span{font-size:clamp(15px,2.2cqh,20px);color:#c9cacc;}
+html.hala .wd-tytul{position:absolute;inset:96px 16px 70px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+html.hala .wd-tytul p{margin-top:16px;padding-top:12px;border-top:3px solid var(--czerwien);font-size:clamp(17px,3cqh,28px);font-weight:600;color:#eceae5;}
+html.hala .wd-dach p{margin:0;padding:0;border:0;font:800 clamp(26px,4cqw,56px)/1 var(--display);letter-spacing:.02em;text-transform:uppercase;}
+html.hala .wd-dach b{font:900 min(90cqw,66cqh)/.86 var(--display);color:var(--jasny);-webkit-mask:var(--rysy) 20% 60%/150% 100%;mask:var(--rysy) 20% 60%/150% 100%;}
+html.hala .wd-hol,html.hala .wd-dach{background:linear-gradient(90deg,#000000d9,#0000 22% 78%,#000000d9),linear-gradient(#0000,#000c),url(/img/liga/hala-tlo.webp) 50% 50%/cover,#0b0c0e;}
+/* panel z piętrami: podświetla to, na którym stoi winda */
+html.hala .wd-panel{position:absolute;z-index:4;left:clamp(12px,2.4vw,40px);top:14px;display:flex;flex-direction:column;gap:7px;}
+html.hala .wd-panel div{display:flex;align-items:center;gap:9px;min-width:168px;padding:5px 12px 5px 6px;background:linear-gradient(90deg,#24262b,#121316);box-shadow:inset 0 1px 0 #ffffff33,inset 0 0 0 1px #ffffff14;color:#b9babd;transition:transform .4s,background-color .3s;}
+html.hala .wd-panel img{width:34px;height:34px;object-fit:contain;opacity:.6;}
+html.hala .wd-panel b{flex:1;font:800 20px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;} html.hala .wd-panel small{font-size:15px;}
+html.hala .wd-panel .teraz{transform:translateX(10px);background:color-mix(in srgb,var(--lk) 34%,#17181c);box-shadow:inset 4px 0 0 var(--lk),0 0 24px color-mix(in srgb,var(--lk) 40%,#0000);color:#fff;} html.hala .wd-panel .teraz img{opacity:1;}
+html.hala .lz-winda:not([data-liga]) :is(.pr-gora b,.wd-panel){opacity:0;} html.hala .wd-panel{transition:opacity .4s;}
+html.hala .wd-hol h2{font-size:min(24dvh,max(150vw/var(--len,24),min(8.4vw,13dvh)));}
+@media (max-width:900px){
+  html.hala .wd-panel{left:10px;right:10px;top:4px;flex-direction:row-reverse;justify-content:center;transform:none;gap:5px;} html.hala .wd-panel div{flex:0 1 auto;min-width:0;padding:3px 8px 3px 3px;gap:4px;}
+  html.hala .wd-panel b{display:none;} html.hala .wd-panel small{font-size:13px;} html.hala .wd-panel img{width:26px;height:26px;} html.hala .wd-panel .teraz{transform:translateY(4px);}
+}
+@media (orientation:portrait){
+  html.hala .wd-szyld{width:92cqw;flex-direction:column;top:calc(96px + 7cqh);gap:0;text-align:center;} html.hala .wd-szyld p{white-space:normal;}
+  html.hala .wd-rzad{--b:min(40cqw,calc((100cqh - 60px)*.3));--duzy:1.72;bottom:calc(70px + 15cqh);} html.hala .wd-podpis{bottom:calc(62px + 5cqh);}
+}
+
+/* ═══ ZAKOŃCZENIA: wspólne ═══ */
+html.hala .kn-napis > div{display:flex;justify-content:center;flex-wrap:wrap;margin-bottom:.4em;} html.hala .kn-napis img{width:min(17vw,20dvh);height:min(17vw,20dvh);object-fit:contain;}
+html.hala .kn-napis h2{max-width:20ch;margin-inline:auto;font-size:min(13vw,21dvh);line-height:1;-webkit-mask:none;mask:none;}
+html.hala .lz.fin .lz-dol:empty{display:none;}
+html.hala .lz .kn-brak{margin:auto;padding:20px;font-size:clamp(17px,2.6cqh,24px);font-weight:600;color:#c9cacc;text-align:center;}
+/* końcowy obraz: tabliczka na ligę, wszystkie na jednej ścianie */
+html.hala .kn-sciana{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(8px,1.2cqw,20px);width:min(100%,calc(var(--n)*470px + 60px));height:min(100%,calc(100cqw/var(--n)*1.12 + 260px));margin:0 auto;padding:8px clamp(10px,2.4vw,40px) 26px;box-sizing:border-box;} html.hala .kn-sciana.kn-pelna{height:100%;}
+html.hala .lz[data-scena=kn-final] .pr-scena{display:flex;align-items:center;}
+html.hala .kn-mistrz{container-type:size;position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;padding:0;background:linear-gradient(#0000,#000000a6),radial-gradient(90% 40% at 50% 12%,color-mix(in srgb,var(--lk) 42%,#0000),#0000),var(--stal) 40% 30%/auto 130%,#15161a;box-shadow:inset 0 3px 0 var(--lk),inset 0 0 0 1px #ffffff24;animation:kn-wjedz .7s cubic-bezier(.16,1,.3,1) calc(var(--t0) + var(--i)*160ms) backwards;}
+@keyframes kn-wjedz{from{opacity:0;transform:translateY(40vh);}40%{opacity:1;}}
+html.hala .kn-mistrz > img{position:absolute;z-index:3;left:6px;top:-8px;width:min(26cqw,82px);height:min(26cqw,82px);object-fit:contain;filter:drop-shadow(0 8px 8px #000c);}
+html.hala .kn-mistrz h3{align-self:stretch;padding:14px 14px 14px min(29cqw,98px);font:900 min(15cqw,46px)/1 var(--display);text-transform:uppercase;color:var(--lk);white-space:nowrap;}
+html.hala .kn-baner{width:min(80cqw,calc((100cqh - 250px)*.75));}
+html.hala .kn-1{display:flex;align-items:baseline;justify-content:center;gap:12px;max-width:94%;margin-top:14px;white-space:nowrap;} html.hala .kn-1 b{overflow:hidden;text-overflow:ellipsis;font:900 min(13cqw,42px)/1.05 var(--display);color:var(--jasny);} html.hala .kn-1 span{font:800 min(9cqw,27px)/1 var(--display);color:var(--lk);}
+html.hala .kn-mistrz ol,html.hala .wz-lista{margin:0;padding:0;list-style:none;}
+html.hala .kn-mistrz ol{align-self:stretch;display:grid;gap:3px;margin:10px 12px 12px;}
+html.hala .kn-mistrz li{display:grid;grid-template-columns:1.5em minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px;background:#08090bb3;font-size:clamp(14px,min(6cqw,2.6cqh),19px);color:#eceae5;}
+html.hala .kn-mistrz li i{font:800 1.15em/1 var(--display);font-style:normal;color:var(--lk);} html.hala .kn-mistrz li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;} html.hala .kn-mistrz li span{font-weight:700;white-space:nowrap;}
+html.hala .kn-mistrz li.ja{background:linear-gradient(90deg,#a3120d,#5b0d09);}
+/* pełne wyniki pod zwycięzcą */
+html.hala .kn-pelna .kn-baner{width:min(62cqw,calc((100cqh - 90px)*.36));} html.hala .kn-pelna .kn-lista{flex:1;min-height:0;align-content:start;overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff59 #0000;}
+@media (orientation:portrait){
+  html.hala .kn-sciana{height:100%;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);padding-bottom:12px;} html.hala .kn-sciana[data-n="3"]{grid-template-columns:none;} html.hala .kn-sciana[data-n="2"]{grid-template-columns:none;}
+  html.hala .kn-baner{width:min(60cqw,calc((100cqh - 150px)*.75));}
+  html.hala .kn-1{margin-top:6px;}
+  html.hala :is(.kn-sciana[data-n="3"],.kn-sciana[data-n="2"]) .kn-mistrz{display:grid;grid-template:auto auto 1fr/auto minmax(0,1fr);column-gap:12px;padding:8px;align-items:start;
+    & > img{display:none;} & h3{grid-area:1/2;padding:4px 0 2px;font-size:32px;} & .kn-baner{grid-area:1/1/4/2;width:min(44cqw,calc((100cqh - 16px)*.75));} & .kn-1{grid-area:2/2;justify-content:start;flex-wrap:wrap;gap:2px 10px;margin:0;} & .kn-1 b{font-size:30px;} & .kn-1 span{font-size:21px;} & ol{grid-area:3/2;margin:8px 0 0;max-height:100%;}
+  }
+}
+
+/* ═══ KONIEC 1 · LIGA PO LIDZE ═══ */
+html.hala .kl-tytul{display:flex;flex-direction:column;align-items:center;text-align:center;}
+html.hala .kl-tytul img{height:min(48cqh,60cqw);width:auto;animation:pr-spada .55s cubic-bezier(.3,1.25,.4,1) var(--t0) backwards;filter:drop-shadow(0 24px 24px #000c);}
+html.hala .kl-tytul h2{margin-top:-.3em;color:var(--lk);animation:pr-wchodzi .5s cubic-bezier(.16,1,.3,1) calc(var(--t0) + .25s) backwards;} html.hala .kl-tytul p{margin-top:12px;font-size:clamp(17px,3cqh,28px);font-weight:600;color:#eceae5;}
+html.hala .lz[data-scena=wyscig] .pr-scena{container-type:normal;}
+
+/* ═══ KONIEC 2 · WSPÓLNY ZEGAR ═══ */
+html.hala .lz[data-scena=zg-wyscig]{--film:#05060780;} html.hala .lz[data-scena=zg-wyscig] .pr-scena{display:flex;flex-direction:column;place-items:stretch;padding:0 clamp(12px,2.6vw,40px) 26px;}
+html.hala .zg-zegar{flex:none;display:flex;align-items:center;gap:26px;padding:26px 0 18px;}
+html.hala .zg-zegar i{position:relative;flex:1;height:10px;background:#050607cc;box-shadow:0 0 0 1px #ffffff40;} html.hala .zg-zegar i > s{display:block;height:100%;background:var(--czerwien);transform:scaleX(0);transform-origin:0 0;}
+html.hala .zg-zegar u{position:absolute;top:-7px;width:3px;height:24px;background:var(--lk);text-decoration:none;} html.hala .zg-zegar img{position:absolute;left:-15px;bottom:22px;width:34px;height:34px;object-fit:contain;}
+html.hala .zg-zegar b{flex:none;font:900 clamp(46px,8.6cqh,92px)/.85 var(--display);color:var(--jasny);font-variant-numeric:tabular-nums;}
+html.hala .zg-kolumny{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(8px,1.2cqw,20px);animation:fin-wjazd .7s cubic-bezier(.16,1,.3,1) var(--t0) backwards;}
+html.hala .zg-liga{container-type:inline-size;position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:linear-gradient(#0000,#0009),radial-gradient(100% 30% at 50% 0,color-mix(in srgb,var(--lk) 40%,#0000),#0000),var(--stal) 40% 30%/auto 130%,#15161a;box-shadow:inset 0 3px 0 var(--lk),inset 0 0 0 1px #ffffff24;}
+html.hala .zg-liga::after{content:"";position:absolute;inset:0;background:#050607;opacity:0;transition:opacity .5s;pointer-events:none;} html.hala .zg-liga.czeka::after{opacity:.72;} html.hala .czeka header{z-index:2;}
+html.hala .zg-liga header{position:relative;flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;} html.hala .zg-liga header img{width:52px;height:52px;object-fit:contain;} html.hala .zg-liga h3{flex:1;min-width:0;overflow:hidden;font:900 min(34px,12cqw)/1 var(--display);text-transform:uppercase;color:var(--lk);} html.hala .zg-liga small{font-size:16px;font-weight:600;color:#c9cacc;white-space:nowrap;}
+html.hala .zg-okno{position:relative;flex:1;min-height:0;margin:0 8px 8px;overflow:hidden;} html.hala .zg-lista{position:absolute;inset:0;will-change:transform;}
+html.hala .zg-w{position:absolute;left:0;right:0;top:2px;height:calc(var(--h) - 4px);display:grid;grid-template-columns:1.5em minmax(0,1fr) auto 3em;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(90deg,#2b2d32,#17181c 60%,#121316);box-shadow:inset 0 1px 0 #ffffff33;font-size:min(20px,calc(var(--h)*.46));color:var(--jasny);will-change:transform;contain:strict;}
+html.hala .zg-w i{font:800 1.15em/1 var(--display);font-style:normal;color:var(--lk);} html.hala .zg-w b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;} html.hala .zg-w output{text-align:right;font:900 1.4em/1 var(--display);}
+html.hala .lz .zg-w em{display:flex;gap:3px;padding:0;background:none;} html.hala .zg-w em s{width:9px;height:min(18px,calc(var(--h)*.42));background:#050607;box-shadow:inset 0 0 0 1px #ffffff26;}
+html.hala .zg-w.teraz{z-index:2;background:linear-gradient(90deg,#b3170f,#6d0f0a 55%,#4a0b08);box-shadow:inset 0 0 0 2px var(--jasny);} html.hala .zg-w.teraz i{color:#fff;} html.hala .zg-w.ja:not(.teraz){background:linear-gradient(90deg,#5b0d09,#2a0a08);}
+@container (max-width:250px){ html.hala .zg-w{grid-template-columns:1.4em minmax(0,1fr) auto;} html.hala .lz .zg-w em{display:none;} html.hala .zg-liga small{display:none;} }
+@media (orientation:portrait){ html.hala .zg-kolumny{grid-template-columns:none;grid-auto-rows:minmax(0,1fr);} html.hala .zg-kolumny:is([data-n="4"],[data-n="5"],[data-n="6"]){grid-template-columns:repeat(2,minmax(0,1fr));} html.hala .zg-liga header{padding-block:3px;} html.hala .zg-liga header img{width:38px;height:38px;} }
+/* podium ze stopniami: trzecie miejsce, drugie, pierwsze, jedno po drugim i wszystkie razem na ekranie */
+html.hala .lz .pb-trojka .kn-stopien{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;height:var(--s);margin-top:10px;padding-top:10px;box-sizing:border-box;background:linear-gradient(#ffffff1f,#0000 40%,#000a),var(--stal) 30% 20%/500px auto,#1c1d21;box-shadow:inset 0 3px 0 #b9bdc4,inset 0 0 0 1px #ffffff1f;clip-path:polygon(0 0,100% 0,96% 100%,4% 100%);}
+html.hala .kn-stopien b{font:900 calc(var(--bk)*.24)/.8 var(--display);color:var(--jasny);} html.hala .kn-stopien span{font:800 clamp(16px,calc(var(--bk)*.085),30px)/1.2 var(--display);color:#eceae5;}
+html.hala .m1 .kn-stopien{box-shadow:inset 0 5px 0 var(--lk),inset 0 0 0 1px #ffffff1f;}
+html.hala :is(.zg-pod,.wz-prawa) .pb-trojka{--s:calc(var(--bk)*.36);position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:center;gap:calc(var(--bk)*.05);height:100%;}
+html.hala :is(.zg-pod,.wz-prawa) .pb-trojka li{position:relative;width:var(--bk);animation:kn-stan .6s cubic-bezier(.2,.9,.25,1) var(--w) backwards;} html.hala :is(.zg-pod,.wz-prawa) .pb-kto{display:none;}
+html.hala :is(.zg-pod,.wz-prawa) .m1{--s:calc(var(--bk)*.62);order:2;} html.hala :is(.zg-pod,.wz-prawa) .m2{--s:calc(var(--bk)*.45);order:1;} html.hala :is(.zg-pod,.wz-prawa) .m3{order:3;}
+html.hala .zg-pod{--bk:min(25cqw,calc((100cqh - 10px)*.47));position:relative;width:100%;height:100%;} html.hala .zg-pod .m3{--w:calc(var(--t0) + .5s);} html.hala .zg-pod .m2{--w:calc(var(--t0) + 1.3s);} html.hala .zg-pod .m1{--w:calc(var(--t0) + 2.2s);}
+@keyframes kn-stan{from{opacity:0;transform:translateY(-34vh) scale(1.12);}35%{opacity:1;}78%{transform:translateY(8px);}}
+html.hala .zg-tlo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;} html.hala .zg-tlo h2{font-size:min(58cqh,33cqw);line-height:.8;color:color-mix(in srgb,var(--lk) 40%,#0b0c0e);opacity:.7;white-space:nowrap;transform:translateY(-22%);} html.hala .zg-tlo img{position:absolute;left:3cqw;top:0;width:min(20cqw,26cqh);height:min(20cqw,26cqh);object-fit:contain;filter:drop-shadow(0 14px 14px #000c);}
+html.hala .lz[data-scena=zg-podium] .pr-dol{margin-top:0;}
+@media (orientation:portrait){ html.hala .zg-pod{--bk:min(31cqw,calc(100cqh*.3));} html.hala .zg-tlo{align-items:flex-start;padding-top:12cqh;} html.hala .zg-tlo h2{transform:none;} html.hala .zg-pod .pb-trojka{align-items:flex-end;padding-bottom:12cqh;box-sizing:border-box;} html.hala .zg-pod .m1{--bk:min(42cqw,calc(100cqh*.36));--s:126px;} html.hala .zg-pod .m2{--s:92px;} html.hala .zg-pod .m3{--s:74px;} html.hala .zg-pod .pb-trojka li:not(.m1){--bk:27cqw;} html.hala .zg-tlo img{display:none;} }
+
+/* ═══ KONIEC 3 · WIEŻA ═══ */
+html.hala .lz-wieza[data-scena=wz-wieza] .pr-scena{display:block;} html.hala .lz-wieza[data-scena=wz-wieza] :is(.pr-gora,.pr-dol){background:linear-gradient(#050607d9,#05060700);} html.hala .lz-wieza[data-scena=wz-wieza] .pr-dol{background:linear-gradient(#05060700,#050607d9);}
+html.hala .wz-pietro{position:absolute;left:0;right:0;top:calc(var(--p)*-100%);height:100%;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:clamp(14px,3cqw,60px);padding:98px clamp(16px,3.6vw,60px) 72px;overflow:hidden;contain:strict;
+  background:linear-gradient(90deg,#0009,#0000 22% 78%,#0009),linear-gradient(#0009,#0000 26% 66%,#000a 94%),radial-gradient(46% 80% at 74% 22%,color-mix(in srgb,var(--lk) 46%,#0000),#0000),url(/img/liga/hala-sciana.webp) 0 50%/auto 100%,#15161a;}
+html.hala .wz-nazwa{position:absolute;right:2cqw;top:9cqh;font:900 min(46cqh,20cqw)/.8 var(--display);text-transform:uppercase;white-space:nowrap;color:color-mix(in srgb,var(--lk) 30%,#0b0c0e);opacity:.6;-webkit-mask:var(--rysy) 20% 60%/1600px 900px;mask:var(--rysy) 20% 60%/1600px 900px;}
+html.hala .wz-lewa{position:relative;display:flex;flex-direction:column;min-height:0;} html.hala .wz-lewa header{flex:none;display:flex;align-items:center;gap:16px;margin-bottom:14px;} html.hala .wz-lewa header img{width:min(20cqh,12cqw);height:min(20cqh,12cqw);object-fit:contain;filter:drop-shadow(0 12px 12px #000c);}
+html.hala .wz-lewa h2{font-size:min(12cqh,8cqw);line-height:.9;color:var(--lk);} html.hala .wz-lewa p{margin-top:6px;font-size:clamp(15px,2.4cqh,22px);font-weight:600;color:#eceae5;}
+html.hala .wz-okno{flex:1;min-height:0;overflow:hidden;} html.hala .wz-lista{display:grid;gap:4px;animation:wz-przejazd calc(var(--ms) - 4.6s) cubic-bezier(.5,0,.5,1) calc(var(--od) + 3.4s) both;}
+@keyframes wz-przejazd{45%,55%{transform:translateY(var(--luz,0px));}}
+html.hala .wz-lista li{position:relative;display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;align-items:center;gap:12px;height:clamp(34px,7cqh,58px);padding:0 16px;overflow:hidden;background:#08090bcc;box-shadow:inset 0 1px 0 #ffffff26;font-size:clamp(16px,3cqh,24px);color:var(--jasny);animation:wz-wiersz .5s cubic-bezier(.16,1,.3,1) calc(var(--od) + .2s + min(var(--i),12)*70ms) backwards;}
+@keyframes wz-wiersz{from{opacity:0;transform:translateX(-60px);}}
+/* pasek wyniku: stal w kolorze ligi, długość = punkty względem najlepszego */
+html.hala .wz-lista li::before{content:"";position:absolute;inset:0;transform:scaleX(var(--w));transform-origin:0 0;background:linear-gradient(90deg,color-mix(in srgb,var(--lk) 22%,#17181c),color-mix(in srgb,var(--lk) 58%,#1b1c20));animation:wz-pasek 1.6s cubic-bezier(.3,0,.1,1) calc(var(--od) + .8s + min(var(--i),12)*70ms) backwards;} @keyframes wz-pasek{from{transform:scaleX(0);}}
+html.hala .wz-lista li > *{position:relative;} html.hala .wz-lista i{font:900 1.2em/1 var(--display);font-style:normal;} html.hala .wz-lista b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;} html.hala .wz-lista span{font:900 1.2em/1 var(--display);white-space:nowrap;}
+html.hala .wz-lista li.ja{box-shadow:inset 0 0 0 2px var(--jasny);}
+html.hala .wz-prawa{--bk:min(17cqw,calc((100cqh - 170px)*.5));position:relative;min-width:0;min-height:0;} html.hala .wz-prawa .m3{--w:calc(var(--od) + 2.6s);} html.hala .wz-prawa .m2{--w:calc(var(--od) + 3.4s);} html.hala .wz-prawa .m1{--w:calc(var(--od) + 4.3s);}
+@media (orientation:portrait){ html.hala .wz-prawa .m1{--s:104px;} html.hala .wz-prawa .m2{--s:84px;} html.hala .wz-prawa .m3{--s:70px;} html.hala .wz-pietro{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.95fr);gap:12px;} html.hala .wz-prawa{--bk:min(29cqw,calc((100cqh - 180px)*.24));} html.hala .wz-nazwa{display:none;} html.hala .wz-lewa header img{width:74px;height:74px;} html.hala .wz-lewa h2{font-size:52px;} html.hala .wz-lista li{height:36px;} }
+/* cała wieża */
+html.hala .lz[data-scena=wz-final]{--film:#05060773;} html.hala .lz[data-scena=wz-final] .pr-scena{display:block;overflow:hidden;}
+html.hala .wz-calosc{display:grid;grid-template-rows:repeat(var(--n),minmax(0,1fr));gap:0;width:min(1500px,100% - 2*clamp(10px,2.4vw,40px));height:calc(100% - 22px);margin:0 auto;transform-origin:50% 0;animation:wz-odjazd 1.5s cubic-bezier(.3,0,.1,1) var(--t0) backwards;}
+@keyframes wz-odjazd{from{transform:scale(calc(var(--n)*.7));opacity:.4;}}
+html.hala .wz-calosc section{container:pietro/size;display:grid;grid-template-columns:minmax(0,21cqw) minmax(0,1fr);align-items:center;gap:1.6cqw;padding:0 1.4cqw;background:linear-gradient(90deg,color-mix(in srgb,var(--lk) 16%,#050607b3),#0000 36%),linear-gradient(#0000 70%,#000a),url(/img/liga/hala-sciana.webp) 0 calc(var(--i)*30%)/100% auto,#15161a;border-top:10px solid #2b2d32;box-shadow:inset 0 2px 0 #000,inset 0 1px 0 9px #ffffff1f;}
+html.hala .wz-calosc header{display:flex;align-items:center;gap:8px;min-width:0;} html.hala .wz-calosc header img{width:min(8.4cqw,74cqh);height:min(8.4cqw,74cqh);object-fit:contain;} html.hala .wz-calosc h3{font:900 min(3cqw,34cqh)/1 var(--display);text-transform:uppercase;color:var(--lk);}
+html.hala .wz-calosc ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2cqw;height:calc(100% - 16px);margin:0;padding:8px 0;box-sizing:border-box;list-style:none;} html.hala .wz-calosc li{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;}
+html.hala .wz-szer{flex:1;min-height:0;} html.hala .wz-szer .bn{width:100%;height:100%;aspect-ratio:auto;margin:0;} html.hala .wz-calosc li p{flex:none;display:flex;align-items:baseline;gap:10px;padding:3px 4px 0;white-space:nowrap;font-size:clamp(14px,min(1.6cqw,12cqh),22px);color:var(--jasny);}
+html.hala .wz-calosc li i{font:900 1.35em/1 var(--display);font-style:normal;color:var(--lk);} html.hala .wz-calosc li b{flex:1;overflow:hidden;text-overflow:ellipsis;font-weight:600;} html.hala .wz-calosc li.ja p{background:#a3120d;} html.hala .wz-calosc li span{font-weight:700;}
+@media (orientation:portrait){ html.hala .wz-calosc section{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0;padding:4px 10px;} html.hala .wz-calosc header img{width:40px;height:40px;} html.hala .wz-calosc h3{font-size:26px;}
+  html.hala .wz-calosc ol{height:100%;grid-template-columns:1.35fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:4px 8px;padding:2px 0 6px;} html.hala .wz-calosc li:first-child{grid-row:1/3;} html.hala .wz-calosc li:not(:first-child) .wz-szer{display:none;} html.hala .wz-calosc li:not(:first-child){justify-content:center;} }
+
+/* przy wielu ligach piętra są niskie: z banera zostaje samo zdjęcie, a nick i wynik leżą na nim */
+@container pietro (max-height:112px) and (min-width:600px){
+  html.hala .wz-calosc ol{padding:5px 0;} html.hala .wz-calosc li{justify-content:center;} html.hala .wz-calosc .wz-szer{position:absolute;inset:0;} html.hala .wz-szer :is(.bn-nick,.bn-liga,.bn-odz,.bn-staty){display:none;}
+  html.hala .wz-calosc li p{position:relative;align-items:center;padding:0 16px;font-size:clamp(15px,30cqh,24px);text-shadow:0 1px 4px #000;} html.hala .wz-calosc li.ja p{background:none;} html.hala .wz-calosc li.ja b::after{content:"Ty";margin-left:8px;padding:0 7px;background:#a3120d;font-size:.7em;}
+}
+
+/* ═══ tylko strona rundy: plan godzin i uczestnicy według lig ═══ */
+.lr-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:22px 0 0;padding:0;list-style:none;text-align:left;}
+.lr-plan a{display:grid;grid-template-columns:52px 1fr auto;align-items:center;column-gap:10px;padding:10px 14px;color:inherit;text-decoration:none;}
+.lr-plan img{grid-row:1/3;width:52px;height:52px;object-fit:contain;}
+.lr-plan b{font:800 24px/1 var(--display);text-transform:uppercase;} .lr-plan time{font:800 24px/1 var(--display);}
+.lr-plan small{grid-column:2/4;margin-top:3px;font-size:15px;color:#b9babd;}
+html.hala .lr-plan a{background:linear-gradient(90deg,#24262b,#121316);box-shadow:inset 0 1px 0 #ffffff33,inset 0 0 0 1px #ffffff14;}
+html.hala .lr-plan a:hover{background:linear-gradient(90deg,#33363c,#1b1c20);}
+html.hala .lr-plan .ta a{box-shadow:inset 0 0 0 2px #f4f2ee;}
+.lr-koniec{margin-top:14px;font-size:17px;}
+.lr-liga + .lr-liga{margin-top:34px;}
+.lr-liga h3{display:flex;align-items:center;gap:12px;margin:0 0 14px;font:900 34px/1 var(--display);text-transform:uppercase;color:var(--lk);}
+.lr-liga h3 img{width:52px;height:52px;object-fit:contain;}
+
+@media (prefers-reduced-motion:reduce){ html.hala .lz :is(li,.sc-baner,.sc-lampa,.wd-szyld,.wd-rzad li){animation:none;transition:none;} }

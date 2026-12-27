@@ -9,7 +9,7 @@
    ══════════════════════════════════════════════════════════════════ */
 
 /* Programy karty graficznej zostają w pamięci przeglądarki do jej aktualizacji, więc wystarczy jedna pełna próba na wersję. Numer przed nią trzeba podnieść, gdy dojdą nowe efekty. */
-const PROBA = "tol_proba", WERSJA = "1 " + (/(Chrome|Firefox|Version)\/\d+/.exec(navigator.userAgent) || [""])[0];
+const PROBA = "tol_proba", WERSJA = "2 " + (/(Chrome|Firefox|Version)\/\d+/.exec(navigator.userAgent) || [""])[0];
 /** Czy ta przeglądarka ma już próbę za sobą. */
 export const poProbie = () => { try{ return localStorage.getItem(PROBA) === WERSJA; }catch(e){ return true; } };
 

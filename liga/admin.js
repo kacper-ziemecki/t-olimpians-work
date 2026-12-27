@@ -5,6 +5,8 @@
      #            lista konkursów
      #nowy        nowy konkurs        #kopia=<id>   nowy na wzór starego
      #edytuj=<id> zmiana konkursu     (po starcie nie da się już zmienić ligi ani godziny)
+     #laczona     nowa runda łączona: kilka lig naraz, każda z własnymi zadaniami, zasadami i czasem, ale ze wspólnym końcem (admin-laczona.js);
+                  #edytuj i #kopia działają też z id takiej rundy („r--…”)
      #rating=<id> rating po konkursie: podgląd zmian, naliczenie i cofnięcie (wzór w liga/rating.js)
      #zgloszenia=<id>  wszystkie zgłoszenia rundy z kodami, na żywo (liga/admin-zgloszenia.js)
      #konta       lista przewinięta do kont gotowych na rundy: banery uczniów i kont otwartych (liga/konto.js), zmiana ligi, blokowanie
@@ -17,7 +19,7 @@
    Przy każdym zadaniu widać, kto już je robił (liga/zrobione.js): Szkopuł, listy postępów i wcześniejsze konkursy. O kontach otwartych wiemy ze Szkopuła i z konkursów.
    ══════════════════════════════════════════════════════════════════ */
 
-import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PANEL_ID_RE, PANEL_META_ID, panelIdFromKey, panelCollection, panelMetaRef, savedPanelId, savePanelId, forgetPanelId, ligaCollection, kodyRundy
 } from "/progress-app/uczniowie.js";
@@ -27,10 +29,11 @@ import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
 import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
 import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
 import { otworzZgloszenia } from "/liga/admin-zgloszenia.js";
+import { grupyZ, fazaGrupy, startGrupy, koniecGrupy, wierszGrupy, godzinyLig, ulozPlan, planHTML } from "/liga/admin-laczona.js";
 import { idTla, zTlem, zTlami, ozywTla } from "/liga/tla.js";
 import {
   teraz, ustawZegar, konkursyCol, konkursRef, zadaniaRef, wynikiCol, wynikRef, RATING, POWIADOMIENIA, MAX_POWIADOMIENIE, czystePowiadomienia, rozdzielWyniki, tablicaKonkursu, adresKonkursu, noweId, czystyKonkurs, czysteZadania, kluczZadania, ADRES, MAX_ZADAN, MAX_DODATKOWYCH, PUNKTACJE, LICZY,
-  faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy, godzina
+  czyGrupa, nowaGrupa, idCzesci, tempoLaczonej, minutyPrezentacji, faza, koniec, dlugoscPrezentacji, plural, ileZadan, ileDodatkowych, ileOsob, ileTrwa, zaIle, kiedy, godzina
 } from "/liga/konkursy.js";
 
 const $ = s => document.querySelector(s);
@@ -43,7 +46,7 @@ let konta = new Map();       // id karty → { imie: nick, liga, t, historia, bl
 let karty = null;            // id karty → karta ligi (baner) ze wszystkich lig; null = wczytuje się, false = błąd
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
-let ed = null;               // otwarty edytor: { id, stary, zadania: [...], dodatkowe: [...], zmiana }
+let ed = null;               // otwarty edytor: { id, stary, zadania: [...], dodatkowe: [...], zmiana }; w rundzie łączonej (laczona: true) jest jeszcze liga i czesci, patrz edytorLaczonej()
 let kontoSzk = null;         // czy działa wspólne konto na Szkopule: { ok, powod }; null = sprawdzamy
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let widokZgloszen = null;    // otwarta lista zgłoszeń: { id, rysuj, zamknij }
@@ -116,7 +119,7 @@ async function wczytajUczniow(){
 /* listy postępów i wyniki konkursów czytamy dopiero w edytorze, bo tylko tam są potrzebne */
 async function wczytajZrobione(moj){
   if(!uczniowieSa) return;             // wczytajUczniow() zawoła nas, gdy skończy
-  const w = await ktoCoRobil(uczniowie, konta, konkursy.filter(k => k.id !== moj.id));
+  const w = await ktoCoRobil(uczniowie, konta, konkursy.filter(k => !moj.id || k.id !== moj.id && k.grupa !== moj.id));
   if(ed !== moj) return;
   robili = w.robili; robiliBlad = w.blad;
   rysujWybrane(); rysujWyniki();
@@ -132,10 +135,13 @@ async function dopiszKarty(liga){
 
 function trasa(){
   if(!konkursy) return;
-  const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id);
+  const [co, id] = location.hash.slice(1).split("="), k = konkursy.find(x => x.id === id), l = grupyZ(konkursy).get(id) || [];
   ed = null; widokRatingu = null;
   if(widokZgloszen){ widokZgloszen.zamknij(); widokZgloszen = null; }
   if(co === "nowy") edytor(null);
+  else if(co === "laczona") edytorLaczonej([]);
+  else if((co === "edytuj" || co === "kopia") && l.length) edytorLaczonej(l, co === "kopia");
+  else if(co === "edytuj" && k && k.grupa) edytorLaczonej(grupyZ(konkursy).get(k.grupa), false, k.liga);
   else if((co === "edytuj" || co === "kopia") && k) edytor(k, co === "kopia");
   else if(co === "rating" && k && faza(k) === "koniec") rating(k);
   else if(co === "zgloszenia" && k && faza(k) !== "przed"){
@@ -146,8 +152,11 @@ function trasa(){
 }
 const doKont = () => { const el = $("#kontaSekcja"); if(el) el.scrollIntoView(); };
 function lista(){
-  const t = teraz(), jest = f => konkursy.filter(k => f(faza(k, t))).sort((a, b) => a.start - b.start);
-  const grupa = (tytul, l) => l.length ? `<h2>${tytul}</h2><ul class="konkursy">${l.map(k => {
+  // runda łączona jest na liście jednym wpisem: { start, faza, id, czesci }, a zwykły konkurs: { start, faza, k }
+  const t = teraz(), wpisy = [...konkursy.filter(k => !k.grupa).map(k => ({ start: k.start, faza: faza(k, t), k })), ...[...grupyZ(konkursy)].map(([id, czesci]) => ({ start: startGrupy(czesci), faza: fazaGrupy(czesci, t), id, czesci }))];
+  const jest = f => wpisy.filter(w => f(w.faza)).sort((a, b) => a.start - b.start);
+  const grupa = (tytul, l) => l.length ? `<h2>${tytul}</h2><ul class="konkursy">${l.map(({ k, id, czesci }) => {
+    if(czesci) return wierszGrupy(id, czesci, t);
     const f = faza(k, t), liga = ligaOf(k.liga);
     const stan = f === "przed" ? zaIle(k.start - t) : f === "koniec" ? "" : f === "trwa" ? "do " + new Date(koniec(k)).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }) : "właśnie rusza";
     return `<li${f === "przed" || f === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt="Liga ${liga.nazwa}"><div><b>${esc(k.nazwa)}</b>
@@ -161,7 +170,7 @@ function lista(){
     filtrKont = { tekst: "", kto: "" };
     rysujKonta();
   }
-  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div><p id="kontoSzk"></p>
+  $("#listaKonkursow").innerHTML = `<section class="obudowa"><div class="tytul"><h1>Konkursy ligi</h1><div class="akcje"><a class="btn-ghost" href="#konta">Konta i banery</a><a class="btn-ghost" href="#laczona">Runda łączona</a><a class="btn-primary" href="#nowy">Nowy konkurs</a></div></div><p id="kontoSzk"></p>
     ${konkursy.length ? grupa("Teraz", jest(f => f !== "przed" && f !== "koniec")) + grupa("Nadchodzące", jest(f => f === "przed")) + grupa("Zakończone", jest(f => f === "koniec").reverse())
       : `<div class="pusto">Nie ma jeszcze żadnego konkursu. Po utworzeniu pokaże się uczniom wybranej ligi.</div>`}</section>`;
   rysujKontoSzk();
@@ -182,62 +191,75 @@ function rysujKontoSzk(){
 }
 const W_DNIU = ["w niedzielę", "w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę"];
 /** Gotowa wiadomość do wysłania zawodnikom; po konkursie nie ma już na co zapraszać, więc zostaje sam link do wyników. */
+const data = t => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "long" });
+const naRunde = nazwa => /^runda\s+\d/i.test(nazwa) ? nazwa.replace(/^runda/i, "rundę") : "rundę „" + nazwa + "”";      // „Runda 5” → „na rundę 5”
+function zaproszenieGrupy(id, l){
+  const link = location.origin + adresKonkursu(id), f = fazaGrupy(l, teraz()), kon = koniecGrupy(l);
+  if(f === "koniec") return link;
+  return `Zapraszamy na ${naRunde(l[0].nazwa)}, ${f === "przed" ? `która odbędzie się ${W_DNIU[new Date(kon).getDay()]} ${data(kon)}` : "która właśnie trwa"}. Każda liga ma swoje zadania i swoją godzinę startu:\n\n${godzinyLig(l)}\n\nLink do rundy: ${link}`;
+}
 function zaproszenie(k){
   const link = location.origin + adresKonkursu(k.id), f = faza(k), dla = "dla ligi " + ligaOf(k.liga).nazwa;
   if(f === "koniec") return link;
-  const data = t => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "long" });
-  const runda = /^runda\s+\d/i.test(k.nazwa) ? k.nazwa.replace(/^runda/i, "rundę") : "rundę „" + k.nazwa + "”";      // „Runda 5” → „na rundę 5”
+  const runda = naRunde(k.nazwa);
   const kiedyJest = f === "przed" ? `, która odbędzie się ${W_DNIU[new Date(k.start).getDay()]} ${data(k.start)} o ${godzina(k.start)} ${dla}`
     : ` ${dla}, która właśnie ` + (f === "trwa" ? `trwa (do ${data(koniec(k))}, ${godzina(koniec(k))})` : "się zaczyna");
   return `Zapraszamy na ${runda}${kiedyJest}.\n\nLink do rundy: ${link}`;
 }
-async function usun(k){
-  const trwa = !["przed", "koniec"].includes(faza(k));
-  if(!await zapytaj("Usunąć „" + k.nazwa + "”?", (trwa ? "Ten konkurs właśnie trwa. " : "") + "Znikną też jego zadania, wyniki i kody. " + (k.rating ? "Rating za ten konkurs zostanie uczniom, chyba że najpierw go cofniesz. " : "") + "Tego nie da się cofnąć.", "Usuń konkurs")) return;
+/** l = [konkurs] albo wszystkie ligi rundy łączonej. */
+async function usun(l){
+  const k = l[0], trwa = l.some(x => !["przed", "koniec"].includes(faza(x)));
+  if(!await zapytaj("Usunąć „" + k.nazwa + "”?", (trwa ? "Ten konkurs właśnie trwa. " : "") + (l.length > 1 ? "Znikną zadania, wyniki i kody wszystkich lig. " : "Znikną też jego zadania, wyniki i kody. ") + (l.some(x => x.rating) ? "Rating za ten konkurs zostanie uczniom, chyba że najpierw go cofniesz. " : "") + "Tego nie da się cofnąć.", l.length > 1 ? "Usuń całą rundę" : "Usuń konkurs")) return;
   try{
-    const w = [...(await getDocs(collection(db, kodyRundy(panel, k.id)))).docs, ...(await getDocs(wynikiCol(k.id))).docs];
+    const w = (await Promise.all(l.flatMap(x => [getDocs(collection(db, kodyRundy(panel, x.id))), getDocs(wynikiCol(x.id))]))).flatMap(x => x.docs);
     for(let i = 0; i < w.length; i += 400){
       const b = writeBatch(db);
       w.slice(i, i + 400).forEach(d => b.delete(d.ref));
       await b.commit();
     }
     const b = writeBatch(db);
-    b.delete(zadaniaRef(k.id)); b.delete(konkursRef(k.id));
+    for(const x of l){ b.delete(zadaniaRef(x.id)); b.delete(konkursRef(x.id)); }
     await b.commit();
-    dymek("Konkurs usunięty");
+    dymek(l.length > 1 ? "Runda usunięta" : "Konkurs usunięty");
   }catch(e){ console.error(e); dymek("Nie udało się usunąć. Spróbuj ponownie."); }
 }
 
+/** Id konkursu albo rundy łączonej → jej konkursy. */
+const rundaZ = id => czyGrupa(id) ? grupyZ(konkursy).get(id) || [] : konkursy.filter(k => k.id === id);
+
 /* ═══ POWIADOMIENIA W TRAKCIE RUNDY ═══ */
 
-let powiadamiany = null;     // konkurs, którego okno jest otwarte
-function oknoPowiadomien(k){
-  powiadamiany = k;
-  $("#powDo").textContent = k.nazwa + ", liga " + ligaOf(k.liga).nazwa + ". Wyskoczy każdemu, kto ma otwartą stronę rundy.";
+let powiadamiane = [];       // konkursy, których okno jest otwarte: jeden albo wszystkie trwające z rundy łączonej (kto jeszcze nie wystartował, i tak by powiadomienia nie zobaczył)
+const trwajace = l => l.filter(k => !["przed", "koniec"].includes(faza(k)));
+function oknoPowiadomien(l){
+  powiadamiane = l;
+  $("#powDo").textContent = l[0].nazwa + ", " + (l.length > 1 ? "ligi: " : "liga ") + l.map(k => ligaOf(k.liga).nazwa).join(", ") + ". Wyskoczy każdemu, kto ma otwartą stronę rundy.";
   $("#powWyslane").innerHTML = "";
   ilePowiadomienie();
   $("#powiadom").showModal();
   $("#powTekst").focus();
-  const odlacz = onSnapshot(wynikRef(k.id, POWIADOMIENIA), s => {
-    const l = czystePowiadomienia(s.data()).reverse();
+  const wyslane = new Map();                                   // id konkursu → jego powiadomienia; to samo w kilku ligach pokazujemy raz
+  const odlacz = l.map(k => onSnapshot(wynikRef(k.id, POWIADOMIENIA), s => {
+    wyslane.set(k.id, czystePowiadomienia(s.data()));
+    const l = [...new Map([...wyslane.values()].flat().map(p => [p.id, p])).values()].sort((a, b) => b.t - a.t);
     $("#powWyslane").innerHTML = l.length ? `<h3>Wysłane</h3><ul>${l.map(p => `<li><time>${godzina(p.t)}</time><span>${esc(p.tekst)}</span><button type="button" class="kl usun" data-wycofaj="${esc(p.id)}">Wycofaj</button></li>`).join("")}</ul>` : "";
-  }, e => { console.error("Powiadomienia:", e); $("#powWyslane").innerHTML = `<p class="blad">Nie udało się wczytać wysłanych powiadomień.</p>`; });
-  $("#powiadom").addEventListener("close", () => { powiadamiany = null; odlacz(); }, { once: true });
+  }, e => { console.error("Powiadomienia:", e); $("#powWyslane").innerHTML = `<p class="blad">Nie udało się wczytać wysłanych powiadomień.</p>`; }));
+  $("#powiadom").addEventListener("close", () => { powiadamiane = []; odlacz.forEach(f => f()); }, { once: true });
 }
 function ilePowiadomienie(){ $("#powIle").textContent = $("#powTekst").value.length + " z " + MAX_POWIADOMIENIE + " znaków"; }
-const zapiszWpis = (k, id, wpis) => setDoc(wynikRef(k.id, POWIADOMIENIA), { wpisy: { [id]: wpis } }, { merge: true });
+const zapiszWpis = (l, id, wpis) => { const b = writeBatch(db); for(const k of l) b.set(wynikRef(k.id, POWIADOMIENIA), { wpisy: { [id]: wpis } }, { merge: true }); return b.commit(); };
 $("#powTekst").maxLength = MAX_POWIADOMIENIE;
 $("#powTekst").addEventListener("input", ilePowiadomienie);
 $("#powTekst").addEventListener("keydown", e => { if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); $("#powForm").requestSubmit(); } });
 $("#powZamknij").addEventListener("click", () => $("#powiadom").close());
 $("#powForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const k = konkursy.find(x => x.id === (powiadamiany || {}).id), tekst = $("#powTekst").value.replace(/\s+/g, " ").trim(), b = $("#powWyslij");
+  const l = trwajace(powiadamiane.map(k => konkursy.find(x => x.id === k.id)).filter(Boolean)), tekst = $("#powTekst").value.replace(/\s+/g, " ").trim(), b = $("#powWyslij");
   if(!tekst || b.disabled) return;
-  if(!k || ["przed", "koniec"].includes(faza(k))) return dymek("Ta runda już nie trwa, więc nikt by tego nie zobaczył.");
+  if(!l.length) return dymek("Ta runda już nie trwa, więc nikt by tego nie zobaczył.");
   b.disabled = true;
   try{
-    await zapiszWpis(k, teraz().toString(36) + "-" + Math.random().toString(36).slice(2, 7), { t: teraz(), tekst });
+    await zapiszWpis(l, teraz().toString(36) + "-" + Math.random().toString(36).slice(2, 7), { t: teraz(), tekst });
     $("#powTekst").value = ""; ilePowiadomienie();
     dymek("Powiadomienie wysłane");
   }catch(err){ console.error("Powiadomienie:", err); dymek("Nie udało się wysłać. Spróbuj ponownie."); }
@@ -245,9 +267,9 @@ $("#powForm").addEventListener("submit", async e => {
 });
 $("#powWyslane").addEventListener("click", async e => {
   const b = e.target.closest("[data-wycofaj]");
-  if(!b || !powiadamiany) return;
+  if(!b || !powiadamiane.length) return;
   b.disabled = true;
-  try{ await zapiszWpis(powiadamiany, b.dataset.wycofaj, deleteField()); dymek("Powiadomienie wycofane"); }
+  try{ await zapiszWpis(powiadamiane, b.dataset.wycofaj, deleteField()); dymek("Powiadomienie wycofane"); }
   catch(err){ console.error("Powiadomienie:", err); b.disabled = false; dymek("Nie udało się wycofać. Spróbuj ponownie."); }
 });
 
@@ -448,39 +470,15 @@ async function zmienRating(b, co, udane){
 const dw = x => String(x).padStart(2, "0");
 const dzien = d => d.getFullYear() + "-" + dw(d.getMonth() + 1) + "-" + dw(d.getDate());
 
-async function edytor(k, kopia = false){
-  const moj = ed = { id: k && !kopia ? k.id : null, stary: k && !kopia ? k : null, zadania: [], dodatkowe: [], zmiana: false };
-  let zad = [];
-  if(k){
-    tresc.innerHTML = `<div class="pusto">Ładowanie…</div>`;
-    try{ zad = czysteZadania((await getDoc(zadaniaRef(k.id))).data()); }
-    catch(e){ console.error(e); if(ed === moj) tresc.innerHTML = `<div class="pusto">Nie udało się wczytać zadań tego konkursu. Odśwież stronę.</div>`; return; }
-    if(ed !== moj) return;
-  }
-  ed.zadania = zad.filter(z => !z.dod); ed.dodatkowe = zad.filter(z => z.dod);
-  robili = null; robiliBlad = false;
-  const po = ed.stary && faza(ed.stary) !== "przed";
-  const d = k && !kopia ? new Date(k.start) : new Date(new Date(teraz() + 86400000).setHours(17, 0, 0, 0));
-  const liga = k ? k.liga : "", pkt = k ? k.punktacja : "oi";
-  tresc.innerHTML = `<form id="edytor" novalidate>
-    <section class="obudowa"><div class="tytul"><h1>${ed.id ? "Edycja konkursu" : "Nowy konkurs"}</h1><a class="btn-ghost" href="#">Wróć do listy</a></div>
-      ${po ? `<p class="nota">Ten konkurs już się zaczął, więc ligi i godziny nie da się zmienić. Resztę możesz poprawić, uczniowie zobaczą to od razu.</p>` : ""}
-      <label for="eNazwa">Nazwa</label><input type="text" id="eNazwa" maxlength="80" placeholder="np. Runda 1" value="${esc(k ? k.nazwa : "")}">
-      <fieldset ${po ? "disabled" : ""}><legend>Liga</legend><div class="ligi" id="ligi">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === liga ? "checked" : ""}>
-        <img src="/img/rangi/klawisz-${l.id}.svg" alt=""><b>${l.nazwa}</b><small data-ilu="${l.id}"></small></label>`).join("")}</div></fieldset>
-      <p class="nota" id="ktoStartuje"></p>
-      <div class="pola"><div><label for="eDzien">Dzień</label><input type="date" id="eDzien" value="${dzien(d)}" ${po ? "disabled" : ""}></div>
-        <div><label for="eGodz">Godzina</label><input type="time" id="eGodz" value="${dw(d.getHours())}:${dw(d.getMinutes())}" ${po ? "disabled" : ""}></div>
-        <div><label for="eMin">Czas na zadania (min)</label><input type="number" id="eMin" min="5" max="20160" step="5" value="${k ? k.minuty : 120}"></div>
-        <div class="szybkie" aria-label="Gotowe czasy">${[60, 90, 120, 180, 300].map(m => `<button type="button" class="kl" data-min="${m}">${ileTrwa(m)}</button>`).join("")}</div></div>
-      <fieldset><legend>Punktacja</legend><div class="punktacja">${Object.entries(PUNKTACJE).map(([id, p]) => `<label><input type="radio" name="punktacja" value="${id}" ${id === pkt ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
-      <fieldset><legend>Które zgłoszenie się liczy</legend><div class="punktacja">${Object.entries(LICZY).map(([id, p]) => `<label><input type="radio" name="liczy" value="${id}" ${id === (k ? k.liczy : "najlepsze") ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
+/* części wspólne dla zwykłego konkursu i dla rundy łączonej (tam dotyczą ligi z otwartej zakładki) */
+const zasadyHTML = k => `<fieldset><legend>Punktacja</legend><div class="punktacja">${Object.entries(PUNKTACJE).map(([id, p]) => `<label><input type="radio" name="punktacja" value="${id}" ${id === (k.punktacja || "oi") ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Które zgłoszenie się liczy</legend><div class="punktacja">${Object.entries(LICZY).map(([id, p]) => `<label><input type="radio" name="liczy" value="${id}" ${id === (k.liczy || "najlepsze") ? "checked" : ""}><span><b>${p.nazwa}</b>${p.opis}</span></label>`).join("")}</div></fieldset>
       <fieldset><legend>Co uczestnicy widzą w trakcie</legend><div class="punktacja">
-        <label><input type="checkbox" id="eBezPunktow" ${k && k.ukryjPunkty ? "checked" : ""}><span><b>Ukryj punkty</b>Po wysłaniu widać tylko wynik testów przykładowych. Punkty i ranking odsłonią się na koniec. Zadania ze Szkopuła wysyła konto T-Olimpians, więc tam też nikt nie zobaczy wyniku. Uwaga: Codeforces dalej pokazuje pełny wynik na swojej stronie.</span></label>
-        <label><input type="checkbox" id="eBezRankingu" ${k && k.ukryjRanking ? "checked" : ""}><span><b>Ukryj ranking</b>Nikt nie wie, kto prowadzi, aż do prezentacji na koniec. Ty widzisz ranking w panelu przez „Ranking na żywo”.</span></label></div></fieldset>
-      <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
-
-    <section class="obudowa"><h2>Zadania</h2><div id="wybrane"></div>
+        <label><input type="checkbox" id="eBezPunktow" ${k.ukryjPunkty ? "checked" : ""}><span><b>Ukryj punkty</b>Po wysłaniu widać tylko wynik testów przykładowych. Punkty i ranking odsłonią się na koniec. Zadania ze Szkopuła wysyła konto T-Olimpians, więc tam też nikt nie zobaczy wyniku. Uwaga: Codeforces dalej pokazuje pełny wynik na swojej stronie.</span></label>
+        <label><input type="checkbox" id="eBezRankingu" ${k.ukryjRanking ? "checked" : ""}><span><b>Ukryj ranking</b>Nikt nie wie, kto prowadzi, aż do prezentacji na koniec. Ty widzisz ranking w panelu przez „Ranking na żywo”.</span></label></div></fieldset>`;
+const czasHTML = (minuty, zablokowany) => `<div><label for="eMin">Czas na zadania (min)</label><input type="number" id="eMin" min="5" max="20160" step="5" value="${minuty}" ${zablokowany ? "disabled" : ""}></div>
+        ${zablokowany ? "" : `<div class="szybkie" aria-label="Gotowe czasy">${[60, 90, 120, 180, 300].map(m => `<button type="button" class="kl" data-min="${m}">${ileTrwa(m)}</button>`).join("")}</div>`}`;
+const zadaniaHTML = () => `<section class="obudowa"><h2>Zadania</h2><div id="wybrane"></div>
       <h3 class="dod-tytul">Zadania dodatkowe</h3><p class="nota">Nieobowiązkowe. Kto zdobędzie 100 punktów za każde zadanie z listy powyżej, zobaczy gratulacje, a zaraz po nich te zadania, także gdy punkty są ukryte. Pozostali dowiedzą się o nich, gdy ktoś wyśle pierwsze rozwiązanie, bo w rankingu przybędzie kolumna. Punkty za nie liczą się jak za inne.</p><div id="wybraneDod"></div></section>
     <section class="obudowa szukanie"><h2>Dodaj zadania</h2>
       <div class="zakladki" role="tablist">${[["oij", "OIJ"], ["oi", "OI"], ["tol", "T-Olimpians"], ["cf", "Codeforces"]].map(([z, n]) => `<button type="button" role="tab" data-zrodlo="${z}" aria-selected="${z === szukaj.z}">${n}</button>`).join("")}</div>
@@ -496,12 +494,168 @@ async function edytor(k, kopia = false){
         <div class="waskie" data-rating><label for="sDo">do</label><input type="number" id="sDo" step="100" min="0" value="${esc(szukaj.do)}"></div></div>
       <label class="ptaszek" id="ukryjL"><input type="checkbox" id="sUkryj" ${szukaj.ukryj ? "checked" : ""}> Ukryj zadania, które ktoś z tej ligi już robił</label>
       <p class="nota" id="skadWiem"></p><p id="kontoSzk"></p>
-      <div id="wyniki"></div></section>
+      <div id="wyniki"></div></section>`;
+
+async function edytor(k, kopia = false){
+  const moj = ed = { id: k && !kopia ? k.id : null, stary: k && !kopia ? k : null, zadania: [], dodatkowe: [], zmiana: false };
+  let zad = [];
+  if(k){
+    tresc.innerHTML = `<div class="pusto">Ładowanie…</div>`;
+    try{ zad = czysteZadania((await getDoc(zadaniaRef(k.id))).data()); }
+    catch(e){ console.error(e); if(ed === moj) tresc.innerHTML = `<div class="pusto">Nie udało się wczytać zadań tego konkursu. Odśwież stronę.</div>`; return; }
+    if(ed !== moj) return;
+  }
+  ed.zadania = zad.filter(z => !z.dod); ed.dodatkowe = zad.filter(z => z.dod);
+  robili = null; robiliBlad = false;
+  const po = ed.stary && faza(ed.stary) !== "przed";
+  const d = k && !kopia ? new Date(k.start) : new Date(new Date(teraz() + 86400000).setHours(17, 0, 0, 0));
+  const liga = k ? k.liga : "";
+  tresc.innerHTML = `<form id="edytor" novalidate>
+    <section class="obudowa"><div class="tytul"><h1>${ed.id ? "Edycja konkursu" : "Nowy konkurs"}</h1><a class="btn-ghost" href="#">Wróć do listy</a></div>
+      ${po ? `<p class="nota">Ten konkurs już się zaczął, więc ligi i godziny nie da się zmienić. Resztę możesz poprawić, uczniowie zobaczą to od razu.</p>` : ""}
+      <label for="eNazwa">Nazwa</label><input type="text" id="eNazwa" maxlength="80" placeholder="np. Runda 1" value="${esc(k ? k.nazwa : "")}">
+      <fieldset ${po ? "disabled" : ""}><legend>Liga</legend><div class="ligi" id="ligi">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="radio" name="liga" value="${l.id}" ${l.id === liga ? "checked" : ""}>
+        <img src="/img/rangi/klawisz-${l.id}.svg" alt=""><b>${l.nazwa}</b><small data-ilu="${l.id}"></small></label>`).join("")}</div></fieldset>
+      <p class="nota" id="ktoStartuje"></p>
+      <div class="pola"><div><label for="eDzien">Dzień</label><input type="date" id="eDzien" value="${dzien(d)}" ${po ? "disabled" : ""}></div>
+        <div><label for="eGodz">Godzina</label><input type="time" id="eGodz" value="${dw(d.getHours())}:${dw(d.getMinutes())}" ${po ? "disabled" : ""}></div>
+        ${czasHTML(k ? k.minuty : 120)}</div>
+      ${zasadyHTML(k || {})}
+      <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
+
+    ${zadaniaHTML()}
     <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz konkurs"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
   rysujLigi(); rysujWybrane(); rysujWyniki(); ustawUkrywanie(); rysujKontoSzk();
   wczytajZrobione(moj);
   wczytajProby(moj);
 }
+
+/* ─ runda łączona ─
+   ed = { laczona: true, id: "r--…" | null, stare: [konkurs] (zapisane części), liga (otwarta zakładka), zmiana,
+          czesci: Map(liga → { wl (czy liga bierze udział), stary: konkurs | null, minuty, punktacja, liczy, ukryjPunkty, ukryjRanking, zadania, dodatkowe }), prezAuto }
+   ed.zadania i ed.dodatkowe to zadania ligi z otwartej zakładki, więc lista i wyszukiwarka działają tak samo jak w zwykłym konkursie.
+   Zasady przepisujemy z pól do części przy każdej zmianie, bo pola są tylko dla jednej ligi naraz. */
+
+const wlaczone = () => LIGI.map(l => [l.id, ed.czesci.get(l.id)]).filter(([, c]) => c.wl);
+/** Czy ta liga już wystartowała (wtedy jej start i prezentacja są nie do ruszenia). */
+const zaczeta = c => { const k = c.stary && konkursy.find(x => x.id === c.stary.id); return !!k && faza(k) !== "przed"; };
+const ileWLidze = id => zLigi(id).length + otwarteZLigi(id).length;
+
+async function edytorLaczonej(stare, kopia = false, liga = ""){
+  const moj = ed = { laczona: true, id: stare.length && !kopia ? stare[0].grupa : null, stare: kopia ? [] : stare, liga: "", zmiana: false, prezAuto: !stare.length, czesci: new Map(),
+    get zadania(){ return this.liga ? this.czesci.get(this.liga).zadania : []; }, get dodatkowe(){ return this.liga ? this.czesci.get(this.liga).dodatkowe : []; } };
+  tresc.innerHTML = `<div class="pusto">Ładowanie…</div>`;
+  let zad;
+  try{ zad = await Promise.all(stare.map(async k => czysteZadania((await getDoc(zadaniaRef(k.id))).data()))); }
+  catch(e){ console.error(e); if(ed === moj) tresc.innerHTML = `<div class="pusto">Nie udało się wczytać zadań tej rundy. Odśwież stronę.</div>`; return; }
+  if(ed !== moj) return;
+  for(const l of LIGI){
+    const i = stare.findIndex(k => k.liga === l.id), k = stare[i];
+    ed.czesci.set(l.id, { wl: !!k, stary: k && !kopia ? k : null, minuty: k ? k.minuty : 120, punktacja: k ? k.punktacja : "oi", liczy: k ? k.liczy : "najlepsze", ukryjPunkty: !!k && k.ukryjPunkty, ukryjRanking: !!k && k.ukryjRanking,
+      zadania: k ? zad[i].filter(z => !z.dod) : [], dodatkowe: k ? zad[i].filter(z => z.dod) : [] });
+  }
+  ed.liga = liga || (stare.length ? stare[0].liga : "");
+  robili = null; robiliBlad = false;
+  const k = stare[0], po = ed.stare.some(x => faza(x) !== "przed"), kon = k && !kopia ? new Date(koniec(k)) : new Date(new Date(teraz() + 86400000).setHours(20, 0, 0, 0));
+  tresc.innerHTML = `<form id="edytor" novalidate>
+    <section class="obudowa"><div class="tytul"><div><h1>${ed.id ? "Edycja rundy łączonej" : "Runda łączona"}</h1><p class="nota">Kilka lig naraz. Każda ma swoje zadania, zasady i czas, a wszystkie kończą w tej samej chwili.</p></div><a class="btn-ghost" href="#">Wróć do listy</a></div>
+      ${po ? `<p class="uwaga">Ta runda już trwa, więc lig ani dnia nie da się zmienić. Możesz przesunąć wspólny koniec: ligom, które już piszą, zmieni się czas na zadania, a pozostałym godzina startu.</p>` : ""}
+      <label for="eNazwa">Nazwa</label><input type="text" id="eNazwa" maxlength="80" placeholder="np. Runda 1" value="${esc(k ? k.nazwa : "")}">
+      <fieldset ${po ? "disabled" : ""}><legend>Ligi w tej rundzie</legend><div class="ligi" id="ligi">${LIGI.map(l => `<label style="--lk:${l.kolor}"><input type="checkbox" name="ligi" value="${l.id}" ${ed.czesci.get(l.id).wl ? "checked" : ""}>
+        <img src="/img/rangi/klawisz-${l.id}.svg" alt=""><b>${l.nazwa}</b><small data-ilu="${l.id}"></small></label>`).join("")}</div></fieldset>
+      <p class="nota" id="ktoStartuje"></p>
+      <div class="pola"><div><label for="eDzien">Dzień</label><input type="date" id="eDzien" value="${dzien(kon)}" ${po ? "disabled" : ""}></div>
+        <div><label for="eGodz">Wspólny koniec</label><input type="time" id="eGodz" value="${dw(kon.getHours())}:${dw(kon.getMinutes())}"></div>
+        <div><label for="ePrez">Prezentacja przed startem (min)</label><input type="number" id="ePrez" min="1" max="30" value="${k ? Math.round(k.prez / 60000) : 1}"></div></div>
+      <p class="nota" id="ilePrez"></p>
+      <div id="plan"></div>
+      <label for="eOpis">Opis dla uczestników (nieobowiązkowy)</label><textarea id="eOpis" rows="3" maxlength="600" placeholder="np. Można korzystać z własnych notatek">${esc(k ? k.opis : "")}</textarea></section>
+
+    <div class="lg-zakladki" id="zakladkiLig" role="tablist" aria-label="Liga, którą ustawiasz"></div>
+    <div id="czescLigi"><section class="obudowa" id="zasady"></section>
+    ${zadaniaHTML()}</div>
+    <div class="zapis obudowa"><button class="btn-primary" id="eZapisz">${ed.id ? "Zapisz zmiany" : "Utwórz rundę"}</button><p id="eInfo" role="status" aria-live="polite"></p></div></form>`;
+  rysujCzesc(); rysujLigi(); rysujKontoSzk();
+  wczytajZrobione(moj);
+  wczytajProby(moj);
+}
+/** Zakładka ligi: jej czas, zasady i zadania. */
+function rysujCzesc(){
+  const c = ed.czesci.get(ed.liga), l = ligaOf(ed.liga);
+  $("#czescLigi").hidden = !c;
+  if(!c) return;
+  $("#zasady").innerHTML = `<h2>Zasady: ${l.nazwa}</h2><div class="pola">${czasHTML(c.minuty, zaczeta(c))}</div>${zaczeta(c) ? `<p class="nota">Ta liga już pisze. Jej czas zmienisz, przesuwając wspólny koniec.</p>` : ""}
+    ${zasadyHTML(c)}${wlaczone().length > 1 ? `<button type="button" class="kl" data-zasady-wszedzie>Ustaw te same zasady we wszystkich ligach</button>` : ""}`;
+  $("#wybrane").previousElementSibling.textContent = "Zadania: " + l.nazwa;
+  tresc.querySelector(".szukanie h2").textContent = "Dodaj zadania: " + l.nazwa;
+  rysujWybrane(); rysujWyniki(); ustawUkrywanie();
+}
+function zapamietajZasady(){
+  const c = ed.czesci.get(ed.liga);
+  if(!c) return;
+  if(!zaczeta(c)) c.minuty = Math.round(+$("#eMin").value) || 0;
+  Object.assign(c, { punktacja: $('#edytor input[name="punktacja"]:checked').value, liczy: $('#edytor input[name="liczy"]:checked').value, ukryjPunkty: $("#eBezPunktow").checked, ukryjRanking: $("#eBezRankingu").checked });
+}
+function przelaczLige(id, wl){
+  ed.czesci.get(id).wl = wl;
+  if(wl) ed.liga = id;
+  else if(ed.liga === id) ed.liga = (wlaczone()[0] || [""])[0];
+  rysujCzesc(); rysujLigi();
+}
+const koniecRundy = () => new Date($("#eDzien").value + "T" + $("#eGodz").value).getTime();
+const planRundy = () => ulozPlan(koniecRundy(), Math.round(+$("#ePrez").value) * 60000, wlaczone().map(([liga, c]) => ({ liga, minuty: c.minuty, stala: zaczeta(c) ? c.stary : null })));
+/** Wszystko, co zależy od wyboru lig, godzin i liczby zadań: kto startuje, długość prezentacji, plan startów i zakładki. */
+function rysujLaczona(){
+  if(!$("#plan")) return;
+  const l = wlaczone(), n = l.reduce((s, [id]) => s + ileWLidze(id), 0), sa = uczniowieSa && !uczniowieBlad;
+  if(ed.prezAuto && sa && l.length) $("#ePrez").value = minutyPrezentacji(n, l.length);
+  $("#ktoStartuje").textContent = uczniowieBlad ? "Nie udało się wczytać uczniów, więc nie wiem, kto jest w której lidze. Odśwież stronę."
+    : l.length < 2 ? "Zaznacz przynajmniej dwie ligi. Wystartują w nich wszyscy, ligę każdy wybiera sobie sam."
+    : !sa ? "Wczytuję uczniów…" : n ? "Razem " + ileOsob(n) + ". Na starcie każdej ligi pokażą się wszyscy, od najłatwiejszej ligi do najtrudniejszej." : "Nikt nie jest jeszcze w tych ligach.";
+  const prez = Math.round(+$("#ePrez").value) * 60000, sek = (tempoLaczonej(prez, n, l.length).osoba / 1000).toFixed(1).replace(".", ",").replace(",0", "");
+  $("#ilePrez").textContent = !sa || !n || l.length < 2 || !(prez > 0) ? "Ta sama prezentacja pokazuje się osobno przed startem każdej ligi." : `Ta sama prezentacja pokazuje się osobno przed startem każdej ligi. Każdy uczestnik jest na ekranie ok. ${sek} s.`;
+  $("#plan").innerHTML = l.length ? planHTML(planRundy(), koniecRundy()) : "";
+  $("#zakladkiLig").hidden = !l.length;
+  $("#zakladkiLig").innerHTML = l.map(([id, c]) => `<button type="button" role="tab" data-czesc="${id}" aria-selected="${id === ed.liga}" style="--lk:${ligaOf(id).kolor}"><img src="/img/rangi/klawisz-${id}.svg" alt=""><span><b>${ligaOf(id).nazwa}</b><small${c.zadania.length ? "" : ` class="brak"`}>${c.zadania.length ? ileZadan(c.zadania.length) + (c.dodatkowe.length ? " + " + c.dodatkowe.length : "") : "brak zadań"}</small></span></button>`).join("");
+}
+async function zapiszLaczona(){
+  const info = (t, zle, liga) => { if(liga && liga !== ed.liga){ ed.liga = liga; rysujCzesc(); rysujLaczona(); } const el = $("#eInfo"); el.textContent = t; el.className = zle ? "blad" : ""; };
+  const usuniete = ed.stare.filter(k => !konkursy.some(x => x.id === k.id));
+  if(usuniete.length) return info("Ta runda została w międzyczasie usunięta.", true);
+  zapamietajZasady();
+  const nazwa = $("#eNazwa").value.trim(), opis = $("#eOpis").value.trim(), kon = koniecRundy(), minPrez = Math.round(+$("#ePrez").value), l = wlaczone(), plan = planRundy(), t = teraz();
+  if(!nazwa){ $("#eNazwa").focus(); return info("Wpisz nazwę rundy.", true); }
+  if(l.length < 2) return info("Zaznacz przynajmniej dwie ligi.", true);
+  if(!Number.isFinite(kon)) return info("Ustaw dzień i godzinę końca.", true);
+  if(kon < t + 60000) return info("Ta godzina końca już minęła. Ustaw późniejszą.", true);
+  if(!(minPrez >= 1 && minPrez <= 30)) return info("Prezentacja musi trwać od 1 do 30 minut.", true);
+  for(const [i, [id, c]] of l.entries()){
+    const p = plan[i], n = "Liga " + ligaOf(id).nazwa + ": ";
+    if(!(p.minuty >= 5 && p.minuty <= 20160)) return info(n + (p.zaczeta ? "po tej zmianie miałaby mniej niż 5 minut na zadania." : "czas na zadania musi mieć od 5 minut do 14 dni."), true, id);
+    if(!p.zaczeta && p.start < t + 30000) return info(n + `musiałaby zacząć o ${godzina(p.start)}, a ta godzina już minęła. Przesuń wspólny koniec albo daj jej mniej czasu.`, true, id);
+    if(!c.zadania.length) return info(n + "dodaj przynajmniej jedno zadanie.", true, id);
+    if([...c.zadania, ...c.dodatkowe].some(z => !z.nazwa.trim())) return info(n + "jedno z zadań nie ma nazwy.", true, id);
+  }
+  const moj = ed, grupa = ed.id || nowaGrupa(nazwa), b = writeBatch(db), zapisz = l => l.map(z => doBazy({ ...z, nazwa: z.nazwa.trim() }));
+  for(const [i, [liga, c]] of l.entries()){
+    const p = plan[i], id = c.stary ? c.stary.id : idCzesci(grupa, liga);
+    const wspolne = { nazwa, opis, minuty: p.minuty, punktacja: c.punktacja, liczy: c.liczy, ukryjPunkty: c.ukryjPunkty, ukryjRanking: c.ukryjRanking, ile: c.zadania.length, dodatkowe: c.dodatkowe.length, wersja: t };
+    if(p.zaczeta) b.update(konkursRef(id), wspolne);
+    else b.set(konkursRef(id), { ...wspolne, liga, grupa, start: p.start, prez: minPrez * 60000, utworzono: c.stary ? c.stary.utworzono : t });
+    b.set(zadaniaRef(id), { lista: zapisz(c.zadania), dodatkowe: zapisz(c.dodatkowe) });
+  }
+  // liga odznaczona przed startem: nie ma jeszcze żadnych wyników, więc znika sam konkurs z zadaniami
+  for(const k of ed.stare) if(!l.some(([id]) => id === k.liga)){ b.delete(konkursRef(k.id)); b.delete(zadaniaRef(k.id)); }
+  const przycisk = $("#eZapisz");
+  przycisk.disabled = true;
+  info("Zapisuję…");
+  try{ await b.commit(); }
+  catch(e){ console.error(e); przycisk.disabled = false; return info("Nie udało się zapisać rundy. Spróbuj ponownie.", true); }
+  (async () => { for(const [id] of l) await dopiszKarty(id); })().catch(e => console.error("Karty:", e));
+  if(ed === moj){ ed = null; location.hash = ""; trasa(); }
+  dymek(moj.id ? "Zapisano zmiany" : "Runda utworzona. Uczniowie już ją widzą.");
+}
+
 /* w rankingu widać punkty, więc ukryte punkty ukrywają go zawsze */
 function ustawUkrywanie(){
   const r = $("#eBezRankingu"), zmusza = $("#eBezPunktow").checked;
@@ -510,12 +664,13 @@ function ustawUkrywanie(){
   else if(zmusza) r.checked = true;
   r.disabled = zmusza;
 }
-const wybranaLiga = () => { const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
+const wybranaLiga = () => { if(ed.laczona) return ed.liga; const r = $('#edytor input[name="liga"]:checked'); return r ? r.value : ""; };
 
 function rysujLigi(){
   for(const el of tresc.querySelectorAll("[data-ilu]")){
     el.textContent = uczniowieSa ? ileOsob(zLigi(el.dataset.ilu).length + otwarteZLigi(el.dataset.ilu).length) : "";
   }
+  if(ed && ed.laczona) return rysujLaczona();
   const el = $("#ktoStartuje"), l = wybranaLiga();
   if(!el) return;
   const kto = zLigi(l), o = otwarteZLigi(l).length, n = kto.length + o;
@@ -561,7 +716,7 @@ const probaZadania = z => {
 };
 const probaHTML = z => { const p = probaZadania(z); return p ? `<em class="proba">Dzień próbny</em>` : p === null ? `<em class="proba-nw">nie wiadomo, czy z dnia próbnego</em>` : ""; };
 async function wczytajProby(moj){
-  if(![...moj.zadania, ...moj.dodatkowe].some(z => z.z === "szkopul")) return;
+  if(!(moj.czesci ? [...moj.czesci.values()] : [moj]).some(x => [...x.zadania, ...x.dodatkowe].some(z => z.z === "szkopul"))) return;
   await Promise.allSettled([zrodlo("oi"), zrodlo("oij")]);
   if(ed === moj) rysujWybrane();
 }
@@ -763,12 +918,12 @@ $("#logoutBtn").addEventListener("click", async () => {
   forgetPanelId();
   location.href = location.pathname;
 });
-const zmieniono = () => { if(ed) ed.zmiana = true; };
+const zmieniono = () => { if(!ed) return; ed.zmiana = true; if(ed.laczona) rysujLaczona(); };
 addEventListener("beforeunload", e => { if(ed && ed.zmiana) e.preventDefault(); });
 
 tresc.addEventListener("submit", async e => {
   e.preventDefault();
-  if(e.target.id === "edytor") return zapiszKonkurs();
+  if(e.target.id === "edytor") return ed.laczona ? zapiszLaczona() : zapiszKonkurs();
   const raw = e.target.klucz.value.trim(), pamietaj = e.target.pamietaj.checked;
   e.target.querySelector("button").disabled = true;
   try{
@@ -791,23 +946,30 @@ tresc.addEventListener("click", async e => {
   if(!b) return;
   const d = b.dataset, przesun = (i, o) => { const l = ed[d.co]; [l[i], l[i + o]] = [l[i + o], l[i]]; zmieniono(); rysujWybrane(); };
   if(d.link){
-    const k = konkursy.find(x => x.id === d.link);
-    try{ await navigator.clipboard.writeText(zaproszenie(k)); dymek(faza(k) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
+    const k = konkursy.find(x => x.id === d.link), l = grupyZ(konkursy).get(d.link);
+    try{ await navigator.clipboard.writeText(l ? zaproszenieGrupy(d.link, l) : zaproszenie(k)); dymek((l ? fazaGrupy(l, teraz()) : faza(k)) === "koniec" ? "Link skopiowany" : "Zaproszenie skopiowane"); }
     catch(err){ dymek("Nie udało się skopiować"); }
   }
-  else if(d.powiadom) oknoPowiadomien(konkursy.find(x => x.id === d.powiadom));
+  else if(d.powiadom){ const l = trwajace(rundaZ(d.powiadom)); if(l.length) oknoPowiadomien(l); else lista(); }
   else if(d.blokada) zmienBlokade(d.blokada);
   else if(d.baner){
     const x = osoby.get(d.baner);
     pokazBaner({ tytul: x.imie, opis: "Liga " + ligaOf(x.liga).nazwa + " · rating " + x.karta.rating, karta: x.karta });
   }
   else if("kto" in d){ filtrKont.kto = d.kto; filtrujKonta(); }
-  else if(d.usun) usun(konkursy.find(k => k.id === d.usun));
+  else if(d.usun) usun(rundaZ(d.usun));
   else if("nalicz" in d) zmienRating(b, naliczRating, "Rating naliczony");
   else if("cofnij" in d){
     if(await zapytaj("Cofnąć rating?", "Uczniowie wrócą do ratingu sprzed tego konkursu. Możesz go potem naliczyć od nowa.", "Cofnij rating")) zmienRating(b, cofnijRating, "Rating cofnięty");
   }
-  else if(d.min){ $("#eMin").value = d.min; zmieniono(); }
+  else if(d.min){ $("#eMin").value = d.min; if(ed.laczona) zapamietajZasady(); zmieniono(); }
+  else if(d.czesc){ zapamietajZasady(); ed.liga = d.czesc; rysujCzesc(); rysujLaczona(); }
+  else if("zasadyWszedzie" in d){
+    zapamietajZasady();
+    const { punktacja, liczy, ukryjPunkty, ukryjRanking } = ed.czesci.get(ed.liga);
+    for(const [, c] of wlaczone()) Object.assign(c, { punktacja, liczy, ukryjPunkty, ukryjRanking });
+    zmieniono(); dymek("Zasady ustawione we wszystkich ligach");
+  }
   else if(d.zrodlo) zmienZrodlo(d.zrodlo);
   else if(d.etap){ const e = +d.etap, l = szukaj.etapy; szukaj.etapy = l.includes(e) ? l.filter(x => x !== e) : [...l, e]; szukaj.ile = 30; rysujWyniki(); }
   else if(d.poziom){ ustawZakres(+d.poziom === wybranyPoziom() ? { od: "", do: "" } : zakresPoziomu(szukaj.z, +d.poziom)); szukaj.ile = 30; rysujWyniki(); }
@@ -835,6 +997,12 @@ tresc.addEventListener("input", e => {
   if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
   else if(t.tagName === "SELECT" && t.closest(".szukanie")){ szukaj[{ sSort: "sort", sEdOd: "edOd", sEdDo: "edDo" }[t.id]] = t.value; szukaj.ile = 30; rysujWyniki(); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }
+  else if(t.closest("#edytor") && ed.laczona){
+    if(t.name === "ligi") przelaczLige(t.value, t.checked);
+    else if(t.closest("#zasady")){ if(t.id === "eBezPunktow") ustawUkrywanie(); zapamietajZasady(); }
+    else if(t.id === "ePrez") ed.prezAuto = false;
+    zmieniono();
+  }
   else if(t.closest("#edytor")){ zmieniono(); if(t.id === "eBezPunktow") ustawUkrywanie(); if(t.name === "liga"){ rysujLigi(); rysujWybrane(); rysujWyniki(); } }
 });
 tresc.addEventListener("keydown", e => { if(e.key === "Enter" && e.target.matches("#sTekst,#sOd,#sDo,[data-nazwa]")) e.preventDefault(); });      // Enter w wyszukiwarce nie zapisuje konkursu

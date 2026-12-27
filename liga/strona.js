@@ -37,7 +37,8 @@ import { pokazMaks, zamknijMaks, trwaMaks } from "/liga/maks.js";
 import { pokazPowiadomienie, zamknijPowiadomienie, trwaPowiadomienie, dzwonek } from "/liga/powiadomienia.js";
 import { ocen } from "/liga/sedzia.js";
 import { wyslijWspolnie, zeWspolnego, probneWspolnego, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
-import { zapamietaj, wyslaneWspolnie, czekajace, stanOddania, oddaj } from "/liga/oddaj.js";
+import { zapamietaj, wyslaneWspolnie, czekajace, kodZgloszenia, stanOddania, oddaj } from "/liga/oddaj.js";
+import { przyklady, trescTestu, uruchomNa, roznica } from "/liga/testy.js";
 import { trescSzkopula } from "/liga/tresc.js";
 import * as W from "/liga/widoki.js";
 
@@ -79,7 +80,9 @@ let mrozenie = 0;            // kiedy ostatnio próbowaliśmy zamrozić skład
 let sprawdzane = "";         // klucz zadania, które jest właśnie wysyłane albo oceniane przez sędziego
 const czeka = new Set();     // zadania, dla których pytamy Szkopuł albo Codeforces o wynik
 const status = {};           // klucz zadania → { ton, tekst, log }
-let probne = {};             // nr zgłoszenia ze Szkopuła → { w, test } z testów przykładowych (gdy punkty są ukryte)
+let probne = {};             // nr zgłoszenia ze Szkopuła → { w, test, testy } z testów przykładowych
+const ogladane = {};         // klucz zadania → { nr, test }: które zgłoszenie i który zły test uczestnik sam rozwinął (test "" = żaden)
+const uruchomione = new Map();   // „nr/test” → { stan: "trwa" | "blad" | "jest", ...wynik uruchomNa() }
 const wyslane = {};          // klucz zadania → numer ostatniego zgłoszenia wysłanego stąd na Szkopuł
 let oddajOd = 0;             // kiedy najwcześniej znowu sprawdzić, czy jest co oddać na konto uczestnika
 
@@ -330,7 +333,7 @@ const ludzieWidoku = f => f === "koniec" && wynikiSa ? uczestnicy(sklad, karty).
 /* wszystko, czego potrzebują widoki */
 const stan = (f, kolumny = wszystkie && kolumnyTablicy(k, wszystkie, wyniki)) => ({
   k, f, ja, powiadomienia, zadania, kolumny, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
-  tabela: kolumny ? tablicaKonkursu(k, kolumny, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
+  tabela: kolumny ? tablicaKonkursu(k, kolumny, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, testy: zakladka === "zadania" ? testyZadania(zadania && zadania[wybrane]) : null, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
 
@@ -348,12 +351,15 @@ function odswiez(calosc){
   if(calosc || w !== widok){
     widok = w;
     const kod = $("#kod"), kursor = kod && document.activeElement === kod ? [kod.selectionStart, kod.selectionEnd, kod.dataset.k, kod.scrollTop] : null;
+    const gdzie = kod && $(".prawa") ? [kod.dataset.k, $(".prawa").scrollTop] : null;
     narysowane = W.ruchome(s);
     tresc.innerHTML = W.konkurs(s, zakladki(f), narysowane);
     const t = tresc.querySelector("[data-szkopul]");
     if(t) t.replaceWith(trescSzkopula(t.dataset.szkopul));
     const n = $("#kod");
+    if(n && gdzie && n.dataset.k === gdzie[0]) $(".prawa").scrollTop = gdzie[1];
     if(n && kursor && n.dataset.k === kursor[2]){ n.focus(); n.setSelectionRange(kursor[0], kursor[1]); n.scrollTop = kursor[3]; }
+    zajmijTestami();
     return tik();
   }
   const r = W.ruchome(s);
@@ -362,6 +368,7 @@ function odswiez(calosc){
     if(el && narysowane[id] !== html) el.innerHTML = html;
   }
   narysowane = r;
+  zajmijTestami();
 }
 
 /* ═══ WYNIKI ═══ */
@@ -403,14 +410,63 @@ const ukryte = () => punktyUkryte(k);
 const wynikProbny = s => s.w === "CE" ? { w: "CE" } : s.pr !== undefined ? { w: s.pr } : probne[s.nr] || null;
 /** Dociąga ze Szkopuła wynik testów przykładowych. ocenione = zgłoszenie ma już wynik końcowy, więc na wstępny nie ma co czekać. */
 async function pobierzProbne(z, nr, ocenione){
-  if(probne[nr]) return probne[nr];
+  if(probne[nr] && probne[nr].testy) return probne[nr];
   try{
-    const w = await probneWspolnego(ID, ja.hash, z.id, +nr.slice(1)) || (ocenione ? { w: "" } : null);
+    const w = await probneWspolnego(ID, ja.hash, z.id, +nr.slice(1)) || (ocenione ? { w: "", testy: [] } : null);
     if(w){ probne[nr] = w; zapisz(probneKey(), probne); }
     return w;
   }catch(e){ console.warn(e); return null; }
 }
 const statusProbny = (z, w) => ustawStatus(z, !w || !w.w ? "" : w.w === "OK" ? "ok" : "zle", W.opisProbny(w) + (w && w.w === "CE" ? ". Nie liczy się jako próba." : ""));
+
+/* ─ testy przykładowe jednego zgłoszenia: wyniki wszystkich, a przy złym także wejście, oczekiwane wyjście i to, co wypisał program (testy.js) ─ */
+
+/** Co pokazać pod statusem zadania ze Szkopuła: { nr, t, najnowsze, p, test, plik, tresc, bieg, wiersz } albo null. Pokazujemy najnowsze zgłoszenie, chyba że uczestnik wybrał inne. */
+function testyZadania(z){
+  if(!ja || !z || z.z !== "szkopul") return null;
+  const l = [...moje().filter(s => s.k === z.k && s.nr.startsWith("s")), ...bezWyniku(z.k)].sort((a, b) => b.t - a.t), o = ogladane[z.k], s = l.find(x => o && x.nr === o.nr) || l[0];
+  if(!s || s.w === "CE") return null;
+  const p = probne[s.nr], w = { nr: s.nr, t: s.t, najnowsze: s === l[0], ocenione: !!s.w, p: p && p.testy ? p : null, id: z.id };
+  if(!w.p) return w;
+  const zle = p.testy.filter(t => t.w !== "OK"), wybrany = o && o.nr === s.nr;
+  w.test = wybrany && o.test === "" ? null : wybrany && zle.find(t => t.nazwa === o.test) || zle[0] || null;
+  if(!w.test) return w;
+  w.plik = przyklady(z.id, () => odswiez());
+  w.tresc = w.plik && trescTestu(w.plik, w.test.nazwa);
+  w.maly = !!w.tresc && typeof w.tresc.we === "string";
+  w.kod = w.maly ? kodZgloszenia(ID, ja.idK, s.nr) : "";
+  w.bieg = uruchomione.get(s.nr + "/" + w.test.nazwa) || null;
+  w.wiersz = w.bieg && w.bieg.stan === "jest" && !w.bieg.ce && typeof w.tresc.wy === "string" ? roznica(w.bieg.wy, w.tresc.wy, w.bieg.uciete) : -1;
+  return w;
+}
+let doTestow = false;         // po wysłaniu: gdy tylko są wyniki testów, panel ma do nich zjechać
+const pytane = new Map();    // nr zgłoszenia → ile razy pytaliśmy o jego testy przykładowe
+/** Dociąga to, czego brakuje w testyZadania(): wyniki testów starszego zgłoszenia i wyjście programu na otwartym teście. */
+function zajmijTestami(){
+  const z = zakladka === "zadania" && zadania && zadania[wybrane], w = testyZadania(z);
+  if(!w) return;
+  if(!w.p){                                                       // o zgłoszenie bez wyniku pyta już sprawdz()
+    const ile = pytane.get(w.nr) || 0;
+    if(!w.ocenione || ile > 2) return;
+    pytane.set(w.nr, ile + 1);
+    pobierzProbne(z, w.nr, true).then(p => p ? odswiez() : setTimeout(odswiez, 8000));
+    return;
+  }
+  const panel = $(".prawa"), st = $("#moje .status");
+  if(doTestow && w.najnowsze && panel && st){
+    doTestow = false;
+    if(document.activeElement !== $("#kod") && panel.scrollHeight > panel.clientHeight + 4) panel.scrollTo({ top: panel.scrollTop + st.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  }
+  if(w.kod && !w.bieg) odpalTest(w);
+}
+async function odpalTest({ nr, test, tresc, kod }){
+  const n = nr + "/" + test.nazwa;
+  uruchomione.set(n, { stan: "trwa" });
+  odswiez();
+  try{ uruchomione.set(n, { stan: "jest", ...await uruchomNa(kod, tresc.we) }); }
+  catch(e){ console.warn("Test przykładowy:", e); uruchomione.set(n, { stan: "blad" }); }
+  odswiez();
+}
 
 /* zadanie zaliczone u nas: ta sama lista co w zadaniach tematycznych i zapis na koncie (konto/konto.js) */
 function oznaczZaliczone(id){
@@ -466,6 +522,7 @@ async function wyslijSzkopul(z, kod){
     const { id } = await wyslijWspolnie(ID, ja.hash, z.id, kod);
     sprawdzane = "";
     wyslane[z.k] = id;
+    delete ogladane[z.k]; doTestow = true;
     zapamietaj(ID, ja.idK, "s" + id, { k: z.k, t, kod });
     dosylaj();
     sprawdz(z, { glosno: true });
@@ -502,10 +559,10 @@ async function sprawdz(z, { glosno = false } = {}){
       trwa = czekamy;
       for(const s of zgl.sort((a, b) => a.t - b.t)) if(dodajZgloszenie(s.nr, z, s)) nowe = s;
       if(!czekamy) break;
-      if(ukryte()){                                        // testy przykładowe są gotowe wcześniej niż cała reszta
-        const w = z.z === "szkopul" && wyslane[z.k] ? await pobierzProbne(z, "s" + wyslane[z.k]) : null;
+      const w = z.z === "szkopul" && wyslane[z.k] ? await pobierzProbne(z, "s" + wyslane[z.k]) : null;      // testy przykładowe są gotowe wcześniej niż cała reszta
+      if(ukryte()){
         if(w) statusProbny(z, w); else ustawStatus(z, "trwa", z.z === "szkopul" ? "Szkopuł sprawdza testy przykładowe…" : ktos + " ocenia…");
-      }else ustawStatus(z, "trwa", ktos + " ocenia…");
+      }else ustawStatus(z, "trwa", w && w.testy.length ? W.opisProbny(w) + ". Szkopuł ocenia dalej…" : ktos + " ocenia…");
       await spij(i < 6 ? 2500 : 8000);
     }
     const l = ukryte() ? moje().filter(s => s.k === z.k) : [];
@@ -563,10 +620,19 @@ tresc.addEventListener("click", async e => {
   else if(b.dataset.zad){ wybrane = +b.dataset.zad; odswiez(true); }
   else if("zakonczenie" in b.dataset){ if(!final) zacznijFinal(teraz(), "calosc"); }
   else if("kopiuj" in b.dataset){
-    try{ await navigator.clipboard.writeText(b.closest("div").querySelector("pre").textContent); b.textContent = "Skopiowano"; }
+    const t = b.dataset.kopiuj && testyZadania(otwarte());        // przy testach widać czasem tylko kawałek, a kopiujemy całość
+    try{ await navigator.clipboard.writeText(t ? b.dataset.kopiuj === "moje" ? t.bieg.wy : t.tresc[b.dataset.kopiuj] : b.closest("div").querySelector("pre").textContent); b.textContent = "Skopiowano"; }
     catch(err){ b.textContent = "Nie udało się"; }
     setTimeout(() => { b.textContent = "Kopiuj"; }, 1500);
   }
+  else if(b.dataset.zgl || b.dataset.test){
+    const z = otwarte(), t = testyZadania(z);
+    ogladane[z.k] = b.dataset.zgl ? { nr: b.dataset.zgl } : { nr: t.nr, test: b.getAttribute("aria-expanded") === "true" ? "" : b.dataset.test };
+    odswiez();
+    const n = tresc.querySelector(b.dataset.zgl ? `[data-zgl="${b.dataset.zgl}"]` : `[data-test="${CSS.escape(b.dataset.test)}"]`);
+    if(n) n.focus({ preventScroll: true });
+  }
+  else if("odpal" in b.dataset) odpalTest(testyZadania(otwarte()));
   else if("sprawdz" in b.dataset) sprawdz(otwarte(), { glosno: true });
   else if("wyslij" in b.dataset){
     const z = otwarte(), kod = $("#kod").value;

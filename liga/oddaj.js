@@ -25,6 +25,8 @@ const zapisz = (n, v) => { try{ localStorage.setItem(n, JSON.stringify(v)); }cat
 
 /** Moje zgłoszenia wysłane stąd ze wspólnego konta: { nr: { k, t } }. */
 export const wyslaneWspolnie = (id, idK) => Object.fromEntries(Object.entries(czytaj(klucz(id, idK))).filter(([nr]) => NR.test(nr)).map(([nr, x]) => [nr, { k: x.k, t: x.t }]));
+/** Kod zgłoszenia nr albo "", gdy nie ma go w tej przeglądarce (wysłane z innego urządzenia albo już oddane na konto uczestnika). */
+export const kodZgloszenia = (id, idK, nr) => (czytaj(klucz(id, idK))[nr] || {}).kod || "";
 export function zapamietaj(id, idK, nr, x){ const n = klucz(id, idK); zapisz(n, { ...czytaj(n), [nr]: x }); }
 
 /** Zgłoszenia bez wyniku: [{ nr, k, t }]. dok = mój dokument z wynikami, zgl = to, co już ocenione. */

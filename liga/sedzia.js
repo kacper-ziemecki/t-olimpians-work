@@ -11,7 +11,7 @@ let dziala = null;                       // { kto, kompilator }, które ostatnio
 
 const bezKolorow = s => String(s ?? "").replace(/\u001b\[[0-9;]*[A-Za-z]/g, "");
 const wiersze = a => (a || []).map(l => bezKolorow(l && l.text)).join("\n");
-const norma = s => String(s ?? "").replace(/\r\n/g, "\n").split("\n").map(l => l.replace(/[ \t]+$/, "")).join("\n").trim();
+export const norma = s => String(s ?? "").replace(/\r\n/g, "\n").split("\n").map(l => l.replace(/[ \t]+$/, "")).join("\n").trim();
 
 async function post(url, dane){
   const r = await fetch(url, {
@@ -37,7 +37,8 @@ async function wandbox(id, kod, we){
     return { ce: bezKolorow(d.compiler_error || d.compiler_message || "Kompilacja nie powiodła się.") };
   return { wy: String(d.program_output || ""), kod: parseInt(d.status, 10) || 0, wolno: false, ms: 0 };
 }
-async function uruchom(kod, we){
+/** Kompiluje i uruchamia kod na wejściu we: { ce } albo { wy, kod, wolno, ms }; brak sieci rzuca wyjątek. */
+export async function uruchom(kod, we){
   const proby = [...GODBOLT.map(id => [godbolt, id]), ...WANDBOX.map(id => [wandbox, id])];
   if(dziala) proby.unshift(dziala);
   let blad;

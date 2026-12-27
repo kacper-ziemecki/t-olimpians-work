@@ -232,7 +232,7 @@ function rundyHTML(){
   const t = teraz(), moja = ja ? ja.liga : "", wiersz = k => {
     const f = faza(k, t), l = ligaOf(k.liga);
     return `<li><a href="${adresKonkursu(k.id)}" class="${f === "przed" || f === "koniec" ? f : "trwa"}">${ranga(l)}<div><b>${esc(k.nazwa)}</b>
-      <small>${esc(twarde(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join("\u00a0· ")))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
+      <small>${esc(twarde(["Liga " + l.nazwa, kiedy(k.start), ileTrwa(k.trwa), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join("\u00a0· ")))}</small></div><span data-runda="${esc(k.id)}">${stanRundy(k, t)}</span></a></li>`;
   };
   const grupa = (tytul, l) => l.length ? `${tytul ? `<h3>${tytul}</h3>` : ""}<ul class="lista lw-rundy">${l.map(wiersz).join("")}</ul>` : "";
   const czynne = rundy.filter(k => faza(k, t) !== "koniec").sort((a, b) => a.start - b.start);

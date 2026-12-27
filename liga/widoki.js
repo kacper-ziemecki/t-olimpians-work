@@ -33,7 +33,7 @@ const SEKRETY = {
 export const opisProbny = w => !w || !w.w ? "Wysłane" : w.w === "CE" ? WERDYKTY.CE : w.w === "OK" ? "Testy przykładowe zaliczone"
   : w.testy && w.testy.length > 1 ? `Testy przykładowe: ${w.testy.filter(t => t.w === "OK").length} z ${w.testy.length} zaliczone` : `Testy przykładowe: ${(WERDYKTY[w.w] || "błąd").toLowerCase()}${w.test ? " (test " + w.test + ")" : ""}`;
 
-const szczegoly = k => esc([wlasnaNazwa(k) && k.runda, "Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.minuty), k.punktacja === "icpc" ? "zasady ICPC" : "0–\u2060100 punktów za zadanie"].filter(Boolean).join(" · "));
+const szczegoly = k => esc([wlasnaNazwa(k) && k.runda, "Liga " + ligaOf(k.liga).nazwa, k.ile ? ileZadan(k.ile) : "", ileTrwa(k.trwa), k.punktacja === "icpc" ? "zasady ICPC" : "0–\u2060100 punktów za zadanie"].filter(Boolean).join(" · "));
 const glowka = k => `<div class="naglowek">${ranga(k.liga, "Liga " + ligaOf(k.liga).nazwa)}<div><h1>${esc(k.nazwa)}</h1><p>${szczegoly(k)}</p></div></div>`;
 const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ? ""
   : `<p class="nota">To konkurs ligi ${ligaOf(s.k.liga).nazwa}, ${s.ja.liga ? "a Ty jesteś w lidze " + ligaOf(s.ja.liga).nazwa : "a Ty nie masz jeszcze wybranej ligi"}. Możesz oglądać, ale nie startujesz. ${mojaCzesc(s) ? `<a href="${adresKonkursu(mojaCzesc(s).id)}">Przejdź do swojej ligi</a>` : `<a href="/liga/#ligi">Zmień ligę</a>`}</p>`;
@@ -42,7 +42,7 @@ const gosc = s => !s.ja ? `<p class="nota">Oglądasz jako admin.</p>` : s.moge ?
 
 const mojaCzesc = s => s.ja && s.czesci.find(k => k.liga === s.ja.liga);
 /** Ligi rundy łączonej jako plan godzin: od której startuje każda, a koniec wspólny. moj = konkurs z tej strony. */
-const planLig = (l, moj = "") => `<ol class="lr-plan">${l.map(k => `<li${k.id === moj ? ` class="ta" aria-current="page"` : ""}><a href="${adresKonkursu(k.id)}">${ranga(k.liga)}<b>${ligaOf(k.liga).nazwa}</b><time>${godzina(k.start)}</time><small>${esc([wlasnaNazwa(k), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join(" · "))}</small></a></li>`).join("")}</ol>`;
+const planLig = (l, moj = "") => `<ol class="lr-plan">${l.map(k => `<li${k.id === moj ? ` class="ta" aria-current="page"` : ""}><a href="${adresKonkursu(k.id)}">${ranga(k.liga)}<b>${ligaOf(k.liga).nazwa}</b><time>${godzina(k.start)}</time><small>${esc([wlasnaNazwa(k), ileTrwa(k.trwa), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).join(" · "))}</small></a></li>`).join("")}</ol>`;
 /** Strona pod linkiem do całej rundy, gdy nie wiadomo, do której ligi kogoś przenieść. */
 export const runda = (l, ja) => `<section class="obudowa"><div class="tytul"><h1>${esc(l[0].runda)}</h1></div>
   <p class="nota">${ja ? ja.liga ? `Twoja liga (${ligaOf(ja.liga).nazwa}) nie startuje w tej rundzie. Możesz obejrzeć pozostałe.` : `Nie masz jeszcze wybranej ligi. <a href="/liga/#ligi">Wybierz ligę</a>, a potem wróć tutaj.` : "Oglądasz jako admin. Każda liga ma swój konkurs, a uczestnicy trafiają z tego linku od razu do swojego."}</p>

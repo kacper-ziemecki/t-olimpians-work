@@ -415,7 +415,7 @@ function zawodyHTML(id){
   const stare = moje.filter(k => faza(k, t) === "koniec" && t - koniec(k) < WYNIKI_MS).sort((a, b) => b.start - a.start);
   const wiersz = k => {
     const d = new Date(k.start), f = faza(k, t), trwa = f !== "przed" && f !== "koniec" && k.liga === id, l = k.grupa && ligaOf(k.liga);
-    const opis = [l && (k.liga === id ? "Twoja liga" : "Liga " + l.nazwa), d.toLocaleString("pl-PL", { weekday: "long", hour: "2-digit", minute: "2-digit" }), ileTrwa(k.minuty), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).map(x => x.replace(/ /g, "\u00a0")).join(" · ");
+    const opis = [l && (k.liga === id ? "Twoja liga" : "Liga " + l.nazwa), d.toLocaleString("pl-PL", { weekday: "long", hour: "2-digit", minute: "2-digit" }), ileTrwa(k.trwa), k.ile ? ileZadan(k.ile) : ""].filter(Boolean).map(x => x.replace(/ /g, "\u00a0")).join(" · ");
     return `<li class="${trwa ? "trwa" : f === "koniec" ? f : "przed"}"><span class="lg-kiedy"><span class="lg-data"><b>${d.getDate()}</b>${esc(d.toLocaleString("pl-PL", { month: "short" }))}</span>${l ? odznakaHTML(l) : ""}</span>
       <div><b>${esc(k.nazwa)}</b><small>${esc(opis)}</small>
         <div class="lg-akcje"><a class="${trwa ? "btn-primary" : "btn-ghost"}" href="${esc(adresKonkursu(k.id))}">${trwa ? "Wejdź na konkurs" : f === "koniec" ? "Wyniki" : "Strona konkursu"}</a>

@@ -29,7 +29,7 @@ export function wierszGrupy(id, l, t){
   const czesc = k => {
     const fk = faza(k, t), liga = ligaOf(k.liga);
     const stan = fk === "przed" ? (f === "trwa" ? "startuje " + zaIle(k.start - t) : "") : fk === "trwa" ? "rozwiązuje" : fk === "koniec" ? "" : "prezentacja";
-    return `<li${fk === "przed" || fk === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt=""><div><b>${liga.nazwa}${wlasnaNazwa(k) ? ": " + esc(k.nazwa) : ""}</b><small>${esc(["od " + oKtorej(k.start, kon), ileTrwa(k.minuty), ileZadan(k.ile) + (k.dodatkowe ? " + " + ileDodatkowych(k.dodatkowe) : ""), stan].filter(Boolean).join(" · "))}</small></div>
+    return `<li${fk === "przed" || fk === "koniec" ? "" : ` class="trwa"`}><img src="/img/rangi/klawisz-${liga.id}.svg" alt=""><div><b>${liga.nazwa}${wlasnaNazwa(k) ? ": " + esc(k.nazwa) : ""}</b><small>${esc(["od " + oKtorej(k.start, kon), ileTrwa(k.trwa), ileZadan(k.ile) + (k.dodatkowe ? " + " + ileDodatkowych(k.dodatkowe) : ""), stan].filter(Boolean).join(" · "))}</small></div>
       <div class="akcje">${fk === "przed" ? "" : `<a class="btn-ghost" href="#zgloszenia=${k.id}">Zgłoszenia</a>`}${fk === "koniec" ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}" target="_blank">Wyniki</a><a class="${k.rating ? "btn-ghost" : "btn-primary"}" href="#rating=${k.id}">${k.rating ? "Rating" : "Nalicz rating"}</a>`
         : fk === "przed" ? "" : `${k.ukryjRanking ? `<a class="btn-ghost" href="${adresKonkursu(k.id)}&amp;admin" target="_blank">Ranking na żywo</a>` : ""}<button type="button" class="btn-ghost" data-powiadom="${k.id}">Powiadom tę ligę</button>`}</div></li>`;
   };
@@ -42,16 +42,20 @@ export function wierszGrupy(id, l, t){
 /** Druga połowa zaproszenia; pierwszą („Zapraszamy na rundę…”) składa admin.js. */
 export function godzinyLig(l){
   const kon = koniecGrupy(l);
-  return l.map(k => `• ${ligaOf(k.liga).nazwa}${wlasnaNazwa(k) ? ` („${k.nazwa}”)` : ""}: start o ${oKtorej(k.start, kon)}, ${ileTrwa(k.minuty)} na zadania`).join("\n") + `\n\nWszyscy kończą razem o ${godzina(kon)}.`;
+  return l.map(k => `• ${ligaOf(k.liga).nazwa}${wlasnaNazwa(k) ? ` („${k.nazwa}”)` : ""}: start o ${oKtorej(k.start, kon)}, czas ${ileTrwa(k.trwa)}`).join("\n") + `\n\nWszyscy kończą razem o ${godzina(kon)}.`;
 }
 
-/** Plan startów: koniec jest wspólny, więc każda liga zaczyna o tyle wcześniej, ile trwa jej prezentacja i zadania.
-    czesci = [{ liga, minuty, stala: null | { start, prez } }]; stala = ta liga już wystartowała, więc przy zmianie końca zmienia się jej czas, a nie start. */
+/** Plan startów: koniec jest wspólny, więc każda liga zaczyna o tyle wcześniej, ile trwa jej runda. Prezentacja otwiera rundę i wlicza się w jej czas.
+    czesci = [{ liga, trwa, stala: null | konkurs }]; stala = ta liga już wystartowała, więc przy zmianie końca zmienia się jej czas, a nie start.
+    Wynik: { liga, start (prezentacja), od (zadania), trwa (cała runda), minuty (same zadania), zaczeta }. */
 export function ulozPlan(kon, prez, czesci){
   return czesci.map(c => {
-    if(c.stala) return { liga: c.liga, start: c.stala.start, od: c.stala.start + c.stala.prez, minuty: Math.round((kon - c.stala.start - c.stala.prez) / 60000), zaczeta: true };
-    const od = kon - c.minuty * 60000;
-    return { liga: c.liga, start: od - prez, od, minuty: c.minuty, zaczeta: false };
+    if(c.stala){
+      const zmiana = Math.round((kon - koniec(c.stala)) / 60000);
+      return { liga: c.liga, start: c.stala.start, od: c.stala.start + c.stala.prez, trwa: c.stala.trwa + zmiana, minuty: c.stala.minuty + zmiana, zaczeta: true };
+    }
+    const start = kon - c.trwa * 60000;
+    return { liga: c.liga, start, od: start + prez, trwa: c.trwa, minuty: c.trwa - prez / 60000, zaczeta: false };
   });
 }
 export function planHTML(plan, kon){
@@ -60,6 +64,6 @@ export function planHTML(plan, kon){
   const od = Math.min(...dobre.map(p => p.start)), w = t => ((t - od) / (kon - od) * 100).toFixed(2) + "%";
   return `<ol class="lg-plan">${dobre.map(p => {
     const l = ligaOf(p.liga);
-    return `<li style="--lk:${l.kolor};--od:${w(p.start)};--zad:${w(p.od)}"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><div><b>${l.nazwa}</b><small>prezentacja <strong>${oKtorej(p.start, kon)}</strong>, zadania <strong>${oKtorej(p.od, kon)}</strong> · ${ileTrwa(p.minuty)}${p.zaczeta ? " · już trwa" : ""}</small></div><i aria-hidden="true"></i></li>`;
+    return `<li style="--lk:${l.kolor};--od:${w(p.start)};--zad:${w(p.od)}"><img src="/img/rangi/klawisz-${l.id}.svg" alt=""><div><b>${l.nazwa}</b><small>prezentacja <strong>${oKtorej(p.start, kon)}</strong>, zadania <strong>${oKtorej(p.od, kon)}</strong> (${ileTrwa(p.minuty)})${p.zaczeta ? " · już trwa" : ""}</small></div><i aria-hidden="true"></i></li>`;
   }).join("")}</ol><p class="lg-koniec">Wszystkie ligi kończą <strong>${esc(dzienSlownie(kon))}</strong> o <strong>${godzina(kon)}</strong></p>`;
 }

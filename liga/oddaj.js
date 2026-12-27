@@ -83,7 +83,7 @@ export async function oddajZalegle(hash, idK){
   if(!rundy.length || !sesjaSzkopul(hash)) return;
   await ustawZegar();                    // komputer z zegarem do przodu nie może oddać rozwiązań przed końcem rundy
   for(const [n, id] of rundy){
-    const d = await getDoc(konkursRef(id)), k = czystyKonkurs(id, d.data());
+    const d = await getDoc(konkursRef(id)), k = czystyKonkurs(id, d.data(), true);
     if(!k){ if(!d.exists()) localStorage.removeItem(n); continue; }
     if(faza(k) !== "koniec") continue;
     const r = wynikRef(id, idK), dok = (await getDoc(r)).data(), zgl = { ...(dok && dok.zgl) }, nowe = {};

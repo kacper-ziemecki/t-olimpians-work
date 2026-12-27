@@ -1,6 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — strona konkursu ligi: sam HTML (logika w strona.js, wygląd w strona.css)
 
+   Górę strony walki (mistrzostwa) rysuje liga/mistrz/walka.js, a zadanie() jest wspólne.
+
    s = stan(f) ze strona.js. ruchome(s) = części, które zmieniają się na żywo: { id elementu: HTML }, konkurs(s, zakładki, ruchome(s)) = całość.
    ══════════════════════════════════════════════════════════════════ */
 
@@ -166,7 +168,7 @@ function litery({ k, zadania, wybrane, moje, bezPunktow, probne }){
 const SKAD = { tol: "T-Olimpians", szkopul: "Szkopuł", cf: "Codeforces" };
 const akapity = (t, a) => a.length ? `${t ? `<h3>${t}</h3>` : ""}${a.map(x => `<p>${esc(x)}</p>`).join("")}` : "";
 
-function zadanie(s, r){
+export function zadanie(s, r){
   const z = s.zadania[s.wybrane], tol = z.z === "tol";
   const tresc = tol
     ? akapity("", z.tresc) + akapity("Wejście", z.wejscie) + akapity("Wyjście", z.wyjscie)
@@ -176,7 +178,7 @@ function zadanie(s, r){
     : z.z === "szkopul" ? `<div data-szkopul="${esc(z.id)}"></div><p class="nota">Źródło: <a href="${esc(z.url)}" target="_blank" rel="noopener">to zadanie na Szkopule</a></p>`
     : `<p>Treść jest na Codeforces i otworzy się w nowej karcie. Wynik pokaże się tutaj.</p><a class="btn-primary" href="${esc(z.url)}" target="_blank" rel="noopener">Otwórz treść</a>`;
   const prawa = s.f === "koniec"
-    ? `<p class="nota">Konkurs się skończył.${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>${z.z === "szkopul" ? poRundzie(s, z) : ""}` : wysylanie(s, z);
+    ? `<p class="nota">${s.k.mistrz ? "Walka się skończyła." : "Konkurs się skończył."}${tol ? ` To samo zadanie możesz dalej ćwiczyć w <a href="${esc(z.url)}" target="_blank" rel="noopener">zadaniach tematycznych</a>.` : ""}</p>${z.z === "szkopul" ? poRundzie(s, z) : ""}` : wysylanie(s, z);
   return `<div class="zadanie${z.z === "szkopul" ? " szkopul" : ""}"><section class="obudowa tresc"><h2>${z.lit}. ${esc(z.nazwa)}</h2>
       <p class="limity">${esc([z.dod && "Zadanie dodatkowe", z.skad || SKAD[z.z], z.czas && "limit czasu " + z.czas, z.pamiec && "pamięć " + z.pamiec].filter(Boolean).join(" · "))}</p>${tresc}</section>
     <section class="obudowa wyslij"><div class="prawa">${prawa}<div id="moje">${r.moje}</div></div></section></div>`;
@@ -201,8 +203,8 @@ function wysylanie(s, z){
   if(z.z === "tol") return edytor("Wyślij") + zasada;
   if(z.z === "cf") return `<form id="cf"><label for="cfLogin">Twój login na Codeforces</label><div class="rzad"><input type="text" id="cfLogin" name="login" value="${esc(s.ja.cf)}" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="${s.ja.cf ? "btn-ghost" : "btn-primary"}">Zapisz</button></div></form>
     ${s.ja.cf ? `<p class="nota">Wyślij rozwiązanie z konta ${esc(s.ja.cf)}, a potem wróć tutaj po wynik.</p>${zasada}<div class="guziki"><a class="btn-primary" href="https://codeforces.com/problemset/submit/${esc(z.id)}" target="_blank" rel="noopener">Wyślij na Codeforces</a><button type="button" class="btn-ghost" data-sprawdz>Sprawdź wynik</button></div>` : ""}`;
-  return edytor("Wyślij") + zasada + `<p class="nota">Rozwiązania wysyła konto T-Olimpians, a zgłoszenia prosto na Szkopule się nie liczą. Po rundzie najlepsze trafią na Twoje konto na Szkopule. <button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`
-    + (s.sesjaSzk ? "" : logowanieSzk("Na tym urządzeniu nie masz zalogowanego Szkopuła. Możesz wysyłać i bez tego, ale zaloguj się przed końcem rundy, żeby rozwiązania trafiły na Twoje konto.", "btn-ghost"));
+  return edytor("Wyślij") + zasada + `<p class="nota">Rozwiązania wysyła konto T-Olimpians, a zgłoszenia prosto na Szkopule się nie liczą. ${s.k.mistrz ? "Po walce" : "Po rundzie"} najlepsze trafią na Twoje konto na Szkopule. <button type="button" class="link" data-sprawdz>Sprawdź wynik</button></p>`
+    + (s.sesjaSzk ? "" : logowanieSzk(`Na tym urządzeniu nie masz zalogowanego Szkopuła. Możesz wysyłać i bez tego, ale zaloguj się przed końcem ${s.k.mistrz ? "walki" : "rundy"}, żeby rozwiązania trafiły na Twoje konto.`, "btn-ghost"));
 }
 /* ─ testy przykładowe (testyZadania() w strona.js) ─ */
 

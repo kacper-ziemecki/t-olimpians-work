@@ -4,6 +4,8 @@
      /liga/           T-Olimpians League: konto, ligi, rundy i ranking (league.js)
      /liga/?k=<id>    jeden konkurs: odliczanie i uczestnicy → prezentacja banerów → zadania i ranking → zakończenie (zakonczenie.js) → podium i wyniki
      /liga/?k=r--<id>  runda łączona: przenosi do konkursu ligi tej osoby (laczona.js); admin i ktoś z innej ligi dostają listę lig
+     /liga/?k=m--<id>  mistrzostwa 1 na 1: drabinka, program i walka na żywo (mistrz/strona.js)
+     /liga/?k=<id walki>  jedna walka mistrzostw: zadania i wysyłanie stąd, a mata, zapowiedź i werdykt z mistrz/walka.js; bez rankingu, składu i prezentacji rundy
      /liga/?k=<id>&admin   to samo oczami admina (z ukrytym rankingiem), także gdy na tym komputerze jest zapisany hasz ucznia
 
    Zawodnik loguje się haszem (konto.js): uczeń tym z listy postępów, pozostali swoim z konta otwartego. Dane i fazy konkursu: konkursy.js. Treści ze Szkopuła: tresc.js. Wygląd: widoki.js i strona.css.
@@ -16,14 +18,14 @@
    Każde ocenione zgłoszenie zapisuje się też w przeglądarce i jest dosyłane do bazy, gdyby na chwilę padł internet.
    ══════════════════════════════════════════════════════════════════ */
 
-import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, setDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import "/konto/konto.js";
 import { db, parseHash, savedStudentHash, saveStudentHash, savedPanelId, ligaCollection } from "/progress-app/uczniowie.js";
 import { kartyLigiCol, ranking } from "/progress-app/baner.js";
 import { przygotujFilmy } from "/progress-app/film.js";
 import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
-  teraz, ustawZegar, dobreId, czyGrupa, wczytajGrupe, adresKonkursu, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
+  teraz, ustawZegar, dobreId, czyGrupa, czyMistrz, wczytajGrupe, adresKonkursu, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
   faza, poczatek, koniec, pierwsze100, kiedyKomplet, kolumnyTablicy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, godzina, napis
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
@@ -59,6 +61,7 @@ let kartySa = false;
 let sklad = null;            // skład zamrożony na starcie
 let G = null;                // runda łączona, do której należy ten konkurs (laczona.js)
 let inni = [];               // uczestnicy jej pozostałych lig, zamrożeni razem ze składem
+let walka = null;            // walka mistrzostw (mistrz/walka.js), gdy ten konkurs nią jest
 let naInnych = 0;            // od kiedy po rundzie czekamy na wyniki pozostałych lig
 let wynikiSa = false;
 let rating = null;           // zmiany ratingu; null = admin jeszcze nie naliczył
@@ -114,6 +117,7 @@ function dymek(t){
 /* ═══ START ═══ */
 
 const komunikat = (...a) => { tresc.innerHTML = W.komunikat(...a); };
+const BRAK_KONKURSU = ["Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Wszystkie rundy"], BRAK_MISTRZOSTW = ["Nie ma takich mistrzostw", "Mogły zostać usunięte.", "/liga/", "Wszystkie rundy"];
 const BRAK_SIECI = ["Brak połączenia", "Nie udało się połączyć z bazą. Sprawdź internet i odśwież stronę."];
 
 (async function start(){
@@ -155,12 +159,14 @@ async function otworzRunde(){
 
 function otworz(){
   if(czyGrupa(ID)) return otworzRunde().catch(e => { console.error(e); komunikat(...BRAK_SIECI); });
+  if(czyMistrz(ID)) return import("/liga/mistrz/strona.js").then(m => m.otworzMistrzostwa(ID, { ja, tresc, bezZdjec, brak: () => komunikat(...BRAK_MISTRZOSTW), blad: e => { console.error(e); komunikat(...BRAK_SIECI); } }), e => { console.error(e); komunikat(...BRAK_SIECI); });
   let liga = "", odlacz = null;
   const blad = e => { console.error(e); if(!k) komunikat(...BRAK_SIECI); else dymek("Połączenie z bazą przerwane. Odśwież stronę."); };
   onSnapshot(konkursRef(ID), s => {
-    k = czystyKonkurs(ID, s.data());
-    if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Wszystkie rundy"); }
+    k = czystyKonkurs(ID, s.data(), true);
+    if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat(...BRAK_KONKURSU); }
     tytul();
+    if(k.mistrz) wejdzNaMate(blad);
     if(k.grupa && !G) G = otworzGrupe(k.grupa, ID, bezZdjec, () => odswiez());
     if(stoBylo < poczatek(k)) przygotujDzwiek();
     if(k.liga !== liga){
@@ -173,7 +179,7 @@ function otworz(){
   onSnapshot(wynikiCol(ID), s => {
     ({ sklad, inni, rating, powiadomienia, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
     odswiez();
-    pokazPowiadomienia(teraz());                                 // w karcie w tle zegar tyka rzadko, a dźwięk ma być od razu
+    if(!k || !k.mistrz) pokazPowiadomienia(teraz());             // w karcie w tle zegar tyka rzadko, a dźwięk ma być od razu
   }, blad);
   setInterval(tik, 200);
   setInterval(() => { dosylaj(); if(ja) doslijKody(ID, ja); }, 5000);
@@ -181,7 +187,15 @@ function otworz(){
   setInterval(() => { if(k && faza(k) === "trwa") sprawdzZewnetrzne(CO_ILE_MS - 5000); }, CO_ILE_MS);
 }
 
-const moge = () => !!ja && (ja.liga === k.liga || !!(sklad && sklad.some(x => x.id === ja.idK)));
+/** Walka mistrzostw: mata i werdykt dochodzą z osobnego modułu, a do czasu jego wczytania strona czeka. */
+let mataW = null;
+function wejdzNaMate(blad){
+  mataW ||= import("/liga/mistrz/walka.js").then(m => {
+    walka = m.otworzWalke(() => k, { ja, bezZdjec, blad, zmiana: () => odswiez(), brak: () => komunikat(...BRAK_MISTRZOSTW) });
+  }).catch(blad);
+}
+
+const moge = () => k.mistrz ? !!walka && walka.walcze() : !!ja && (ja.liga === k.liga || !!(sklad && sklad.some(x => x.id === ja.idK)));
 /** Moje zgłoszenia: z bazy i te, które jeszcze czekają w przeglądarce na dosłanie. */
 function moje(){
   if(!ja) return [];
@@ -212,17 +226,26 @@ let bylaFaza = "", filmyOd = 30000 + Math.random() * 60000;
 const wczesniej = 30000 + Math.random() * 30000;               // tyle przed końcem rundy łączonej wczytujemy wyniki pozostałych lig; każdy w innej chwili
 function tik(){
   if(!k) return;
-  const t = teraz(), f = faza(k, t);
+  if(k.mistrz && !(walka && walka.gotowa())) return;
+  const t = teraz();
+  if(walka) k.konczy = walka.konczy(t);
+  const f = faza(k, t);
   if(f !== bylaFaza){
     const przed = bylaFaza;
     bylaFaza = f;
     if(f === "koniec"){
-      zakladka = "ranking";
+      zakladka = walka ? "walka" : "ranking";
       if(k.ukryjPunkty) for(const x in status) delete status[x];      // od teraz widać prawdziwe wyniki
       // zgłoszenia sprzed końca mogą się jeszcze oceniać
       if(przed === "trwa"){ setTimeout(() => sprawdzZewnetrzne(0), 3000); setTimeout(() => sprawdzZewnetrzne(0), 60000); }
     }
     odswiez(true);
+  }
+  if(walka){                                                     // reszta tej funkcji to pokazy, skład i powiadomienia zwykłej rundy
+    walka.tik(t);
+    if(f === "przed" || f === "prezentacja") W.odliczaj($("#odliczanie"), poczatek(k) - t);
+    if(f === "koniec" && !walka.czeka()) oddajNaKonto();
+    return zegary(f, t);
   }
   // pierwszy uczestnik na stronie zamraża skład; gdyby się nie udało, próbujemy znowu co 2 s
   const zamrazam = f === "sklad" || k.grupa && wynikiSa && !sklad && (f === "prezentacja" && G.kartySa() || f === "trwa");      // w rundzie łączonej prez jest znane od razu, więc faza „sklad” nie występuje
@@ -264,9 +287,12 @@ function tik(){
     else if(p.podium) zacznijFinal(t, "podium");          // ktoś zagląda później: od razu podium, całość pod guzikiem
     else finalPusty = true;
   }
-  for(const el of tresc.querySelectorAll("[data-zegar]")) napis(el, zegarek((f === "prezentacja" ? poczatek(k) : koniec(k)) - t));
+  zegary(f, t);
+}
+function zegary(f, t){
+  for(const el of tresc.querySelectorAll("[data-zegar]")) napis(el, zegarek(walka && f === "koniec" ? koniec(k) - poczatek(k) : (f === "prezentacja" ? poczatek(k) : koniec(k)) - t));
   const p = tresc.querySelector("[data-postep]");
-  if(p){ const x = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.minuty * 60000))).toFixed(4)})`; if(p.style.transform !== x) p.style.transform = x; }
+  if(p){ const x = `scaleX(${Math.max(0, Math.min(1, (t - poczatek(k)) / (k.mistrz ? koniec(k) - poczatek(k) : k.minuty * 60000))).toFixed(4)})`; if(p.style.transform !== x) p.style.transform = x; }
 }
 /* ─ „Pierwsze 100 pkt”: raz na rundę wyskakuje u wszystkich ─
    Kto ma stronę otwartą, widzi go od razu, a gdy siedzi w innej karcie, po powrocie, byle nie za późno.
@@ -364,27 +390,31 @@ const ludzieWidoku = f => f === "koniec" && wynikiSa ? uczestnicy(sklad, karty).
 /* wszystko, czego potrzebują widoki */
 const stan = (f, kolumny = wszystkie && kolumnyTablicy(k, wszystkie, wyniki)) => ({
   k, f, ja, czesci: G ? G.czesci : [], ligi: G && f === "przed" && kartySa ? G.ligi(karty) : null, powiadomienia, zadania, kolumny, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
-  tabela: kolumny ? tablicaKonkursu(k, kolumny, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, testy: zakladka === "zadania" ? testyZadania(zadania && zadania[wybrane]) : null, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
+  tabela: kolumny && !k.mistrz ? tablicaKonkursu(k, kolumny, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, testy: zakladka === "zadania" ? testyZadania(zadania && zadania[wybrane]) : null, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
 });
-const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
+const zakladki = f => walka ? walka.zakladki(f) : f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];
 
+const ruchome = s => walka ? { ...W.ruchome(s), mwStan: walka.stan() } : W.ruchome(s);
 /** Rysuje to, co się zmieniło. calosc = od nowa, inaczej tylko ruchome części (żeby nie kasować wpisywanego loginu ani kodu). */
 function odswiez(calosc){
-  if(!k) return;
+  if(!k || k.mistrz && !(walka && walka.gotowa())) return;
+  if(walka) k.konczy = walka.konczy(teraz());
   const f = faza(k);
   finalPusty = false;
   if(f === "trwa" || f === "koniec") pobierzZadania();
   dobierzZadania();
   komplet = ja && wszystkie ? kiedyKomplet(k, wszystkie, moje()) : 0;
-  if(!zakladki(f).includes(zakladka)) zakladka = "ranking";
+  if(!zakladki(f).includes(zakladka)) zakladka = walka ? "walka" : "ranking";
   if(final && zadania) final.dane(calyFinal());
   const s = stan(f), w = [f, zakladka, s.moge, ...s.czesci.map(x => [x.id, x.start, x.minuty, x.ile])].join();
   if(calosc || w !== widok){
     widok = w;
     const kod = $("#kod"), kursor = kod && document.activeElement === kod ? [kod.selectionStart, kod.selectionEnd, kod.dataset.k, kod.scrollTop] : null;
     const gdzie = kod && $(".prawa") ? [kod.dataset.k, $(".prawa").scrollTop] : null;
-    narysowane = W.ruchome(s);
-    tresc.innerHTML = W.konkurs(s, zakladki(f), narysowane);
+    narysowane = ruchome(s);
+    tresc.innerHTML = walka ? walka.html(s, zakladki(f), narysowane) : W.konkurs(s, zakladki(f), narysowane);
+    const gdzieMata = tresc.querySelector("[data-mata]");
+    if(gdzieMata) gdzieMata.replaceWith(walka.mata);             // ten sam element przez całą walkę, żeby banery nie ruszały od nowa
     const t = tresc.querySelector("[data-szkopul]");
     if(t) t.replaceWith(trescSzkopula(t.dataset.szkopul));
     const n = $("#kod");
@@ -393,7 +423,7 @@ function odswiez(calosc){
     zajmijTestami();
     return tik();
   }
-  const r = W.ruchome(s);
+  const r = ruchome(s);
   for(const [id, html] of Object.entries(r)){
     const el = document.getElementById(id);
     if(el && narysowane[id] !== html) el.innerHTML = html;
@@ -519,8 +549,11 @@ const ILE = s => k.punktacja === "oi" ? s.p + " pkt" : WERDYKTY[s.w];
 
 const losowe = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
 async function wyslijTol(z, kod){
-  const t = teraz(), bezPunktow = ukryte();
+  const t = teraz(), bezPunktow = ukryte(), nr = "t" + losowe();
   let pr;                                                        // wynik testów przykładowych
+  /* w walce przeciwnik i widzowie muszą wiedzieć, że coś się jeszcze ocenia, bo inaczej wynik zapadłby bez tego zgłoszenia */
+  const zapowiedz = co => { if(walka) setDoc(wynikRef(ID, ja.idK), { nick: mojNick(), czeka: { [nr]: co } }, { merge: true }).catch(e => console.warn("Zapowiedź zgłoszenia:", e)); };
+  zapowiedz({ k: z.k, t });
   sprawdzane = z.k;
   ustawStatus(z, "trwa", "Kompilowanie…");
   try{
@@ -529,7 +562,6 @@ async function wyslijTol(z, kod){
       przyklady: bezPunktow ? w => { pr = w; ustawStatus(z, "trwa", W.opisProbny({ w }) + ". Zapisuję zgłoszenie…"); } : null
     });
     sprawdzane = "";
-    const nr = "t" + losowe();
     if(dodajZgloszenie(nr, z, { t, w: r.w, p: r.p, pr })) zachowajKod(ID, ja, nr, z.id, kod);
     if(r.w !== "CE" && ukryte()) statusProbny(z, { w: pr });
     else if(r.w === "OK"){
@@ -540,6 +572,7 @@ async function wyslijTol(z, kod){
   }catch(e){
     console.error("Sędzia:", e);
     sprawdzane = "";
+    zapowiedz(deleteField());
     ustawStatus(z, "zle", "Sprawdzarka nie odpowiada. To zgłoszenie się nie liczy, wyślij jeszcze raz.");
   }
 }

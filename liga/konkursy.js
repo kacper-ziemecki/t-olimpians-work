@@ -26,6 +26,7 @@
      training_items_konkurs_<id>/_pierwszy    tylko w starych rundach, po dawnym komunikacie „Pierwszy submit”; nikt go już nie czyta
      training_items_konkurs_<id>/_powiadomienia   { wpisy: { <id>: { t, tekst } } } — wiadomości admina do uczestników w trakcie rundy (liga/powiadomienia.js); wycofana znika z wpisów
      training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
+     training_items_admin_<id panelu>_kody_<id>/<nr zgłoszenia>   { kto, z, kod, t } — kody zgłoszeń do zadań T-Olimpians, widzi je tylko admin (liga/kody.js)
      zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
 
    PRZEBIEG: start → prezentacja (prez) → zadania (minuty) → koniec. Wszystko liczy się z zegara serwera, nie ucznia.

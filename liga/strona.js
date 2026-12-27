@@ -38,6 +38,7 @@ import { pokazPowiadomienie, zamknijPowiadomienie, trwaPowiadomienie, dzwonek } 
 import { ocen } from "/liga/sedzia.js";
 import { wyslijWspolnie, zeWspolnego, probneWspolnego, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
 import { zapamietaj, wyslaneWspolnie, czekajace, kodZgloszenia, stanOddania, oddaj } from "/liga/oddaj.js";
+import { zachowajKod, doslijKody } from "/liga/kody.js";
 import { przyklady, trescTestu, uruchomNa, roznica } from "/liga/testy.js";
 import { trescSzkopula } from "/liga/tresc.js";
 import * as W from "/liga/widoki.js";
@@ -158,7 +159,7 @@ function otworz(){
     pokazPowiadomienia(teraz());                                 // w karcie w tle zegar tyka rzadko, a dźwięk ma być od razu
   }, blad);
   setInterval(tik, 200);
-  setInterval(dosylaj, 5000);
+  setInterval(() => { dosylaj(); if(ja) doslijKody(ID, ja); }, 5000);
   addEventListener("focus", () => sprawdzZewnetrzne(20000));
   setInterval(() => { if(k && faza(k) === "trwa") sprawdzZewnetrzne(CO_ILE_MS - 5000); }, CO_ILE_MS);
 }
@@ -498,7 +499,8 @@ async function wyslijTol(z, kod){
       przyklady: bezPunktow ? w => { pr = w; ustawStatus(z, "trwa", W.opisProbny({ w }) + ". Zapisuję zgłoszenie…"); } : null
     });
     sprawdzane = "";
-    dodajZgloszenie("t" + losowe(), z, { t, w: r.w, p: r.p, pr });
+    const nr = "t" + losowe();
+    if(dodajZgloszenie(nr, z, { t, w: r.w, p: r.p, pr })) zachowajKod(ID, ja, nr, z.id, kod);
     if(r.w !== "CE" && ukryte()) statusProbny(z, { w: pr });
     else if(r.w === "OK"){
       ustawStatus(z, "ok", `Zaliczone, ${r.razem} ${plural(r.razem, "test", "testy", "testów")}${r.ms ? ", najwolniejszy " + r.ms + " ms" : ""}`);

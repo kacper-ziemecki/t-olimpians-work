@@ -27,6 +27,7 @@ import { LIGI, ligaOf, esc, karta, czystyProfil, faktyZ, banerHTML, pokazBaner, 
 import { MIN_OSOB, czystaHistoria, zeStartem, policzRating } from "/liga/rating.js";
 import { kluczZLinku, ktoCoRobil } from "/liga/zrobione.js";
 import { kontaCol, kontoRef, przeniesDoLigi } from "/liga/konto.js";
+import { LATWOSC, dzialy, krokiTematu, wczytajTol } from "/liga/zadania-tol.js";
 import { stanWspolnego } from "/liga/wyniki-zewnetrzne.js";
 import { otworzZgloszenia } from "/liga/admin-zgloszenia.js";
 import { grupyZ, fazaGrupy, startGrupy, koniecGrupy, wierszGrupy, godzinyLig, ulozPlan, planHTML } from "/liga/admin-laczona.js";
@@ -47,7 +48,7 @@ let walki = [];              // walki mistrzostw, czyli konkursy z polem mistrz 
 let mistrzostwa = [];        // mistrzostwa (mistrz/dane.js); ich edytor i lista walk są w mistrz/admin.js
 let widokMistrzostw = null;  // otwarta lista walk: { id, zamknij }
 let uczniowie = new Map();   // hasz → { idK, imie, liga, szkopul, zrobione: Set, proby: Set, dokumenty, wpis }
-let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada, szkopul, zrobione: Set, proby: Set } kont otwartych; ich haszy nie znamy
+let konta = new Map();       // id karty → { imie: nick, liga, t, historia, blokada, szkopul, zrobione: Set, proby: Set, tol: Set | null } kont otwartych; ich haszy nie znamy
 let karty = null;            // id karty → karta ligi (baner) ze wszystkich lig; null = wczytuje się, false = błąd
 let uczniowieSa = false, uczniowieBlad = false;
 let robili = null, robiliBlad = false;   // klucz zadania → Map(hasz ucznia albo id karty → zrobione?), gdy otwarty jest edytor; null = wczytuje się
@@ -55,7 +56,8 @@ let ed = null;               // otwarty edytor: { id, stary, zadania: [...], dod
 let kontoSzk = null;         // czy działa wspólne konto na Szkopule: { ok, powod }; null = sprawdzamy
 let widokRatingu = null;     // otwarty podgląd ratingu: { k, ludzie, zmiany }
 let widokZgloszen = null;    // otwarta lista zgłoszeń: { id, rysuj, zamknij }
-let szukaj = { z: "oij", tekst: "", etapy: [], od: "", do: "", edOd: "", edDo: "", sort: "nowe", ukryj: false, ile: 30 };
+/* temat i latwosc dotyczą zadań T-Olimpians: temat = tid z zadania-tol.js, "" = wszystkie, null = jeszcze nie wybrany; ostatni = temat, do którego wracamy po wyczyszczeniu wyszukiwania */
+let szukaj = { z: "oij", tekst: "", etapy: [], od: "", do: "", edOd: "", edDo: "", sort: "nowe", ukryj: false, ile: 30, temat: null, ostatni: "", latwosc: "" };
 const zrodla = {};           // oij | oi | tol | cf → [zadanie] (wczytywane przy pierwszym użyciu)
 
 let dymekZegar = 0;
@@ -121,7 +123,7 @@ async function wczytajUczniow(){
       return [d.id, { idK: await idKarty(d.id), imie: String(d.data().name || "Uczeń"), liga: x.liga && ligaOf(x.liga.liga) ? x.liga.liga : "", wpis: d.data(), szkopul: !!z.login, zrobione: zbior(z.zrobione), proby: zbior(z.proby), dokumenty: x }];
     })));
     konta = new Map(o.docs.map(d => [d.id, d.data()]).filter(([, x]) => typeof x.nick === "string")
-      .map(([id, x]) => [id, x, x.zadania || {}]).map(([id, x, z]) => [id, { imie: x.nick, liga: ligaOf(x.liga) ? x.liga : "", t: Number(x.t) || 0, historia: czystaHistoria(x), blokada: x.blokada === true, szkopul: !!x.zadania, zrobione: zbior(z.zrobione), proby: zbior(z.proby) }]));
+      .map(([id, x]) => [id, x, x.zadania || {}]).map(([id, x, z]) => [id, { imie: x.nick, liga: ligaOf(x.liga) ? x.liga : "", t: Number(x.t) || 0, historia: czystaHistoria(x), blokada: x.blokada === true, szkopul: !!x.zadania, zrobione: zbior(z.zrobione), proby: zbior(z.proby), tol: Array.isArray(x.tol) ? zbior(x.tol) : null }]));
     uczniowie = nowi; uczniowieSa = true; uczniowieBlad = false;
   }catch(e){ console.error("Uczniowie:", e); uczniowieBlad = true; }
   if(ed){ rysujLigi(); rysujWybrane(); rysujWyniki(); wczytajZrobione(ed); }
@@ -516,6 +518,7 @@ const zadaniaHTML = () => `<section class="obudowa"><h2>Zadania</h2><div id="wyb
     <section class="obudowa szukanie"><h2>Dodaj zadania</h2>
       <div class="zakladki" role="tablist">${[["oij", "OIJ"], ["oi", "OI"], ["tol", "T-Olimpians"], ["cf", "Codeforces"]].map(([z, n]) => `<button type="button" role="tab" data-zrodlo="${z}" aria-selected="${z === szukaj.z}">${n}</button>`).join("")}</div>
       <div class="pola filtry"><div class="szeroko"><label for="sTekst">Szukaj albo wklej link do zadania</label><input type="search" id="sTekst" autocomplete="off" spellcheck="false" value="${esc(szukaj.tekst)}"></div>
+        <div class="tl-wybor" data-tol><label for="sTemat">Temat</label><select id="sTemat"></select></div>
         <div data-rating><label for="sSort">Kolejność</label><select id="sSort">${Object.entries(KOLEJNOSC).map(([id, n]) => `<option value="${id}" ${id === szukaj.sort ? "selected" : ""}>${n}</option>`).join("")}</select></div></div>
       <div class="pola filtry">
         <div class="klawisze" role="group" aria-labelledby="etapN" data-olimpiada><b id="etapN">Etap</b><div>${[[1, "I etap"], [2, "II etap"], [3, "III etap"], [0, "Inne"]].map(([e, n]) => `<button type="button" class="kl" data-etap="${e}">${n}</button>`).join("")}</div></div>
@@ -523,6 +526,7 @@ const zadaniaHTML = () => `<section class="obudowa"><h2>Zadania</h2><div id="wyb
         <div class="waskie" data-olimpiada><label for="sEdDo">Do edycji</label><select id="sEdDo"></select></div></div>
       <div class="pola filtry">
         <div class="klawisze" role="group" aria-labelledby="poziomN" data-olimpiada><b id="poziomN">Trudność</b><div>${POZIOMY.map((n, i) => `<button type="button" class="kl" data-poziom="${i}">${n}</button>`).join("")}</div></div>
+        <div class="klawisze" role="group" aria-labelledby="latwoscN" data-tol><b id="latwoscN">Trudność</b><div>${Object.entries(LATWOSC).map(([id, n]) => `<button type="button" class="kl" data-latwosc="${id}">${n}</button>`).join("")}</div></div>
         <div class="waskie" data-rating><label for="sOd">Trudność od</label><input type="number" id="sOd" step="100" min="0" value="${esc(szukaj.od)}"></div>
         <div class="waskie" data-rating><label for="sDo">do</label><input type="number" id="sDo" step="100" min="0" value="${esc(szukaj.do)}"></div></div>
       <label class="ptaszek" id="ukryjL"><input type="checkbox" id="sUkryj" ${szukaj.ukryj ? "checked" : ""}> Ukryj zadania, które ktoś z tej ligi już robił</label>
@@ -743,12 +747,20 @@ const robilHTML = z => {
 function skadWiem(){
   if(uczniowieBlad) return "Nie udało się wczytać uczniów, więc nie wiem, kto które zadanie robił. Odśwież stronę.";
   if(!robili) return "Sprawdzam, kto które zadanie już robił…";
+  if(szukaj.z === "tol") return skadWiemTol();
   const liga = wybranaLiga(), bez = [...uczniowie.values()].filter(u => (!liga || u.liga === liga) && !u.szkopul).map(u => u.imie);
   const nieznane = [...konta.values()].filter(u => (liga ? u.liga === liga : u.liga) && !u.blokada && !u.szkopul).map(u => u.imie);
   return (robiliBlad ? "Nie udało się wczytać części danych, więc przy niektórych zadaniach może brakować imion. " : "")
     + "Przy zadaniach widać, kto już je robił: według Szkopuła, odhaczonych zadań na listach postępów i wcześniejszych konkursów."
     + (bez.length ? " Bez połączonego Szkopuła: " + bez.join(", ") + "." : "")
     + (nieznane.length ? " Konta z zewnątrz, których zadań ze Szkopuła jeszcze nie znamy: " + wymien(nieznane) + ". Dopiszą się, gdy wejdą na /liga/ i połączą Szkopuł." : "");
+}
+
+function skadWiemTol(){
+  const liga = wybranaLiga(), nieznane = [...konta.values()].filter(u => (liga ? u.liga === liga : u.liga) && !u.blokada && !u.tol).map(u => u.imie);
+  return (robiliBlad ? "Nie udało się wczytać części danych, więc przy niektórych zadaniach może brakować imion. " : "")
+    + "Przy zadaniach widać, kto już je zrobił: na stronie T-Olimpians po zalogowaniu na konto, na liście postępów albo we wcześniejszych konkursach."
+    + (nieznane.length ? " Konta z zewnątrz, których zadań stąd jeszcze nie znamy: " + wymien(nieznane) + ". Dopiszą się, gdy wejdą na /liga/." : "");
 }
 
 /* ─ dzień próbny ─
@@ -788,9 +800,7 @@ const olimpiada = (nazwa, l) => l.map(x => ({
 const WCZYTAJ = {
   oij: async () => olimpiada("OIJ", await pobierz("/zadania-oij.json")),
   oi: async () => olimpiada("OI", await pobierz("/zadania-oi.json")),
-  tol: async () => (await pobierz("/zadania-tematowe-app/zadania.json")).tasks.filter(t => t.tests_count).map(t => ({
-    z: "tol", id: t.id, nazwa: t.title, skad: t.category, tagi: [], zrodlo: t
-  })),
+  tol: () => wczytajTol(pobierz),
   cf: async () => {
     const d = await pobierz("https://codeforces.com/api/problemset.problems");
     return d.result.problems.filter(p => p.contestId && /^[A-Z]\d?$/.test(p.index)).map(p => ({ z: "cf", id: p.contestId + "/" + p.index, nazwa: p.name, data: p.contestId, rating: p.rating || 0, tagi: p.tags || [], skad: "Codeforces " + p.contestId + p.index }));
@@ -835,7 +845,7 @@ const zakresPoziomu = (z, i) => ({ od: i ? String(PROGI[z][i - 1] + 1) : "", do:
 /** Numer poziomu, który dokładnie odpowiada wpisanym „od” i „do”, albo -1. */
 const wybranyPoziom = () => PROGI[szukaj.z] ? POZIOMY.findIndex((_, i) => { const p = zakresPoziomu(szukaj.z, i); return p.od === szukaj.od && p.do === szukaj.do; }) : -1;
 const poziomZadania = z => { const i = PROGI[szukaj.z].findIndex(x => z.rating <= x); return POZIOMY[i < 0 ? 3 : i].toLowerCase(); };
-const saFiltry = () => { const s = szukaj; return !!(s.tekst.trim() || s.z !== "tol" && (s.od || s.do) || PROGI[s.z] && (s.etapy.length || s.edOd || s.edDo)); };
+const saFiltry = () => { const s = szukaj; return !!(s.tekst.trim() || (s.z === "tol" ? s.latwosc : s.od || s.do) || PROGI[s.z] && (s.etapy.length || s.edOd || s.edDo)); };
 function ustawZakres(p){ szukaj.od = $("#sOd").value = p.od; szukaj.do = $("#sDo").value = p.do; }
 function zmienZrodlo(z){
   const poziom = wybranyPoziom();
@@ -847,15 +857,30 @@ function zmienZrodlo(z){
   rysujWyniki();
 }
 function wyczyscFiltry(){
-  Object.assign(szukaj, { tekst: "", etapy: [], edOd: "", edDo: "", ile: 30 });
+  Object.assign(szukaj, { tekst: "", etapy: [], edOd: "", edDo: "", ile: 30, latwosc: "" });
   $("#sTekst").value = "";
+  tematDlaTekstu();
   ustawZakres({ od: "", do: "" });
   rysujWyniki();
+}
+/** Szukamy zawsze we wszystkich tematach naraz (potem można zawęzić), a po skasowaniu tekstu wracamy do tematu sprzed szukania. */
+function tematDlaTekstu(){
+  const s = szukaj;
+  if(s.tekst.trim()){ if(s.temat) s.ostatni = s.temat; s.temat = ""; }
+  else if(!s.temat) s.temat = s.ostatni || null;
 }
 function rysujFiltry(){
   const s = szukaj, poziom = wybranyPoziom();
   for(const x of tresc.querySelectorAll("[data-rating]")) x.hidden = s.z === "tol";
   for(const x of tresc.querySelectorAll("[data-olimpiada]")) x.hidden = !PROGI[s.z];
+  for(const x of tresc.querySelectorAll("[data-tol]")) x.hidden = s.z !== "tol";
+  for(const b of tresc.querySelectorAll("[data-latwosc]")) b.setAttribute("aria-pressed", b.dataset.latwosc === s.latwosc);
+  if(s.z === "tol" && Array.isArray(zrodla.tol)){
+    const el = $("#sTemat");
+    if(!el.options.length) el.innerHTML = `<option value="">Wszystkie tematy</option>` + dzialy(zrodla.tol).map(d => `<optgroup label="${esc(d.dzial)}">${d.tematy.map(t => `<option value="${esc(t.tid)}">${esc(t.temat)}</option>`).join("")}</optgroup>`).join("");
+    if(s.temat === null) s.temat = zrodla.tol[0].tid;
+    el.value = s.temat;
+  }
   for(const b of tresc.querySelectorAll("[data-zrodlo]")) b.setAttribute("aria-selected", b.dataset.zrodlo === s.z);
   for(const b of tresc.querySelectorAll("[data-etap]")){ b.setAttribute("aria-pressed", s.etapy.includes(+b.dataset.etap)); if(b.dataset.etap === "0") b.hidden = s.z !== "oij"; }
   for(const b of tresc.querySelectorAll("[data-poziom]")) b.setAttribute("aria-pressed", +b.dataset.poziom === poziom);
@@ -891,9 +916,9 @@ async function rysujWyniki(){
       const slowa = norma(s.tekst).split(/\s+/).filter(Boolean), od = +s.od || 0, po = +s.do || Infinity, olimp = !!PROGI[s.z];
       const edycje = [+s.edOd || 0, +s.edDo || Infinity].sort((a, b) => a - b);      // odwrotnie wybrane „od” i „do” też działają
       l = (await zrodlo(s.z)).filter(z => {
-        if(s.z !== "tol" && (z.rating < od || z.rating > po)) return false;
+        if(s.z === "tol" ? s.latwosc && z.poziom !== s.latwosc : z.rating < od || z.rating > po) return false;
         if(olimp && (s.etapy.length && !s.etapy.includes(z.etap) || z.edycja < edycje[0] || z.edycja > edycje[1])) return false;
-        const opis = z.opis ||= norma([z.nazwa, z.skad, z.proba ? "dzień próbny" : "", z.lata || "", z.tagi.join(" "), z.id].join(" "));
+        const opis = z.opis ||= norma([z.nazwa, z.skad, z.dzial, z.temat, z.krok, z.proba ? "dzień próbny" : "", z.lata || "", z.tagi.join(" "), z.id].join(" "));
         return slowa.every(x => opis.includes(x));
       });
       if(s.z !== "tol") posortuj(l);
@@ -905,19 +930,62 @@ async function rysujWyniki(){
   }
   if(nr !== rysowanie) return;
   rysujFiltry();                       // lista edycji jest znana dopiero po wczytaniu zadań
+  const jest = new Set((ed.mistrz ? Object.values(ed.zad).flat() : [...ed.zadania, ...ed.dodatkowe]).map(kluczZadania));
+  if(s.z === "tol" && !link) return rysujTol(el, l, jest);
+  delete el.dataset.widok;
   pasujace = l;
   const przed = l.length;
   if(s.ukryj && !link) l = l.filter(z => { const r = ktoRobil(z); return !r.zrobione.length && !r.proby.length; });
-  const jest = new Set((ed.mistrz ? Object.values(ed.zad).flat() : [...ed.zadania, ...ed.dodatkowe]).map(kluczZadania)), ukryte = przed - l.length;
+  const ukryte = przed - l.length;
   const probnych = l.filter(z => z.proba).length, czysc = !link && saFiltry() ? ` <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "";
   el.innerHTML = !l.length ? `<div class="pusto">${link ? "Nie rozpoznaję tego linku. Działają linki do zadań ze Szkopuła, Codeforces i zadań tematycznych T-Olimpians." : ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}${czysc}</div>`
     : `<p class="nota">${ileZadan(l.length)}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}${probnych ? ` · ${probnych} z dnia próbnego` : ""}${czysc && " ·" + czysc}</p>
-      <ul class="znalezione">${l.slice(0, s.ile).map(z => `<li><div><b>${esc(z.nazwa)}</b>${z.proba ? " " + probaHTML(z) : ""}<small>${esc([z.skad, z.lata, z.rating ? "trudność " + z.rating + (z.lata && PROGI[s.z] ? " (" + poziomZadania(z) + ")" : "") : "", z.tagi.slice(0, 4).join(", ")].filter(Boolean).join(" · "))}${z.proba ? "" : probaHTML(z)}${robilHTML(z)}</small></div>
-        <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<span><button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}" data-co="zadania">Dodaj</button><button type="button" class="kl" data-dodaj="${esc(kluczZadania(z))}" data-co="dodatkowe">Dodatkowe</button></span>`}</li>`).join("")}</ul>
+      <ul class="znalezione">${l.slice(0, s.ile).map(z => wierszHTML(z, jest, z.temat ? [z.dzial, z.temat, z.krok, LATWOSC[z.poziom]] : [z.skad, z.lata, z.rating ? "trudność " + z.rating + (z.lata && PROGI[s.z] ? " (" + poziomZadania(z) + ")" : "") : "", z.tagi.slice(0, 4).join(", ")])).join("")}</ul>
       ${l.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : ""}`;
   znalezione = new Map(l.slice(0, s.ile).map(z => [kluczZadania(z), z]));
 }
 let znalezione = new Map(), pasujace = [];      // pokazane na liście i wszystkie, które pasują do filtrów
+const wierszHTML = (z, jest, opis) => `<li><div><b>${esc(z.nazwa)}</b>${z.proba ? " " + probaHTML(z) : ""}<small>${esc(opis.filter(Boolean).join(" · "))}${z.proba ? "" : probaHTML(z)}${robilHTML(z)}</small></div>
+        <a href="${esc(ADRES[z.z](z.id))}" target="_blank" rel="noopener">Treść</a>${jest.has(kluczZadania(z)) ? `<span class="jest">Dodane</span>` : `<span><button type="button" class="kl zielony" data-dodaj="${esc(kluczZadania(z))}" data-co="zadania">Dodaj</button><button type="button" class="kl" data-dodaj="${esc(kluczZadania(z))}" data-co="dodatkowe">Dodatkowe</button></span>`}</li>`;
+
+/** Zadania T-Olimpians: po lewej spis działów i tematów, po prawej wybrany temat krok po kroku albo zadania ze wszystkich tematów (szukanie).
+    l = zadania pasujące do tekstu i trudności, w kolejności z zadania-tol.js. */
+function rysujTol(el, l, jest){
+  const s = szukaj, filtry = saFiltry(), robiacy = new Map(l.map(z => [z, ktoRobil(z)]));
+  const zrobione = l => l.filter(z => robiacy.get(z).zrobione.length).length, wTemacie = l => s.temat ? l.filter(z => z.tid === s.temat) : l;
+  const wolne = s.ukryj ? l.filter(z => { const r = robiacy.get(z); return !r.zrobione.length && !r.proby.length; }) : l;
+  pasujace = wTemacie(l);
+  const moje = wTemacie(wolne), ukryte = pasujace.length - moje.length, tematy = new Map();
+  for(const z of wolne){ if(!tematy.has(z.tid)) tematy.set(z.tid, []); tematy.get(z.tid).push(z); }
+
+  // przy odświeżeniu tego samego widoku zostają rozwinięte kroki, przewinięcie spisu i zaznaczony klawisz
+  const widok = JSON.stringify([s.temat, s.tekst, s.latwosc, s.ukryj]), byly = el.dataset.widok === widok ? [...el.querySelectorAll("details")] : [], otwarte = byly.length ? new Set(byly.filter(d => d.open).map(d => d.dataset.krok)) : null;
+  const spis = el.querySelector(".tl-spis"), gora = spis ? spis.scrollTop : 0, fokus = el.contains(document.activeElement) ? document.activeElement.dataset.temat : undefined;
+  el.dataset.widok = widok;
+
+  const klawisz = (tid, nazwa, l) => { const n = zrobione(l); return `<button type="button" data-temat="${esc(tid)}" aria-pressed="${s.temat === tid}" aria-label="${esc(nazwa)}: ${ileZadan(l.length)}${n ? ", zrobione przez kogoś: " + n : ""}"><span>${esc(nazwa)}</span>${n ? `<em>✓ ${n}</em>` : ""}<b>${l.length}</b></button>`; };
+  const lewa = klawisz("", filtry ? "Wszystkie pasujące" : "Wszystkie tematy", wolne) + dzialy(zrodla.tol).map(d => {
+    const t = d.tematy.filter(t => tematy.has(t.tid) || t.tid === s.temat);
+    return t.length ? `<h3>${esc(d.dzial)}</h3>` + t.map(t => klawisz(t.tid, t.temat, tematy.get(t.tid) || [])).join("") : "";
+  }).join("");
+
+  const n = zrobione(moje), czysc = filtry ? ` · <button type="button" class="link" data-czysc>Wyczyść filtry</button>` : "", ten = zrodla.tol.find(z => z.tid === s.temat);
+  const licznik = `${ileZadan(moje.length)}${n ? `, ${n} ktoś już zrobił` : ""}${ukryte ? `, a ${ukryte} ${plural(ukryte, "ukryte", "ukryte", "ukrytych")}, bo ktoś już robił` : ""}`;
+  const pokazane = ten ? moje : moje.slice(0, s.ile);
+  const prawa = !moje.length ? `<div class="pusto">${ukryte ? "Wszystkie pasujące zadania ktoś z tej ligi już robił." : "Nic nie pasuje do wyszukiwania."}${czysc.replace(" · ", " ")}</div>`
+    : ten ? krokiTematu(moje).map((k, i) => { const n = zrobione(k.zadania); return `<details data-krok="${esc(k.kid)}" ${(otwarte ? otwarte.has(k.kid) : filtry || s.ukryj || !i) ? "open" : ""}><summary><span>${esc(k.krok)}</span>${n ? `<em>✓ ${n}</em>` : ""}<b>${ileZadan(k.zadania.length)}</b></summary><ul class="znalezione">${k.zadania.map(z => wierszHTML(z, jest, [LATWOSC[z.poziom]])).join("")}</ul></details>`; }).join("")
+    : dzialy(pokazane).flatMap(d => d.tematy.map(t => `<h4><small>${esc(d.dzial)}</small>${esc(t.temat)}</h4><ul class="znalezione">${t.zadania.map(z => wierszHTML(z, jest, [z.krok, LATWOSC[z.poziom]])).join("")}</ul>`)).join("")
+      + (moje.length > s.ile ? `<button type="button" class="btn-ghost" data-wiecej>Pokaż więcej</button>` : "");
+  el.innerHTML = `<div class="tl"><nav class="tl-spis" aria-label="Działy i tematy">${lewa}</nav>
+    <div class="tl-temat"><header>${ten ? `<small>${esc(ten.dzial)}</small>` : ""}<h3>${ten ? esc(ten.temat) : filtry ? "Pasujące zadania" : "Wszystkie zadania"}</h3>${moje.length ? `<p class="nota">${licznik}${czysc}${ten ? ` · <button type="button" class="link" data-kroki>Rozwiń albo zwiń kroki</button>` : ""}</p>` : ""}</header>${prawa}</div></div>`;
+  znalezione = new Map(pokazane.map(z => [kluczZadania(z), z]));
+  el.querySelector(".tl-spis").scrollTop = gora;
+  if(fokus !== undefined) el.querySelector(`[data-temat="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
+}
+function wybierzTemat(tid){
+  Object.assign(szukaj, { temat: tid, ostatni: tid || szukaj.ostatni, ile: 30 });
+  rysujWyniki().then(() => { const el = $("#wyniki"); if(el && el.getBoundingClientRect().top < 80) el.scrollIntoView({ block: "start" }); });
+}
 
 /* ─ zapis ─ */
 
@@ -1018,6 +1086,9 @@ tresc.addEventListener("click", async e => {
   else if(d.zrodlo) zmienZrodlo(d.zrodlo);
   else if(d.etap){ const e = +d.etap, l = szukaj.etapy; szukaj.etapy = l.includes(e) ? l.filter(x => x !== e) : [...l, e]; szukaj.ile = 30; rysujWyniki(); }
   else if(d.poziom){ ustawZakres(+d.poziom === wybranyPoziom() ? { od: "", do: "" } : zakresPoziomu(szukaj.z, +d.poziom)); szukaj.ile = 30; rysujWyniki(); }
+  else if("temat" in d) wybierzTemat(d.temat);
+  else if(d.latwosc){ szukaj.latwosc = szukaj.latwosc === d.latwosc ? "" : d.latwosc; szukaj.ile = 30; rysujWyniki(); }
+  else if("kroki" in d){ const l = [...tresc.querySelectorAll(".tl details")], otworz = l.some(x => !x.open); for(const x of l) x.open = otworz; }
   else if("czysc" in d) wyczyscFiltry();
   else if("wiecej" in d){ szukaj.ile += 60; rysujWyniki(); }
   else if("ponow" in d) rysujWyniki();
@@ -1040,7 +1111,8 @@ tresc.addEventListener("input", e => {
   if(t.dataset.nazwa){ ed[t.dataset.co][+t.dataset.nazwa].nazwa = t.value; zmieniono(); return; }
   if(t.id === "szukajKonta"){ filtrKont.tekst = t.value; filtrujKonta(); return; }
   const pole = { sTekst: "tekst", sOd: "od", sDo: "do" }[t.id];
-  if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
+  if(pole){ szukaj[pole] = t.value; szukaj.ile = 30; if(pole === "tekst") tematDlaTekstu(); clearTimeout(szukajZegar); szukajZegar = setTimeout(rysujWyniki, 180); }
+  else if(t.id === "sTemat") wybierzTemat(t.value);
   else if(t.tagName === "SELECT" && t.closest(".szukanie")){ szukaj[{ sSort: "sort", sEdOd: "edOd", sEdDo: "edDo" }[t.id]] = t.value; szukaj.ile = 30; rysujWyniki(); }
   else if(t.id === "sUkryj"){ szukaj.ukryj = t.checked; rysujWyniki(); }
   else if(t.closest("#edytor") && ed.mistrz) ed.zmiana = true;                    // resztę robi mistrz/admin.js

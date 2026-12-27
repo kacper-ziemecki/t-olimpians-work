@@ -24,6 +24,7 @@
                                               pr = werdykt samych testów przykładowych (tylko zadania T-Olimpians przy ukrytych punktach)
                                               czeka = numery wysłane na Szkopuł ze wspólnego konta (oddaj.js); zostają też po ocenie, wynik jest w zgl
      training_items_konkurs_<id>/_pierwszy    tylko w starych rundach, po dawnym komunikacie „Pierwszy submit”; nikt go już nie czyta
+     training_items_konkurs_<id>/_powiadomienia   { wpisy: { <id>: { t, tekst } } } — wiadomości admina do uczestników w trakcie rundy (liga/powiadomienia.js); wycofana znika z wpisów
      training_items_konkurs_<id>/_rating      { t, zmiany: { <id karty>: { przed, po } } } — zmiany ratingu (liga/rating.js)
      zadanie = { z: "tol"|"szkopul"|"cf", id, nazwa, url, … }, przy „tol” także treść z zadania.json (bez podpowiedzi)
 
@@ -62,7 +63,7 @@ export const konkursRef = id => doc(db, PREFIX + "konkursy", id);
 export const wynikiCol = id => collection(db, PREFIX + "konkurs_" + id);
 export const wynikRef = (id, kto) => doc(db, PREFIX + "konkurs_" + id, kto);
 export const zadaniaRef = id => doc(db, PREFIX + "konkurs_" + id + "_zadania", "lista");
-export const SKLAD = "_sklad", RATING = "_rating";
+export const SKLAD = "_sklad", RATING = "_rating", POWIADOMIENIA = "_powiadomienia";
 export const adresKonkursu = id => "/liga/?k=" + encodeURIComponent(id);
 
 export function noweId(nazwa){
@@ -210,12 +211,18 @@ export function pierwsze100(k, zadania, wyniki, t = teraz()){
     .some(([nr, c]) => c && jest.has(c.k) && c.t >= poczatek(k) && c.t < p.t && t - c.t < OCENA_MS && !(d.zgl && d.zgl[nr]));
   return p && ![...wyniki].some(wczesniej) ? p : null;
 }
-/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, wyniki: Map(id karty → dokument) }. */
+export const MAX_POWIADOMIENIE = 240;
+/** „200 000” nie łamie się w środku liczby. */
+export const bezLamania = t => t.replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");
+/** Powiadomienia admina od najstarszego: [{ id, t, tekst }]. */
+export const czystePowiadomienia = d => Object.entries(d && d.wpisy && typeof d.wpisy === "object" ? d.wpisy : {})
+  .map(([id, p]) => ({ id, t: p && p.t, tekst: bezLamania(tekst(p && p.tekst, MAX_POWIADOMIENIE).trim()) })).filter(p => Number.isFinite(p.t) && p.tekst).sort((a, b) => a.t - b.t);
+/** Rozdziela kolekcję konkursu: { sklad: [karta] | null, rating: { <id karty>: { przed, po } } | null, powiadomienia: [{ id, t, tekst }], wyniki: Map(id karty → dokument) }. */
 export function rozdzielWyniki(docs){
   const d = new Map(docs.map(x => [x.id, x.data()])), r = d.get(RATING);
-  const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null;
-  for(const nie of [SKLAD, RATING, "_pierwszy"]) d.delete(nie);              // to nie są uczestnicy („_pierwszy” mają stare rundy)
-  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, wyniki: d };
+  const sklad = d.has(SKLAD) ? czystySklad(d.get(SKLAD)) : null, powiadomienia = czystePowiadomienia(d.get(POWIADOMIENIA));
+  for(const nie of [SKLAD, RATING, POWIADOMIENIA, "_pierwszy"]) d.delete(nie);              // to nie są uczestnicy („_pierwszy” mają stare rundy)
+  return { sklad, rating: r && r.zmiany && typeof r.zmiany === "object" ? r.zmiany : null, powiadomienia, wyniki: d };
 }
 /** Uczestnicy: zamrożony skład ze zdjęciami i animowanymi tłami z kart ligi; bez składu po prostu cała liga. */
 export function uczestnicy(sklad, karty){
@@ -283,4 +290,5 @@ export function zaIle(ms){
   if(d >= 2) return "za " + d + " dni";
   return "za " + (m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min");
 }
+export const godzina = t => new Date(t).toLocaleTimeString("pl-PL", { hour: "numeric", minute: "2-digit" });
 export const kiedy = t => new Date(t).toLocaleString("pl-PL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });

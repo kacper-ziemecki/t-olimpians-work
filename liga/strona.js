@@ -23,7 +23,7 @@ import { przygotujFilmy } from "/progress-app/film.js";
 import { sesjaSzkopul, zalogujSzkopul } from "/progress-app/szkopul.js";
 import {
   teraz, ustawZegar, dobreId, konkursRef, wynikiCol, wynikRef, czystyKonkurs, wczytajZadania, zamrozSklad, rozdzielWyniki, uczestnicy, tablicaKonkursu, wystartowal,
-  faza, poczatek, koniec, pierwsze100, kiedyKomplet, kolumnyTablicy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, napis
+  faza, poczatek, koniec, pierwsze100, kiedyKomplet, kolumnyTablicy, punktyUkryte, rankingUkryty, WERDYKTY, zgloszenia, lepszyWynik, plural, zegarek, godzina, napis
 } from "/liga/konkursy.js";
 import { wejdz } from "/liga/konto.js";
 import { prezentacja, probneSceny as probaStartu } from "/liga/prezentacja.js";
@@ -34,6 +34,7 @@ import { wczytajTlo } from "/liga/tlo.js";
 import { zTlami, przygotujTla, ozywTla } from "/liga/tla.js";
 import { wczytajObrazy, pokazPierwsze100, zamknijPierwsze100, trwaPierwsze100, przygotujDzwiek, odlozDzwiek } from "/liga/pierwsze-100.js";
 import { pokazMaks, zamknijMaks, trwaMaks } from "/liga/maks.js";
+import { pokazPowiadomienie, zamknijPowiadomienie, trwaPowiadomienie, dzwonek } from "/liga/powiadomienia.js";
 import { ocen } from "/liga/sedzia.js";
 import { wyslijWspolnie, zeWspolnego, probneWspolnego, zCodeforces } from "/liga/wyniki-zewnetrzne.js";
 import { zapamietaj, wyslaneWspolnie, czekajace, stanOddania, oddaj } from "/liga/oddaj.js";
@@ -57,6 +58,9 @@ let stoBylo = 0;             // chwila wysłania setki, dla której komunikat �
 let stoCzekam = false;       // strona była otwarta, zanim ktokolwiek miał 100 punktów
 let stoObrazy = null;        // obrazy komunikatu pobieramy na starcie rundy, żeby potem wyskoczył od razu
 let stoOd = 0;               // od kiedy ta strona wie, kto był pierwszy (kto dopiero wszedł: kiedy tamten wysłał rozwiązanie)
+let powiadomienia = [];      // od admina, od najstarszego
+let przeczytane = null;      // id tych, które ta osoba już zamknęła
+const zadzwonione = new Set();   // id tych, o których dał znać dźwięk, gdy strona była w tle
 let wszystkie = null;        // zadania rundy, także dodatkowe; dopiero po starcie
 let zadania = null;          // te z nich, które widzi ta osoba (dobierzZadania)
 let komplet = 0;             // kiedy ta osoba zdobyła 100 punktów za każde zwykłe zadanie; 0 = jeszcze nie
@@ -85,6 +89,7 @@ const zapisz = (n, v) => { try{ localStorage.setItem(n, JSON.stringify(v)); }cat
 const kodKey = klucz => "tol_kod_" + ID + "_" + klucz;
 const maksKey = () => "tol_maks_" + ID + "_" + ja.idK;
 const stoKey = () => "tol_sto_" + ID + "_" + (ja ? ja.idK : "admin");
+const powKey = () => "tol_pow_" + ID + "_" + (ja ? ja.idK : "admin");
 const zglKey = () => "tol_zgl_" + ID + "_" + ja.idK, probneKey = () => "tol_probne_" + ID + "_" + ja.idK;
 
 let dymekZegar = 0;
@@ -135,7 +140,7 @@ function otworz(){
   onSnapshot(konkursRef(ID), s => {
     k = czystyKonkurs(ID, s.data());
     if(!k){ widok = ""; zamknijPokaz(); if(final) final.zamknij(); return komunikat("Nie ma takiego konkursu", "Mógł zostać usunięty.", "/liga/", "Wszystkie rundy"); }
-    document.title = k.nazwa + " — T-Olimpians";
+    tytul();
     if(stoBylo < poczatek(k)) przygotujDzwiek();
     if(k.liga !== liga){
       liga = k.liga;
@@ -145,8 +150,9 @@ function otworz(){
     odswiez(true);
   }, blad);
   onSnapshot(wynikiCol(ID), s => {
-    ({ sklad, rating, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
+    ({ sklad, rating, powiadomienia, wyniki } = rozdzielWyniki(s.docs)); wynikiSa = true;
     odswiez();
+    pokazPowiadomienia(teraz());                                 // w karcie w tle zegar tyka rzadko, a dźwięk ma być od razu
   }, blad);
   setInterval(tik, 200);
   setInterval(dosylaj, 5000);
@@ -214,8 +220,8 @@ function tik(){
     przygotujFilmy(karty.slice(0, 4)); przygotujTla(karty.slice(0, 4));
   }
   if(f === "trwa" && koniec(k) - t < 30000){ wczytajMuzyke().catch(() => {}); wczytajTlo(); }
-  if(f === "trwa"){ bylemWTrakcie = true; pokazSto(t); gratuluj(); }
-  else{ zamknijPierwsze100(); zamknijMaks(); if(f !== "koniec") stoCzekam = true; }
+  if(f === "trwa"){ bylemWTrakcie = true; pokazSto(t); gratuluj(); pokazPowiadomienia(t); }
+  else{ zamknijPierwsze100(); zamknijMaks(); zamknijPowiadomienie(); if(f !== "koniec") stoCzekam = true; }
   if(f === "koniec" && k.ukryjPunkty && ja && zadania && wynikiSa) oznaczPoKonkursie();
   if(f === "koniec" && t >= koniec(k) + 1000) oddajNaKonto();
   if(f !== "koniec"){                                            // także wtedy, gdy admin przedłużył skończony konkurs
@@ -251,6 +257,28 @@ function pokazSto(t){
   if(czytaj(stoKey(), 0) >= poczatek(k) || t - stoOd > (stoCzekam ? STO_POWROT_MS : STO_WEJSCIE_MS)) return odlozDzwiek();
   zapisz(stoKey(), p.t);
   pokazPierwsze100({ nick: p.nick, lit: wszystkie.find(z => z.k === p.k).lit, po: zegarek(p.t - poczatek(k)).replace(/^0/, ""), icpc }, odlozDzwiek);
+}
+/* ─ powiadomienia od admina ─
+   Każde wisi, aż ktoś je zamknie, a kilka naraz czeka w kolejce. Kto wchodzi na stronę później, dostaje tylko te sprzed chwili; starsze ma na liście pod zegarem. */
+const POW_WEJSCIE_MS = 600000;
+let powOd = 0;               // starsze niż ta chwila już nie wyskakują
+const tytul = () => { const t = (zadzwonione.size ? "(!) Powiadomienie · " : "") + k.nazwa + " — T-Olimpians"; if(document.title !== t) document.title = t; };
+function pokazPowiadomienia(t){
+  if(!k || !wynikiSa || faza(k, t) !== "trwa") return;
+  powOd ||= t - POW_WEJSCIE_MS;
+  przeczytane ||= new Set(czytaj(powKey(), []));
+  const wisi = trwaPowiadomienie();
+  if(wisi && !powiadomienia.some(p => p.id === wisi)) zamknijPowiadomienie();      // admin je wycofał
+  const nowe = powiadomienia.filter(p => p.t >= Math.max(k.start, powOd) && !przeczytane.has(p.id));
+  if(document.hidden){
+    const ciche = nowe.filter(p => p.id !== wisi && !zadzwonione.has(p.id));
+    if(ciche.length){ ciche.forEach(p => zadzwonione.add(p.id)); dzwonek(); tytul(); }
+    return;
+  }
+  if(zadzwonione.size){ zadzwonione.clear(); tytul(); }
+  if(!nowe.length || trwaPowiadomienie() || trwaMaks() || trwaPierwsze100()) return;
+  const p = nowe[0];
+  pokazPowiadomienie({ id: p.id, tekst: p.tekst, godz: godzina(p.t), runda: k.nazwa }, sam => { if(sam){ przeczytane.add(p.id); zapisz(powKey(), [...przeczytane]); } });
 }
 /* ─ zadania dodatkowe ─ */
 const odslonione = () => faza(k) === "koniec" || maksBylo >= poczatek(k);        // gdy admin przesunie rundę, tamten komplet jest już sprzed jej początku
@@ -301,7 +329,7 @@ async function pobierzZadania(){
 const ludzieWidoku = f => f === "koniec" && wynikiSa ? uczestnicy(sklad, karty).filter(u => wystartowal(k, wyniki, u.id)) : uczestnicy(sklad, karty);
 /* wszystko, czego potrzebują widoki */
 const stan = (f, kolumny = wszystkie && kolumnyTablicy(k, wszystkie, wyniki)) => ({
-  k, f, ja, zadania, kolumny, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
+  k, f, ja, powiadomienia, zadania, kolumny, bladZadan, wybrane, zakladka, kartySa, sprawdzane, moge: moge(), ludzie: ludzieWidoku(f), moje: zadania && ja ? moje() : [],
   tabela: kolumny ? tablicaKonkursu(k, kolumny, sklad, karty, wyniki) : null, bezPunktow: ukryte(), bezRankingu: !!ja && rankingUkryty(k), probne: wynikProbny, rating, status, sesjaSzk: !!ja && !!sesjaSzkopul(ja.hash), oddanie: klucz => ja ? stanOddania(ID, ja.idK, klucz) : "", kod: klucz => czytaj(kodKey(klucz), "")
 });
 const zakladki = f => f === "koniec" ? ["ranking", "zadania", "uczestnicy"] : moge() ? ["zadania", "ranking", "uczestnicy"] : ["ranking", "uczestnicy"];

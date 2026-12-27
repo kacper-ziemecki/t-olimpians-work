@@ -7,7 +7,7 @@
    (kartaLigiRef w baner.js). W chwili startu pierwszy uczestnik, który jest na stronie, zamraża skład.
 
    DANE — Firestore (reguły wpuszczają tylko do kolekcji training_items_*):
-     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, dodatkowe, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking, grupa }
+     training_items_konkursy/<id>             { nazwa, liga, start (ms), minuty, opis, punktacja: "oi"|"icpc", liczy: "najlepsze"|"ostatnie", ile, dodatkowe, utworzono, wersja, prez, rating, ukryjPunkty, ukryjRanking, grupa, runda }
                                               ile, dodatkowe = liczba zadań zwykłych i dodatkowych,
                                               liczy = które zgłoszenie do zadania daje wynik (brak pola = najlepsze),
                                               ukryjPunkty = do końca konkursu uczestnik widzi tylko wynik testów przykładowych, a nie punkty,
@@ -16,6 +16,7 @@
                                               prez = długość prezentacji w ms, pojawia się razem ze składem;
                                               rating = kiedy admin naliczył rating (0 albo brak = jeszcze nie)
                                               grupa = id rundy łączonej („r--…”), do której należy ten konkurs (brak pola = zwykła runda jednej ligi)
+                                              runda = wspólna nazwa rundy łączonej; nazwa jest wtedy nazwą konkursu tej jednej ligi (brak pola = obie są takie same)
      training_items_konkurs_<id>_zadania/lista   { lista: [zadanie…], dodatkowe: [zadanie…] } — osobno, bo strona pobiera je dopiero po starcie
                                               dodatkowe = odsłaniają się temu, kto zdobył komplet punktów za wszystkie z listy (także gdy punkty są ukryte), a po rundzie każdemu;
                                               punkty za nie liczą się jak za każde inne
@@ -107,11 +108,14 @@ export const LICZY = {
   ostatnie: { nazwa: "Ostatnie zgłoszenie", opis: "Za każde zadanie liczy się ostatnie zgłoszenie, nawet gdy wcześniejsze było lepsze. Błąd kompilacji się nie liczy." }
 };
 
+/** Nazwa, którą liga ma tylko dla siebie w rundzie łączonej; pusta, gdy nazywa się tak jak cała runda. */
+export const wlasnaNazwa = k => k.nazwa === k.runda ? "" : k.nazwa;
 /** Konkurs z bazy albo null, gdy brakuje czegoś ważnego. */
 export function czystyKonkurs(id, d){
   if(!dobreId(id) || !d || !ligaOf(d.liga) || !Number.isFinite(d.start) || !(d.minuty > 0)) return null;
+  const nazwa = tekst(d.nazwa, 80).trim() || "Konkurs";
   return {
-    id, nazwa: tekst(d.nazwa, 80).trim() || "Konkurs", liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
+    id, nazwa, runda: tekst(d.runda, 80).trim() || nazwa, liga: d.liga, start: d.start, minuty: Math.min(d.minuty, 14 * 1440), opis: tekst(d.opis, 600),
     punktacja: d.punktacja === "icpc" ? "icpc" : "oi", liczy: d.liczy === "ostatnie" ? "ostatnie" : "najlepsze", ile: d.ile > 0 ? Math.floor(d.ile) : 0, dodatkowe: d.dodatkowe > 0 ? Math.floor(d.dodatkowe) : 0, utworzono: Number(d.utworzono) || 0,
     prez: d.prez > 0 ? Math.min(d.prez, 3600000) : 0, wersja: Number(d.wersja) || 0, rating: Number(d.rating) || 0,
     ukryjPunkty: d.ukryjPunkty === true, ukryjRanking: d.ukryjPunkty === true || d.ukryjRanking === true, grupa: czyGrupa(d.grupa) ? d.grupa : ""

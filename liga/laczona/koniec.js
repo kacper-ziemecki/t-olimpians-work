@@ -29,7 +29,7 @@ export function zakonczenieLaczonej(dane, ja, od, tryb, poZamknieciu){
   let T = null, plan = null, slad = "", dod = 0, czeka = false;          // dod = o ile ms przeskoczyliśmy do przodu
   const minelo = () => zegar() - od + dod, wFinale = () => minelo() >= plan.final;
   const odPoczatku = zegar();
-  const d = otworzOkno({ klasa: "fin " + klasa, nazwa: k.nazwa, opis: "Zakończenie rundy", minelo, odMuzyki: () => tryb === "razem" ? zegar() - od : zegar() - odPoczatku, zamkniete: () => poZamknieciu(T.some(t => t.P.kroki.length > 0)),
+  const d = otworzOkno({ klasa: "fin " + klasa, nazwa: k.runda, opis: "Zakończenie rundy", minelo, odMuzyki: () => tryb === "razem" ? zegar() - od : zegar() - odPoczatku, zamkniete: () => poZamknieciu(T.some(t => t.P.kroki.length > 0)),
     guziki: `<button type="button" class="btn-primary" data-fin="calosc" hidden>Podsumowanie rundy</button><button type="button" class="btn-ghost" data-fin="koniec">Pomiń</button>` });
   const calosc = d.querySelector('[data-fin="calosc"]'), pomin = d.querySelector('[data-fin="koniec"]');
   function nowe(x){

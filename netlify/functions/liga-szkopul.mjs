@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians — wspólne konto na Szkopule dla rund ligi (funkcja Netlify, wdraża się razem ze stroną)
+   T-Olimpians — wspólne konto na Szkopule dla rund ligi i kody zgłoszeń dla admina (funkcja Netlify, wdraża się razem ze stroną)
 
    W trakcie rundy zadania ze Szkopuła wysyła konto T-Olimpians, a nie konto uczestnika: inaczej Szkopuł powiadomiłby go o punktach
    i pokazał mu je na swojej stronie, także w rundzie z ukrytymi punktami. Po rundzie najlepsze rozwiązania wysyła na konto
@@ -7,6 +7,7 @@
 
    USTAWIENIE (raz): Netlify → Project configuration → Environment variables:
      SZKOPUL_LOGIN, SZKOPUL_HASLO   login i hasło wspólnego konta; bez logowania dwuskładnikowego. Zmiana działa od następnego wdrożenia.
+     KLUCZ_ADMINA                   klucz panelu admina (ten sam co w liga-konto.mjs); bez niego admin nie zobaczy kodów zgłoszeń.
    Hasło i sesja tego konta nigdy nie trafiają do przeglądarki. Sesja żyje w pamięci funkcji, a gdy zniknie albo wygaśnie, logujemy się od nowa.
 
      GET  /api/liga-szkopul/stan      → { ok: true } | { ok: false, powod: "brak" | "haslo" | "siec" }   (dla panelu admina)
@@ -14,7 +15,11 @@
      POST /api/liga-szkopul/wyniki    { k, hash, z, nr: [id…] } → { zgl: [{ nr, status, score }] }    tak jak na Szkopule; czego nie ma na liście, tego nie znamy
      POST /api/liga-szkopul/probne    { k, hash, z, nr: [id] } → { w, testy: [{ nazwa, w, czas, uwaga }] } | { czekamy: true }   same testy przykładowe;
                                                                     czas = „0.01 s / 1.00 s”, uwaga = komentarz sprawdzaczki (po angielsku) albo ""
-       k = id konkursu, z = klucz zadania na Szkopule, hash = hasz uczestnika
+     POST /api/liga-szkopul/zachowaj  { k, hash, z, nr, kod } → { ok: true }    kod zgłoszenia „t…” do zadania T-Olimpians (liga/kody.js); raz zapisanego nie zmienia
+     POST /api/liga-szkopul/kod       { panel, nr: [id] } → { kod }              kod zgłoszenia ze wspólnego konta, tylko dla admina (panel = skrót jego klucza)
+       k = id konkursu, z = klucz zadania na Szkopule (przy „zachowaj” id zadania T-Olimpians), hash = hasz uczestnika
+
+   Kody zadań T-Olimpians leżą w training_items_admin_<id panelu>_kody_<id konkursu>/<nr> { kto, z, kod, t }: bazę może czytać każdy, ale tej nazwy nie da się zgadnąć.
 
    Wpuszczamy tylko uczestnika tego konkursu, tylko z zadaniem z tego konkursu, a z wysyłaniem tylko w trakcie. Konkurs czytamy z tej samej
    bazy co strona (opis pól w liga/konkursy.js). Ze Szkopułem rozmawiamy przez szkopul-proxy/worker.js, tak jak konta uczniów.
@@ -69,14 +74,15 @@ async function zSesja(f){
   }
 }
 const szkopul = (sciezka, opcje = {}) => zSesja(s => proxy(sciezka, { ...opcje, headers: { "X-Szkopul-Session": s.session, "X-Szkopul-Csrf": s.csrf } }));
-/** Strona jednego zgłoszenia. lang=en: po angielsku nagłówki raportów są takie same bez względu na ustawienia konta. */
-const strona = nr => zSesja(async s => {
-  let r, html;
-  try{ r = await fetch("https://szkopul.edu.pl/s/" + nr + "/", { signal: AbortSignal.timeout(LIMIT_MS), headers: { Cookie: "sessionid=" + s.session + "; lang=en" } }); html = await r.text(); }
+/** Strona jednego zgłoszenia albo (co = "download/") plik z jego kodem. lang=en: po angielsku nagłówki raportów są takie same bez względu na ustawienia konta. */
+const strona = (nr, co = "") => zSesja(async s => {
+  let r, t;
+  try{ r = await fetch("https://szkopul.edu.pl/s/" + nr + "/" + co, { signal: AbortSignal.timeout(LIMIT_MS), headers: { Cookie: "sessionid=" + s.session + "; lang=en" } }); t = await r.text(); }
   catch(e){ throw blad(502, "Szkopuł nie odpowiada. Spróbuj za chwilę."); }
-  if(html.includes('id="navbar-login"')) throw blad(502, "Szkopuł nie pokazał tego zgłoszenia.", { wygasla: true });
-  if(!r.ok) throw blad(502, "Szkopuł nie pokazał tego zgłoszenia.");
-  return html;
+  const html = !co || /text\/html/.test(r.headers.get("Content-Type") || "");
+  if(html && t.includes('id="navbar-login"')) throw blad(502, "Szkopuł nie pokazał tego zgłoszenia.", { wygasla: true });
+  if(!r.ok || co && html) throw blad(502, "Szkopuł nie pokazał tego zgłoszenia.");
+  return t;
 });
 
 /** Strona zgłoszenia → { w, testy } z raportu wstępnego (same testy przykładowe) albo null, gdy go jeszcze nie ma. O raporcie końcowym nie wspominamy. */
@@ -119,12 +125,25 @@ async function idKarty(hash){
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("t-olimpians/karta/" + hash));
   return Array.from(new Uint8Array(d).slice(0, 12), b => b.toString(16).padStart(2, "0")).join("");
 }
-async function sprawdzProsbe({ k, hash, z }, wysyla){
-  if(!/^[a-z0-9-]{3,80}$/.test(k || "") || !/^[0-9a-f]{16}$/.test(hash || "") || !/^[0-9a-zA-Z_=-]{4,80}$/.test(z || "")) throw blad(400, "Zła prośba.");
+/** Tak jak przy logowaniu do panelu (progress-app/admin.html); "" = klucz nie jest ustawiony. */
+async function idPanelu(){
+  const k = (process.env.KLUCZ_ADMINA || "").trim();
+  if(!k || /^[0-9a-f]{64}$/i.test(k)) return k.toLowerCase();
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("t-olimpians/panel/" + k));
+  return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function sprawdzAdmina({ panel }){
+  const id = await idPanelu();
+  if(!id) throw blad(503, "W Netlify nie ma zmiennej KLUCZ_ADMINA, więc serwer nie wie, kto jest adminem.");
+  if(panel !== id) throw blad(403, "Klucz tego panelu jest inny niż KLUCZ_ADMINA w Netlify.");
+}
+/** Zwraca id karty uczestnika albo rzuca błąd. zrodlo = skąd jest zadanie: "szkopul" | "tol". */
+async function sprawdzProsbe({ k, hash, z }, wysyla, zrodlo){
+  if(!/^[a-z0-9-]{3,80}$/.test(k || "") || !/^[0-9a-f]{16}$/.test(hash || "") || !/^[0-9a-zA-Z_=-]{1,120}$/.test(z || "")) throw blad(400, "Zła prośba.");
   const [konkurs, zadania] = await Promise.all([baza("konkursy/" + k), baza("konkurs_" + k + "_zadania/lista", "lista", "dodatkowe")]);
   if(!konkurs) throw blad(404, "Nie ma takiego konkursu.");
   // czy dodatkowe są już odsłonięte, pilnuje strona: komplet punktów zna najpierw przeglądarka uczestnika
-  if(![...lista(zadania && zadania.lista), ...lista(zadania && zadania.dodatkowe)].some(x => napis(x.z) === "szkopul" && napis(x.id) === z)) throw blad(400, "Tego zadania nie ma w konkursie.");
+  if(![...lista(zadania && zadania.lista), ...lista(zadania && zadania.dodatkowe)].some(x => napis(x.z) === zrodlo && napis(x.id) === z)) throw blad(400, "Tego zadania nie ma w konkursie.");
   // parę sekund zapasu na drogę do serwera; dokładnej godziny pilnuje strona
   const t = Date.now(), prez = liczba(konkurs.prez), od = liczba(konkurs.start) + prez, koniec = od + liczba(konkurs.minuty) * 60000;
   if(!prez || t < od - 5000) throw blad(403, "Konkurs jeszcze się nie zaczął.");
@@ -134,17 +153,22 @@ async function sprawdzProsbe({ k, hash, z }, wysyla){
     const sklad = await baza("konkurs_" + k + "/_sklad", "karty");       // ktoś mógł zmienić ligę w trakcie rundy
     return lista(sklad && sklad.karty).some(x => napis(x.id) === idK);
   };
-  if(await startuje(await idKarty(hash))) return;
+  const idK = await idKarty(hash);
+  if(await startuje(idK)) return idK;
   const nowy = napis((await baza(hash + "/_profil", "idK") || {}).idK);       // konto, któremu admin nadał nowy hasz (nadajHasz w liga/konto.js)
   if(!/^[0-9a-f]{24}$/.test(nowy) || !await startuje(nowy)) throw blad(403, "Nie startujesz w tym konkursie.");
+  return nowy;
 }
 
 /* ─ zapytania ─ */
 
+function sprawdzKod(kod){
+  if(typeof kod !== "string" || !kod.trim()) throw blad(400, "Najpierw wklej kod.");
+  if(kod.length > MAX_KOD) throw blad(400, "Ten kod jest za długi.");
+}
 const CO = {
   async wyslij({ z, kod }){
-    if(typeof kod !== "string" || !kod.trim()) throw blad(400, "Najpierw wklej kod.");
-    if(kod.length > MAX_KOD) throw blad(400, "Ten kod jest za długi.");
+    sprawdzKod(kod);
     // Szkopuł odrzuca ten sam plik wysłany dwa razy pod rząd z jednego konta, a tu wysyła je wiele osób: dopisek na końcu czyni każdy innym
     const dopisek = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, "0")).join(""), f = new FormData();
     f.append("file", new Blob([kod + "\n// " + dopisek + "\n"], { type: "text/x-c++src" }), "rozwiazanie.cpp");
@@ -159,7 +183,24 @@ const CO = {
     await Promise.all(starsze.map(async n => { const s = zNaglowka(await strona(n).catch(() => "")); if(s) m.set(n, s); }));
     return { zgl: nr.filter(n => m.has(n)).map(n => ({ nr: n, status: m.get(n).status, score: m.get(n).score })) };
   },
-  async probne({ nr }){ return raportWstepny(await strona(nr[0])) || { czekamy: true }; }
+  async probne({ nr }){ return raportWstepny(await strona(nr[0])) || { czekamy: true }; },
+  async zachowaj({ k, z, nr, kod, kto }){
+    if(!/^t[0-9a-f]{16}$/.test(nr || "")) throw blad(400, "Zły numer zgłoszenia.");
+    sprawdzKod(kod);
+    const panel = await idPanelu();
+    if(!panel) throw blad(503, "Zapisywanie kodów nie jest włączone.");
+    let r, d;
+    try{
+      r = await fetch(BAZA + "admin_" + panel + "_kody_" + k + "/" + nr + "?currentDocument.exists=false", {
+        method: "PATCH", signal: AbortSignal.timeout(LIMIT_MS), headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: { kto: { stringValue: kto }, z: { stringValue: z }, kod: { stringValue: kod }, t: { integerValue: String(Date.now()) } } })
+      });
+      d = await r.json().catch(() => ({}));
+    }catch(e){ throw blad(502, "Baza nie odpowiada. Spróbuj za chwilę."); }
+    if(!r.ok && !["ALREADY_EXISTS", "FAILED_PRECONDITION"].includes((d.error || {}).status)) throw blad(502, "Baza nie przyjęła kodu.");
+    return { ok: true };
+  },
+  async kod({ nr }){ return { kod: (await strona(nr[0], "download/")).replace(/\r\n/g, "\n").replace(/\n\/\/ [0-9a-f]{12}\s*$/, "") }; }      // bez dopisku z wyslij()
 };
 
 export default async req => {
@@ -171,11 +212,12 @@ export default async req => {
     }
     if(!Object.hasOwn(CO, co) || req.method !== "POST") return json({ error: "Nie ma takiego adresu." }, 404);
     const d = await req.json().catch(() => null) || {};
-    if(co !== "wyslij"){
+    if(co !== "wyslij" && co !== "zachowaj"){
       d.nr = (Array.isArray(d.nr) ? d.nr : []).filter(n => Number.isInteger(n) && n > 0).slice(0, MAX_NR);
       if(!d.nr.length) return json({ error: "Zły numer zgłoszenia." }, 400);
     }
-    await sprawdzProsbe(d, co === "wyslij");
+    if(co === "kod") await sprawdzAdmina(d);
+    else d.kto = await sprawdzProsbe(d, co === "wyslij", co === "zachowaj" ? "tol" : "szkopul");
     return json(await CO[co](d));
   }catch(e){
     if(!e.status) console.error(e);

@@ -121,6 +121,7 @@ export async function fetchProfile(hash){
 
 export const panelCollection = id => PREFIX + "admin_" + id;
 export const haszeLigi = id => panelCollection(id) + "_liga";
+export const kodyRundy = (id, konkurs) => panelCollection(id) + "_kody_" + konkurs;      // kody zgłoszeń do zadań T-Olimpians (liga/kody.js)
 export const panelMetaRef = id => doc(db, panelCollection(id), PANEL_META_ID);
 
 export async function panelIdFromKey(key){

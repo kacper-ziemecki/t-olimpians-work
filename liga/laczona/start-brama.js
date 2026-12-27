@@ -22,7 +22,7 @@ export function plan({ k, ja, R, d }){
 
   const plansze = [
     { od: 0, html: `<div class="bm-odznaki">${R.rozdzialy.map(r => odznaka(r.liga)).join("")}</div><h2 style="--len:${k.runda.length}">${esc(k.runda)}</h2><p>${ileOsob(R.ile)}, wspólny koniec ${godzina(koniec(k))}</p>` },
-    ...R.rozdzialy.map(r => ({ od: r.od, liga: r.liga, html: `${odznaka(r.liga)}<h2 style="--len:${r.liga.nazwa.length}">${r.liga.nazwa}</h2><p>${wlasnaNazwa(r.k) ? `<b>${esc(r.k.nazwa)}</b>` : ""}${kropkami([ileOsob(r.osoby.length), "start " + godzina(r.k.start), r.k.ile ? ileZadan(r.k.ile) : "", ileTrwa(r.k.minuty)])}</p>` })),
+    ...R.rozdzialy.map(r => ({ od: r.od, liga: r.liga, html: `${odznaka(r.liga)}<h2 style="--len:${r.liga.nazwa.length}">${r.liga.nazwa}</h2><p>${wlasnaNazwa(r.k) ? `<b>${esc(r.k.nazwa)}</b>` : ""}${kropkami([ileOsob(r.osoby.length), "start " + godzina(r.k.start), r.k.ile ? ileZadan(r.k.ile) : "", ileTrwa(r.k.trwa)])}</p>` })),
     { od: R.final, html: "" }
   ];
   if(!d) return { sceny };

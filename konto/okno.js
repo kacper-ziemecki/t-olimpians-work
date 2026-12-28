@@ -1,9 +1,10 @@
 /* ══════════════════════════════════════════════════════════════════
-   T-Olimpians — guzik i okno konta na stronie Materiały (materialy.html)
+   T-Olimpians — guzik i okno konta (materialy.html, zadania-oi-oij.html)
 
    Logowanie haszem albo nowe konto; potem okno pokazuje hasz, stan zapisu i wylogowanie. Konto zostaje na komputerze,
    dopóki ktoś nie kliknie „Wyloguj się”. Nowe konto to konto otwarte z liga/konto.js, na razie bez ligi.
-   Okno otwiera skrypt strony (klik w [data-konto]), tu jest jego treść. Adres …/materialy#konto otwiera je od razu.
+   Okno otwiera skrypt strony (klik w [data-konto]), tu jest jego treść; data-konto="hasz" albo "nowe" wybiera zakładkę.
+   Adres …/materialy#konto otwiera je od razu.
    ══════════════════════════════════════════════════════════════════ */
 
 import { haszKomputera, konto, wyloguj, ileCudzych, wezCudze, ileDoDopisania, ileZrobionych } from "./pamiec.js";
@@ -137,7 +138,8 @@ box.addEventListener("click", e => {
 document.addEventListener("click", e => {
   const w = e.target.closest("[data-konto-wyloguj]");
   if(w) return void naWyloguj(w);
-  if(e.target.closest("[data-konto]")){ widacHasz = false; rysuj(); fokus(); }
+  const k = e.target.closest("[data-konto]");
+  if(k){ karta = k.dataset.konto || karta; widacHasz = false; rysuj(); fokus(); }
 });
 addEventListener("tol:konto", () => { stan(); if(otwarte() && !zajete && !nowyHasz && haszKomputera()) rysuj(); });
 addEventListener("tol:widok", stan);

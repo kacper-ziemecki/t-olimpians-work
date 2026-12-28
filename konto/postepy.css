@@ -1,0 +1,121 @@
+/* T-Olimpians — wygląd „Aktywności”, „Statystyki” i okna konta na stronie z zadaniami (konto/postepy.js).
+   Klasy hm-* i st-* rysuje progress-app/aktywnosc.js. Kolory --k-* są z motyw/klawiatura.css. */
+
+/* klawisze: domyślnie grafitowe, :where() nic nie waży, więc kolory niżej łatwo je nadpisują */
+:where(.postepy :is(.pp-btn, .hm-stat, .st-kpi, .hm-day-x, .pp-av, .st-range input:checked + label), #kontoOkno :is(.btn, .okno-x, .konto-karty [aria-selected="true"])) {
+    --t: var(--k-g1); --w: var(--k-g2); --b: var(--k-g3); --l: var(--k-g4); --li: var(--k-ink2); --kb: 7px; --ks: 4px; --kt: 2px; --drop: 0 2px 0 #121314, 0 12px 16px -8px rgba(0, 0, 0, .65);
+    color: var(--k-ink);
+}
+.postepy :is(.pp-btn, .hm-stat, .st-kpi, .hm-day-x, .pp-av, .st-range input:checked + label), #kontoOkno :is(.btn, .okno-x, .konto-karty [aria-selected="true"]) {
+    border: 0; background: var(--t); -webkit-tap-highlight-color: transparent;
+    box-shadow: inset 0 calc(-1 * var(--kb)) 0 var(--b), inset var(--ks) 0 0 var(--w), inset calc(-1 * var(--ks)) 0 0 var(--w), inset 0 var(--kt) 0 var(--l), var(--drop);
+}
+.postepy :is(.k-c, .pp-av, .hm-stat:nth-child(1), .st-kpi:nth-child(4)), #kontoOkno :is(.btn-main, .konto-karty [aria-selected="true"]) { --t: var(--k-c1); --w: var(--k-c2); --b: var(--k-c3); --l: var(--k-c4); --li: #102B1A; color: var(--k-ci) }
+.postepy :is(.k-b, .hm-stat:nth-child(4), .st-kpi:nth-child(1), .st-range input:checked + label) { --t: var(--k-b1); --w: var(--k-b2); --b: var(--k-b3); --l: var(--k-b4); --li: #5C564B; color: var(--k-bi) }
+.postepy :is(.hm-stat:nth-child(3), .st-kpi:nth-child(3)) { --t: var(--k-s1); --w: var(--k-s2); --b: var(--k-s3); --l: var(--k-s4); --li: #2B382F; color: var(--k-si) }
+.pp-btn, #kontoOkno .btn { display: inline-flex; align-items: center; justify-content: center; padding: 10px 18px 16px; border-radius: 13px; font: 700 15px/1.25 'DM Sans', sans-serif; text-decoration: none; cursor: pointer; transition: transform .1s, --kb .1s, background-color .15s }
+:is(.pp-btn, #kontoOkno .btn):hover { background: color-mix(in srgb, var(--t) 91%, #fff) }
+:is(.pp-btn, #kontoOkno .btn):active { --kb: 3px; transform: translateY(4px) }
+
+/* sekcja */
+.postepy { margin-top: 34px }
+.pp-gora { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px }
+.pp-gora .pp-btn { padding: 8px 14px 13px; border-radius: 11px; font-size: 14px; --kb: 5px; --ks: 3px }
+.konto-ja { display: none; flex-wrap: wrap; align-items: center; gap: 10px 12px }
+.konto-jest .konto-ja { display: flex } .konto-jest .pp-gosc { display: none }
+.konto-kto { display: flex; align-items: center; gap: 12px; margin-right: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer }
+.konto-kto:hover b { text-decoration: underline; text-underline-offset: 3px }
+.pp-av { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding-bottom: 5px; border-radius: 12px; font: 700 19px/1 Syne, sans-serif; text-transform: uppercase; --kb: 6px }
+.konto-kto b { display: block; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere } .konto-kto small { display: block; font-size: 13.5px; line-height: 1.35; color: var(--k-ink2) }
+.pp-gosc { font-weight: 600 }
+#ppZwin { margin-left: auto }
+.pp-zwiniete .pp-srodek { display: none } .pp-zwiniete .pp-gora { margin-bottom: 0 }
+.pp-srodek { position: relative }
+.pp-karty { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px }
+.pp-karta { border-radius: 28px; padding: clamp(16px, 2.6vw, 32px) }
+.pp-nagl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px }
+.pp-nagl h2 { font-size: clamp(26px, 2.8vw, 34px) }
+.pp-przyklad { display: none }
+
+/* bez konta: przykładowe dane są przygaszone, a zachęta jedzie razem z ekranem */
+html:not(.konto-jest) .pp-srodek { cursor: pointer }
+html:not(.konto-jest) .pp-karta > * { filter: grayscale(.6); opacity: .5 }
+html:not(.konto-jest) .pp-karta > .pp-nagl { filter: none; opacity: 1 }
+html:not(.konto-jest) .pp-nagl > :not(h2, .pp-przyklad) { display: none }
+html:not(.konto-jest) .pp-przyklad { display: block; padding: 6px 12px 7px; border-radius: 9px; background: var(--k-plate); box-shadow: var(--k-plate-sh); color: var(--k-ink2); font: 600 14px/1.3 'DM Sans', sans-serif }
+.konto-jest .pp-nakladka { display: none }
+.pp-nakladka { position: absolute; inset: 0; z-index: 2; padding: 150px 12px 60px; pointer-events: none }
+.pp-zacheta { position: sticky; top: 150px; width: min(520px, 100%); margin: 0 auto; padding: 26px 28px 28px; border-radius: 24px; background: #34363A; box-shadow: inset 0 1px 0 #474A50, 0 6px 0 var(--k-case-e), 0 34px 60px -14px #000; text-align: center; cursor: auto; pointer-events: auto }
+.pp-zacheta h2 { font-size: 25px; line-height: 1.12; text-wrap: balance } .pp-zacheta p { margin: 12px 0 20px; color: #C2BEB3; font-size: 15.5px; line-height: 1.55; text-wrap: pretty }
+.pp-guziki { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px } .pp-guziki .pp-btn { flex: 1 1 170px }
+
+/* kafelki */
+.hm-stats, .st-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px }
+.hm-stats { min-height: 96px }
+.hm-stat, .st-kpi { min-width: 0; padding: 14px 18px 23px; border-radius: 18px }
+.postepy :is(.hm-stat, .st-kpi) { --kb: 10px; --ks: 6px; --kt: 3px }
+.hm-stat { display: flex; flex-direction: column; gap: 6px }
+.hm-stat b, .st-kpi-v { font: 700 clamp(23px, 2.7vw, 33px)/1.1 'JetBrains Mono', monospace; letter-spacing: -.06em; white-space: nowrap }
+.hm-stat span, .st-kpi-l { font-size: 14px; line-height: 1.3; font-weight: 500; color: var(--li) }
+.st-kpi-v { margin-top: 6px } .st-kpi-v small { margin-left: 4px; font: 500 13px/1 'DM Sans', sans-serif; letter-spacing: 0; color: var(--li) }
+.st-kpi-d { margin-top: 6px; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--li) }
+
+/* mapa aktywności */
+.hm-legend { display: flex; align-items: center; gap: 5px; font: 500 14px/1 'DM Sans', sans-serif; color: var(--k-ink2) } .hm-legend i { width: 13px; height: 13px; border-radius: 4px }
+.hm-scroll { min-height: 150px; padding: 16px 16px 12px; border-radius: 18px; overflow-x: auto; background: var(--k-plate); box-shadow: var(--k-plate-sh); scrollbar-width: thin; container-type: inline-size }
+.hm { --gap: 3px; --wd: 24px; --cell: clamp(11px, calc((100cqw - var(--wd) - 6px) / 53 - var(--gap)), 20px); display: inline-block }
+.hm-months { display: grid; grid-auto-flow: column; grid-auto-columns: var(--cell); column-gap: var(--gap); height: 19px; margin-left: calc(var(--wd) + 6px); font: 500 12px/1.3 'JetBrains Mono', monospace; color: var(--k-ink2) } .hm-months span { white-space: nowrap }
+.hm-body { display: flex; gap: 6px }
+.hm-wd { position: sticky; left: 0; z-index: 1; display: grid; grid-template-rows: repeat(7, var(--cell)); row-gap: var(--gap); flex: none; width: var(--wd); font: 500 12px/1 'JetBrains Mono', monospace; line-height: var(--cell); color: var(--k-ink2); background: var(--k-plate); box-shadow: 6px 0 0 var(--k-plate), -16px 0 0 var(--k-plate) }
+.hm-grid { display: grid; grid-template-rows: repeat(7, var(--cell)); grid-auto-flow: column; grid-auto-columns: var(--cell); gap: var(--gap) }
+.hm-grid i { border-radius: 4px; cursor: pointer; transition: transform .12s } .hm-grid i:hover { transform: scale(1.25) } .hm-grid i.fut { visibility: hidden }
+.postepy .l0 { background: #303236 } .postepy .l1 { background: #33583E } .postepy .l2 { background: #457F55 } .postepy .l3 { background: #5A9E6C } .postepy .l4 { background: #A3D2AE }
+.hm-grid i.today { box-shadow: 0 0 0 2px var(--k-b1) } .hm-grid i.sel { box-shadow: 0 0 0 2px #D3A856 }
+.hm-muted { color: var(--k-ink2); font-size: 15px }
+.hm-day { margin-top: 14px; padding: 16px 18px; border-radius: 18px; background: var(--k-plate); box-shadow: var(--k-plate-sh); font-size: 15px }
+.hm-day-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px }
+.hm-day-x { flex: none; padding: 5px 12px 10px; border-radius: 9px; font: 700 14px/1.25 'DM Sans', sans-serif; cursor: pointer; --kb: 5px; --ks: 3px }
+.hm-day ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none } .hm-day li { display: flex; align-items: baseline; gap: 10px; min-width: 0 }
+.hm-day .tag { flex: none; color: var(--k-c4); font-size: 13.5px; font-weight: 600 } .hm-day .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .hm-day :is(small, .none) { color: var(--k-ink2) }
+.hm-tip { position: fixed; z-index: 60; padding: 6px 10px; border-radius: 10px; background: var(--k-b1); color: var(--k-bi); font: 500 13.5px/1.4 'DM Sans', sans-serif; white-space: nowrap; pointer-events: none; transform: translate(-50%, calc(-100% - 8px)) } .hm-tip[hidden] { display: none }
+
+/* statystyka */
+.st-range { display: inline-flex; gap: 2px; padding: 6px 6px 8px; border-radius: 14px; background: var(--k-plate); box-shadow: var(--k-plate-sh) }
+.st-range input { position: absolute; opacity: 0; pointer-events: none }
+.st-range label { padding: 7px 13px 11px; border-radius: 10px; font: 700 14px/1.3 'DM Sans', sans-serif; color: var(--k-ink2); white-space: nowrap; cursor: pointer } .st-range label:hover { color: var(--k-ink) }
+.postepy .st-range input:checked + label { --kb: 5px; --ks: 3px; --drop: 0 1px 0 #121314 } .st-range input:focus-visible + label { outline: 2px solid var(--k-c4); outline-offset: 1px }
+.st-chart { position: relative; height: 320px; margin-bottom: 16px; padding: 18px 16px 12px; border-radius: 20px; background: var(--k-plate); box-shadow: var(--k-plate-sh) }
+.st-chart-empty { position: absolute; inset: 0 0 40px; display: flex; align-items: center; justify-content: center; padding: 20px max(20px, 12%); text-align: center; color: var(--k-ink2); font-size: 15px; pointer-events: none } .st-chart-empty[hidden] { display: none }
+.st-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.st-panel { min-width: 0; padding: 20px 22px; border-radius: 20px; background: var(--k-plate); box-shadow: var(--k-plate-sh) }
+.st-panel-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin-bottom: 16px } .st-panel-h h3 { font-size: 18px; line-height: 1.3; letter-spacing: -.02em } .st-panel-h small { font-size: 14px; color: var(--k-ink2) }
+.st-wd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 150px }
+.st-wd-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; height: 100%; font: 500 12.5px/1 'JetBrains Mono', monospace; color: var(--k-ink2) }
+.st-wd-track { flex: 1; display: flex; align-items: flex-end; justify-content: center; width: 100%; min-height: 0 }
+.st-wd-bar { width: 100%; max-width: 38px; border-radius: 8px; background: var(--k-g1); box-shadow: inset 0 2px 0 var(--k-g4), inset 0 -5px 0 var(--k-g3) }
+.st-wd-col.top { color: var(--k-c4); font-weight: 700 } .st-wd-col.top .st-wd-bar { background: var(--k-c1); box-shadow: inset 0 2px 0 var(--k-c4), inset 0 -5px 0 var(--k-c3) }
+.st-src { display: grid; gap: 12px } .st-src-row { display: grid; grid-template-columns: minmax(0, 7em) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 14.5px } .st-src-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.st-src-bar { height: 12px; border-radius: 99px; overflow: hidden; background: #17181A; box-shadow: inset 0 2px 0 rgba(0, 0, 0, .4) } .st-src-bar i { display: block; height: 100%; border-radius: 99px; background: var(--k-c1); box-shadow: inset 0 2px 0 var(--k-c4), inset 0 -3px 0 var(--k-c3) }
+.st-src-n { font: 500 12.5px/1 'JetBrains Mono', monospace; color: var(--k-ink2); white-space: nowrap } .st-src-n b { color: var(--k-ink) } .st-none { color: var(--k-ink2); font-size: 15px }
+
+/* okno konta */
+#kontoOkno { position: fixed; inset: 0; z-index: 300; display: none; place-items: center; padding: clamp(8px, 3vw, 32px); background: rgba(20, 21, 23, .82) } #kontoOkno.active { display: grid }
+.konto-okno { display: flex; flex-direction: column; width: min(500px, 100%); max-height: calc(100dvh - 2 * clamp(8px, 3vw, 32px)); border-radius: 26px; background: var(--k-case); box-shadow: var(--k-case-sh); overflow: hidden }
+.okno-gora { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 18px 12px 24px } .okno-gora b { font: 700 22px/1.2 Syne, sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere }
+.okno-x { flex: none; width: 40px; height: 42px; padding: 0 0 5px; border-radius: 11px; font: 400 21px/1 'DM Sans', sans-serif; cursor: pointer }
+.konto-tresc { padding: 6px 24px 28px; overflow-y: auto; overscroll-behavior: contain } .konto-tresc > * + * { margin-top: 16px } .konto-tresc form > * + * { margin-top: 12px }
+.konto-tresc p { font-size: 15px; line-height: 1.55; color: var(--k-ink2) } .konto-tresc p b { color: var(--k-ink) } .konto-tresc a:not(.btn) { color: var(--k-c4) } .konto-tresc label { display: block; font-size: 15px; font-weight: 700 }
+.konto-tresc input { width: 100%; min-height: 52px; padding: 10px 16px; border: 0; border-radius: 14px; background: var(--k-plate); box-shadow: var(--k-plate-sh); color: var(--k-ink); font: 500 16px/1.3 'DM Sans', sans-serif } .konto-tresc input[name="hasz"] { font-family: 'JetBrains Mono', monospace } .konto-tresc input::placeholder { color: #8A867D }
+.konto-tresc .blad { color: #E0A39D } .konto-tresc .blad:empty { display: none } .konto-tresc .btn:disabled { opacity: .6; cursor: default }
+.konto-karty { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 16px; background: var(--k-plate); box-shadow: var(--k-plate-sh) } .konto-karty button { min-height: 46px; padding: 2px 12px 7px; border: 0; border-radius: 12px; background: none; color: var(--k-ink2); font: 700 15px/1.3 'DM Sans', sans-serif; cursor: pointer }
+.konto-uwaga { padding: 12px 16px; border-radius: 14px; background: var(--k-plate); box-shadow: var(--k-plate-sh) } .konto-uwaga .btn { margin-top: 10px }
+.konto-hasz { display: flex; flex-wrap: wrap; gap: 8px; user-select: all } .konto-hasz b { flex: 1 1 84px; padding: 12px 6px 14px; border-radius: 12px; background: var(--k-plate); box-shadow: var(--k-plate-sh); font: 700 20px/1 'JetBrains Mono', monospace; text-align: center; color: var(--k-c4) }
+.konto-guziki { display: flex; flex-wrap: wrap; gap: 12px } .konto-guziki .btn { flex: 1 1 160px }
+
+@media (max-width: 760px) {
+    .hm-stats, .st-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } .hm-stats { min-height: 176px }
+    .hm-stat, .st-kpi { padding: 12px 14px 20px; border-radius: 16px }
+    .konto-jest .konto-ja { display: contents } .konto-kto { flex: 1 1 100%; margin: 0 } .pp-gora { gap: 10px } .pp-gora .pp-btn { padding-inline: 12px }
+    .pp-karta { border-radius: 22px } .st-panels { grid-template-columns: minmax(0, 1fr) } .st-panel { padding: 16px } .st-chart { height: 280px; padding: 14px 8px 8px } .st-range label { padding-inline: 10px }
+    .pp-nakladka { padding-top: 90px } .pp-zacheta { top: 110px; padding: 20px 18px 22px } .pp-zacheta h2 { font-size: 22px } .konto-tresc { padding: 4px 16px 22px }
+}

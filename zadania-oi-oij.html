@@ -960,9 +960,6 @@ body[data-zakladka=atcoder] .tylko-ol, body[data-zakladka=uhunt] .tylko-ol, body
 .kropka { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--unknown); box-shadow: 0 0 0 2px rgba(0, 0, 0, .25) }
 .p-easy { --p: var(--easy) } .p-medium { --p: var(--medium) } .p-hard { --p: var(--hard) } .p-veryhard { --p: var(--veryhard) } .p-unknown { --p: var(--unknown) }
 .kropka { background: var(--p) }
-.miernik { display: inline-flex; gap: 3px }
-.miernik i { width: 14px; height: 7px; border-radius: 2px; background: #17181A }
-.p-easy .miernik i:nth-child(-n+1), .p-medium .miernik i:nth-child(-n+2), .p-hard .miernik i:nth-child(-n+3), .p-veryhard .miernik i { background: var(--p) }
 .mono { font-family: 'JetBrains Mono', monospace }
 .editions { padding: 28px 0 80px }
 .ed { content-visibility: auto; contain-intrinsic-block-size: auto 700px; scroll-margin-top: 100px }
@@ -1038,11 +1035,15 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12
 .tabela { padding: 0; overflow: clip }
 .czesc { display: grid; grid-template-columns: 92px minmax(0, 1fr) } .czesc + .czesc { border-top: 4px solid var(--k-bg) } .bez-etapu { grid-template-columns: minmax(0, 1fr) }
 .czesc > .etap { padding: 19px 8px 16px 18px; background: #26272A } .czesc .etap h3 { position: sticky; top: 112px; font: 700 16px/1.2 Syne, sans-serif; letter-spacing: -.02em } .wiersze { min-width: 0; padding: 6px 8px }
-.task-card { grid-template-columns: 34px minmax(0, 1fr) 100px 50px var(--szer-guzikow); column-gap: 14px; min-height: 56px; padding: 7px 6px } .task-card + .task-card { border-top: 2px solid #28292C }
-.nazwa .tagi { font-weight: 400 } .poziom { display: grid; gap: 6px; font-size: 14px; line-height: 1.1; white-space: nowrap } .miernik i { width: 21px; height: 6px }
+.task-card { grid-template-columns: 34px minmax(0, 1fr) 106px 50px var(--szer-guzikow); column-gap: 14px; min-height: 56px; padding: 7px 6px } .task-card + .task-card { border-top: 2px solid #28292C }
+.nazwa .tagi { font-weight: 400 } .poziom { display: grid; gap: 6px; font-size: 14px; line-height: 1.1; white-space: nowrap } 
+/* --n = ile komór zamalować (np. 2.4), --k = numer komory; ostatnia zajęta dostaje kolor tylko do części szerokości */
+.miernik { display: inline-flex; gap: 3px }
+.miernik i { --k: 0; width: 24px; height: 7px; border-radius: 2px; background: linear-gradient(90deg, var(--p) calc((var(--n) - var(--k)) * 100%), #17181A 0) }
+.miernik i:nth-child(2) { --k: 1 } .miernik i:nth-child(3) { --k: 2 } .miernik i:nth-child(4) { --k: 3 }
 @container tresc (max-width: 760px) { .czesc { grid-template-columns: minmax(0, 1fr) } .czesc > .etap { padding: 11px 16px } .czesc .etap h3 { position: static } }
 @container tresc (max-width: 620px) {
-    .task-card { grid-template-columns: 34px 100px 50px minmax(0, 1fr); gap: 7px 12px; padding: 12px 4px } .nazwa { grid-column: 2 / -1; grid-row: 1 } .poziom { grid-column: 2; grid-row: 2 } .rating { grid-column: 3; grid-row: 2 } .task-card .guziki { grid-column: 2 / -1; grid-row: 3 }
+    .task-card { grid-template-columns: 34px 106px 50px minmax(0, 1fr); gap: 7px 12px; padding: 12px 4px } .nazwa { grid-column: 2 / -1; grid-row: 1 } .poziom { grid-column: 2; grid-row: 2 } .rating { grid-column: 3; grid-row: 2 } .task-card .guziki { grid-column: 2 / -1; grid-row: 3 }
 }
 </style>
 </head>
@@ -1380,6 +1381,20 @@ function classify(val, tab) {
     if (val <= th.medium) return 'medium';
     if (val <= th.hard) return 'hard';
     return 'veryhard';
+}
+
+// Miernik ma 4 komory, po jednej na poziom. Ostatnia zajęta komora jest zamalowana
+// częściowo: tyle, ile rating uszedł od dolnego do górnego progu swojego poziomu.
+// Skala zaczyna się i kończy na skrajnych ratingach danej olimpiady.
+const SKALA_RATINGU = { oi: [800, 8000], oij: [1000, 4600], amppz: [1600, 7400] };
+const NAJMNIEJSZY_PASEK = 0.15; // tuż za progiem też ma być widać kawałek koloru
+function wypelnienieMiernika(val, tab) {
+    const poziom = ['easy', 'medium', 'hard', 'veryhard'].indexOf(classify(val, tab));
+    if (poziom < 0) return 0;
+    const th = DIFF_THRESHOLDS[tab] || DIFF_THRESHOLDS.oi, [dol, gora] = SKALA_RATINGU[tab] || SKALA_RATINGU.oi;
+    const progi = [dol, th.easy, th.medium, th.hard, gora];
+    const ile = (val - progi[poziom]) / (progi[poziom + 1] - progi[poziom]);
+    return +(poziom + NAJMNIEJSZY_PASEK + (1 - NAJMNIEJSZY_PASEK) * Math.min(1, Math.max(0, ile))).toFixed(3);
 }
 
 /* ═══════════ WCZYTYWANIE ZADAŃ OI Z zadania-oi.json ═══════════ */
@@ -3351,7 +3366,7 @@ function taskCard(task, tab, roman, zEdycja) {
     return `<div class="task-card p-${z.diff}${z.stan}" role="row" ${z.atrybuty}>
         <span role="cell">${z.ptaszek}</span>
         <span role="cell" class="nazwa">${z.tresc}${dopisek ? `<span class="dopisek">${dopisek}</span>` : ''}<span class="tagi">${z.tagi}</span>${z.ocenianie}</span>
-        <span role="cell" class="poziom" title="${z.tip}">${z.poziom}<span class="miernik" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
+        <span role="cell" class="poziom" title="${z.tip}">${z.poziom}<span class="miernik" style="--n:${wypelnienieMiernika(task.rating, tab)}" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
         <span role="cell" class="rating">${z.rating}</span>
         <span role="cell" class="guziki">${z.omowienie}${z.rozwiazanie}${z.wyslij}</span>
     </div>`;

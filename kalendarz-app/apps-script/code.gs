@@ -18,7 +18,9 @@
  */
 
 const CONFIG = {
-  CALENDAR_ID: 'primary',              // 'primary' = główny kalendarz konta, z którego wdrożono skrypt
+  MAIN_TEACHER: { id: 'kacper', name: 'Kacper Ziemecki' },   // główny nauczyciel i administrator (kolejnych dodaje się w panelu admina)
+  MAIN_CALENDAR_ID: 'primary',         // jego kalendarz: 'primary' = główny kalendarz konta, z którego wdrożono skrypt
+  get CALENDAR_ID() { return teacher_().cal; },   // kalendarz nauczyciela, którego dotyczy zapytanie
   TIMEZONE: 'Europe/Warsaw',
   APP_URL: 'https://t-olimpians.com/kalendarz-app/kalendarz.html',
 
@@ -50,8 +52,11 @@ const CONFIG = {
   // skryptu STRIPE_SECRET_KEY (instrukcja w INSTRUKCJA.md, krok 3a). Cenę bierzemy z panelu nauczyciela.
   // Konto osobiste (bez firmy): odbiorca = imię i nazwisko właściciela konta, tak jak w banku — banki
   // coraz częściej porównują nazwę odbiorcy z numerem konta. Na to samo konto wypłaca pieniądze Stripe.
-  PAY_ACCOUNT: '36109016230000000151997290',
-  PAY_RECIPIENT: 'Kacper Ziemecki'     // nazwa odbiorcy przelewu (do 20 znaków trafia też do kodu QR)
+  MAIN_PAY_ACCOUNT: '36109016230000000151997290',
+  MAIN_PAY_RECIPIENT: 'Kacper Ziemecki',   // nazwa odbiorcy przelewu (do 20 znaków trafia też do kodu QR)
+  // Inny nauczyciel może mieć własne konto (panel admina → Edytuj → Płatności); domyślnie płaci się na główne.
+  get PAY_ACCOUNT() { return { main: this.MAIN_PAY_ACCOUNT, own: (teacher_().pay || {}).account, off: '' }[payMode_()] || ''; },
+  get PAY_RECIPIENT() { return { main: this.MAIN_PAY_RECIPIENT, own: (teacher_().pay || {}).recipient, off: '' }[payMode_()] || ''; }
 };
 
 const PALETTE = ['1', '2', '3', '4', '5', '6', '7', '9', '10', '11'];   // kolory wydarzeń Google (bez grafitowego)
@@ -63,6 +68,7 @@ const PALETTE = ['1', '2', '3', '4', '5', '6', '7', '9', '10', '11'];   // kolor
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
+    useTeacher_(teacherFor_(p));
     if (p.action === 'busyWeek') return json_(legacyBusyWeek_(p.start));
     if (p.action === 'week') { maybeMaintenance_(); maybePaySync_(); return json_(actionWeek_({ from: p.from || p.start, to: p.to })); }
     return json_({ ok: true, service: 'kalendarz-lekcji', api: 2 });
@@ -81,6 +87,7 @@ function doPost(e) {
   try {
     const fn = ACTIONS[body.action];
     if (!fn) throw userError_('Nieznana akcja.');
+    useTeacher_(teacherFor_(body));                    // od tej chwili wszystko dotyczy kalendarza tego nauczyciela
     if (body.action === 'week') { maybeMaintenance_(); maybePaySync_(); }
     return json_(fn(body));
   } catch (err) {
@@ -118,6 +125,13 @@ const ACTIONS = {
   linkLessons: actionLinkLessons_,
   setLedgerFrom: actionSetLedgerFrom_,
   importStudents: actionImportStudents_,
+  // nauczyciele: lista do wyboru, hasło nauczyciela, panel admina (admin.html)
+  teachers: actionTeachers_,
+  teacherPassword: actionTeacherPassword_,
+  adminPanel: actionAdminPanel_,
+  teacherSave: actionTeacherSave_,
+  teacherInvite: actionTeacherInvite_,
+  teacherState: actionTeacherState_,
   busyWeek: (b) => legacyBusyWeek_(b.start)
 };
 
@@ -220,7 +234,7 @@ function parseOldBooking_(summary, description) {
 /** Codziennie (wyzwalacz z setup): dopisuje kolejne tygodnie serii „do odwołania”, sprząta stare dane. */
 function dailyMaintenance() {
   props_().setProperty('MAINT_DAY', todayStr_());
-  extendOpenSeries_();
+  eachTeacher_(() => { try { extendOpenSeries_(); } catch (e) { console.error(e); } });   // błąd u jednego nie zatrzyma reszty
   dropOldSwaps_();
   cleanupCodes_();
   try { syncCardPayments_(); } catch (e) { console.error(e); }   // płatności, po których ktoś nie wrócił na stronę
@@ -239,7 +253,7 @@ function actionWeek_(body) {
   if (diffDays_(from, to) > 42) to = addDaysStr_(from, 42);
 
   // Goście (bez logowania) dostają tę samą odpowiedź — trzymamy ją gotową w pamięci podręcznej.
-  const publicKey = ctx.role === 'public' && !ctx.tokenInvalid && !ctx.adminInvalid
+  const publicKey = ctx.role === 'public' && ctx.staff === null && !ctx.tokenInvalid && !ctx.adminInvalid
     ? 'w3:' + version_() + ':' + from + ':' + to : null;
   const cache = CacheService.getScriptCache();
   if (publicKey) {
@@ -259,6 +273,7 @@ function actionWeek_(body) {
   };
   if (ctx.tokenInvalid) out.tokenInvalid = true;
   if (ctx.adminInvalid) out.adminInvalid = true;
+  if (ctx.staff !== null) out.staff = staffView_(ctx);
   if (ctx.email) out.me = meInfo_(ctx);
   if (ctx.role === 'admin') {
     out.students = listStudents_();
@@ -281,6 +296,8 @@ function actionBook_(body) {
   };
   if (!info.name) throw userError_('Podaj imię i nazwisko lub nick.', 'NAME');
   if (!(isAdmin && !info.email) && !isEmail_(info.email)) throw userError_('Podaj prawidłowy adres email.', 'EMAIL');
+
+  if (!isAdmin && teacher_().state !== 'on') throw userError_(teacher_().name + ' nie przyjmuje teraz nowych zapisów. Wybierz innego nauczyciela.', 'TEACHER_OFF');
 
   const dur = Number(body.duration) || 60;
   validateSlot_(body.date, body.time, dur, isAdmin);
@@ -439,7 +456,7 @@ function actionSendLink_(body) {
   const cache = CacheService.getScriptCache();
   if (cache.get('sl:' + email)) return { ok: true };
   cache.put('sl:' + email, '1', 600);
-  const st = getStudent_(email);
+  const st = studentAnywhere_(email);
   if (st) {
     const code = String(parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 12), 16) % 900000 + 100000);
     props_().setProperties({
@@ -456,18 +473,19 @@ function actionSendLink_(body) {
   return { ok: true };                                      // zawsze ta sama odpowiedź — nie zdradzamy, czy adres istnieje
 }
 
+/** Logowanie do panelu: główny nauczyciel (administrator) hasłem ze skryptu, inni — swoim. */
 function actionAdminLogin_(body) {
+  const given = String(body.password || '');
+  const t = teacher_();
+  if (teacherId_) {
+    if (!t.pw) throw userError_('Hasło nie jest jeszcze ustawione — użyj linku z maila od administratora.', 'SETUP');
+    checkPassword_(pwHash_(t.id, given) === t.pw);
+    return { ok: true, adminToken: teacherToken_(t), teacher: t.id, name: t.name, admin: false };
+  }
   const pw = props_().getProperty('ADMIN_PASSWORD');
   if (!pw) throw userError_('Hasło nauczyciela nie jest ustawione (właściwość skryptu ADMIN_PASSWORD).', 'SETUP');
-  const cache = CacheService.getScriptCache();
-  const fails = Number(cache.get('adm_fail') || 0);
-  if (fails >= 8) throw userError_('Za dużo nieudanych prób. Spróbuj ponownie za 15 minut.', 'LOCKED');
-  if (String(body.password || '') !== pw) {
-    cache.put('adm_fail', String(fails + 1), 900);
-    Utilities.sleep(700);
-    throw userError_('Nieprawidłowe hasło.', 'BAD_PASSWORD');
-  }
-  return { ok: true, adminToken: adminToken_() };
+  checkPassword_(given === pw);
+  return { ok: true, adminToken: adminToken_(), teacher: t.id, name: t.name, admin: true };
 }
 
 /** Panel nauczyciela: godziny, w których uczniowie mogą rezerwować — osobno dla każdego dnia tygodnia. */
@@ -577,13 +595,13 @@ function actionPayInfo_(body) {
     ok: true, id: m.id, s: m.s, e: m.e, duration: m.duration, name: name,
     title: payTitle_(name, m), price: price, paid: !!m.paid, pending: pending,
     account: CONFIG.PAY_ACCOUNT, recipient: CONFIG.PAY_RECIPIENT,
-    card: !!stripeKey_() && price !== null && price >= 2
+    card: cardOn_() && price !== null && price >= 2, off: payMode_() === 'off'
   };
 }
 
 function actionPayCard_(body) {
   const ctx = auth_(body);
-  if (!stripeKey_()) throw userError_('Płatność kartą nie jest jeszcze włączona — zapłać przelewem.', 'NO_CARD');
+  if (!cardOn_()) throw userError_('Płatność kartą nie jest włączona — zapłać przelewem.', 'NO_CARD');
   const m = getLesson_(body.id);
   if (!m) throw goneError_();
   if (m.paid) throw userError_('Ta lekcja jest już opłacona.', 'PAID');
@@ -600,7 +618,7 @@ function actionPayCard_(body) {
     expireSession_(prev.sid);                                          // zmieniła się cena albo strona zaraz wygaśnie
   }
 
-  const back = CONFIG.APP_URL + '?data=' + dateOf_(m);
+  const back = weekUrl_(dateOf_(m));
   const when = dateOf_(m) + ' ' + m.s.slice(11, 16);
   const session = stripe_('post', 'checkout/sessions', {
     mode: 'payment',
@@ -617,6 +635,7 @@ function actionPayCard_(body) {
     'payment_intent_data[metadata][uczen]': m.name,
     'payment_intent_data[metadata][termin]': when,
     'metadata[lessonId]': m.id,
+    'metadata[teacher]': teacher_().id,
     'metadata[uczen]': m.name,
     'metadata[termin]': when,
     client_reference_id: m.id,
@@ -730,6 +749,8 @@ function patchPaid_(it, how, ref) {
 /** Zapisuje opłaconą sesję Stripe w lekcji — raz na sesję, choćby sprawdzało ją kilka miejsc naraz.
     Wywołuj pod blokadą. Zwraca model lekcji (null, gdy lekcji już nie ma). */
 function recordCardPayment_(s) {
+  const owner = (s.metadata && s.metadata.teacher) || CONFIG.MAIN_TEACHER.id;      // czyja to lekcja (starsze sesje: główny nauczyciel)
+  if (owner !== teacher_().id && teacherById_(owner)) return withTeacher_(owner, () => recordCardPayment_(s));
   const it = lessonEventStrict_(s.metadata && s.metadata.lessonId);
   const m0 = it ? modelOf_(it) : null;
   if (paySeen_(s.id)) return m0;                                       // już zapisane wcześniej
@@ -928,7 +949,12 @@ function mailPaid_(m, s) {
   const when = whenOf_(m);
   const rows = [['Uczeń', m.name], ['Lekcja', when], ['Kwota', amount], ['Metoda', 'karta / BLIK / Google Pay (Stripe)']];
   if (s.customer_details && s.customer_details.email) rows.push(['Płacący', s.customer_details.email]);
-  sendMail_(notifyTo_(), '💳 Opłacona lekcja: ' + m.name + ' — ' + when, 'Lekcja opłacona',
+  if (teacherId_) {                                                    // pieniądze są na koncie administratora — nauczyciel dostaje samą informację
+    rows.unshift(['Nauczyciel', teacher_().name]);
+    sendMail_(teacher_().email, '💳 Opłacona lekcja: ' + m.name + ' — ' + when, 'Lekcja opłacona',
+      'Ktoś zapłacił za lekcję przez stronę. Lekcja jest już oznaczona w kalendarzu jako opłacona.', rows.slice(1), [weekCta_(dateOf_(m))]);
+  }
+  sendMail_(ownerMail_(), '💳 Opłacona lekcja: ' + m.name + ' — ' + when, 'Lekcja opłacona',
     'Ktoś zapłacił za lekcję przez stronę. Lekcja jest już oznaczona w kalendarzu jako opłacona.', rows, [weekCta_(dateOf_(m))],
     'Stripe przeleje te pieniądze (minus prowizja) na Twoje konto z najbliższą wypłatą. Szczegóły: panel Stripe → Płatności.');
   pushTeacher_({ role: 'public' }, { title: '💳 Opłacona lekcja: ' + m.name, body: when + ' · ' + amount, url: weekUrl_(dateOf_(m)), tag: 'paid-' + m.id });
@@ -943,7 +969,8 @@ function mailExtraPayment_(s, m) {
   const rows = [['Uczeń', who], ['Lekcja', when], ['Kwota', amount],
     ['Powód', m ? 'lekcja była już opłacona — to druga płatność za nią' : 'lekcji nie ma już w kalendarzu (odwołana)']];
   if (s.customer_details && s.customer_details.email) rows.push(['Płacący', s.customer_details.email]);
-  sendMail_(notifyTo_(), '⚠️ Płatność do rozliczenia: ' + who + ' — ' + when, 'Płatność do rozliczenia',
+  if (teacherId_) rows.unshift(['Nauczyciel', teacher_().name]);
+  sendMail_(ownerMail_(), '⚠️ Płatność do rozliczenia: ' + who + ' — ' + when, 'Płatność do rozliczenia',
     'Ktoś zapłacił kartą / BLIK-iem za lekcję, której nie da się już opłacić. Zwróć pieniądze w panelu Stripe ' +
     '(Płatności → ta płatność → Zwróć) albo zalicz je na inną lekcję i oznacz ją w kalendarzu jako opłaconą.',
     rows, m ? [weekCta_(dateOf_(m))] : []);
@@ -972,23 +999,402 @@ function legacyBusyWeek_(start) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   NAUCZYCIELE
+   ═══════════════════════════════════════════════════════════════════════
+   Każdy nauczyciel ma własny Kalendarz Google (na koncie skryptu), własnych uczniów, godziny, limity, ceny
+   i rozliczenia. Główny nauczyciel (CONFIG.MAIN_TEACHER) jest też administratorem: loguje się hasłem
+   ADMIN_PASSWORD, używa głównego kalendarza konta i nie da się go usunąć ani ukryć.
+
+   Strona podaje nauczyciela w polu teacher każdego zapytania. doPost ustawia go na czas całego wykonania
+   (useTeacher_), a reszta kodu nie musi o nim wiedzieć:
+   - CONFIG.CALENDAR_ID, PAY_ACCOUNT i PAY_RECIPIENT są wartościami wybranego nauczyciela,
+   - props_() sam dopisuje prefiks „T~<id>~” do kluczy z TENANT_KEYS (główny nauczyciel ma klucze bez prefiksu,
+     czyli te same co przed dodaniem nauczycieli),
+   - version_() ma w sobie nauczyciela, więc pamięć podręczna się nie miesza,
+   - dziennik ostatnich zmian zapisuje, czyja to zmiana.
+
+   Nauczyciel to właściwość tch_<id>: { name, about, email, cal, state, pw, inv, pay, shared, created }.
+   state: 'on' (uczniowie mogą się zapisywać) | 'off' (ukryty: bez nowych zapisów) | 'gone' (usunięty, dane zostają).
+   Hasło ustawia sam nauczyciel z jednorazowego linku (inv) — administrator go nie zna. */
+
+const TENANT_KEYS = /^(stu_|series_|AVAIL$|LEDGER_FROM$)/;
+const TENANT = 'T~';
+const INVITE_DAYS = 7;
+let teacherId_ = '';                   // '' = główny nauczyciel
+let tchMemo_ = null;
+
+function nsPrefix_() { return teacherId_ ? TENANT + teacherId_ + '~' : ''; }
+function nsKey_(k) { return teacherId_ && TENANT_KEYS.test(k) ? nsPrefix_() + k : k; }
+/** Właściwości widziane przez wybranego nauczyciela: wspólne + jego własne (bez prefiksu). */
+function nsView_(all) {
+  const pre = nsPrefix_();
+  const out = {};
+  Object.keys(all).forEach((k) => {
+    if (k.indexOf(TENANT) === 0) { if (pre && k.indexOf(pre) === 0) out[k.slice(pre.length)] = all[k]; }
+    else if (!pre || !TENANT_KEYS.test(k)) out[k] = all[k];
+  });
+  return out;
+}
+
+function useTeacher_(id) {
+  teacherId_ = !id || id === CONFIG.MAIN_TEACHER.id ? '' : id;
+  availMemo_ = null;
+  stuMemo_ = null;
+}
+function withTeacher_(id, fn) {
+  const prev = teacherId_;
+  useTeacher_(id);
+  try { return fn(); } finally { useTeacher_(prev); }
+}
+
+/** Wszyscy nauczyciele (także usunięci), główny zawsze pierwszy, reszta wg imienia. */
+function teachers_() {
+  if (tchMemo_) return tchMemo_;
+  const all = props_().getProperties();
+  const main = { id: CONFIG.MAIN_TEACHER.id, name: CONFIG.MAIN_TEACHER.name, about: '', email: '', cal: CONFIG.MAIN_CALENDAR_ID, state: 'on', main: true };
+  const rest = [];
+  Object.keys(all).forEach((k) => {
+    if (k.indexOf('tch_') !== 0) return;
+    let r = null;
+    try { r = JSON.parse(all[k]); } catch (e) { r = null; }
+    if (!r || typeof r !== 'object') return;
+    const id = k.slice(4);
+    if (id === main.id) { if (r.name) main.name = r.name; main.about = r.about || ''; return; }   // głównego nie da się ukryć ani przepiąć
+    if (r.cal) rest.push(Object.assign({}, r, { id: id }));
+  });
+  rest.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+  tchMemo_ = [main].concat(rest);
+  return tchMemo_;
+}
+function teacherById_(id) { return teachers_().filter((t) => t.id === id)[0] || null; }
+/** Nauczyciel, którego dotyczy bieżące zapytanie. */
+function teacher_() { return (teacherId_ && teacherById_(teacherId_)) || teachers_()[0]; }
+function liveTeachers_() { return teachers_().filter((t) => t.state !== 'gone'); }
+function manyTeachers_() { return teachers_().filter((t) => t.state === 'on').length > 1; }
+/** Wykonuje fn po kolei dla każdego nauczyciela (bez usuniętych) i zbiera wyniki. */
+function eachTeacher_(fn) { return liveTeachers_().map((t) => withTeacher_(t.id, () => fn(t))); }
+
+function saveTeacher_(t) {
+  const out = {};
+  ['name', 'about', 'email', 'cal', 'state', 'pw', 'inv', 'pay', 'shared', 'created'].forEach((k) => { if (t[k]) out[k] = t[k]; });
+  props_().setProperty('tch_' + t.id, JSON.stringify(out));
+  tchMemo_ = null;
+}
+
+/** Nauczyciel z zapytania strony. Bez pola teacher: zalogowany nauczyciel → on sam, wszyscy inni → główny. */
+function teacherFor_(body) {
+  const id = typeof body.teacher === 'string' ? body.teacher : '';
+  if (!id) return (body.adminToken && staffOf_(body.adminToken)) || '';
+  const t = teacherById_(id);
+  if (!t || t.state === 'gone') throw userError_('Nie ma już tego nauczyciela — wybierz innego.', 'TEACHER');
+  return t.id;
+}
+
+/** Kto się zalogował: '' = administrator (główny nauczyciel), id = nauczyciel, null = nieprawidłowy token. */
+function staffOf_(token) {
+  if (!token) return null;
+  const at = adminToken_();
+  if (at && token === at) return '';
+  const t = liveTeachers_().filter((x) => x.pw && teacherToken_(x) === token)[0];
+  return t ? t.id : null;
+}
+function teacherToken_(t) { return 't' + hmac_('teacher|' + t.id + '|' + t.pw, 32); }
+function pwHash_(id, password) { return hmac_('tpw|' + id + '|' + password, 43); }
+function staffView_(ctx) {
+  if (ctx.staff === null) return null;
+  const t = teacherById_(ctx.staff || CONFIG.MAIN_TEACHER.id);
+  return { id: t.id, name: t.name, admin: ctx.owner };
+}
+
+function ownerOnly_(body) {
+  const ctx = auth_(body);
+  if (ctx.owner) return ctx;
+  if (ctx.staff !== null) throw userError_('To konto nauczyciela — panel admina jest tylko dla administratora.', 'NOT_ADMIN');
+  throw userError_('Zaloguj się do panelu admina.', 'AUTH');
+}
+
+/** Lista do wyboru nauczyciela (dla każdego). hours = czy ma ustawione jakiekolwiek godziny. */
+function publicTeachers_() {
+  return teachers_().filter((t) => t.state === 'on').map((t) => ({ id: t.id, name: t.name, about: t.about || '', hours: withTeacher_(t.id, hasHours_) }));
+}
+function hasHours_() {
+  const days = availability_().days;
+  return Object.keys(days).some((d) => days[d] && days[d].length > 0);
+}
+function actionTeachers_() { return { ok: true, teachers: publicTeachers_() }; }
+
+/** Uczeń o tym emailu u bieżącego nauczyciela, a jak go nie ma — u dowolnego (jeden email = jedno konto ucznia). */
+function studentAnywhere_(email) {
+  if (!email) return null;
+  const here = getStudent_(email);
+  if (here) return here;
+  const all = teachers_();
+  for (let i = 0; i < all.length; i++) {
+    const st = withTeacher_(all[i].id, () => getStudent_(email));
+    if (st) return st;
+  }
+  return null;
+}
+
+/** Dopisek do linków w mailach i powiadomieniach: kalendarz właściwego nauczyciela. */
+function teacherQuery_() { return teacherId_ || manyTeachers_() ? '&nauczyciel=' + teacher_().id : ''; }
+function panelUrl_(id) { return CONFIG.APP_URL.replace(/[^/]*$/, 'panel.html') + '?nauczyciel=' + id; }
+
+/** Dokąd idą pieniądze: 'main' (konto administratora: przelew i Stripe) | 'own' (konto nauczyciela, tylko przelew) | 'off'. */
+function payMode_() { return teacherId_ ? (teacher_().pay || {}).mode || 'main' : 'main'; }
+function cardOn_() { return payMode_() === 'main' && !!stripeKey_(); }
+
+/* ─── panel admina (admin.html) ─── */
+
+function teacherView_(t) {
+  return {
+    id: t.id, name: t.name, about: t.about || '', email: t.email || '', state: t.state || 'on', main: !!t.main,
+    hasPassword: !!t.main || !!t.pw, invited: !!(t.inv && t.inv.exp > Date.now()), shared: !!t.shared,
+    pay: t.main ? { mode: 'main' } : Object.assign({ mode: 'main', account: '', recipient: '' }, t.pay || {}), created: t.created || ''
+  };
+}
+
+/** Nauczyciele ze statystykami i najbliższe lekcje wszystkich (4 tygodnie naprzód). */
+function actionAdminPanel_(body) {
+  ownerOnly_(body);
+  const today = todayStr_();
+  const now = localIso_(new Date());
+  const month = today.slice(0, 7);
+  const week = mondayOf_(today);
+  const from = month + '-01' < week ? month + '-01' : week;
+  const to = addDaysStr_(today, 28);
+  const upcoming = [];
+  const list = teachers_().map((t) => withTeacher_(t.id, () => {
+    const v = teacherView_(t);
+    if (t.state === 'gone') return v;
+    v.students = Object.keys(stuIndex_().byId).length;
+    v.hours = hasHours_();
+    v.week = { count: 0, min: 0 };
+    v.month = { count: 0, min: 0, sum: 0, paid: 0 };
+    let models = [];
+    try { models = lessonModels_(from, to); } catch (e) { console.error(e); v.error = 'Nie udało się odczytać Kalendarza Google tego nauczyciela.'; }
+    models.forEach((m) => {
+      const d = dateOf_(m);
+      if (d >= week && d < addDaysStr_(week, 7)) { v.week.count++; v.week.min += m.duration; }
+      const amount = lessonAmount_(m, studentFor_(m)) || 0;
+      if (d.slice(0, 7) === month && m.s <= now) {
+        v.month.count++;
+        v.month.min += m.duration;
+        v.month.sum = round2_(v.month.sum + amount);
+        if (m.paid) v.month.paid = round2_(v.month.paid + amount);
+      }
+      if (m.e > now) upcoming.push({ teacher: t.id, id: m.id, s: m.s, e: m.e, dur: m.duration, name: m.name, paid: !!m.paid, rec: !!m.seriesId });
+    });
+    return v;
+  }));
+  upcoming.sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0));
+  return { ok: true, now: now, today: today, teachers: list, lessons: upcoming.slice(0, 300), payRecipient: CONFIG.MAIN_PAY_RECIPIENT };
+}
+
+function teacherSlug_(name) {
+  const pl = { 'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z' };
+  const base = String(name).toLowerCase().replace(/[ąćęłńóśźż]/g, (c) => pl[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'nauczyciel';
+  let id = base;
+  for (let i = 2; teacherById_(id); i++) id = base + '-' + i;
+  return id;
+}
+
+/** 26 cyfr z poprawną sumą kontrolną (literówka w numerze konta = pieniądze u kogoś obcego). */
+function isNrb_(s) {
+  if (!/^\d{26}$/.test(s)) return false;
+  const x = s.slice(2) + '2521' + s.slice(0, 2);
+  let r = 0;
+  for (let i = 0; i < x.length; i++) r = (r * 10 + Number(x.charAt(i))) % 97;
+  return r === 1;
+}
+
+function payInput_(p) {
+  const mode = p && (p.mode === 'own' || p.mode === 'off') ? p.mode : 'main';
+  if (mode !== 'own') return { mode: mode };
+  const account = String(p.account || '').replace(/^\s*PL/i, '').replace(/[\s-]/g, '');
+  const recipient = clean_(p.recipient, 60);
+  if (!isNrb_(account)) throw userError_('Nieprawidłowy numer konta — sprawdź 26 cyfr.', 'ACCOUNT');
+  if (!recipient) throw userError_('Podaj odbiorcę przelewu (właściciela konta).', 'RECIPIENT');
+  return { mode: mode, account: account, recipient: recipient };
+}
+
+/** Dostęp nauczyciela do jego kalendarza w Google (może tam wpisywać swoje zajęte godziny). Zwraca '' albo opis błędu. */
+function shareCalendar_(cal, email, on) {
+  if (!email) return '';
+  try {
+    if (on) Calendar.Acl.insert({ role: 'writer', scope: { type: 'user', value: email } }, cal, { sendNotifications: true });
+    else Calendar.Acl.remove(cal, 'user:' + email);
+    return '';
+  } catch (e) {
+    console.error(e);
+    return on ? 'Nie udało się udostępnić Kalendarza Google na adres ' + email + ' (to musi być konto Google). Kalendarz na stronie działa normalnie.' : '';
+  }
+}
+
+/** Nowy jednorazowy link do ustawienia hasła. Zmienia rekord t (zapisuje go wywołujący). */
+function newInvite_(t) {
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  t.inv = { h: hmac_('inv|' + t.id + '|' + token, 40), exp: Date.now() + INVITE_DAYS * 864e5 };
+  return panelUrl_(t.id) + '#ustaw=' + token;             // po „#”, żeby token nie trafiał do logów serwera
+}
+function mailInvite_(t, link, isNew) {
+  sendMail_(t.email, isNew ? '🎓 Twój kalendarz lekcji w ' + CONFIG.BRAND : '🔑 Ustaw nowe hasło do panelu nauczyciela',
+    isNew ? 'Masz swój kalendarz lekcji' : 'Ustaw nowe hasło',
+    'Cześć ' + firstName_(t.name) + '! ' + (isNew
+      ? 'Uczniowie mogą teraz zapisywać się do Ciebie przez stronę. Najpierw ustaw hasło, a potem w panelu wpisz godziny, w których masz lekcje.'
+      : 'Kliknij przycisk i ustaw nowe hasło do swojego panelu.'),
+    [['Panel nauczyciela', panelUrl_(t.id)], ['Twój kalendarz dla uczniów', CONFIG.APP_URL + '?nauczyciel=' + t.id]],
+    [{ label: 'Ustaw hasło', url: link }],
+    'Link działa raz i jest ważny ' + INVITE_DAYS + ' dni. Nie przekazuj go innym osobom.');
+}
+
+/** Panel admina: nowy nauczyciel (tworzy mu Kalendarz Google) albo zmiana danych. */
+function actionTeacherSave_(body) {
+  ownerOnly_(body);
+  const x = body.data && typeof body.data === 'object' ? body.data : {};
+  const name = clean_(x.name, 60);
+  const about = clean_(x.about, 120);
+  const email = clean_(x.email, 120).toLowerCase();
+  if (!name) throw userError_('Podaj imię i nazwisko nauczyciela.', 'NAME');
+  const cur = x.id ? teacherById_(String(x.id)) : null;
+  if (x.id && (!cur || cur.state === 'gone')) throw userError_('Nie ma już tego nauczyciela — odśwież panel.', 'NOT_FOUND');
+  if (cur && cur.main) {
+    return withLock_(() => {
+      saveTeacher_({ id: cur.id, name: name, about: about });
+      bumpVersion_();
+      return { ok: true, id: cur.id };
+    });
+  }
+  if (!isEmail_(email)) throw userError_('Podaj prawidłowy adres email nauczyciela.', 'EMAIL');
+  const pay = payInput_(x.pay);
+  let invite = '';
+  let saved = null;
+  const res = withLock_(() => {
+    const other = teachers_().filter((t) => t.email === email && (!cur || t.id !== cur.id))[0];
+    if (other) {
+      throw userError_(other.state === 'gone' ? 'Ten email ma usunięty nauczyciel: ' + other.name + '. Przywróć go z listy usuniętych.'
+        : 'Ten email ma już nauczyciel: ' + other.name + '.', 'EMAIL_TAKEN');
+    }
+    const t = cur ? Object.assign({}, teacherById_(cur.id)) : { id: teacherSlug_(name), state: 'on', created: new Date().toISOString() };
+    let warning = '';
+    const title = CONFIG.BRAND + ' — ' + name;
+    if (!cur) {
+      t.cal = Calendar.Calendars.insert({ summary: title, description: 'Lekcje: ' + name + '. Kalendarz prowadzi strona ' + CONFIG.APP_URL, timeZone: CONFIG.TIMEZONE }).id;
+    } else if (cur.name !== name) {
+      try { Calendar.Calendars.patch({ summary: title }, t.cal); } catch (e) { console.error(e); }
+    }
+    const share = !!x.share;
+    if (cur && cur.shared && (!share || cur.email !== email)) { shareCalendar_(t.cal, cur.email, false); t.shared = false; }
+    if (share && !t.shared) { warning = shareCalendar_(t.cal, email, true); t.shared = !warning; }
+    t.name = name;
+    t.about = about;
+    t.email = email;
+    t.pay = pay;
+    if (!cur) invite = newInvite_(t);
+    saveTeacher_(t);
+    saved = t;
+    bumpVersion_();
+    return { ok: true, id: t.id, invite: invite, warning: warning };
+  });
+  if (invite) safeRun_(() => mailInvite_(saved, invite, true));
+  return res;
+}
+
+/** Panel admina: nowy link do ustawienia hasła (np. zapomniane). Stare hasło działa, dopóki nauczyciel nie ustawi nowego. */
+function actionTeacherInvite_(body) {
+  ownerOnly_(body);
+  let t = null;
+  const link = withLock_(() => {
+    const cur = teacherById_(String(body.id || ''));
+    if (!cur || cur.main || cur.state === 'gone') throw userError_('Nie ma już tego nauczyciela — odśwież panel.', 'NOT_FOUND');
+    t = Object.assign({}, cur);
+    const url = newInvite_(t);
+    saveTeacher_(t);
+    return url;
+  });
+  safeRun_(() => mailInvite_(t, link, !t.pw));
+  return { ok: true, invite: link, email: t.email };
+}
+
+/** Panel admina: ukryj ('off'), pokaż albo przywróć ('on'), usuń ('gone'). Kalendarz Google i dane zostają zawsze. */
+function actionTeacherState_(body) {
+  ownerOnly_(body);
+  const state = ['on', 'off', 'gone'].indexOf(body.state) >= 0 ? body.state : '';
+  if (!state) throw userError_('Nieprawidłowy stan nauczyciela.');
+  return withLock_(() => {
+    const cur = teacherById_(String(body.id || ''));
+    if (!cur) throw userError_('Nie ma już tego nauczyciela — odśwież panel.', 'NOT_FOUND');
+    if (cur.main) throw userError_('Głównego nauczyciela nie można usunąć ani ukryć.', 'MAIN');
+    const t = Object.assign({}, cur, { state: state });
+    if (state === 'gone' && cur.state !== 'gone') {
+      const now = localIso_(new Date());
+      const left = withTeacher_(t.id, () => lessonModels_(todayStr_(), addDaysStr_(todayStr_(), 400)).filter((m) => m.e > now).length);
+      if (left) {
+        throw userError_(cur.name + ' ma jeszcze zaplanowane lekcje (' + left + '). Najpierw je odwołaj w kalendarzu albo tylko ukryj nauczyciela.', 'HAS_LESSONS', { left: left });
+      }
+      if (t.shared) shareCalendar_(t.cal, t.email, false);
+    }
+    if (cur.state === 'gone' && state !== 'gone' && t.shared) t.shared = !shareCalendar_(t.cal, t.email, true);
+    saveTeacher_(t);
+    bumpVersion_();
+    return { ok: true, id: t.id, state: state };
+  });
+}
+
+/** Nauczyciel ustawia hasło: z linku od administratora (invite) albo podając dotychczasowe (old). */
+function actionTeacherPassword_(body) {
+  if (!teacherId_) throw userError_('Hasło administratora zmienia się w Apps Script: właściwość skryptu ADMIN_PASSWORD.', 'MAIN');
+  const pw = String(body.password || '');
+  if (pw.length < 8 || pw.length > 200) throw userError_('Hasło musi mieć co najmniej 8 znaków.', 'WEAK');
+  return withLock_(() => {
+    const t = Object.assign({}, teacher_());
+    if (body.invite) {
+      if (!t.inv || t.inv.exp < Date.now() || t.inv.h !== hmac_('inv|' + t.id + '|' + body.invite, 40)) {
+        throw userError_('Ten link wygasł albo był już użyty. Poproś administratora o nowy.', 'INVITE');
+      }
+    } else {
+      checkPassword_(!!t.pw && pwHash_(t.id, String(body.old || '')) === t.pw);
+    }
+    t.pw = pwHash_(t.id, pw);
+    t.inv = null;
+    saveTeacher_(t);
+    return { ok: true, adminToken: teacherToken_(t), teacher: t.id, name: t.name, admin: false };
+  });
+}
+
+/** Po 8 złych hasłach z rzędu — kwadrans przerwy (osobno dla każdego nauczyciela). */
+function checkPassword_(good) {
+  const cache = CacheService.getScriptCache();
+  const key = 'adm_fail' + (teacherId_ ? ':' + teacherId_ : '');
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= 8) throw userError_('Za dużo nieudanych prób. Spróbuj ponownie za 15 minut.', 'LOCKED');
+  if (good) return;
+  cache.put(key, String(fails + 1), 900);
+  Utilities.sleep(700);
+  throw userError_('Nieprawidłowe hasło.', 'BAD_PASSWORD');
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
    UPRAWNIENIA I TOKENY
    ═══════════════════════════════════════════════════════════════════════ */
 
 function auth_(body) {
   // dev = urządzenie (subskrypcja push), z którego przyszła zmiana — ono nie dostaje powiadomienia o niej
-  const ctx = { role: 'public', email: '', name: '', dev: typeof body.dev === 'string' ? body.dev.slice(0, 40) : '' };
+  // staff = zalogowany nauczyciel ('' = główny, null = nikt); owner = administrator. Rola 'admin' znaczy: prowadzi TEN kalendarz —
+  // administrator prowadzi wszystkie, inny nauczyciel tylko swój, a cudzy widzi jak uczeń.
+  const ctx = { role: 'public', email: '', name: '', staff: null, owner: false, dev: typeof body.dev === 'string' ? body.dev.slice(0, 40) : '' };
   if (body.adminToken) {
-    const at = adminToken_();
-    if (at && body.adminToken === at) ctx.role = 'admin';
-    else ctx.adminInvalid = true;
+    ctx.staff = staffOf_(body.adminToken);
+    ctx.owner = ctx.staff === '';
+    if (ctx.staff === null) ctx.adminInvalid = true;
+    else if (ctx.owner || ctx.staff === teacherId_) ctx.role = 'admin';
   }
   if (body.token) {
     const email = props_().getProperty('tk_' + body.token);
     if (email && studentToken_(email) === body.token) {
       if (ctx.role !== 'admin') ctx.role = 'student';
       ctx.email = email;
-      const st = getStudent_(email);
+      const st = studentAnywhere_(email);
       ctx.name = st ? st.name : '';
     } else {
       ctx.tokenInvalid = true;
@@ -1144,14 +1550,14 @@ function parseJournal_(raw) {
 function journal_() {
   if (journalMemo_ === null) journalMemo_ = parseJournal_(CacheService.getScriptCache().get(JOURNAL_KEY));
   const now = Date.now();
-  return journalMemo_.concat(journalBuf_).filter((j) => now - j.at < JOURNAL_TTL * 1000);
+  return journalMemo_.concat(journalBuf_).filter((j) => (j.t || '') === teacherId_ && now - j.at < JOURNAL_TTL * 1000);
 }
 function journalUp_(ev) {
   const m = modelOf_(ev);
-  if (m) journalBuf_.push({ op: 'up', id: m.id, model: m, at: Date.now() });
+  if (m) journalBuf_.push({ op: 'up', id: m.id, model: m, at: Date.now(), t: teacherId_ });
   return ev;
 }
-function journalDel_(id) { journalBuf_.push({ op: 'del', id: id, at: Date.now() }); }
+function journalDel_(id) { journalBuf_.push({ op: 'del', id: id, at: Date.now(), t: teacherId_ }); }
 function journalFlush_() {
   if (!journalBuf_.length) return;
   const cache = CacheService.getScriptCache();
@@ -1487,6 +1893,7 @@ function foldAdj_(list) {
 function ensureStudent_(info, isAdmin, sid) {
   const now = new Date().toISOString();
   const email = info.email || '';
+  const known = !!studentAnywhere_(email);                 // znany email (także u innego nauczyciela) nie dostaje tokenu bez logowania
   let st = sid ? studentById_(sid) : null;
   if (!st && email) st = getStudent_(email);
   if (!st) st = studentByName_(info.name, !!email);        // np. uczeń dodany w panelu bez emaila — dostanie ten email
@@ -1494,14 +1901,14 @@ function ensureStudent_(info, isAdmin, sid) {
   let r;
   if (st) {
     r = Object.assign({}, st);
-    if (email && !r.email && !getStudent_(email)) { r.email = email; isNew = true; }
+    if (email && !r.email && !getStudent_(email)) { r.email = email; isNew = !known; }
     if (!r.name) r.name = info.name || '';
     if (!r.phone && info.phone) r.phone = info.phone;
     if (!r.color) r.color = pickColor_(email || info.name);
     r.last = now;
   } else {
     r = { id: newId_('i'), name: info.name || '', email: email, phone: info.phone || '', color: pickColor_(email || info.name), first: now, last: now };
-    isNew = !!email;
+    isNew = !!email && !known;
   }
   saveStudentRec_(r);
   if (email) props_().setProperty('tk_' + studentToken_(email), email);
@@ -1543,6 +1950,7 @@ function isSettled_(m, st) { return dateOf_(m) < ledgerFromFor_(st); }
 
 function adminOnly_(body) {
   const ctx = auth_(body);
+  if (ctx.role !== 'admin' && ctx.staff) throw userError_('To panel innego nauczyciela.', 'OTHER_TEACHER', { own: ctx.staff });
   if (ctx.role !== 'admin') throw userError_('Zaloguj się ponownie do panelu nauczyciela.', 'AUTH');
   return ctx;
 }
@@ -1594,7 +2002,7 @@ function lessonModels_(from, to) {
 /** Panel nauczyciela: uczniowie z danymi i korektami + lekcje od początku rozliczeń (i z 6 miesięcy do wykresu)
     do PANEL_AHEAD_DAYS dni naprzód. Saldo i zarobki liczy strona. */
 function actionPanel_(body) {
-  adminOnly_(body);
+  const ctx = adminOnly_(body);
   const today = todayStr_();
   const ledger = ledgerFrom_();
   const ix = stuIndex_();
@@ -1605,7 +2013,8 @@ function actionPanel_(body) {
   const to = addDaysStr_(today, PANEL_AHEAD_DAYS);
   return {
     ok: true, version: version_(), now: localIso_(new Date()), today: today, ledgerFrom: ledger, from: from, to: to,
-    config: publicConfig_(), notifyTo: notifyTo_(),
+    config: publicConfig_(), notifyTo: notifyTo_(), staff: staffView_(ctx),
+    teachers: ctx.owner ? liveTeachers_().map((t) => ({ id: t.id, name: t.name, state: t.state })) : [],
     students: Object.keys(ix.byId).map((id) => panelStudent_(ix.byId[id])).sort((a, b) => a.name.localeCompare(b.name, 'pl')),
     lessons: lessonModels_(from, to).map(panelLesson_)
   };
@@ -1885,12 +2294,24 @@ function meInfo_(ctx) {
   const now = new Date();
   const until = new Date(now.getTime() + 180 * 864e5);
   const keep = (m) => m && m.kind === 'lesson' && m.email === ctx.email;
-  const upcoming = applyJournal_(listEvents_({
+  const lessonsHere = () => applyJournal_(listEvents_({
     timeMin: now.toISOString(),
     timeMax: until.toISOString(),
     privateExtendedProperty: 'tolEmail=' + ctx.email
-  }).map(modelOf_).filter(keep), localIso_(now), localIso_(until), keep)
-    .slice(0, 60).map((m) => viewOf_(m, ctx));
+  }).map(modelOf_).filter(keep), localIso_(now), localIso_(until), keep);
+  // uczeń widzi razem lekcje u wszystkich swoich nauczycieli (i zawsze u oglądanego oraz głównego)
+  const seen = teacher_().id;
+  const upcoming = [].concat.apply([], eachTeacher_((t) => {
+    if (t.id !== seen && !t.main && !getStudent_(ctx.email)) return [];
+    const who = Object.assign({}, ctx, { role: ctx.owner || ctx.staff === teacherId_ ? 'admin' : 'student' });
+    try {
+      return lessonsHere().map((m) => Object.assign(viewOf_(m, who), { teacher: t.id }));
+    } catch (e) {
+      if (t.id === seen) throw e;
+      console.error(e);                                                // kłopot z kalendarzem innego nauczyciela nie psuje tego
+      return [];
+    }
+  })).sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0)).slice(0, 60);
   const me = { email: ctx.email, name: ctx.name, upcoming: upcoming };
   try { cache.put(key, JSON.stringify(me), CONFIG.CACHE_SECONDS); } catch (e) { /* trudno */ }
   return me;
@@ -1980,7 +2401,9 @@ function publicConfig_() {
     vapidPublicKey: CONFIG.PUSH_ENABLED ? vapidPublicSafe_() : null,
     availability: availability_().days,
     limits: availability_().limits || {},
-    pay: { account: CONFIG.PAY_ACCOUNT, recipient: CONFIG.PAY_RECIPIENT, card: !!stripeKey_() }
+    pay: { account: CONFIG.PAY_ACCOUNT, recipient: CONFIG.PAY_RECIPIENT, card: cardOn_(), off: payMode_() === 'off' },
+    teacher: { id: teacher_().id, name: teacher_().name, about: teacher_().about || '', open: teacher_().state === 'on' },
+    teachers: publicTeachers_()
   };
 }
 
@@ -1993,7 +2416,8 @@ function availability_() {
   try { a = JSON.parse(props_().getProperty('AVAIL') || 'null'); } catch (e) { a = null; }
   if (!a || !a.days) {
     a = { days: {} };
-    for (let d = 0; d < 7; d++) a.days[d] = [[CONFIG.DAY_START, CONFIG.DAY_END]];
+    // nowy nauczyciel nie ma żadnych godzin, dopóki sam ich nie ustawi — nikt nie zapisze się do niego w ciemno
+    for (let d = 0; d < 7; d++) a.days[d] = teacherId_ ? [] : [[CONFIG.DAY_START, CONFIG.DAY_END]];
   }
   availMemo_ = a;
   return a;
@@ -2056,14 +2480,16 @@ function fitsAvailability_(date, time, dur) {
    MAILE
    ═══════════════════════════════════════════════════════════════════════ */
 
-function notifyTo_() {
+/** Powiadomienia o lekcjach: do nauczyciela, którego dotyczą (główny: NOTIFY_EMAILS). */
+function notifyTo_() { return (teacherId_ && teacher_().email) || ownerMail_(); }
+function ownerMail_() {
   return CONFIG.NOTIFY_EMAILS && CONFIG.NOTIFY_EMAILS.length
     ? CONFIG.NOTIFY_EMAILS.join(',')
     : Session.getEffectiveUser().getEmail();
 }
 
 function actorLabel_(ctx) {
-  if (ctx.role === 'admin') return 'nauczyciel (panel)';
+  if (ctx.role === 'admin') return ctx.owner && teacherId_ ? 'administrator (panel)' : 'nauczyciel (panel)';
   return 'uczeń przez stronę';
 }
 
@@ -2075,14 +2501,15 @@ function teacherMail_(ctx, subject, title, intro, rows, ctas) {
 function studentMail_(email, subject, title, intro, rows, ctas, note) {
   if (!CONFIG.SEND_STUDENT_EMAILS || !email) return;
   if (notifyTo_().split(',').indexOf(email) >= 0) return;          // nauczyciel dostaje już swoją wersję
-  sendMail_(email, subject, title, intro, rows, ctas, note);
+  const who = manyTeachers_() || teacherId_ ? [['Nauczyciel', teacher_().name]] : [];
+  sendMail_(email, subject, title, intro, who.concat(rows), ctas, note);
 }
 
 function manageCta_(email) {
-  return { label: 'Moje lekcje — zarządzaj', url: CONFIG.APP_URL + '?moje=' + studentToken_(email) };
+  return { label: 'Moje lekcje — zarządzaj', url: CONFIG.APP_URL + '?moje=' + studentToken_(email) + teacherQuery_() };
 }
 function weekCta_(date) {
-  return { label: 'Otwórz kalendarz', url: CONFIG.APP_URL + '?data=' + date };
+  return { label: 'Otwórz kalendarz', url: weekUrl_(date) };
 }
 
 function mailBooked_(info, created, skipped, weeks, ctx) {
@@ -2154,8 +2581,8 @@ function mailCancelled_(L, targets, ctx, following, credited) {
     (following ? 'opłacone lekcje: ' + paid.length : L.paid === 'card' ? 'była opłacona kartą / BLIK-iem (Stripe)' : 'była oznaczona jako opłacona') +
     (credited
       ? ' — ' + fmtPln_(Math.round(credited * 100)) + ' zostało uczniowi jako nadpłata (panel nauczyciela) i zaliczy się na kolejne lekcje. ' +
-        'Jeśli oddajesz pieniądze' + (card ? ' (panel Stripe → Płatności → Zwróć)' : '') + ', usuń ten wpis w panelu.'
-      : card ? ' — zwróć pieniądze w panelu Stripe (Płatności → Zwróć) albo zalicz je na inną lekcję' : ' — zwróć pieniądze albo zalicz je na inną lekcję')]];
+        'Jeśli oddajesz pieniądze' + (card ? (teacherId_ ? ' (zwrot robi administrator w Stripe)' : ' (panel Stripe → Płatności → Zwróć)') : '') + ', usuń ten wpis w panelu.'
+      : card ? ' — ' + (teacherId_ ? 'o zwrot poproś administratora (Stripe)' : 'zwróć pieniądze w panelu Stripe (Płatności → Zwróć)') + ' albo zalicz je na inną lekcję' : ' — zwróć pieniądze albo zalicz je na inną lekcję')]];
   teacherMail_(ctx, '❌ Odwołana lekcja: ' + L.name + ' — ' + when + (following ? ' i następne' : ''),
     following ? 'Odwołana seria lekcji' : 'Odwołana lekcja', L.name + ' — lekcja została odwołana.', rows.concat(payRow), [weekCta_(dateOf_(L))]);
   studentMail_(L.email, '❌ Lekcja odwołana: ' + when, 'Lekcja odwołana',
@@ -2250,26 +2677,27 @@ function vapidPublicSafe_() {
   try { return vapidKeys_().pub; } catch (e) { console.error('VAPID: ' + e); return null; }
 }
 function pushId_(endpoint) { return 'p' + hmac_('push|' + endpoint, 20); }
-function weekUrl_(date) { return CONFIG.APP_URL + '?data=' + date; }
+function weekUrl_(date) { return CONFIG.APP_URL + '?data=' + date + teacherQuery_(); }
 
 function actionPushSubscribe_(body) {
   const ctx = auth_(body);
-  if (ctx.role === 'public') throw userError_('Powiadomienia włączysz po zalogowaniu (kod lub link „Moje lekcje” z maila).', 'AUTH');
+  if (ctx.role === 'public' && ctx.staff === null) throw userError_('Powiadomienia włączysz po zalogowaniu (kod lub link „Moje lekcje” z maila).', 'AUTH');
   const endpoint = String((body.subscription && body.subscription.endpoint) || '');
   if (!PUSH_HOSTS.test(endpoint)) throw userError_('Ta przeglądarka używa nieobsługiwanej usługi powiadomień.', 'PUSH');
-  const admin = ctx.role === 'admin';
+  const admin = ctx.staff !== null;
+  const t = ctx.staff || '';                        // telefon nauczyciela dostaje tylko zmiany z jego kalendarza (nie z oglądanego)
   const vapidPublicKey = vapidKeys_().pub;          // poza blokadą (vapidKeys_ sam ją bierze przy pierwszym użyciu)
   return withLock_(() => {
     const id = pushId_(endpoint);
     const all = props_().getProperties();
     const mine = Object.keys(all).filter((k) => k.indexOf('push_') === 0).map((k) => JSON.parse(all[k]))
-      .filter((x) => x.id !== id && (admin ? x.admin : !x.admin && x.email === ctx.email))
+      .filter((x) => x.id !== id && (admin ? x.admin && (x.t || '') === t : !x.admin && x.email === ctx.email))
       .sort((a, b) => (a.created < b.created ? -1 : 1));
     while (mine.length >= PUSH_MAX_DEVICES) props_().deleteProperty('push_' + mine.shift().id);
     const prev = all['push_' + id] ? JSON.parse(all['push_' + id]) : null;
-    const same = prev && prev.admin === admin && prev.email === (admin ? '' : ctx.email);
+    const same = prev && prev.admin === admin && (prev.t || '') === t && prev.email === (admin ? '' : ctx.email);
     props_().setProperty('push_' + id, JSON.stringify({
-      id: id, endpoint: endpoint, email: admin ? '' : ctx.email, admin: admin,
+      id: id, endpoint: endpoint, email: admin ? '' : ctx.email, admin: admin, t: t,
       created: (prev && prev.created) || new Date().toISOString(),
       pending: same ? prev.pending || [] : [], last: same ? prev.last || null : null    // codzienne odświeżenie nie gubi kolejki
     }));
@@ -2307,12 +2735,12 @@ function actionPushPull_(body) {
 
 function actionPushTest_(body) {
   const ctx = auth_(body);
-  if (ctx.role === 'public') throw userError_('Najpierw się zaloguj.', 'AUTH');
+  if (ctx.role === 'public' && ctx.staff === null) throw userError_('Najpierw się zaloguj.', 'AUTH');
   const endpoint = String(body.endpoint || '');
   const id = pushId_(endpoint);
   pushTo_((x) => x.id === id, {
     title: '🔔 Powiadomienia działają',
-    body: ctx.role === 'admin'
+    body: ctx.staff !== null
       ? 'Tak dostaniesz info o każdej rezerwacji, zmianie terminu, odwołaniu i płatności.'
       : 'Tak dostaniesz info, gdy ktoś zmieni termin Twojej lekcji albo ją odwoła.',
     url: CONFIG.APP_URL, tag: 'test'
@@ -2344,13 +2772,18 @@ function pushTo_(match, n) {
     console.error('Powiadomienie push nie wyszło: ' + e);
   }
 }
-function pushStudent_(email, n) { if (email) pushTo_((x) => !x.admin && x.email === email, n); }
+function pushStudent_(email, n) {
+  if (!email) return;
+  const who = manyTeachers_() || teacherId_ ? ' · ' + teacher_().name : '';
+  pushTo_((x) => !x.admin && x.email === email, Object.assign({}, n, { body: n.body + who }));
+}
 /** Nauczyciel dostaje powiadomienie o każdej zmianie — także zrobionej przez siebie w panelu (gdy włączone
     NOTIFY_ON_ADMIN_ACTIONS), ale nie na to urządzenie, z którego właśnie ją zrobił. */
 function pushTeacher_(ctx, n) {
   if (ctx && ctx.role === 'admin' && !CONFIG.NOTIFY_ON_ADMIN_ACTIONS) return;
   const dev = (ctx && ctx.dev) || '';
-  pushTo_((x) => x.admin && x.id !== dev, n);
+  const t = teacherId_;
+  pushTo_((x) => x.admin && (x.t || '') === t && x.id !== dev, n);
 }
 
 function sendTickles_(subs) {
@@ -2594,17 +3027,20 @@ function actionDiscordFeed_(body) {
   const now = Date.now();
   const until = now + hours * 3600000;
   // bot łączy lekcje z uczniami po polu email — uczeń bez emaila ma tam „id:…” (feedKey_)
-  const lessons = rangeModels_(todayStr_(), addDaysStr_(localIso_(new Date(until)).slice(0, 10), 1))
+  const lessons = [].concat.apply([], eachTeacher_(() => rangeModels_(todayStr_(), addDaysStr_(localIso_(new Date(until)).slice(0, 10), 1))
     .filter((m) => m.kind === 'lesson' && !m.allDay)
     .map((m) => {
       const st = studentFor_(m);
       return { id: m.id, s: m.s, e: m.e, dur: m.duration, start: parseLocal_(m.s).getTime(), end: parseLocal_(m.e).getTime(),
         name: m.name, email: feedKey_(st, m.email), sid: st ? st.id : '', series: !!m.seriesId };
     })
-    .filter((m) => m.end > now && m.start < until);
+    .filter((m) => m.end > now && m.start < until))).sort((a, b) => a.start - b.start);
 
-  const students = listStudents_().filter((s) => s.discord)
-    .map((s) => ({ email: feedKey_(s, ''), id: s.id, name: s.name, discord: s.discord }));
+  // uczeń kilku nauczycieli ma jeden wpis (bot rozpoznaje go po polu email) — wystarczy nick wpisany u jednego z nich
+  const known = {};
+  const students = [].concat.apply([], eachTeacher_(() => listStudents_().filter((s) => s.discord)
+    .map((s) => ({ email: feedKey_(s, ''), id: s.id, name: s.name, discord: s.discord }))))
+    .filter((s) => (known[s.email] ? false : (known[s.email] = true)));
   return { ok: true, now: now, seq: q.seq, events: events, lessons: lessons, students: students };
 }
 
@@ -2658,21 +3094,22 @@ function props_() {
   let all = null;
   const load = () => { if (!all) all = real.getProperties(); return all; };
   propsMemo_ = {
-    getProperty: (k) => { const v = load()[k]; return v === undefined ? null : v; },
-    getProperties: () => Object.assign({}, load()),
-    setProperty: (k, v) => { real.setProperty(k, v); load()[k] = String(v); return propsMemo_; },
+    getProperty: (k) => { const v = load()[nsKey_(k)]; return v === undefined ? null : v; },
+    getProperties: () => nsView_(load()),
+    setProperty: (k, v) => { real.setProperty(nsKey_(k), v); load()[nsKey_(k)] = String(v); return propsMemo_; },
     setProperties: (o) => {
-      real.setProperties(o);
-      const a = load();
-      Object.keys(o).forEach((k) => { a[k] = String(o[k]); });
+      const named = {};
+      Object.keys(o).forEach((k) => { named[nsKey_(k)] = String(o[k]); });
+      real.setProperties(named);
+      Object.assign(load(), named);
       return propsMemo_;
     },
-    deleteProperty: (k) => { real.deleteProperty(k); delete load()[k]; return propsMemo_; },
+    deleteProperty: (k) => { real.deleteProperty(nsKey_(k)); delete load()[nsKey_(k)]; return propsMemo_; },
     reload: () => { all = null; }
   };
   return propsMemo_;
 }
-function version_() { return props_().getProperty('VER') || '1'; }
+function version_() { return (props_().getProperty('VER') || '1') + (teacherId_ ? '.' + teacherId_ : ''); }
 function bumpVersion_() {
   journalFlush_();
   props_().setProperty('VER', String(Date.now()));
@@ -2703,6 +3140,7 @@ function withLock_(fn) {
       journalMemo_ = null;
       availMemo_ = null;
       stuMemo_ = null;
+      tchMemo_ = null;
     }
     return fn();
   } finally {

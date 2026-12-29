@@ -199,6 +199,18 @@
         .tv-clock { display: none; font: 600 22px var(--font-mono); color: var(--text-primary); margin-right: 6px; }
 
         /* legenda: kto ma lekcje */
+        /* wybór nauczyciela (widoczny, gdy jest ich kilku) */
+        .teachers { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 0; }
+        .tchip {
+            display: flex; align-items: center; gap: 11px; min-width: 0; max-width: 340px; padding: 8px 16px 8px 8px; border-radius: 14px; cursor: pointer; text-align: left;
+            border: 1px solid var(--border); background: rgba(52,54,58,.55); color: var(--text-primary); font-family: var(--font-body); transition: border-color .2s, background .2s;
+        }
+        .tchip:hover { border-color: rgba(242,239,233,.22); }
+        .tchip.active { border-color: rgba(125,184,140,.8); background: rgba(90,158,108,.16); box-shadow: inset 0 0 0 1px rgba(125,184,140,.8); }
+        .tchip > span:last-child { min-width: 0; }
+        .tchip b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tchip small { display: block; font-size: 12.5px; color: var(--text-secondary); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ava { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font: 700 13px var(--font-display); color: #14201A; background: var(--c, #7db88c); box-shadow: inset 0 2px 0 rgba(255,255,255,.22), 0 2px 0 rgba(0,0,0,.35); }
         .legend { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 14px 0 12px; min-height: 30px; }
         .legend-label {
             font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .08em;
@@ -765,6 +777,7 @@
         body.tv .navbar, body.tv footer, body.tv .orb, body.tv #particles, body.tv .cal-foot, body.tv .pay-legend { display: none; }
         body.tv main { padding: 10px; }
         body.tv .cal-shell { max-width: none; padding: 12px 14px; border-radius: 14px; animation: none; }
+        body.tv .tchip:not(.active) { display: none; }
         body.tv .legend { margin: 10px 0 8px; }
         body.tv .ev { font-size: 13.5px; }
         body.tv .ev-time { font-size: 11.5px; }
@@ -806,6 +819,9 @@
             }
             .toasts { bottom: calc(90px + env(safe-area-inset-bottom)); }
             .legend { display: none; }
+            .teachers { flex-wrap: nowrap; overflow-x: auto; margin: 10px -2px 0; padding: 2px 2px 4px; scrollbar-width: none; }
+            .teachers::-webkit-scrollbar { display: none; }
+            .tchip { flex: 0 0 auto; max-width: 74vw; padding: 6px 14px 6px 6px; }
             .app-banner { margin: 10px 0 0; padding: 7px 6px 7px 10px; gap: 10px; }
             .app-banner .ab-icon { width: 28px; height: 28px; border-radius: 8px; }
             .app-banner small { display: none; }
@@ -995,6 +1011,7 @@
             </div>
         </div>
 
+        <div class="teachers" id="teachers" role="group" aria-label="Wybierz nauczyciela" hidden></div>
         <div class="legend" id="legend"></div>
         <div class="app-banner" id="appBanner" hidden></div>
 
@@ -1031,6 +1048,7 @@
     <span>© 2025 T-Olimpians</span>
     <span>t.olympians.poland@gmail.com</span>
     <button class="link-btn" id="adminLink" type="button">Panel nauczyciela</button>
+    <a class="link-btn" id="ownerLink" href="admin.html" hidden>Panel admina</a>
 </footer>
 
 <!-- POPOVER LEKCJI -->
@@ -1086,7 +1104,7 @@ const DEFAULT_CFG = {
 };
 const LS_KEYS = {
     token: 'tol_kal_token', admin: 'tol_kal_admin', view: 'tol_kal_view',
-    dur: 'tol_kal_dur', contact: 'tolimpians_booking_contact', cache: 'tol_kal_cache_v1',
+    teacher: 'tol_kal_nauczyciel', dur: 'tol_kal_dur', contact: 'tolimpians_booking_contact', cache: 'tol_kal_cache_v1',
     push: 'tol_kal_push', pushSync: 'tol_kal_push_sync', pushDev: 'tol_kal_push_dev', appBanner: 'tol_kal_app_banner', pwaHint: 'tol_kal_pwa_hint'
 };
 // Wszystkie lekcje mają jeden kolor strony (ten sam gradient co przyciski); tu kolor bazowy do ramek i kropek.
@@ -1147,6 +1165,8 @@ function hoursLabel(min) {
 const S = {
     cfg: { ...DEFAULT_CFG },
     role: 'public', me: null, students: [], notifyTo: '',
+    teacher: store.get(LS_KEYS.teacher) || '',       // czyj kalendarz oglądamy ('' = główny — wybiera serwer)
+    staff: null,                                     // zalogowany nauczyciel { id, name, admin } — prowadzi swój kalendarz, administrator wszystkie
     token: store.get(LS_KEYS.token), adminToken: store.get(LS_KEYS.admin),
     view: initialView(), anchor: nowWaw().date,
     events: [], rangeKey: '', sig: '', loaded: false, rangeLoading: true,
@@ -1186,6 +1206,7 @@ window.addEventListener('scroll', () => navbar.classList.toggle('scrolled', wind
 /* ═══ BACKEND ═══ */
 async function api(action, data = {}, timeoutMs = 60000) {
     const body = { action, ...data };
+    if (S.teacher && !body.teacher) body.teacher = S.teacher;
     if (S.token && !('token' in data)) body.token = S.token;
     if (S.adminToken) body.adminToken = S.adminToken;
     const dev = store.get(LS_KEYS.pushDev);            // to urządzenie nie dostanie powiadomienia o własnej zmianie
@@ -1240,19 +1261,20 @@ function windowFor(R) {
     if (R.to > to) to = R.to;
     return { from, to, key: from + '|' + to };
 }
+const cacheKey = (W) => S.teacher + '|' + W.from + '|' + W.to;
 function cachedFor(R) {
     let best = null;
-    S.cache.forEach((v) => { if (v.from <= R.from && R.to <= v.to && (!best || v.at > best.at)) best = v; });
+    S.cache.forEach((v) => { if (v.teacher === S.teacher && v.from <= R.from && R.to <= v.to && (!best || v.at > best.at)) best = v; });
     return best;
 }
 function persistWindow(W, data) {
-    try { localStorage.setItem(LS_KEYS.cache, JSON.stringify({ id: identity(), from: W.from, to: W.to, savedAt: Date.now(), data })); } catch (e) { /* brak miejsca / tryb prywatny */ }
+    try { localStorage.setItem(LS_KEYS.cache, JSON.stringify({ id: identity(), teacher: S.teacher, from: W.from, to: W.to, savedAt: Date.now(), data })); } catch (e) { /* brak miejsca / tryb prywatny */ }
 }
 function restoreWindow() {
     try {
         const c = JSON.parse(store.get(LS_KEYS.cache) || 'null');
-        if (!c || c.id !== identity() || Date.now() - c.savedAt > 7 * 864e5 || !c.data || !c.data.ok) return;
-        S.cache.set(c.from + '|' + c.to, { from: c.from, to: c.to, data: c.data, at: 0 });   // at: 0 = do odświeżenia
+        if (!c || c.id !== identity() || c.teacher !== S.teacher || Date.now() - c.savedAt > 7 * 864e5 || !c.data || !c.data.ok) return;
+        S.cache.set(cacheKey(c), { teacher: c.teacher, from: c.from, to: c.to, data: c.data, at: 0 });   // at: 0 = do odświeżenia
     } catch (e) { /* uszkodzony wpis — pomiń */ }
 }
 
@@ -1290,7 +1312,9 @@ async function refresh() {
     try {
         const data = await api('week', { from: W.from, to: W.to }, 45000);
         if (seq !== S.seq) return;
-        S.cache.set(W.key, { from: W.from, to: W.to, data, at: Date.now() });
+        if (!S.teacher && data.config && data.config.teacher) rememberTeacher(data.config.teacher.id);
+        else if (store.get(LS_KEYS.teacher) !== S.teacher) store.set(LS_KEYS.teacher, S.teacher);     // wejście z linku ?nauczyciel=
+        S.cache.set(cacheKey(W), { teacher: S.teacher, from: W.from, to: W.to, data, at: Date.now() });
         persistWindow(W, data);
         if (S.drag || S.dragCand || S.pendingOps) { S.pendingData = { data, win: W }; return; }
         applyData(data, W);
@@ -1298,6 +1322,11 @@ async function refresh() {
         if (S.pushChecked !== identity()) { S.pushChecked = identity(); ensurePush(); }   // przy otwarciu i po każdym zalogowaniu
     } catch (err) {
         if (seq !== S.seq) return;
+        if (err.code === 'TEACHER' && S.teacher) {          // nauczyciela już nie ma — wracamy do głównego
+            toast(err.message, 'err', 6000);
+            switchTeacher('');
+            return;
+        }
         console.error(err);
         setSync('err', err.message);
         if (!S.loaded || S.rangeLoading) showGridMsg(err.message);
@@ -1312,6 +1341,7 @@ function applyData(data, win) {
     if (data.adminInvalid) setAdmin(null);
     S.cfg = { ...DEFAULT_CFG, ...(data.config || {}) };
     S.role = data.role || 'public';
+    S.staff = data.staff || (S.role === 'admin' ? { id: S.teacher, name: '', admin: true } : null);
     S.notifyTo = data.notifyTo || '';
     S.students = data.students || [];
     S.me = data.me ? { ...data.me, upcoming: (data.me.upcoming || []).map(normEvent) } : null;
@@ -1358,6 +1388,73 @@ function applyData(data, win) {
     }
 }
 
+/* ═══ NAUCZYCIELE ═══
+   Każdy nauczyciel ma swój kalendarz. Wybrany (S.teacher) idzie z każdym zapytaniem, a serwer odpowiada jego
+   terminami, godzinami i płatnościami. Wybór pamięta przeglądarka; link ?nauczyciel=<id> otwiera od razu właściwy. */
+// Kolor i inicjały nauczyciela (takie same w kalendarzu i w panelach).
+const TEACHER_COLORS = ['#c9ad6a', '#a795d6', '#74a9c4', '#cf8f7d', '#8fb56a', '#c98bab', '#6fb5a5'];
+function teacherColor(id) {
+    if (id === 'kacper') return '#7db88c';
+    let h = 0;
+    for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return TEACHER_COLORS[h % TEACHER_COLORS.length];
+}
+const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('');
+const avatarHtml = (t) => `<span class="ava" style="--c:${teacherColor(t.id)}" aria-hidden="true">${esc(initials(t.name))}</span>`;
+const teacherList = () => {
+    const list = S.cfg.teachers || [];
+    const cur = S.cfg.teacher;
+    return cur && !list.some((t) => t.id === cur.id) ? [...list, { ...cur, hours: true }] : list;   // ukryty, ale otwarty z linku
+};
+const manyTeachers = () => teacherList().length > 1;
+const teacherName = (id) => { const t = teacherList().find((x) => x.id === (id || S.teacher)); return t ? t.name : ''; };
+const noHours = () => !!S.cfg.availability && !WEEK_ORDER.some((d) => (S.cfg.availability[d] || []).length);
+
+function rememberTeacher(id) {
+    S.teacher = id || '';
+    store.set(LS_KEYS.teacher, S.teacher || null);
+    const u = new URL(location.href);
+    if (S.teacher && manyTeachers()) u.searchParams.set('nauczyciel', S.teacher); else u.searchParams.delete('nauczyciel');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+}
+/** Przełącza kalendarz na innego nauczyciela. Zwraca true, gdy jego terminy są już wczytane. */
+async function switchTeacher(id, date) {
+    if (date) S.anchor = date;
+    if (id === S.teacher) { if (date) onRangeChange(); return true; }
+    const next = teacherList().find((t) => t.id === id);
+    rememberTeacher(id);
+    S.seq++;                                         // odpowiedź dla poprzedniego nauczyciela już nas nie interesuje
+    S.pendingData = null;
+    S.focusKey = null;
+    S.rangeKey = '';
+    S.sig = '';
+    S.loaded = false;
+    S.role = S.staff && (S.staff.admin || S.staff.id === id) ? 'admin' : 'public';
+    S.students = [];
+    // do czasu odpowiedzi nie pokazujemy cudzych wolnych godzin ani cudzego konta do przelewu
+    S.cfg = { ...S.cfg, availability: {}, limits: {}, pay: { account: '', recipient: '', card: false }, teacher: next ? { ...next, open: true } : S.cfg.teacher };
+    onRangeChange();
+    for (let i = 0; i < 450 && S.teacher === id && !S.loaded; i++) await new Promise((r) => setTimeout(r, 100));
+    return S.teacher === id && S.loaded;
+}
+function renderTeachers() {
+    const el = $('#teachers');
+    const list = teacherList();
+    el.hidden = list.length < 2;
+    const cur = S.teacher || (S.cfg.teacher && S.cfg.teacher.id);
+    const html = el.hidden ? '' : list.map((t) => {
+        const sub = t.hours === false ? 'Nie ma jeszcze godzin lekcji' : t.about;
+        return `<button type="button" class="tchip${t.id === cur ? ' active' : ''}" data-teacher="${esc(t.id)}" aria-pressed="${t.id === cur}">${avatarHtml(t)}<span><b>${esc(t.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+    }).join('');
+    if (el.dataset.html === html) return;            // bez przebudowy przy każdym odświeżeniu (nie gubi fokusu ani przewinięcia)
+    const had = el.contains(document.activeElement);
+    el.innerHTML = html;
+    el.dataset.html = html;
+    const active = el.querySelector('.active');
+    if (active && had) active.focus();
+    if (active && el.scrollWidth > el.clientWidth) el.scrollLeft = active.offsetLeft - 16;
+}
+
 function setSync(state, msg) {
     const el = $('#sync');
     el.className = 'sync ' + state;
@@ -1380,6 +1477,7 @@ function render() {
     const days = R.days.map((d) => ({ date: d, items: layoutDay(slicesFor(d)), allDay: allDayFor(d) }));
     computeHours(days);
     renderToolbar(R);
+    renderTeachers();
     renderLegend(R);
     renderHead(days);
     renderAllDay(days);
@@ -1488,7 +1586,8 @@ function renderToolbar(R) {
     $('#todayBtn').disabled = today >= R.from && today < R.to;
     $('#newLbl').textContent = S.role === 'admin' ? 'Dodaj lekcję' : 'Umów lekcję';
     const lbl = $('#mineLbl');
-    if (S.role === 'admin') lbl.textContent = 'Panel';
+    $('#ownerLink').hidden = !(S.staff && S.staff.admin);
+    if (S.staff) lbl.textContent = 'Panel';
     else if (S.me) lbl.textContent = S.me.name ? S.me.name.split(/\s+/)[0] : 'Moje lekcje';
     else lbl.textContent = 'Moje lekcje';
 }
@@ -1509,6 +1608,10 @@ function rangeLabel(R) {
 function renderLegend(R) {
     const lessons = S.events.filter((e) => e.kind === 'lesson' && e.date >= R.from && e.date < R.to);
     if (!S.loaded) { legendEl.innerHTML = ''; return; }
+    if (!lessons.length && noHours()) {
+        legendEl.innerHTML = `<span class="legend-empty">${S.role === 'admin' ? 'Nie ma jeszcze godzin lekcji — ustaw je w panelu, żeby uczniowie mogli się zapisywać.' : esc(teacherName() || 'Nauczyciel') + ' nie ma jeszcze ustawionych godzin lekcji.'}</span>`;
+        return;
+    }
     if (!lessons.length) {
         legendEl.innerHTML = `<span class="legend-empty">${S.rangeLoading ? '' : 'Brak lekcji w tym ' + (S.view === 1 ? 'dniu' : S.view === 7 ? 'tygodniu' : 'okresie') + ' — wszystkie godziny są wolne.'}</span>`;
         return;
@@ -1980,12 +2083,13 @@ function popoverHtml(ev) {
     if (ev.email) info.push(`<div class="pop-row"><span class="i">✉</span><a href="mailto:${esc(ev.email)}">${esc(ev.email)}</a></div>`);
     if (ev.phone) info.push(`<div class="pop-row"><span class="i">☎</span><a href="tel:${esc(ev.phone.replace(/\s+/g, ''))}">${esc(fmtPhone(ev.phone))}</a></div>`);
     if (ev.topic) info.push(`<div class="pop-row top"><span class="i">💬</span><span class="topic">${esc(ev.topic)}</span></div>`);
+    if (manyTeachers() && !admin) info.unshift(`<div class="pop-row"><span class="i">🎓</span><span>${esc(teacherName())}</span></div>`);
     if (info.length) h += `<div class="pop-info">${info.join('')}</div>`;
 
     // płatność: status (+ kwota, ręczne oznaczanie i rozliczenie ucznia dla nauczyciela), przycisk „Zapłać” dla każdego
     const price = admin && typeof ev.amount === 'number' ? ev.amount : null;
     const amount = price !== null ? `<span>${fmtPrice(price)}</span>` : '';
-    const panelLink = admin && ev.sid ? ` · <a class="link-btn" href="panel.html?uczen=${encodeURIComponent(ev.sid)}">rozliczenie ucznia →</a>` : '';
+    const panelLink = admin && ev.sid ? ` · <a class="link-btn" href="${esc(panelUrl(ev.sid))}">rozliczenie ucznia →</a>` : '';
     if (ev.paid) {
         const via = admin && ev.paidVia ? (ev.paidVia === 'card' ? 'karta / BLIK (Stripe) · ' : 'oznaczona ręcznie · ') : '';
         h += `<div class="pop-pay paid"><div class="pop-pay-main"><div class="pop-pay-l">Płatność</div>
@@ -1999,14 +2103,14 @@ function popoverHtml(ev) {
         h += `<div class="pop-pay"><div class="pop-pay-main"><div class="pop-pay-l">Płatność</div>
             <div class="pop-pay-v">${amount}<span class="st no">Nieopłacona</span></div>
             ${admin ? `<div class="pop-pay-sub"><button class="link-btn" type="button" data-act="paid-on">✓ Oznacz jako opłaconą</button>${panelLink}</div>` : ''}</div>
-            <button class="btn sm primary" type="button" data-act="pay">💳 Zapłać</button></div>`;
+            ${(S.cfg.pay || {}).off ? '' : '<button class="btn sm primary" type="button" data-act="pay">💳 Zapłać</button>'}</div>`;
     }
 
     if (canEdit(ev)) {
         h += `<div class="pop-grid" style="grid-template-columns:repeat(2,1fr)">
             <button class="pop-act" type="button" data-act="edit"><span class="ai">⇄</span>Zamień termin</button>
             <button class="pop-act danger" type="button" data-act="cancel"><span class="ai">✕</span>Odwołaj</button></div>`;
-    } else if (S.role === 'public' && !isStarted(ev)) {
+    } else if (S.role === 'public' && !S.staff && !isStarted(ev)) {
         h += '<div class="pop-foot">To Twoja lekcja? Zaloguj się w <button class="link-btn" type="button" data-act="mine">Moje lekcje →</button>, żeby zamienić termin albo ją odwołać.</div>';
     }
     return h;
@@ -2091,6 +2195,8 @@ function payHtml(d) {
             <span>${cap(fmtLong(d.date))} · ${d.start}–${d.end} · ${d.duration} min</span></div>
         <div class="pay-amt${loading ? ' loading' : ''}">${loading ? '…' : d.price !== null ? fmtPrice(d.price) : '—'}</div></div>`;
     if (d.paid) return h + '<div class="pay-done">✓ Ta lekcja jest już opłacona — dziękujemy!</div>';
+    if (d.off) return h + '<p class="pay-note">Za lekcje u tego nauczyciela nie płaci się przez stronę — sposób płatności ustal z nauczycielem.</p>';
+    if (!d.account) return h + (loading ? '<p class="pay-note">Wczytuję dane do przelewu…</p>' : '');
     if (d.pending === 'processing') {
         return h + '<div class="pay-done wait">⏳ Płatność za tę lekcję jest w toku — lekcja oznaczy się jako opłacona, gdy bank ją potwierdzi.</div>';
     }
@@ -2116,10 +2222,12 @@ function payHtml(d) {
 }
 
 async function openPayModal(ev) {
-    const pay = { ...DEFAULT_CFG.pay, ...(S.cfg.pay || {}) };
+    const teacher = ev.teacher || S.teacher;
+    // lekcja u innego nauczyciela niż oglądany: konto do przelewu poda dopiero serwer
+    const pay = teacher === S.teacher ? { ...DEFAULT_CFG.pay, ...(S.cfg.pay || {}) } : { account: '', recipient: '', card: false };
     let d = {
         id: ev.id, name: ev.name === 'Zajęte' ? '' : ev.name, date: ev.date, start: ev.start, end: ev.end, duration: ev.duration,
-        paid: !!ev.paid, price: null, card: false, cardMaybe: pay.card, account: pay.account, recipient: pay.recipient, loading: true
+        paid: !!ev.paid, price: null, card: false, off: !!pay.off, cardMaybe: pay.card, account: pay.account, recipient: pay.recipient, loading: true
     };
     d.title = payTitleOf(d.name, d.date, d.start);
     openModal('Zapłać za lekcję', `<div id="payBox">${payHtml(d)}</div>`);
@@ -2136,7 +2244,7 @@ async function openPayModal(ev) {
         if (card) {
             setBtnBusy(card, true, 'Przechodzę do płatności…');
             try {
-                const res = await api('payCard', { id: d.id });
+                const res = await api('payCard', { id: d.id, teacher });
                 location.href = res.url;
             } catch (err) {
                 setBtnBusy(card, false);
@@ -2145,14 +2253,14 @@ async function openPayModal(ev) {
         }
     });
     try {
-        const info = await api('payInfo', { id: ev.id });
+        const info = await api('payInfo', { id: ev.id, teacher });
         const s = normEvent({ s: info.s, e: info.e, duration: info.duration });
         d = { ...d, ...info, date: s.date, start: s.start, end: s.end, loading: false };
     } catch (err) {
         if (!/Nieznana akcja/.test(err.message)) {
             if ($('#payBox') !== box) return;
             box.innerHTML = payHtml({ ...d, loading: false, cardMaybe: false });
-            showFormErr(err.code === 'GONE' ? err.message : 'Nie udało się pobrać kwoty (' + err.message + '). Dane do przelewu są poniżej.');
+            showFormErr(err.code === 'GONE' || !d.account ? err.message : 'Nie udało się pobrać kwoty (' + err.message + '). Dane do przelewu są poniżej.');
             return;
         }
         d = { ...d, loading: false, card: false };          // stary backend: przelew bez kwoty
@@ -2248,7 +2356,7 @@ function showFormErr(msg) {
         el = document.createElement('div');
         el.className = 'form-err';
         const actions = modalBody.querySelector('.modal-actions');
-        actions.parentNode.insertBefore(el, actions);
+        if (actions) actions.parentNode.insertBefore(el, actions); else modalBody.appendChild(el);      // okno płatności nie ma przycisków na dole
     }
     el.textContent = msg;
 }
@@ -2266,10 +2374,15 @@ function openLessonModal(mode, ev, preset) {
     const admin = S.role === 'admin';
     const cfg = S.cfg;
     const n = nowWaw();
+    if (!edit && !admin && cfg.teacher && cfg.teacher.open === false) {
+        toast(cfg.teacher.name + ' nie przyjmuje teraz nowych zapisów.', 'err', 5000);
+        return;
+    }
+    const keep = preset.keep || {};                  // wpisane dane, gdy w oknie zmieniono nauczyciela
     const st = {
         date: preset.date || (ev && ev.date) || '',
         time: preset.time || (ev && ev.start) || '',
-        dur: (ev && ev.duration) || S.dur,
+        dur: (ev && ev.duration) || keep.dur || S.dur,
         weekly: false,
         weeks: cfg.seriesWeeks.includes(12) ? 12 : cfg.seriesWeeks[0]
     };
@@ -2279,9 +2392,9 @@ function openLessonModal(mode, ev, preset) {
     const contact = loadContact();
     const me = S.me;
     const prefill = {
-        name: (me && me.name) || contact.name || '',
-        email: (me && me.email) || contact.email || '',
-        phone: contact.phone || ''
+        name: keep.name || (me && me.name) || contact.name || '',
+        email: keep.email || (me && me.email) || contact.email || '',
+        phone: keep.phone || contact.phone || ''
     };
     const asMe = !admin && me && me.email;
 
@@ -2289,6 +2402,11 @@ function openLessonModal(mode, ev, preset) {
     let html = `<form id="lessonForm" novalidate>`;
     if (edit) {
         html += `<p class="modal-lead"><b>${esc(ev.name)}</b> · teraz: ${fmtShort(ev.date)} ${ev.start}–${ev.end} (${ev.duration} min)</p>`;
+    }
+    if (!edit && manyTeachers()) {
+        html += `<label class="f"><span>Nauczyciel</span><select id="fTeacher">${teacherList().map((t) => `<option value="${esc(t.id)}"${t.id === S.teacher ? ' selected' : ''}>${esc(t.name)}${t.hours === false ? ' (nie ma jeszcze godzin)' : ''}</option>`).join('')}</select></label>`;
+    } else if (edit && manyTeachers()) {
+        html += `<p class="modal-lead">Nauczyciel: <b>${esc(teacherName())}</b></p>`;
     }
     html += `<div class="f-row2 dt">
             <label class="f"><span>Data</span><input type="date" id="fDate" required value="${st.date}" ${dateAttrs}></label>
@@ -2326,7 +2444,7 @@ function openLessonModal(mode, ev, preset) {
             <label class="f"><span>Telefon (opcjonalnie)</span><input type="tel" id="fPhone" maxlength="30" autocomplete="tel" value="${esc(admin ? '' : prefill.phone)}"></label>
         </div>
         <label class="f"><span>Temat / czego dotyczy lekcja (opcjonalnie)</span>
-            <textarea id="fTopic" maxlength="600" placeholder="Np. przygotowanie do etapu okręgowego OI, pomoc z konkretnym działem algorytmiki…"></textarea></label>`;
+            <textarea id="fTopic" maxlength="600" placeholder="Np. przygotowanie do etapu okręgowego OI, pomoc z konkretnym działem algorytmiki…">${esc(keep.topic || '')}</textarea></label>`;
         if (admin) {
             html += `<datalist id="studentsList">${S.students.map((s) => `<option value="${esc(s.name)}">${esc(s.email || s.phone || '')}</option>`).join('')}</datalist>`;
         }
@@ -2355,6 +2473,22 @@ function openLessonModal(mode, ev, preset) {
     const fSubmit = $('#fSubmit');
     const fForce = $('#fForce');
     const excludeId = edit ? ev.id : null;
+    // Inny nauczyciel = inne wolne godziny: przełączamy kalendarz i otwieramy to samo okno z wpisanymi danymi.
+    const fTeacher = $('#fTeacher');
+    if (fTeacher) {
+        fTeacher.addEventListener('change', async () => {
+            const id = fTeacher.value;
+            const saved = { dur: st.dur, name: $('#fName').value, email: $('#fEmail').value, phone: $('#fPhone').value, topic: $('#fTopic').value };
+            const date = fDate.value;
+            $$('input, select, textarea, button', form).forEach((x) => { if (!x.hasAttribute('data-close')) x.disabled = true; });
+            fAvail.className = 'avail';
+            fAvail.textContent = 'Wczytuję wolne terminy…';
+            const ok = await switchTeacher(id, date);
+            if ($('#lessonForm') !== form || modalEl.hidden || !modalEl.classList.contains('open')) return;     // okno już zamknięte
+            if (ok) openLessonModal('book', null, { date, time: st.time, keep: saved });
+            else { closeModal(); toast('Nie udało się wczytać terminów. Spróbuj ponownie.', 'err'); }
+        });
+    }
 
     // Uczeń: lista tylko wolnych godzin w jego godzinach dostępności — nie da się wybrać zajętej ani „zamkniętej”.
     function fillTimes() {
@@ -2512,6 +2646,7 @@ function afterBooked(res, payload, series) {
     } else if (first) {
         desc = `${cap(fmtLong(first.date))}, ${first.start}–${first.end} (${payload.duration} min).`;
     }
+    if (manyTeachers()) desc += ' Nauczyciel: ' + teacherName() + '.';
     if (payload.email) desc += S.role === 'admin' ? ` Uczeń dostanie maila na ${payload.email}.` : ` Potwierdzenie wysłaliśmy na ${payload.email}.`;
     showPopup('success', desc, S.role === 'admin' ? 'Lekcja dodana!' : (series ? 'Lekcje zarezerwowane!' : 'Termin zarezerwowany!'));
 }
@@ -2529,8 +2664,8 @@ async function submitBook(payload, btn, skipConflicts = false) {
             apply: () => { S.events.push(temp); },
             request: () => api('book', payload),
             pending: 'Rezerwuję termin…',
-            done: (res) => {
-                S.events = S.events.filter((e) => e.id !== temp.id).concat(createdEvents(res));
+            done: (res, same) => {
+                if (same) S.events = S.events.filter((e) => e.id !== temp.id).concat(createdEvents(res));
                 render();
                 afterBooked(res, payload, false);
             },
@@ -2591,7 +2726,7 @@ async function submitMove(ev, st) {
                 S.events[i].saving = true;
             }
         },
-        request: () => api('move', { id: ev.id, date: st.date, time: st.time, duration: st.dur, scope }),
+        request: () => api('move', { id: ev.id, teacher: ev.teacher, date: st.date, time: st.time, duration: st.dur, scope }),
         pending: 'Zapisuję nowy termin…',
         done: (res) => toast(res.moved > 1 ? `✓ Zmieniono termin ${lessonsWord(res.moved)}` : '✓ Zmieniono termin lekcji', 'ok'),
         failTitle: 'Nie udało się zmienić terminu'
@@ -2603,6 +2738,7 @@ async function submitMove(ev, st) {
 // Zmiana pokazuje się od razu (pasiasty blok = zapisuję), a serwer potwierdza w tle. Błąd cofa zmianę.
 async function runOptimistic({ apply, request, pending, done, failTitle }) {
     const snapshot = { events: S.events.map((e) => ({ ...e })), cfg: S.cfg };
+    const teacher = S.teacher;                       // w trakcie zapisu można przełączyć nauczyciela — wtedy nie ruszamy jego widoku
     S.pendingOps++;
     S.selfUntil = Date.now() + 60000;
     apply();
@@ -2614,12 +2750,14 @@ async function runOptimistic({ apply, request, pending, done, failTitle }) {
         S.events.forEach((e) => { e.saving = false; });   // serwer potwierdził — zdejmujemy paski od razu
         render();
         S.cache.clear();
-        if (done) done(res);
+        if (done) done(res, S.teacher === teacher);
         return res;
     } catch (err) {
-        S.events = snapshot.events;
-        S.cfg = snapshot.cfg;
-        render();
+        if (S.teacher === teacher) {
+            S.events = snapshot.events;
+            S.cfg = snapshot.cfg;
+            render();
+        }
         showPopup('error', err.message, failTitle);
         return null;
     } finally {
@@ -2642,7 +2780,7 @@ function openCancelModal(ev) {
             <button type="button" class="btn ghost" data-close>Nie, zostaw</button>
             <button type="button" class="btn danger" id="cOk">Odwołaj lekcję</button>
         </div>`;
-    openModal('Odwołać lekcję?', html);
+    openModal('Odwołać lekcję?', (manyTeachers() ? `<p class="modal-lead">Nauczyciel: <b>${esc(teacherName(ev.teacher))}</b></p>` : '') + html);
     $('#cOk').onclick = () => {
         const scopeEl = modalBody.querySelector('input[name="cScope"]:checked');
         const scope = scopeEl ? scopeEl.value : 'one';
@@ -2652,7 +2790,7 @@ function openCancelModal(ev) {
                 S.events = S.events.filter((x) => !(x.id === ev.id
                     || (scope === 'following' && ev.seriesId && x.seriesId === ev.seriesId && x.date >= ev.date)));
             },
-            request: () => api('cancel', { id: ev.id, scope }),
+            request: () => api('cancel', { id: ev.id, scope, teacher: ev.teacher }),
             pending: 'Odwołuję lekcję…',
             done: (res) => toast(res.cancelled > 1 ? `✓ Odwołano ${lessonsWord(res.cancelled)}` : '✓ Lekcja odwołana', 'ok'),
             failTitle: 'Nie udało się odwołać lekcji'
@@ -2661,11 +2799,16 @@ function openCancelModal(ev) {
 }
 
 /* ─── panel nauczyciela: osobna strona panel.html (uczniowie, płatności, godziny i limity, logowanie) ─── */
-function goPanel(sid) { location.href = 'panel.html' + (sid ? '?uczen=' + encodeURIComponent(sid) : ''); }
+function panelUrl(sid) {
+    const id = S.role === 'admin' ? S.teacher : S.staff ? S.staff.id : '';  // nauczyciel oglądający cudzy kalendarz wraca do swojego panelu
+    const q = [id ? 'nauczyciel=' + encodeURIComponent(id) : '', sid ? 'uczen=' + encodeURIComponent(sid) : ''].filter(Boolean).join('&');
+    return 'panel.html' + (q ? '?' + q : '');
+}
+function goPanel(sid) { location.href = panelUrl(sid); }
 
 /* ═══ SZUFLADA: MOJE LEKCJE ═══ */
 function openDrawer() {
-    if (S.role === 'admin') { goPanel(); return; }       // nauczyciel ma osobną stronę panelu
+    if (S.staff) { goPanel(); return; }                  // nauczyciel ma osobną stronę panelu
     closePopover();
     renderDrawer();
     drawerEl.hidden = false;
@@ -2681,7 +2824,7 @@ function lessonLi(e, actions) {
     return `<div class="li" data-id="${esc(e.id)}">
         <div class="date-badge"><div class="dn">${DAY_SHORT[d.getUTCDay()]}</div><div class="dd">${d.getUTCDate()}</div></div>
         <div class="li-main"><div class="li-title">${e.start}–${e.end} · ${e.duration} min${e.recurring ? ' · ↻' : ''}${e.paid ? ' · <span class="paid-txt">✓ opłacona</span>' : ''}</div>
-            <div class="li-sub">${esc(e.mine || S.role !== 'admin' ? MONTH_GEN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : e.name)}</div></div>
+            <div class="li-sub">${esc(e.mine || S.role !== 'admin' ? MONTH_GEN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : e.name)}${manyTeachers() && e.teacher ? ' · ' + esc(teacherName(e.teacher)) : ''}</div></div>
         <div class="li-actions">${actions}</div></div>`;
 }
 
@@ -2787,8 +2930,11 @@ drawerEl.addEventListener('click', (e) => {
         if (!ev) return;
         const a = li.dataset.li;
         closeDrawer();
-        if (a === 'show') { S.anchor = ev.date; S.flash.add(ev.id); onRangeChange(); setTimeout(() => { S.flash.clear(); }, 2000); }
-        else if (a === 'edit') openLessonModal('edit', ev, {});
+        if (a === 'show') { S.flash.add(ev.id); switchTeacher(ev.teacher || S.teacher, ev.date); setTimeout(() => { S.flash.clear(); }, 4000); }
+        else if (a === 'edit') {                             // wolne godziny zależą od nauczyciela, więc najpierw jego kalendarz
+            if (!ev.teacher || ev.teacher === S.teacher) openLessonModal('edit', ev, {});
+            else switchTeacher(ev.teacher, ev.date).then((ok) => { if (ok) openLessonModal('edit', ev, {}); });
+        }
         else if (a === 'cancel') openCancelModal(ev);
         else if (a === 'pay') openPayModal(ev);
     }
@@ -2878,7 +3024,10 @@ function registerSW() {
 function openDeepLink(u) {
     const p = u.searchParams;
     const d = p.get('data');
-    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) { S.anchor = d; onRangeChange(); } else refresh();
+    const day = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+    const who = p.get('nauczyciel');
+    if (who && who !== S.teacher) switchTeacher(who, day);
+    else if (day) { S.anchor = day; onRangeChange(); } else refresh();
 }
 
 async function promptInstall() {
@@ -2929,7 +3078,7 @@ async function currentPushSub() {
 /* Powiadomienia włączają się same w zainstalowanej aplikacji, gdy ktoś jest zalogowany (uczeń albo nauczyciel) —
    bez przycisków. Jedyne, czego nie da się pominąć, to systemowe okienko „Zezwolić na powiadomienia?”:
    Chrome pozwala pokazać je od razu, Safari i Firefox — dopiero po stuknięciu, więc wtedy pytamy przy pierwszym stuknięciu. */
-const canAutoPush = () => PUSH_OK && isStandalone() && S.role !== 'public' && !!(S.token || S.adminToken) && !!S.cfg.vapidPublicKey;
+const canAutoPush = () => PUSH_OK && isStandalone() && (S.role !== 'public' || !!S.staff) && !!(S.token || S.adminToken) && !!S.cfg.vapidPublicKey;
 let pushBusy = false;
 let pushAsked = false;
 
@@ -3024,7 +3173,7 @@ function onRangeChange() {
     }
     scrollToRelevant();
     const W = windowFor(R);
-    const fresh = S.cache.get(W.key);
+    const fresh = S.cache.get(cacheKey(W));
     if (!fresh || Date.now() - fresh.at > 10000) refresh();
 }
 function go(delta) {
@@ -3043,6 +3192,7 @@ $('#prevBtn').addEventListener('click', () => go(-1));
 $('#nextBtn').addEventListener('click', () => go(1));
 $('#todayBtn').addEventListener('click', goToday);
 $('#viewSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) setView(Number(b.dataset.v)); });
+$('#teachers').addEventListener('click', (e) => { const b = e.target.closest('[data-teacher]'); if (b) switchTeacher(b.dataset.teacher); });
 $('#newBtn').addEventListener('click', () => openLessonModal('book', null, {}));
 $('#mineBtn').addEventListener('click', openDrawer);
 $('#tvBtn').addEventListener('click', () => toggleTv());
@@ -3205,6 +3355,8 @@ setInterval(() => {
         setToken(params.get('moje'));
         welcome = '✓ Zalogowano — widzisz swoje lekcje';
     }
+    const who = params.get('nauczyciel');
+    if (who && /^[a-z0-9-]{1,40}$/.test(who)) S.teacher = who;      // link do kalendarza konkretnego nauczyciela
     const data = params.get('data');
     if (data && /^\d{4}-\d{2}-\d{2}$/.test(data)) S.anchor = data;
     const widok = params.get('widok');
@@ -3212,7 +3364,7 @@ setInterval(() => {
     if (params.has('tv')) document.body.classList.add('tv');
     const oldSwapLink = params.has('zamiana');          // link z maila ze starszej wersji (zamiany są wyłączone)
     const paySession = params.get('platnosc');
-    if (params.has('kacperos') && !paySession) { location.replace('panel.html'); return; }   // stary link do panelu nauczyciela
+    if (params.has('kacperos') && !paySession) { location.replace(panelUrl()); return; }   // stary link do panelu nauczyciela
     ['moje', 'zamiana', 't', 'kacperos', 'platnosc'].forEach((k) => params.delete(k));
     const qs = params.toString();
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);

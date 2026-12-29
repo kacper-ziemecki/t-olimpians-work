@@ -220,9 +220,9 @@ jest niepotrzebny).
   limit. W serii takie dni można pominąć jak zajęte. W kalendarzu pełny dzień
   jest oznaczony, a nagłówek pokazuje, ile zostało. Ty w panelu możesz
   świadomie przekroczyć limit („Tak, dodaj mimo to”).
-- **Tryb ekranu (TV / duży monitor):** przycisk ⛶, klawisz `F` albo
-  `…/kalendarz.html?tv`. Cały tydzień mieści się na jednym ekranie, a kalendarz
-  sam się odświeża.
+- **Tryb ekranu (TV / duży monitor):** otwórz `…/kalendarz.html?tv`. Cały
+  tydzień mieści się na jednym ekranie, w panelu jest zegar, a kalendarz sam się
+  odświeża.
 - **Uczniowie** po pierwszej rezerwacji są zalogowani na tym urządzeniu. Na
   innych urządzeniach logują się linkiem „Moje lekcje” z maila. Mogą zmieniać
   termin swoich lekcji (**⇄ Zamień termin**) i je odwoływać. Zamiany lekcji

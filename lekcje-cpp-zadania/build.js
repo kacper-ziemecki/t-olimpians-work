@@ -346,6 +346,7 @@ function replaceBlock(html, name, make, file) {
 
 function writeLessons(built) {
     for (const lekcja of ROBIONE) {
+        if (lekcja.wlasnaStrona) continue; // strona sama wstawia swoje zadania
         const file = path.join(ROOT, lekcja.plik);
         const raw = fs.readFileSync(file, 'utf8');
         const crlf = raw.includes('\r\n');

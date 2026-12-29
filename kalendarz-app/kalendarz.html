@@ -70,7 +70,6 @@
         }
         button { font-family: inherit; }
         [hidden] { display: none !important; }
-        .only-mobile { display: none; }
 
         /* ─── TŁO ─── */
         .orb {
@@ -91,7 +90,6 @@
             pointer-events: none; z-index: 0; opacity: 0.6;
         }
         #particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0.35; }
-        @keyframes pulse-glow { 0%,100%{opacity:.5;transform:scale(1);} 50%{opacity:1;transform:scale(1.1);} }
         @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:.25;} }
         @keyframes fadeInUp { from{opacity:0;transform:translateY(20px);} to{opacity:1;transform:translateY(0);} }
         @keyframes fadeInScale { from{opacity:0;transform:scale(.94);} to{opacity:1;transform:scale(1);} }
@@ -131,44 +129,8 @@
         #polska-flaga { width: 22px; height: auto; border-radius: 3px; }
         .logo-text { font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--text-primary); letter-spacing: .01em; }
 
-        /* ─── HERO ─── */
-        .page-hero { padding: 100px 24px 22px; position: relative; text-align: center; }
-        .page-hero::after {
-            content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-            width: 700px; max-width: 100%; height: 280px;
-            background: transparent;
-            pointer-events: none; animation: pulse-glow 6s ease-in-out infinite;
-        }
-        .hero-badge {
-            display: inline-flex; align-items: center; gap: 8px;
-            background: rgba(90,158,108,.12);
-            border: 1px solid rgba(90,158,108,.2); color: var(--accent-bright);
-            font-family: var(--font-mono); font-size: 11px; font-weight: 500;
-            padding: 5px 14px; border-radius: 100px; letter-spacing: .08em; text-transform: uppercase;
-            margin-bottom: 14px; animation: fadeInUp .6s ease both;
-        }
-        .hero-badge::before {
-            content: ''; width: 6px; height: 6px; background: var(--accent-bright); border-radius: 50%;
-            animation: blink 2s ease-in-out infinite; box-shadow: none;
-        }
-        .page-hero h1 {
-            font-family: var(--font-display); font-size: clamp(28px, 3.6vw, 42px); font-weight: 800;
-            line-height: 1.1; letter-spacing: -.03em; margin-bottom: 8px;
-            position: relative; z-index: 1; animation: fadeInUp .6s .08s ease both;
-        }
-        .page-hero h1 span {
-            background: #7db88c; background-size: 200% 200%;
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-            animation: gradientShift 5s ease infinite;
-        }
-        @keyframes gradientShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
-        .hero-sub {
-            color: var(--text-secondary); font-size: 15px; max-width: 680px; margin: 0 auto;
-            position: relative; z-index: 1; animation: fadeInUp .6s .15s ease both;
-        }
-
         /* ─── KARTA KALENDARZA ─── */
-        main { position: relative; z-index: 1; padding: 0 20px 56px; }
+        main { position: relative; z-index: 1; padding: 102px 20px 56px; }   /* pod pływającym paskiem: 14 px + 68 px + odstęp */
         .cal-shell {
             max-width: 1720px; margin: 0 auto;
             background: rgba(42,43,46,.97);
@@ -849,7 +811,7 @@
         footer .link-btn { color: var(--text-muted); font-size: 12px; }
 
         /* ─── TRYB EKRANU (TV / duży monitor) ─── */
-        body.tv .navbar, body.tv .page-hero, body.tv footer, body.tv .orb, body.tv #particles, body.tv .cal-foot, body.tv .pay-legend { display: none; }
+        body.tv .navbar, body.tv footer, body.tv .orb, body.tv #particles, body.tv .cal-foot, body.tv .pay-legend { display: none; }
         body.tv main { padding: 10px; }
         body.tv .cal-shell { max-width: none; padding: 12px 14px; border-radius: 14px; animation: none; }
         body.tv .legend { margin: 10px 0 8px; }
@@ -863,7 +825,7 @@
             .range-label { font-size: 17px; }
         }
         @media (max-width: 700px) {
-            /* Telefon: bez nagłówka strony i ramki wokół kalendarza — cała szerokość i wysokość dla siatki. */
+            /* Telefon: bez ramki wokół kalendarza — cała szerokość i wysokość dla siatki. */
             :root { --gutter: 40px; }
             .navbar { padding: 0 14px; height: 54px; justify-content: center; }
             .logo { gap: 8px; }
@@ -871,7 +833,6 @@
             .logo-text { font-size: 13px; white-space: nowrap; }
             #polska-flaga { width: 18px; }
             .navbar-right { display: none; }
-            .page-hero { display: none; }
             main { padding: 82px 6px 40px; }   /* pod pływającym paskiem: 14 px + 54 px + odstęp */
             .cal-shell { padding: 0; border: 0; border-radius: 0; background: none; }
             /* pasek: 1. rząd „24 – 26 października · Dziś ‹ ›”, 2. rząd widok + Moje lekcje */
@@ -1058,13 +1019,6 @@
         </span>
     </div>
 </nav>
-
-<!-- HERO -->
-<section class="page-hero">
-    <div class="hero-badge">Lekcje indywidualne i grupowe</div>
-    <h1>Kalendarz <span>lekcji</span></h1>
-    <p class="hero-sub"><span class="only-desktop">Kliknij wolne miejsce w kalendarzu, aby umówić lekcję na dowolną liczbę minut, spotkanie grupowe albo darmowe pierwsze spotkanie.</span><span class="only-mobile">Dotknij wolnego miejsca w kalendarzu albo przycisku „+”, aby umówić lekcję.</span></p>
-</section>
 
 <main>
     <div class="cal-shell" id="calShell">

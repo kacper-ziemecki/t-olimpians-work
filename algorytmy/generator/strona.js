@@ -144,7 +144,7 @@ function szablon(t) {
 ${t.czcionki}
 <!-- Plik powstaje z algorytmy/generator/${t.plik}.js: node algorytmy/generator/buduj.js ${t.plik} -->
 <link rel="stylesheet" href="lekcja.css">
-<meta name="motyw" content="klawiatura">
+${(t.style || []).map((x) => `<link rel="stylesheet" href="${x}">\n`).join('')}<meta name="motyw" content="klawiatura">
 <link rel="stylesheet" href="/motyw/klawiatura.css">
 <!-- NAVBAR-HEAD:START -->
 <!-- NAVBAR-HEAD:END -->
@@ -162,12 +162,12 @@ ${t.czcionki}
 <div class="hero-actions">
 <a class="btn-primary" href="#jak-sie-uczyc">Zacznij naukę</a>
 <a class="btn-ghost" href="#baza">Baza zadań</a>
-<a class="btn-ghost" href="${t.roadmapa}">← Roadmapa</a>
+<a class="btn-ghost" href="${t.roadmapa}">← ${t.roadmapaNazwa || 'Roadmapa'}</a>
 </div>
 <div class="liczby">
 <!-- liczby -->
 <!-- /liczby -->
-</div>
+${(t.liczbyExtra || []).map(([n, o]) => `<span class="liczby-poz"><b>${n}</b> ${o}</span>\n`).join('')}</div>
 </section>
 
 <div class="divider"></div>
@@ -178,7 +178,7 @@ ${t.czesci.join('\n\n')}
 
 <footer>
 <span>© 2026 T-Olimpians Team Poland</span>
-<span class="stopka-linki"><a href="/">Home</a> · <a href="${t.roadmapa}">Roadmapa na finalistę OIJ</a> · ${esc(t.stopka)}</span>
+<span class="stopka-linki"><a href="/">Home</a> · <a href="${t.roadmapa}">${t.roadmapaStopka || 'Roadmapa na finalistę OIJ'}</a> · ${esc(t.stopka)}</span>
 </footer>
 
 <script src="lekcja.js"></script>

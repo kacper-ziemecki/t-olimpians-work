@@ -88,7 +88,7 @@ function dopasuj(){
   if(narysowane && (sesja ? sesja.hash : null) === h) return;
   narysowane = true;
   zamknij();
-  karty.inert = !h;
+  for(const x of karty.querySelectorAll(".pp-karta > :not(.pp-nagl)")) x.inert = !h;     // nagłówek zostaje: „Statystykę” zwija też gość
   if(h) otworz(h);
   else rysujPostepy({ gotowe: true, zdarzenia: przyklad() });
 }
@@ -112,6 +112,20 @@ zwin.addEventListener("click", () => {
 });
 ustawZwin(document.documentElement.classList.contains("pp-zwiniete"));
 
+/* sama „Statystyka”: schowana, dopóki ktoś jej nie otworzy; wybór pamięta przeglądarka */
+const KLUCZ_STAT = "tolimpians:statystyka-otwarta", stZwin = $("stZwin");
+function ustawStat(otwarta){
+  document.documentElement.classList.toggle("st-otwarta", otwarta);
+  stZwin.textContent = otwarta ? "Zwiń" : "Pokaż";
+  stZwin.setAttribute("aria-expanded", String(otwarta));
+}
+stZwin.addEventListener("click", () => {
+  const otwarta = !document.documentElement.classList.contains("st-otwarta");
+  ustawStat(otwarta);
+  try{ otwarta ? localStorage.setItem(KLUCZ_STAT, "1") : localStorage.removeItem(KLUCZ_STAT); }catch(e){}
+});
+ustawStat(document.documentElement.classList.contains("st-otwarta"));
+
 /* ─ okno konta: otwieranie i zamykanie (treść rysuje okno.js) ─ */
 
 let skad = null;
@@ -133,4 +147,4 @@ document.addEventListener("click", e => {
 okno.addEventListener("click", e => { if(e.target === okno || e.target.closest("[data-zamknij]")) zamknijOkno(); });
 document.addEventListener("keydown", e => { if(e.key === "Escape") zamknijOkno(); });
 // kliknięcie w przykładowe dane też prowadzi do logowania
-$("ppSrodek").addEventListener("click", e => { if(!haszKomputera() && !e.target.closest("[data-konto]")) $("ppZaloz").click(); });
+$("ppSrodek").addEventListener("click", e => { if(!haszKomputera() && !e.target.closest("[data-konto], #stZwin")) $("ppZaloz").click(); });

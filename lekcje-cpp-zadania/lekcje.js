@@ -2668,6 +2668,101 @@ const LEKCJE = [
             },
         ],
     },
+    {
+        temat: 'DP na drzewach',
+        prefix: 'dd-',
+        osobno: true, // wzorcówki trzymają drzewo w zmiennych globalnych
+        dzial: 'Algorytmy na finalistę OI',
+        plik: 'algorytmy/dp-na-drzewach.html',
+        pliki: ['drzewa-dp-cwiczenia-1.js', 'drzewa-dp-cwiczenia-2.js'],
+        note: 'Programowanie dynamiczne na drzewach od zera: 27 zadań autorskich w kolejności nauki. Wyjaśnienia, rysunki i zadania z OI są w lekcji.',
+        kroki: [
+            {
+                nr: 1, kotwica: 'c1', spis: 'Drzewo w programie',
+                nazwa: '1 · Drzewo w programie',
+                kategoria: 'DP na drzewach / część 1',
+                note: 'Wczytanie drzewa, korzeń, szefowie i piętra.',
+            },
+            {
+                nr: 2, kotwica: 'c2', spis: 'Wynik z dzieci',
+                nazwa: '2 · Wynik z dzieci',
+                kategoria: 'DP na drzewach / część 2',
+                note: 'Zespoły, skarby i sprawiedliwy podział.',
+            },
+            {
+                nr: 3, kotwica: 'c3', spis: 'Stan i decyzja',
+                nazwa: '3 · Stan i decyzja',
+                kategoria: 'DP na drzewach / część 3',
+                note: 'Ogród wokół domu i zakręcanie wody.',
+            },
+            {
+                nr: 4, kotwica: 'c4', spis: 'Wziąć czy nie wziąć',
+                nazwa: '4 · Wziąć czy nie wziąć',
+                kategoria: 'DP na drzewach / część 4',
+                note: 'Przyjęcie bez szefa i oświetlone ulice.',
+            },
+            {
+                nr: 5, kotwica: 'c5', spis: 'Liczenie sposobów',
+                nazwa: '5 · Liczenie sposobów',
+                kategoria: 'DP na drzewach / część 5',
+                note: 'Wyspy do kupienia i tańce w parach.',
+            },
+            {
+                nr: 6, kotwica: 'c6', spis: 'Średnica i ścieżki',
+                nazwa: '6 · Średnica i ścieżki',
+                kategoria: 'DP na drzewach / część 6',
+                note: 'Szlaki górskie, najsłodsza trasa i zliczanie najdłuższych szlaków.',
+            },
+            {
+                nr: 7, kotwica: 'c7', spis: 'Wkład krawędzi',
+                nazwa: '7 · Wkład krawędzi',
+                kategoria: 'DP na drzewach / część 7',
+                note: 'Podróże między wszystkimi miastami i listy.',
+            },
+            {
+                nr: 8, kotwica: 'c8', spis: 'Przekorzenianie: sumy',
+                nazwa: '8 · Przekorzenianie: sumy',
+                kategoria: 'DP na drzewach / część 8',
+                note: 'Magazyn i szkoła w najlepszym miejscu.',
+            },
+            {
+                nr: 9, kotwica: 'c9', spis: 'Przekorzenianie: maksimum',
+                nazwa: '9 · Przekorzenianie: maksimum',
+                kategoria: 'DP na drzewach / część 9',
+                note: 'Najdalsze miasto i zamknięta droga.',
+            },
+            {
+                nr: 10, kotwica: 'c10', spis: 'Więcej niż dwa stany',
+                nazwa: '10 · Więcej niż dwa stany',
+                kategoria: 'DP na drzewach / część 10',
+                note: 'Strażnicy zamku i stragany z lodami.',
+            },
+            {
+                nr: 11, kotwica: 'c11', spis: 'Plecak na drzewie',
+                nazwa: '11 · Plecak na drzewie',
+                kategoria: 'DP na drzewach / część 11',
+                note: 'Wyprawa z latarkami i spokojne drużyny.',
+            },
+            {
+                nr: 12, kotwica: 'c12', spis: 'Kolejność dzieci',
+                nazwa: '12 · Kolejność dzieci',
+                kategoria: 'DP na drzewach / część 12',
+                note: 'Łańcuch telefonów.',
+            },
+            {
+                nr: 13, kotwica: 'c13', spis: 'Zgadnij wynik',
+                nazwa: '13 · Zgadnij wynik',
+                kategoria: 'DP na drzewach / część 13',
+                note: 'Podział królestwa.',
+            },
+            {
+                nr: 14, kotwica: 'c14', spis: 'Rozłączne ścieżki',
+                nazwa: '14 · Rozłączne ścieżki',
+                kategoria: 'DP na drzewach / część 14',
+                note: 'Nocne patrole.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

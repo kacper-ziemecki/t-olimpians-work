@@ -102510,6 +102510,1009 @@
       ],
       "hint": "Policz, ile wierzchołków jest pod każdym miastem. Bez miasta u zostają części jego dzieci oraz jedna część nad nim.",
       "tests_count": 12
+    },
+    {
+      "id": "dd-szefowie",
+      "number": 3106,
+      "title": "Kto jest czyim szefem?",
+      "category": "DP na drzewach / część 1",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W firmie pracuje n osób. Osoba numer 1 jest prezesem, a każda inna ma dokładnie jednego bezpośredniego szefa. Ktoś zapisał wszystkie pary „szef i jego podwładny”, ale zapomniał zaznaczyć, kto w parze jest szefem.",
+        "Dla każdej osoby poza prezesem podaj numer jej bezpośredniego szefa."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — osoby z jednej pary, w dowolnej kolejności."
+      ],
+      "output_format": [
+        "Jeden wiersz z n − 1 liczbami: numery szefów osób 2, 3, …, n."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "5\n2 1\n3 2\n2 5\n4 1",
+          "output": "1 2 1 2",
+          "note": "Prezes jest w parze z osobami 2 i 4, więc jest ich szefem. Osoba 2 jest też w parze z 3 i 5. Ma już szefa, więc to ona jest szefem osób 3 i 5."
+        },
+        {
+          "input": "3\n3 2\n1 3",
+          "output": "3 1",
+          "note": "Szefem osoby 3 jest prezes, a szefem osoby 2 jest osoba 3."
+        }
+      ],
+      "hint": "Zbuduj listę sąsiedztwa i uruchom DFS z wierzchołka 1. Gdy wchodzisz do u z wierzchołka v, to v jest szefem u.",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-pietra",
+      "number": 3107,
+      "title": "Piętra drzewa",
+      "category": "DP na drzewach / część 1",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Drzewo ma n wierzchołków, a jego korzeniem jest wierzchołek 1. Korzeń stoi na piętrze 0. Każdy inny wierzchołek stoi o jedno piętro dalej niż jego ojciec.",
+        "Policz, ile wierzchołków stoi na każdym piętrze."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Jeden wiersz: liczby wierzchołków na piętrach 0, 1, 2, … aż do ostatniego niepustego piętra."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "6\n1 2\n1 3\n3 4\n3 5\n5 6",
+          "output": "1 2 2 1",
+          "note": "Piętro 0: wierzchołek 1. Piętro 1: wierzchołki 2 i 3. Piętro 2: wierzchołki 4 i 5. Piętro 3: wierzchołek 6."
+        },
+        {
+          "input": "1",
+          "output": "1",
+          "note": "Jest sam korzeń."
+        }
+      ],
+      "hint": "W DFS przekazuj numer piętra: dfs(u, v, p + 1). Przy wejściu do wierzchołka zrób ile[p]++.",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-zespoly",
+      "number": 3108,
+      "title": "Zespoły",
+      "category": "DP na drzewach / część 2",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Firma ma kształt drzewa z prezesem w wierzchołku 1. Zespół osoby v to ona sama, jej podwładni, podwładni podwładnych i tak dalej.",
+        "Dla każdej osoby podaj wielkość jej zespołu."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami: wielkości zespołów osób 1, 2, …, n."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "6\n1 2\n1 3\n3 4\n3 5\n5 6",
+          "output": "6 1 4 1 2 1",
+          "note": "Do zespołu osoby 3 należą 3, 4, 5 i 6. Osoba 2 nie ma podwładnych, więc jej zespół ma wielkość 1."
+        },
+        {
+          "input": "4\n4 3\n3 2\n2 1",
+          "output": "4 3 2 1",
+          "note": "Każdy ma najwyżej jednego podwładnego. Zespół osoby 2 to 2, 3 i 4."
+        }
+      ],
+      "hint": "Rozmiar poddrzewa to 1 plus suma rozmiarów poddrzew dzieci. Policz go po powrocie z dzieci.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-skarby",
+      "number": 3109,
+      "title": "Skarby pod ziemią",
+      "category": "DP na drzewach / część 2",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kopalnia ma n komór połączonych w drzewo. Wejście prowadzi do komory 1. W komorze v leży skarb wart a_v bajtalarów. Liczba ujemna oznacza dług, który trzeba spłacić.",
+        "Kupując komorę v, kupujesz też wszystkie komory pod nią. Którą komorę opłaca się kupić najbardziej?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Dwie liczby: największa łączna wartość i numer komory, którą trzeba kupić. Gdy takich komór jest kilka, podaj najmniejszy numer."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "−10⁹ ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6\n-9 2 1 -4 3 5\n1 2\n1 3\n3 4\n3 5\n5 6",
+          "output": "8 5",
+          "note": "Komora 5 razem z komorą 6 jest warta 3 + 5 = 8. Komora 3 z całym dołem jest warta tylko 1 − 4 + 3 + 5 = 5."
+        },
+        {
+          "input": "3\n-5 -2 -2\n1 2\n1 3",
+          "output": "-2 2",
+          "note": "Trzeba kupić jakąś komorę. Komory 2 i 3 są warte po −2, więc podajemy mniejszy numer."
+        }
+      ],
+      "hint": "Suma poddrzewa to a_v plus sumy poddrzew dzieci. Sumy mogą przekroczyć zakres int, więc użyj long long. Rekord zacznij od wartości pierwszej komory, a nie od zera.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-rowny-podzial",
+      "number": 3110,
+      "title": "Sprawiedliwy podział",
+      "category": "DP na drzewach / część 2",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Archipelag składa się z n wysp połączonych n − 1 mostami. Z każdej wyspy da się dojść do każdej innej. Wyspa v jest warta a_v bajtalarów.",
+        "Dwie siostry chcą podzielić archipelag: zburzą jeden most i każda weźmie jedną z powstałych części. Ile jest mostów, po których zburzeniu obie części mają tę samą wartość?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — wyspy połączone mostem."
+      ],
+      "output_format": [
+        "Jedna liczba — ile mostów daje sprawiedliwy podział."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 5000",
+        "−10⁹ ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n4 1 2 3 0\n1 2\n1 5\n2 3\n2 4",
+          "output": "0",
+          "note": "Wszystkie wyspy są warte 10. Zburzenie mostu 1–2 daje części {1, 5} oraz {2, 3, 4}, warte 4 i 6. Most 2–4 daje 3 i 7. Żaden most nie daje 5 i 5."
+        },
+        {
+          "input": "4\n3 0 0 3\n1 2\n2 3\n3 4",
+          "output": "3",
+          "note": "Każdy z trzech mostów rozdziela dwie cenne wyspy, a reszta jest warta 0."
+        }
+      ],
+      "hint": "Każdy most prowadzi od wierzchołka v do jego ojca. Po zburzeniu tego mostu jedną częścią jest całe poddrzewo v. Druga część to wszystko poza nim.",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-ogrod",
+      "number": 3111,
+      "title": "Ogród wokół domu",
+      "category": "DP na drzewach / część 3",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Osiedle ma n działek połączonych ścieżkami w drzewo. Twój dom stoi na działce 1, która już należy do ciebie. Działka v przyniesie zysk a_v. Liczba ujemna oznacza stratę.",
+        "Możesz dokupić dowolne działki, ale wszystkie twoje działki muszą tworzyć jeden kawałek: z domu ma się dać dojść do każdej, nie schodząc ze swojego terenu. Jaki największy łączny zysk da się osiągnąć? Działkę 1 zawsze wliczamy."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Jedna liczba — największy łączny zysk."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "−10⁹ ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6\n2 -3 4 5 -1 -2\n1 2\n1 3\n2 4\n3 5\n5 6",
+          "output": "8",
+          "note": "Najlepiej mieć działki 1, 2, 3 i 4: 2 − 3 + 4 + 5 = 8. Działka 2 daje stratę, ale prowadzi do działki 4."
+        },
+        {
+          "input": "2\n-5 -1\n1 2",
+          "output": "-5",
+          "note": "Działkę 1 masz zawsze, a działka 2 tylko pogorszy wynik."
+        }
+      ],
+      "hint": "Niech dp[v] to najlepszy zysk z kawałka, który leży w poddrzewie v i zawiera v. Dziecko dołączasz tylko wtedy, gdy jego dp jest dodatnie.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-zawory",
+      "number": 3112,
+      "title": "Zakręcić wodę",
+      "category": "DP na drzewach / część 3",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Wodociąg ma kształt drzewa. W wierzchołku 1 jest zbiornik, a każdy liść (wierzchołek z jedną rurą, inny niż 1) to dom. Woda płynie ze zbiornika w dół do wszystkich domów.",
+        "Zamknięcie rury kosztuje. Podaj najmniejszy łączny koszt zamknięcia rur, po którym woda nie dopłynie do żadnego domu."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i c — rura łączy a z b, a jej zamknięcie kosztuje c."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejszy koszt."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 5000",
+        "1 ≤ c ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6\n1 2 7\n2 3 2\n2 4 3\n1 5 4\n5 6 9",
+          "output": "9",
+          "note": "Zamykamy rury 2–3 i 2–4 za 2 + 3 = 5 oraz rurę 1–5 za 4. Razem 9."
+        },
+        {
+          "input": "4\n1 2 3\n2 3 2\n2 4 2",
+          "output": "3",
+          "note": "Taniej zamknąć jedną rurę 1–2 za 3 niż dwie rury za 2 + 2 = 4."
+        }
+      ],
+      "hint": "Niech dp[v] to koszt odcięcia od v wszystkich domów pod nim. Dla każdego dziecka u masz dwa wyjścia: zamknąć rurę v–u albo odciąć domy dopiero poniżej u. Jeśli u jest domem, zostaje tylko pierwsze.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-przyjecie",
+      "number": 3113,
+      "title": "Przyjęcie bez szefa",
+      "category": "DP na drzewach / część 4",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Firma ma kształt drzewa z prezesem w wierzchołku 1. Osoba v wnosi na przyjęcie a_v punktów humoru. Nikt nie przyjdzie, jeśli zaproszono też jego bezpośredniego szefa.",
+        "Wybierz gości tak, żeby suma punktów humoru była jak największa."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Jedna liczba — największa suma punktów humoru."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "0 ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n10 6 7 2 3\n1 2\n1 3\n2 4\n2 5",
+          "output": "15",
+          "note": "Zapraszamy osoby 1, 4 i 5: 10 + 2 + 3 = 15. Osoby 2 i 3 dałyby razem 13."
+        },
+        {
+          "input": "4\n1 8 1 9\n1 2\n2 3\n3 4",
+          "output": "17",
+          "note": "Zapraszamy osoby 2 i 4. Żadna nie jest bezpośrednim szefem drugiej."
+        }
+      ],
+      "hint": "Dla każdej osoby policz dwa wyniki poddrzewa: gdy v jest zaproszona i gdy v nie jest zaproszona. Gdy v przychodzi, jej dzieci muszą zostać w domu.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-lampy",
+      "number": 3114,
+      "title": "Oświetlone ulice",
+      "category": "DP na drzewach / część 4",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Miasto ma n skrzyżowań połączonych n − 1 ulicami w drzewo. Lampa postawiona na skrzyżowaniu v kosztuje a_v i oświetla wszystkie ulice wychodzące z v.",
+        "Ulica jest oświetlona, gdy lampa stoi na co najmniej jednym jej końcu. Podaj najmniejszy koszt oświetlenia wszystkich ulic."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — skrzyżowania połączone ulicą."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejszy koszt."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "1 ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n5 4 1 1 9\n1 2\n2 3\n2 4\n1 5",
+          "output": "7",
+          "note": "Lampy na skrzyżowaniach 1 i 2 kosztują 5 + 4 = 9. Lampy na 1, 3 i 4 kosztują tylko 5 + 1 + 1 = 7 i też oświetlają każdą ulicę."
+        },
+        {
+          "input": "1\n8",
+          "output": "0",
+          "note": "Nie ma żadnej ulicy, więc nie trzeba żadnej lampy."
+        }
+      ],
+      "hint": "Policz dla poddrzewa v dwa koszty: z lampą w v i bez niej. Bez lampy w v każde dziecko musi mieć lampę, bo inaczej ulica do niego zostanie ciemna.",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-kawalki",
+      "number": 3115,
+      "title": "Ile jest wysp do kupienia?",
+      "category": "DP na drzewach / część 5",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Archipelag ma n wysp połączonych n − 1 mostami w drzewo. Kupić można tylko niepustą grupę wysp, w której da się przejść z każdej wyspy na każdą, nie opuszczając tej grupy.",
+        "Policz, ile jest takich grup. Wynik podaj modulo 1 000 000 007."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — wyspy połączone mostem."
+      ],
+      "output_format": [
+        "Jedna liczba — ile jest grup, modulo 1 000 000 007."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "3\n1 2\n1 3",
+          "output": "6",
+          "note": "Grupy to {1}, {2}, {3}, {1, 2}, {1, 3} oraz {1, 2, 3}. Grupa {2, 3} odpada, bo z 2 do 3 idzie się przez 1."
+        },
+        {
+          "input": "4\n1 2\n2 3\n3 4",
+          "output": "10",
+          "note": "Na ścieżce grupą jest każdy ciągły fragment: 4 + 3 + 2 + 1 = 10."
+        }
+      ],
+      "hint": "Niech f[v] to liczba grup, których najwyższym wierzchołkiem jest v. Dla każdego dziecka masz 1 + f[u] możliwości: nie bierzesz go wcale albo bierzesz jedną z jego grup. Wybory dla różnych dzieci są niezależne.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-pary",
+      "number": 3116,
+      "title": "Tańce w parach",
+      "category": "DP na drzewach / część 5",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Na bal przyszło n osób. Znajomości między nimi tworzą drzewo. Podczas piosenki niektórzy znajomi tańczą w parach, a reszta stoi pod ścianą. Każdy może być najwyżej w jednej parze.",
+        "Na ile sposobów można wybrać tańczące pary? Możliwość, że nikt nie tańczy, też się liczy. Wynik podaj modulo 1 000 000 007."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — osoby, które się znają."
+      ],
+      "output_format": [
+        "Jedna liczba — ile jest sposobów, modulo 1 000 000 007."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "4\n1 2\n2 3\n3 4",
+          "output": "5",
+          "note": "Nikt nie tańczy (1 sposób), tańczy jedna para (3 sposoby) albo tańczą naraz pary 1–2 i 3–4 (1 sposób). Razem 5."
+        },
+        {
+          "input": "4\n1 2\n1 3\n1 4",
+          "output": "4",
+          "note": "Osoba 1 może zatańczyć z jedną z trzech osób albo stać. Razem 4 sposoby."
+        }
+      ],
+      "hint": "Trzymaj dwie liczby dla poddrzewa: ile jest sposobów, gdy v stoi, i ile, gdy v tańczy ze swoim dzieckiem. Dokładając dziecko u, rozpatrz osobno: v tańczy z u albo v nie tańczy z u.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-szlak",
+      "number": 3117,
+      "title": "Najdłuższy szlak",
+      "category": "DP na drzewach / część 6",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W górach stoi n schronisk połączonych n − 1 drogami w drzewo. Każda droga ma swoją długość w kilometrach.",
+        "Wycieczka zaczyna się w jednym schronisku, kończy w drugim i nie przechodzi dwa razy przez to samo schronisko. Ile kilometrów ma najdłuższa wycieczka?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i d — droga między schroniskami a i b ma d kilometrów."
+      ],
+      "output_format": [
+        "Jedna liczba — długość najdłuższej wycieczki."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "1 ≤ d ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5\n1 2 3\n2 3 4\n2 4 6\n1 5 2",
+          "output": "11",
+          "note": "Najdłuższa wycieczka prowadzi przez schroniska 4, 2, 1, 5 i ma 6 + 3 + 2 = 11 km."
+        },
+        {
+          "input": "3\n1 2 10\n1 3 1",
+          "output": "11",
+          "note": "Trasa 2–1–3 ma 11 km."
+        }
+      ],
+      "hint": "Każda ścieżka ma swój najwyższy wierzchołek. Najdłuższa ścieżka z najwyższym punktem v skleja dwie najdłuższe gałęzie, które schodzą z v do różnych dzieci.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-slodka-trasa",
+      "number": 3118,
+      "title": "Najsłodsza trasa",
+      "category": "DP na drzewach / część 6",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Wieś ma n domów połączonych ścieżkami w drzewo. Przechodząc przez dom v, zyskujesz a_v cukierków. Gdy liczba jest ujemna, musisz tyle oddać. Możesz mieć przejściowo dług.",
+        "Trasa zaczyna się w dowolnym domu, kończy w dowolnym domu (może w tym samym) i nie przechodzi dwa razy przez ten sam dom. Ile najwięcej cukierków możesz zyskać?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Jedna liczba — największy zysk."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "−10⁹ ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6\n-2 5 4 -1 6 3\n1 2\n1 3\n2 4\n4 5\n3 6",
+          "output": "15",
+          "note": "Trasa 5–4–2–1–3–6 daje 6 − 1 + 5 − 2 + 4 + 3 = 15."
+        },
+        {
+          "input": "3\n-4 -7 -5\n1 2\n1 3",
+          "output": "-4",
+          "note": "Trasa musi mieć co najmniej jeden dom. Najmniej tracisz, gdy odwiedzisz tylko dom 1."
+        }
+      ],
+      "hint": "Gałąź z ujemną sumą lepiej pominąć, czyli wziąć max(0, …). Wynik zacznij od bardzo małej liczby, bo wszystkie a_v mogą być ujemne.",
+      "tests_count": 12
+    },
+    {
+      "id": "dd-ile-szlakow",
+      "number": 3119,
+      "title": "Ile jest najdłuższych szlaków?",
+      "category": "DP na drzewach / część 6",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Drzewo ma n wierzchołków. Szlak to ścieżka między dwoma różnymi wierzchołkami, a jego długość to liczba krawędzi. Szlak z u do v i szlak z v do u to ten sam szlak.",
+        "Podaj długość najdłuższego szlaku i liczbę szlaków o tej długości."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Dwie liczby: długość najdłuższego szlaku i liczba takich szlaków."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "4\n1 2\n1 3\n1 4",
+          "output": "2 3",
+          "note": "Najdłuższe szlaki mają długość 2: 2–1–3, 2–1–4 oraz 3–1–4."
+        },
+        {
+          "input": "6\n1 2\n2 3\n3 4\n3 5\n2 6",
+          "output": "3 4",
+          "note": "Najdłuższe szlaki mają długość 3: 1–2–3–4, 1–2–3–5, 6–2–3–4 oraz 6–2–3–5."
+        }
+      ],
+      "hint": "Dla każdego v trzymaj parę: głębokość najdalszego wierzchołka w poddrzewie i liczbę wierzchołków na tej głębokości. Dokładając kolejne dziecko, najpierw połącz jego parę z dotychczasową, a dopiero potem ją popraw.",
+      "tests_count": 12
+    },
+    {
+      "id": "dd-suma-drog",
+      "number": 3120,
+      "title": "Wszystkie podróże",
+      "category": "DP na drzewach / część 7",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kraj ma n miast połączonych n − 1 drogami w drzewo. Każda droga ma długość w kilometrach. Odległość między dwoma miastami to długość jedynej trasy, która je łączy.",
+        "Podaj sumę odległości między wszystkimi parami miast. Każdą parę licz raz."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i d — droga między miastami a i b ma d kilometrów."
+      ],
+      "output_format": [
+        "Jedna liczba — suma odległości."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 20000",
+        "1 ≤ d ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "4\n1 2 3\n2 3 1\n2 4 5",
+          "output": "27",
+          "note": "Odległości: 1–2 to 3, 1–3 to 4, 1–4 to 8, 2–3 to 1, 2–4 to 5, 3–4 to 6. Razem 27."
+        },
+        {
+          "input": "2\n2 1 7",
+          "output": "7",
+          "note": "Jest jedna para miast."
+        }
+      ],
+      "hint": "Zamiast pytać o pary, zapytaj o drogi. Drogą, po której jednej stronie leży s miast, przechodzi s · (n − s) tras.",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-listy",
+      "number": 3121,
+      "title": "Każdy pisze do każdego",
+      "category": "DP na drzewach / część 7",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kraj ma n miast połączonych n − 1 drogami w drzewo. W mieście v mieszka a_v osób. Przewiezienie jednego listu drogą i kosztuje c_i groszy.",
+        "Każdy mieszkaniec kraju wysłał jeden list do każdego innego mieszkańca kraju. List w obrębie miasta jest darmowy, a pozostałe jadą najkrótszą trasą. Podaj łączny koszt wszystkich listów."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i c — miasta połączone drogą i koszt przewiezienia nią jednego listu."
+      ],
+      "output_format": [
+        "Jedna liczba — łączny koszt w groszach."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 20000",
+        "0 ≤ a_v ≤ 50",
+        "1 ≤ c ≤ 100"
+      ],
+      "examples": [
+        {
+          "input": "3\n2 1 3\n1 2 4\n2 3 1",
+          "output": "82",
+          "note": "Drogą 1–2 jadą listy między 2 osobami z miasta 1 i 4 osobami z miast 2 i 3: 2 · 2 · 4 = 16 listów po 4 grosze. Drogą 2–3 jedzie 2 · 3 · 3 = 18 listów po groszu. Razem 64 + 18 = 82."
+        },
+        {
+          "input": "2\n5 0\n1 2 9",
+          "output": "0",
+          "note": "W mieście 2 nikt nie mieszka, więc żaden list nie jedzie drogą."
+        }
+      ],
+      "hint": "Po jednej stronie drogi mieszka A osób, a po drugiej S − A. Listy jadą w obie strony, więc tą drogą przejeżdża ich 2 · A · (S − A).",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-dostawy",
+      "number": 3122,
+      "title": "Skąd wozić paczki?",
+      "category": "DP na drzewach / część 8",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kraj ma n miast połączonych n − 1 drogami w drzewo. Każda droga ma 1 km. Firma chce postawić magazyn w jednym z miast. Do każdego z pozostałych miast kurier pojedzie osobno.",
+        "Dla każdego miasta v podaj sumę odległości z v do wszystkich pozostałych miast."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — miasta połączone drogą."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami: sumy dla miast 1, 2, …, n."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 3000"
+      ],
+      "examples": [
+        {
+          "input": "5\n1 2\n1 3\n3 4\n3 5",
+          "output": "6 9 5 8 8",
+          "note": "Z miasta 3 do pozostałych jest 1 + 2 + 1 + 1 = 5 km. Z miasta 2 jest 1 + 2 + 3 + 3 = 9 km."
+        },
+        {
+          "input": "3\n1 2\n2 3",
+          "output": "3 2 3",
+          "note": "Z miasta 2 jest po 1 km do obu miast. Z miast na końcach jest 1 + 2 = 3 km."
+        }
+      ],
+      "hint": "Policz wynik dla korzenia. Gdy magazyn przenosi się z v do dziecka u, do miast z poddrzewa u robi się o 1 km bliżej, a do wszystkich innych o 1 km dalej.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-szkola",
+      "number": 3123,
+      "title": "Gdzie postawić szkołę?",
+      "category": "DP na drzewach / część 8",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Gmina ma n wsi połączonych n − 1 drogami w drzewo. We wsi v mieszka a_v dzieci, a droga i ma d_i kilometrów. Szkoła stanie w jednej ze wsi.",
+        "Wybierz wieś, dla której suma dróg wszystkich dzieci do szkoły jest najmniejsza."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i d — droga między wsiami a i b ma d kilometrów."
+      ],
+      "output_format": [
+        "Dwie liczby: numer wsi i suma dróg wszystkich dzieci w jedną stronę. Gdy kilka wsi jest równie dobrych, podaj najmniejszy numer."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 20000",
+        "0 ≤ a_v ≤ 1000",
+        "1 ≤ d ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "4\n3 1 2 6\n1 2 5\n2 3 1\n2 4 2",
+          "output": "2 29",
+          "note": "Szkoła we wsi 4: dzieci ze wsi 1 mają po 7 km, ze wsi 2 po 2 km, ze wsi 3 po 3 km. Razem 3 · 7 + 1 · 2 + 2 · 3 = 29. We wsi 2 byłoby 3 · 5 + 2 · 1 + 6 · 2 = 29, czyli tyle samo, a numer jest mniejszy."
+        },
+        {
+          "input": "3\n1 1 10\n1 2 4\n2 3 4",
+          "output": "3 12",
+          "note": "We wsi 3 jest najwięcej dzieci. Pozostałe mają do niej 8 km i 4 km."
+        }
+      ],
+      "hint": "Po przejściu ze wsi v do dziecka u drogą długości d wszystkie dzieci z poddrzewa u mają o d bliżej, a pozostałe o d dalej.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-najdalej",
+      "number": 3124,
+      "title": "Jak najdalej od domu",
+      "category": "DP na drzewach / część 9",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kraj ma n miast połączonych n − 1 drogami w drzewo. Droga i ma d_i kilometrów.",
+        "Dla każdego miasta v podaj odległość do miasta, które leży od v najdalej."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i d — droga między miastami a i b ma d kilometrów."
+      ],
+      "output_format": [
+        "Jeden wiersz z n liczbami: odpowiedzi dla miast 1, 2, …, n."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 3000",
+        "1 ≤ d ≤ 1000"
+      ],
+      "examples": [
+        {
+          "input": "5\n1 2 3\n1 3 1\n3 4 2\n3 5 6",
+          "output": "7 10 6 8 10",
+          "note": "Z miasta 2 najdalej jest do miasta 5: 3 + 1 + 6 = 10 km. Z miasta 1 też najdalej jest do miasta 5, tym razem 7 km."
+        },
+        {
+          "input": "1",
+          "output": "0",
+          "note": "Nie ma innych miast, więc odległość wynosi 0."
+        }
+      ],
+      "hint": "Najdalsze miasto leży w poddrzewie v albo poza nim. Gdy schodzisz do dziecka u, potrzebujesz najdłuższej drogi z v, która nie zaczyna się od u. Wystarczy pamiętać dwie najdłuższe gałęzie v.",
+      "tests_count": 9
+    },
+    {
+      "id": "dd-remont",
+      "number": 3125,
+      "title": "Zamknięta droga",
+      "category": "DP na drzewach / część 9",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Kraj ma n miast połączonych n − 1 drogami w drzewo. Droga i ma d_i kilometrów. Jedną drogę trzeba na stałe zamknąć. Kraj rozpadnie się wtedy na dwie części.",
+        "Trasa prowadzi między dwoma miastami z tej samej części i nie zawraca. Wybierz drogę do zamknięcia tak, żeby najdłuższa trasa, jaka zostanie w kraju, była jak najkrótsza."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy trzy liczby a, b i d — droga między miastami a i b ma d kilometrów. Drogi mają numery 1, 2, …, n − 1 w kolejności podania."
+      ],
+      "output_format": [
+        "Dwie liczby: długość najdłuższej trasy po zamknięciu i numer zamkniętej drogi. Gdy pasuje kilka dróg, podaj najmniejszy numer."
+      ],
+      "constraints": [
+        "2 ≤ n ≤ 20000",
+        "1 ≤ d ≤ 10⁶"
+      ],
+      "examples": [
+        {
+          "input": "5\n1 2 3\n2 3 4\n3 4 2\n3 5 1",
+          "output": "3 2",
+          "note": "Po zamknięciu drogi 2 zostają części {1, 2} oraz {3, 4, 5}. W obu najdłuższa trasa ma 3 km. Po zamknięciu drogi 1 zostałaby trasa 2–3–4 o długości 6 km."
+        },
+        {
+          "input": "2\n1 2 5",
+          "output": "0 1",
+          "note": "Zostają dwa samotne miasta, więc najdłuższa trasa ma 0 km."
+        }
+      ],
+      "hint": "Dla każdej drogi do dziecka u potrzebujesz dwóch liczb: najdłuższej trasy w poddrzewie u i najdłuższej trasy poza nim. Trasa poza poddrzewem u może być sklejona w ojcu v z dwóch najdłuższych gałęzi (także tej w górę), ale bez gałęzi u. Pamiętaj więc trzy najdłuższe gałęzie i dwie najdłuższe trasy w dzieciach.",
+      "tests_count": 10
+    },
+    {
+      "id": "dd-straznicy",
+      "number": 3126,
+      "title": "Strażnicy zamku",
+      "category": "DP na drzewach / część 10",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Zamek ma n komnat połączonych n − 1 korytarzami w drzewo. Strażnik postawiony w komnacie v kosztuje a_v. Pilnuje komnaty v i wszystkich komnat, do których prowadzi z niej korytarz.",
+        "Podaj najmniejszy łączny koszt strażników, przy którym każda komnata jest pilnowana."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — komnaty połączone korytarzem."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejszy koszt."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "1 ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6\n9 2 3 1 5 4\n1 2\n2 3\n3 4\n4 5\n5 6",
+          "output": "7",
+          "note": "Strażnik w komnacie 2 pilnuje komnat 1, 2 i 3. Komnat 4, 5 i 6 najtaniej upilnuje strażnik w komnacie 5 za 5 albo dwóch w 4 i 6, też za 1 + 4 = 5. Razem 7."
+        },
+        {
+          "input": "4\n10 1 1 1\n1 2\n1 3\n1 4",
+          "output": "3",
+          "note": "Trzej strażnicy po 1 są tańsi niż jeden w środku za 10."
+        }
+      ],
+      "hint": "Komnata v może być w jednym z trzech stanów: stoi w niej strażnik; nie stoi, ale pilnuje jej strażnik z dziecka; nikt z jej poddrzewa jej nie pilnuje i czeka na strażnika w ojcu. Policz najmniejszy koszt dla każdego stanu.",
+      "tests_count": 11
+    },
+    {
+      "id": "dd-stragany",
+      "number": 3127,
+      "title": "Stragany z lodami",
+      "category": "DP na drzewach / część 10",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Park ma n polan połączonych n − 1 alejkami w drzewo. Stragan na polanie v zarobi a_v bajtalarów. Żeby stragany nie odbierały sobie klientów, każde dwa muszą być oddalone o co najmniej 3 alejki.",
+        "Ustaw stragany tak, żeby zarobiły razem jak najwięcej."
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — polany połączone alejką."
+      ],
+      "output_format": [
+        "Jedna liczba — największy łączny zarobek."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000",
+        "0 ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6\n3 9 4 5 1 8\n1 2\n1 3\n2 4\n3 5\n5 6",
+          "output": "17",
+          "note": "Polany 2 i 6 dzielą 4 alejki, więc oba stragany mogą stać: 9 + 8 = 17."
+        },
+        {
+          "input": "4\n2 5 4 3\n1 2\n1 3\n1 4",
+          "output": "5",
+          "note": "Każde dwie polany dzielą najwyżej 2 alejki. Zmieści się tylko jeden stragan, najlepiej na polanie 2."
+        }
+      ],
+      "hint": "Rozróżnij trzy sytuacje: stragan stoi w v; stoi w jednym z dzieci v; nie stoi ani w v, ani w żadnym dziecku. W drugiej sytuacji dokładnie jedno dziecko ma stragan, a w pozostałych dzieciach i w v go nie ma.",
+      "tests_count": 11
+    },
+    {
+      "id": "dd-jaskinie",
+      "number": 3128,
+      "title": "Wyprawa z latarkami",
+      "category": "DP na drzewach / część 11",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Jaskinia ma n komór połączonych korytarzami w drzewo. Wejście prowadzi do komory 1. W komorze v jest a_v kryształów.",
+        "W każdej odwiedzonej komorze trzeba zostawić latarkę, a latarek jest k. Do komory da się wejść tylko przez komory, które już odwiedzono. Powrót nic nie kosztuje. Ile najwięcej kryształów da się zebrać?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i k.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — komory połączone korytarzem."
+      ],
+      "output_format": [
+        "Jedna liczba — największa liczba kryształów."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ n ≤ 2000",
+        "0 ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "6 3\n1 2 1 9 5 4\n1 2\n1 3\n2 4\n3 5\n3 6",
+          "output": "12",
+          "note": "Odwiedzamy komory 1, 2 i 4: 1 + 2 + 9 = 12 kryształów. Komory 1, 3 i 5 dałyby tylko 7."
+        },
+        {
+          "input": "3 1\n4 100 100\n1 2\n1 3",
+          "output": "4",
+          "note": "Jedyna latarka musi zostać w komorze 1."
+        }
+      ],
+      "hint": "Niech dp[v][j] to najlepszy wynik dla j komór z poddrzewa v, wśród których jest v. Dokładając dziecko u, rozdziel j między to, co już masz, i u. Pętle prowadź tylko do rozmiarów poddrzew, wtedy całość ma O(n²).",
+      "tests_count": 11
+    },
+    {
+      "id": "dd-druzyny",
+      "number": 3129,
+      "title": "Ile jest spokojnych drużyn?",
+      "category": "DP na drzewach / część 11",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "W bloku mieszka n osób. Kłótnie między nimi tworzą drzewo: jest n − 1 skłóconych par i każdych dwoje mieszkańców łączy ciąg takich par.",
+        "Drużyna jest spokojna, gdy nie ma w niej żadnej skłóconej pary. Ile jest spokojnych drużyn, które mają dokładnie k osób? Wynik podaj modulo 1 000 000 007."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i k.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — skłócone osoby."
+      ],
+      "output_format": [
+        "Jedna liczba — ile jest spokojnych drużyn k-osobowych, modulo 1 000 000 007."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ n ≤ 2000"
+      ],
+      "examples": [
+        {
+          "input": "4 2\n1 2\n2 3\n3 4",
+          "output": "3",
+          "note": "Spokojne pary to {1, 3}, {1, 4} oraz {2, 4}."
+        },
+        {
+          "input": "4 3\n1 2\n1 3\n1 4",
+          "output": "1",
+          "note": "Jedyna spokojna trójka to {2, 3, 4}."
+        }
+      ],
+      "hint": "Połącz dwa pomysły: stan „v w drużynie / poza drużyną” i tablicę po liczbie wybranych osób z poddrzewa. Łącząc dzieci, dodawaj iloczyny zamiast brać maksimum.",
+      "tests_count": 12
+    },
+    {
+      "id": "dd-telefony",
+      "number": 3130,
+      "title": "Łańcuch telefonów",
+      "category": "DP na drzewach / część 12",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Firma ma kształt drzewa z prezesem w wierzchołku 1. Prezes zna ważną wiadomość. Każdy, kto ją zna, może dzwonić do swoich bezpośrednich podwładnych. Jedna rozmowa trwa dokładnie minutę, a jedna osoba prowadzi naraz jedną rozmowę. Różne osoby mogą rozmawiać w tym samym czasie.",
+        "Ile minut minie, zanim wszyscy poznają wiadomość, jeśli każdy ustawi rozmowy w najlepszej kolejności?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — numery połączonych wierzchołków."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejsza liczba minut."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "6\n1 2\n1 3\n3 4\n4 5\n1 6",
+          "output": "3",
+          "note": "Prezes dzwoni najpierw do osoby 3, potem do 2 i do 6. Osoba 3 dzwoni w drugiej minucie do 4, a ta w trzeciej do 5. Po trzech minutach wiedzą wszyscy."
+        },
+        {
+          "input": "4\n1 2\n1 3\n1 4",
+          "output": "3",
+          "note": "Prezes musi wykonać trzy rozmowy jedna po drugiej."
+        }
+      ],
+      "hint": "Niech t[v] to czas od chwili, gdy v pozna wiadomość, do chwili, gdy zna ją całe jego poddrzewo. Najpierw dzwoń do tych, których poddrzewa potrzebują najwięcej czasu.",
+      "tests_count": 12
+    },
+    {
+      "id": "dd-podzial",
+      "number": 3131,
+      "title": "Podział królestwa",
+      "category": "DP na drzewach / część 13",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Królestwo ma n miast połączonych n − 1 drogami w drzewo. Miasto v ma a_v mieszkańców. Król chce podzielić królestwo na dokładnie k niepustych części, zamykając k − 1 dróg.",
+        "Wybierz drogi tak, żeby część z największą liczbą mieszkańców miała ich jak najmniej. Podaj tę liczbę."
+      ],
+      "input_format": [
+        "W pierwszym wierszu dwie liczby: n i k.",
+        "W drugim wierszu n liczb a_1, a_2, …, a_n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — miasta połączone drogą."
+      ],
+      "output_format": [
+        "Jedna liczba — liczba mieszkańców największej części."
+      ],
+      "constraints": [
+        "1 ≤ k ≤ n ≤ 5000",
+        "1 ≤ a_v ≤ 10⁹"
+      ],
+      "examples": [
+        {
+          "input": "5 2\n4 3 2 5 1\n1 2\n1 3\n2 4\n2 5",
+          "output": "9",
+          "note": "Zamykamy drogę 1–2. Części mają 4 + 2 = 6 oraz 3 + 5 + 1 = 9 mieszkańców. Zamknięcie drogi 2–4 dałoby 10 i 5."
+        },
+        {
+          "input": "3 3\n7 2 4\n1 2\n2 3",
+          "output": "7",
+          "note": "Każde miasto jest osobną częścią."
+        }
+      ],
+      "hint": "Zgadnij wynik M i sprawdź, ile dróg trzeba zamknąć, żeby żadna część nie przekroczyła M. Idź od liści: gdy suma w v jest za duża, odcinaj dzieci z największymi sumami. Potem szukaj najmniejszego dobrego M binarnie.",
+      "tests_count": 11
+    },
+    {
+      "id": "dd-patrole",
+      "number": 3132,
+      "title": "Nocne patrole",
+      "category": "DP na drzewach / część 14",
+      "time_limit": "1 s",
+      "memory_limit": "256 MB",
+      "statement": [
+        "Miasto ma n placów połączonych n − 1 ulicami w drzewo. Patrol wybiera ścieżkę: zaczyna na jakimś placu, idzie ulicami i nigdy nie wraca na plac, na którym już był. Trasa może mieć też jeden plac.",
+        "Każdy plac ma odwiedzić dokładnie jeden patrol. Ile najmniej patroli wystarczy?"
+      ],
+      "input_format": [
+        "W pierwszym wierszu liczba n.",
+        "W każdym z następnych n − 1 wierszy dwie liczby a i b — place połączone ulicą."
+      ],
+      "output_format": [
+        "Jedna liczba — najmniejsza liczba patroli."
+      ],
+      "constraints": [
+        "1 ≤ n ≤ 5000"
+      ],
+      "examples": [
+        {
+          "input": "7\n1 2\n1 3\n2 4\n2 5\n3 6\n3 7",
+          "output": "3",
+          "note": "Trzy trasy: 4–2–5, 6–3–7 oraz sam plac 1."
+        },
+        {
+          "input": "4\n1 2\n2 3\n3 4",
+          "output": "1",
+          "note": "Jeden patrol przejdzie przez całe miasto."
+        }
+      ],
+      "hint": "Zacznij od n tras po jednym placu. Każda użyta ulica skleja dwie trasy, więc zmniejsza ich liczbę o 1. Z placu v wychodzą najwyżej dwie użyte ulice. Idąc od liści, zapamiętaj, czy trasa kończy się w v i może pójść dalej do ojca.",
+      "tests_count": 12
     }
   ]
 }

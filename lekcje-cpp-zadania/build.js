@@ -252,14 +252,14 @@ const cwiczen = (n) => plural(n, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń');
 const zadan = (n) => plural(n, 'zadanie', 'zadania', 'zadań');
 
 function cardHtml(b, nr, pad) {
-    const tags = b._tags.map((t) => `<span>${esc(t)}</span>`).join('');
+    const tags = b._tags.length ? `${pad}        <span class="cw-tagi">${b._tags.map((t) => `<span>${esc(t)}</span>`).join('')}</span>\n` : '';
     return (
         `${pad}<a class="cw-karta" data-id="${b.id}" href="${APP}#${b.id}" target="_blank" rel="noopener">\n` +
         `${pad}    <span class="cw-nr">${nr}</span>\n` +
         `${pad}    <span class="cw-tresc">\n` +
         `${pad}        <span class="cw-gora"><span class="cw-tytul">${esc(b.title)}</span><span class="zadanie-poziom poz-${b._level}">${LEVELS[b._level]}</span><span class="cw-ok">✓ zaliczone</span></span>\n` +
         `${pad}        <span class="cw-opis">${esc(b._short)}</span>\n` +
-        `${pad}        <span class="cw-tagi">${tags}</span>\n` +
+        tags +
         `${pad}    </span>\n` +
         `${pad}    <span class="cw-strzalka">Rozwiąż <span aria-hidden="true">→</span></span>\n` +
         `${pad}</a>`
@@ -365,7 +365,7 @@ function writeLessons(built) {
         const nBaza = own.length - nCw;
         html = replaceBlock(html, 'liczby', (pad) =>
             `${pad}<span class="liczby-poz"><b>${nCw}</b> ${cwiczen(nCw).replace(/^\d+ /, '')} w trakcie lekcji</span>` +
-            `<span class="liczby-poz"><b>${nBaza}</b> ${zadan(nBaza).replace(/^\d+ /, '')} w bazie na koniec</span>` +
+            (nBaza ? `<span class="liczby-poz"><b>${nBaza}</b> ${zadan(nBaza).replace(/^\d+ /, '')} w bazie na koniec</span>` : '') +
             `<span class="liczby-poz"><b>${own.length}</b> ze sprawdzarką C++</span>`, lekcja.plik);
 
         if (crlf) html = html.replace(/\n/g, '\r\n');
@@ -405,9 +405,11 @@ function mainReturns(body) {
 // Jeden program z wieloma wzorcówkami naraz (każda w swojej przestrzeni nazw), żeby nie zasypywać
 // Compiler Explorera zapytaniami. main wzorcówki staje się funkcją void, a cin/cout — strumieniami
 // w pamięci, którym przed każdym testem przywracamy domyślne ustawienia (jak w świeżym programie).
-function bundle(tasks) {
+// osobno: każdy test w osobnym procesie (fork) — potrzebne, gdy wzorcówki trzymają drzewo w zmiennych globalnych,
+// które przy kilku testach w jednym procesie nie byłyby puste.
+function bundle(tasks, osobno = false) {
     let src = `#include <bits/stdc++.h>
-using namespace std;
+${osobno ? '#include <unistd.h>\n#include <sys/wait.h>\n' : ''}using namespace std;
 static istringstream __in;
 static ostringstream __out;
 #define cin __in
@@ -439,14 +441,22 @@ static string __norm(const string &s0) {
 }
 static void __check(int k, void (*f)(), int n, const char **in, const char **out) {
     for (int i = 0; i < n; i++) {
-        __in.clear(); __in.str(in[i]); __in.flags(ios_base::skipws | ios_base::dec);
+${osobno ? `        cout.flush();
+        pid_t dziecko = fork();
+        if (dziecko < 0) { cout << "ZLE " << k << " " << i << " fork nie działa\\n"; continue; }
+        if (dziecko > 0) {
+            int st = 0; waitpid(dziecko, &st, 0);
+            if (!WIFEXITED(st) || WEXITSTATUS(st)) cout << "ZLE " << k << " " << i << " program przerwany\\n";
+            continue;
+        }
+` : ''}        __in.clear(); __in.str(in[i]); __in.flags(ios_base::skipws | ios_base::dec);
         __out.clear(); __out.str(""); __out.flags(ios_base::skipws | ios_base::dec); __out.precision(6); __out.fill(' ');
         f();
         string got = __norm(__out.str()), exp = __norm(out[i]);
-        if (got == exp) { cout << "OK " << k << " " << i << "\\n"; continue; }
+        if (got == exp) { cout << "OK " << k << " " << i << "\\n"; ${osobno ? 'cout.flush(); _exit(0);' : 'continue;'} }
         size_t p = 0; while (p < got.size() && p < exp.size() && got[p] == exp[p]) p++;
         cout << "ZLE " << k << " " << i << " na znaku " << p << ": oczekiwano [" << exp.substr(p, 40) << "] jest [" << got.substr(p, 40) << "]\\n";
-    }
+${osobno ? '        cout.flush(); _exit(0);\n' : ''}    }
 }
 `;
     tasks.forEach((b, k) => {
@@ -540,7 +550,7 @@ async function checkCpp(built) {
     const okCount = new Map(built.map((b) => [b.id, 0]));
     for (const ch of chunks) {
         console.log(`  paczka: ${ch.length} zadań (${ch[0].id} … ${ch[ch.length - 1].id})`);
-        const r = await runSomewhere(bundle(ch));
+        const r = await runSomewhere(bundle(ch, ch.some((b) => b._lekcja && b._lekcja.osobno)));
         if (r.compileError) {
             ch.forEach((b) => problems.get(b.id).push('błąd kompilacji paczki'));
             console.log(r.compileError.slice(0, 4000));

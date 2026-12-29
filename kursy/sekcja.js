@@ -1,6 +1,7 @@
 /* Sekcja „Ciężko dostępne i high quality kursy” (net.html#kursy).
    Dane: /kursy/kursy.json (pisze je `node kursy/narzedzia.js zapisz`), wygląd: sekcja.css.
-   Układ: po lewej karta kursu z klawiszami zajęć, po prawej oś czasu z rozwijanymi zajęciami. */
+   Układ: po lewej karta kursu, po prawej oś czasu z rozwijanymi zajęciami.
+   Trzy wersje karty do wyboru — ?karta=1|2|3 w adresie: 1 klawisze, 2 miesiące, 3 następne zadanie. */
 (function () {
     'use strict';
 
@@ -13,6 +14,7 @@
     if (!host) return;
 
     var kursy = [], kurs = null, otwarte = [0];      // otwarte: numery rozwiniętych zajęć
+    var wersja = Number(new URLSearchParams(location.search).get('karta')) || 1;
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     // zadania zaliczone w sprawdzarce (zadania-tematowe-app) w tej przeglądarce
@@ -44,15 +46,44 @@
     }
     function pasek(a, b) { return '<span class="kh-pasek" aria-hidden="true"><i style="width:' + (b ? Math.round(100 * a / b) : 0) + '%"></i></span>'; }
 
-    // karta kursu: klawisze w kolorach zajęć prowadzą do nich na osi czasu
+    // ── karta kursu ──
+    function wynik(n, w) {
+        return '<div class="kh2-postep"><span><b>' + n + '</b> z ' + w + ' zaliczonych</span><span>' + Math.round(100 * n / w) + '%</span></div>' + pasek(n, w);
+    }
+    // 1: grafitowe klawisze zajęć; zielenieją dopiero, gdy zajęcia są zrobione
+    function klawisze(gotowe) {
+        return '<div class="kh2-klawisze">' + kurs.zajecia.map(function (x, i) {
+            var ok = ile(x.zadania, gotowe) === x.zadania.length;
+            return '<button type="button" class="kh2-k' + (ok ? ' ok' : '') + '" data-i="' + i + '" title="' + esc(x.nazwa) + '" aria-label="Pokaż zajęcia: ' + esc(x.nazwa) + (ok ? ' (zrobione)' : '') + '">' + nr(i) + '</button>';
+        }).join('') + '</div>' + wynik(ile(wszystkie(), gotowe), wszystkie().length);
+    }
+    // 2: miesiące z liczbą zaliczonych zadań
+    function miesiace(gotowe) {
+        var m = [];
+        kurs.zajecia.forEach(function (x, i) {
+            var kod = x.data.split('.')[1], o = m[m.length - 1];
+            if (!o || o.kod !== kod) m.push(o = { kod: kod, i: i, zadania: [] });
+            o.zadania = o.zadania.concat(x.zadania);
+        });
+        return '<div class="kh2-miesiace">' + m.map(function (o) {
+            var n = ile(o.zadania, gotowe);
+            return '<button type="button" class="kh2-m" data-i="' + o.i + '" aria-label="Pokaż zajęcia: ' + MIESIAC[o.kod] + ', zaliczone ' + n + ' z ' + o.zadania.length + '"><span>' + MIESIAC[o.kod] + '</span>' + pasek(n, o.zadania.length) + '<b>' + n + '/' + o.zadania.length + '</b></button>';
+        }).join('') + '</div>' + wynik(ile(wszystkie(), gotowe), wszystkie().length);
+    }
+    // 3: wynik na ekranie i przejście do pierwszego niezaliczonego zadania
+    function nastepne(gotowe) {
+        var w = wszystkie(), n = ile(w, gotowe), dalej = w.find(function (x) { return !gotowe.has(x.id); });
+        return '<div class="kh2-ekran"><div class="kh2-e-w"><b>' + n + '</b><span>z ' + w.length + ' zadań<br>za Tobą</span></div>' +
+            '<div class="kh2-e-s" aria-hidden="true">' + kurs.zajecia.map(function (x) {
+                return '<i style="--p:' + Math.round(100 * ile(x.zadania, gotowe) / x.zadania.length) + '%"></i>';
+            }).join('') + '</div></div>' +
+            (dalej ? '<div class="kh2-n"><small>Następne zadanie</small><b>' + esc(dalej.nazwa) + '</b></div>' +
+                '<a class="kh2-start" href="/zadania-tematowe-app/zadania.html#' + esc(dalej.id) + '">' + (n ? 'Rozwiązuj dalej' : 'Zacznij kurs') + '</a>'
+                : '<div class="kh2-n"><b>Cały kurs zrobiony</b></div>');
+    }
     function karta(gotowe) {
-        var w = wszystkie(), n = ile(w, gotowe);
         return '<div class="kh2-okladka"><h3>' + esc(kurs.nazwa) + '</h3><p>' + esc(kurs.opis) + '</p>' +
-            '<div class="kh2-klawisze">' + kurs.zajecia.map(function (x, i) {
-                return '<button type="button" class="kh2-k" data-i="' + i + '" style="--c:' + kolor(i) + '" title="' + esc(x.nazwa) + '" aria-label="Pokaż zajęcia: ' + esc(x.nazwa) + '">' + nr(i) + '</button>';
-            }).join('') + '</div>' +
-            '<div class="kh2-postep"><span><b>' + n + '</b> z ' + w.length + ' zaliczonych</span><span>' + Math.round(100 * n / w.length) + '%</span></div>' + pasek(n, w.length) +
-        '</div>';
+            ({ 2: miesiace, 3: nastepne }[wersja] || klawisze)(gotowe) + '</div>';
     }
 
     // plan zajęć: oś czasu z miesiącami, zajęcia rozwijane w miejscu
@@ -79,9 +110,9 @@
             '<p class="kh-stopka">Treści i testy napisaliśmy sami na podstawie zadań z kursu. „Szkopuł ↗” prowadzi do oryginału — zobaczysz go, jeśli masz konto w tym kursie.</p>';
     }
 
-    // klawisz na karcie kursu otwiera zajęcia i przewija do nich
+    // klawisz albo miesiąc na karcie kursu otwiera zajęcia i przewija do nich
     host.addEventListener('click', function (e) {
-        var k = e.target.closest('.kh2-k');
+        var k = e.target.closest('.kh2-okladka button[data-i]');
         if (!k) return;
         var z = host.querySelector('.kh2-z[data-i="' + k.dataset.i + '"]');
         z.open = true;
@@ -95,6 +126,20 @@
         rysuj();
     });
 
+    // link …#kursy: sekcje wyżej zmieniają wysokość w trakcie wczytywania, więc poprawiaj pozycję, dopóki ktoś sam nie ruszy strony
+    function doKursow() {
+        var wejscie = performance.getEntriesByType('navigation')[0];
+        if (location.hash !== '#kursy' || (wejscie && wejscie.type === 'back_forward')) return;
+        var wjazd = host.closest('.reveal');      // bez animacji wjazdu, która przesunęłaby cel
+        if (wjazd) { wjazd.style.transition = 'none'; wjazd.classList.add('visible'); }
+        var ruch = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+        var ro = new ResizeObserver(function () { host.scrollIntoView({ behavior: 'instant' }); });
+        function stop() { ro.disconnect(); ruch.forEach(function (r) { removeEventListener(r, stop); }); }
+        ruch.forEach(function (r) { addEventListener(r, stop, { passive: true }); });
+        ro.observe(document.body);
+        setTimeout(stop, 4000);
+    }
+
     fetch('/kursy/kursy.json', { cache: 'no-cache' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
@@ -102,7 +147,7 @@
         kursy = d;
         kurs = d.find(function (k) { return k.dostepny; });
         rysuj();
-        if (location.hash === '#kursy') host.scrollIntoView();
+        doKursow();
     }).catch(function () {
         host.innerHTML = naglowek() + '<p class="kh-stopka">Nie udało się wczytać kursów. Odśwież stronę.</p>';
     });

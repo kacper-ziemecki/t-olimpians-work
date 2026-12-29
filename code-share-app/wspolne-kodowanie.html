@@ -4332,6 +4332,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
 <script src="tablica-grafy.js?v=1"></script>
+<script src="/zadania-tematowe-app/plus.js"></script>
 
 <script>
 (function() {
@@ -4921,7 +4922,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         if (!tolTestsReq.has(id)) {
             const req = fetch(TOL_BASE + 'testy/' + encodeURIComponent(id) + '.json', { cache: 'no-cache' })
                 .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-                .then(tests => Array.isArray(tests) ? tests : []);
+                .then(tests => TolPlus.testy(id, Array.isArray(tests) ? tests : []));
             req.catch(() => tolTestsReq.delete(id));
             tolTestsReq.set(id, req);
         }
@@ -4998,6 +4999,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             if (!task) { tolTaskId = ''; tolRenderAll(); tolSendStatus(); return; } // nieznane id — zwykły link
             const first = !tolTask;
             tolTask = task;
+            if (task.rozwiazanie) tolLoadTests(task.id).catch(() => {});   // zadania kursów: sprawdzanie wyniku i biblioteki potrzebne już przy ▶
             for (const t of lessonLog.tasks) { if (t.link === link) t.title = tolTitle(task); }
             // Wejście z przykładu 1 wstawia tylko osoba, która wkleiła link — reszta
             // dostaje je zwykłą synchronizacją in.in.
@@ -5056,7 +5058,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
         const n = tolNorm(stdin);
         const ex = exs.findIndex(e => tolNorm(e.input) === n);
         if (ex < 0) return null;
-        return { taskId: tolTask.id, ex, ok: !!ok && stdout != null && tolNorm(stdout) === tolNorm(exs[ex].output) };
+        return { taskId: tolTask.id, ex, ok: !!ok && stdout != null && TolPlus.dobrze({ input: exs[ex].input, output: exs[ex].output, plus: tolTask.id }, stdout) };
     }
     function tolApplyRunCmp(cmp) {
         tolLastCmp = cmp && typeof cmp.ex === 'number' ? { taskId: String(cmp.taskId || ''), ex: cmp.ex, ok: !!cmp.ok } : null;
@@ -5444,8 +5446,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
     }
     function tolClassify(res, test, limitMs) {
         if (res.timedOut || (res.timeMs && res.timeMs > limitMs)) return 'TLE';
-        if (res.exitCode !== 0) return 'RE';
-        return tolNorm(res.stdout) === tolNorm(test.output) ? 'OK' : 'WA';
+        if (res.exitCode !== 0 && !TolPlus.uciete(res.stdout)) return 'RE';   // serwis ubija program po 32 KB wyjścia
+        return TolPlus.dobrze(test, res.stdout) ? 'OK' : 'WA';
     }
     // Język bierzemy z KODU, a nie tylko z ustawień tej przeglądarki: wybór C++/Python
     // jest zapamiętywany osobno u każdego, a kod w pokoju jest wspólny.
@@ -5507,7 +5509,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
             const test = tests[i];
             let res;
             try {
-                res = await tolJudgeRun(st.lang, source, test.input || '');
+                res = await tolJudgeRun(st.lang, TolPlus.kod(st.taskId, source), test.input || '');
             } catch (err) {
                 console.error('[sprawdzarka]', err);
                 if (!tolAlive(st)) return;
@@ -5790,7 +5792,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 body: JSON.stringify({
-                    source: cm.getValue(),
+                    source: tolTask ? TolPlus.kod(tolTask.id, cm.getValue()) : cm.getValue(),   // zadania interaktywne: dołączamy bibliotekę
                     options: {
                         userArguments: currentLang === 'python' ? '' : '-O2 -std=c++17',
                         compilerOptions: { executorRequest: true },

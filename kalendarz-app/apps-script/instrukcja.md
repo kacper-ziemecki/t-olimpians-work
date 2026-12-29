@@ -75,7 +75,7 @@ Prowizje Stripe (listopad 2026): BLIK 1,6% + 1 zł, karty z EOG 1,5% + 1 zł
 bez opłat. Z lekcji za 150 zł zostaje 146,75 zł (karta) albo 146,60 zł (BLIK).
 
 **Tytuły:** przelew ma tytuł „Lekcja Jan Kowalski 24.10.2026 17:00”, a kod QR
-ten sam, skrócony do 32 znaków. Odbiorca: `PAY_RECIPIENT` z `CONFIG` (imię
+ten sam, skrócony do 32 znaków. Odbiorca: `MAIN_PAY_RECIPIENT` z `CONFIG` (imię
 i nazwisko właściciela konta). Płatność przez Stripe ma ten sam opis w panelu
 Stripe (Płatności) i metadane `uczen` oraz `termin`. Wypłata ze Stripe to jeden
 przelew za kilka lekcji. Które lekcje się na nią składają, widać w panelu Stripe
@@ -111,7 +111,9 @@ Dopóki nie ma `DISCORD_BOT_KEY`, kalendarz nie zapisuje zmian dla bota.
 
 ## 4. Sprawdź ustawienia na górze `Code.gs` (`CONFIG`)
 
-- `CALENDAR_ID`: `'primary'`, czyli główny kalendarz konta, tak jak w starym
+- `MAIN_TEACHER`: główny nauczyciel, czyli Ty. Jego kalendarza nie da się usunąć
+  ani ukryć. Kolejnych nauczycieli dodajesz w panelu admina, nie w kodzie.
+- `MAIN_CALENDAR_ID`: `'primary'`, czyli główny kalendarz konta, tak jak w starym
   skrypcie. Nie trzeba zmieniać.
 - `NOTIFY_EMAILS`: maile o zmianach idą na `t.olympians.poland@gmail.com`,
   tak jak dotąd. Możesz dopisać kolejne adresy.
@@ -127,7 +129,7 @@ Dopóki nie ma `DISCORD_BOT_KEY`, kalendarz nie zapisuje zmian dla bota.
   („Jan K.”), `'full'` (pełne imię i nazwisko) albo `'hidden'` (tylko „Zajęte”).
   Ty w panelu zawsze widzisz wszystko.
 - `APP_URL`: adres strony, używany w linkach w mailach.
-- `PAY_ACCOUNT` / `PAY_RECIPIENT`: numer konta do przelewów i nazwa odbiorcy,
+- `MAIN_PAY_ACCOUNT` / `MAIN_PAY_RECIPIENT`: numer konta do przelewów i nazwa odbiorcy,
   którą płacący widzi w swoim banku. Przy koncie osobistym to imię i nazwisko
   właściciela konta (`'Kacper Ziemecki'`), bo banki coraz częściej porównują
   nazwę odbiorcy z numerem konta.
@@ -157,6 +159,7 @@ Wgraj na serwer z folderu `kalendarz-app/`:
 
 - `kalendarz.html`,
 - `panel.html` (panel nauczyciela: uczniowie, płatności, godziny),
+- `admin.html` (panel admina: nauczyciele i ich kalendarze),
 - `sw.js` i `manifest.webmanifest` (aplikacja na telefon i powiadomienia),
 - cały folder `icons/`.
 
@@ -256,6 +259,32 @@ jest niepotrzebny).
   przesuniesz albo usuniesz lekcję bezpośrednio w Google Calendar, strona pokaże
   to w ciągu ~20 s. Twoje prywatne wydarzenia uczniowie widzą tylko jako
   „Zajęte”, bez tytułu.
+
+## Nauczyciele i panel admina
+
+Panel admina to strona `…/kalendarz-app/admin.html` (przycisk **Admin** w panelu
+nauczyciela). Logujesz się tym samym hasłem `ADMIN_PASSWORD`.
+
+- **Dodaj nauczyciela:** imię i nazwisko, email, krótki opis dla uczniów i miejsce,
+  do którego trafiają płatności. Skrypt sam zakłada mu osobny Kalendarz Google na
+  Twoim koncie i wysyła mailem link do ustawienia hasła. Link działa raz, przez
+  7 dni. Nowy wygenerujesz przyciskiem „Nowy link do hasła”.
+- **Godziny:** nowy nauczyciel nie ma żadnych godzin, więc nikt się do niego nie
+  zapisze, dopóki on (albo Ty w jego panelu) ich nie ustawi.
+- **Uczeń** wybiera nauczyciela nad kalendarzem albo w oknie „Umów lekcję”.
+  W „Moje lekcje” widzi spotkania u wszystkich nauczycieli razem. Wybór pojawia
+  się dopiero wtedy, gdy jest co najmniej dwóch nauczycieli.
+- **Link do kalendarza jednego nauczyciela:** `…/kalendarz.html?nauczyciel=<id>`.
+- **Nauczyciel** widzi i zmienia tylko swoich uczniów, godziny i rozliczenia. Ty
+  otworzysz każdy panel: lista nauczycieli jest w pasku na górze.
+- **Płatności:** na Twoje konto (przelew, karta, BLIK), na konto nauczyciela (tylko
+  przelew) albo bez płatności na stronie. Zwroty z karty robisz Ty w Stripe.
+- **Ukryj** zatrzymuje nowe zapisy, a umówione lekcje zostają. **Usuń** działa, gdy
+  nauczyciel nie ma zaplanowanych lekcji. Dane i Kalendarz Google zostają, więc
+  możesz go przywrócić.
+
+Dane nauczyciela są we właściwościach skryptu `tch_<id>` i `T~<id>~…`. Nie zmieniaj
+ich ręcznie. Twoje dane mają te same nazwy co wcześniej.
 
 ## Warto wiedzieć
 

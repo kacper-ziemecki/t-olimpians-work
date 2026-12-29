@@ -418,6 +418,8 @@
         .login h1 { font: 800 26px var(--font-display); letter-spacing: -.02em; margin-bottom: 8px; }
         .login p { color: var(--text-secondary); font-size: 14px; margin-bottom: 18px; }
         .login form { text-align: left; }
+        .login .switch-form { margin-top: 14px; text-align: center; }
+        .teacher-sel { width: auto; max-width: 230px; height: 34px; padding: 0 30px 0 11px; border-radius: 8px; font-size: 13.5px; }
         .login .btn { width: 100%; height: 44px; }
         .login .back { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--text-secondary); }
         .loading { text-align: center; color: var(--text-secondary); padding: 80px 20px; position: relative; z-index: 1; }
@@ -435,6 +437,7 @@
         @media (max-width: 640px) {
             .topbar { padding: env(safe-area-inset-top) 14px 0; height: calc(56px + env(safe-area-inset-top)); gap: 8px; }
             .topbar-tag, .sync span:last-child, .brand span { display: none; }
+            .teacher-sel { max-width: 40vw; }
             .wrap { padding: 0 16px; }
             .hero { padding-top: 26px; }
             .hero p { font-size: 14px; }
@@ -488,6 +491,8 @@
     <span class="topbar-tag">Panel nauczyciela</span>
     <div class="topbar-right">
         <span class="sync busy" id="sync" hidden><span class="sync-dot"></span><span id="syncText">Łączenie…</span></span>
+        <select class="teacher-sel" id="teacherSel" aria-label="Panel nauczyciela" hidden></select>
+        <a class="btn sm" href="admin.html" id="ownerLink" hidden>Admin</a>
         <a class="btn sm" href="kalendarz.html" id="calLink"><span aria-hidden="true">📅</span> Kalendarz</a>
     </div>
 </div>
@@ -498,11 +503,24 @@
     <h1>Panel nauczyciela</h1>
     <p>Zaloguj się hasłem do kalendarza lekcji.</p>
     <form id="loginForm">
+        <label class="f" id="loginWhoBox" hidden><span>Nauczyciel</span><select id="loginWho"></select></label>
         <label class="f"><span>Hasło</span><input type="password" id="loginPw" autocomplete="current-password" required></label>
         <button class="btn primary" type="submit" id="loginBtn">Zaloguj</button>
         <div class="form-err" id="loginErr" hidden></div>
     </form>
     <a class="back" href="kalendarz.html">← Wróć do kalendarza</a>
+</section>
+
+<section class="login" id="setPw" hidden>
+    <h1>Ustaw hasło</h1>
+    <p id="setPwLead">Tym hasłem będziesz się logować do swojego panelu nauczyciela.</p>
+    <form id="setPwForm">
+        <input type="text" id="setPwUser" autocomplete="username" hidden>
+        <label class="f"><span>Nowe hasło (co najmniej 8 znaków)</span><input type="password" id="setPw1" autocomplete="new-password" minlength="8" required></label>
+        <label class="f"><span>Powtórz hasło</span><input type="password" id="setPw2" autocomplete="new-password" required></label>
+        <button class="btn primary" type="submit" id="setPwBtn">Zapisz i przejdź do panelu</button>
+        <div class="form-err" id="setPwErr" hidden></div>
+    </form>
 </section>
 
 <div id="app" hidden>
@@ -512,6 +530,8 @@
             <h1>Płatności <span>pod kontrolą</span></h1>
             <p>Saldo każdego ucznia liczy się samo z kalendarza — <b>na początku każdej lekcji dochodzi jej kwota</b>. Przycisk <b>−</b> zapisuje wpłatę (zaznaczasz opłacone terminy), <b>+</b> dopisuje kwotę spoza kalendarza.</p>
         </section>
+        <div class="banner" id="setHours" hidden><div class="grow"><b>Nie ma jeszcze godzin lekcji</b><small>Dopóki ich nie ustawisz, uczniowie nie mogą się zapisywać.</small></div>
+            <div class="btns"><button class="btn primary sm" type="button" id="setHoursBtn">Ustaw godziny</button></div></div>
         <div id="banner"></div>
         <div class="summary" id="summary"></div>
 
@@ -565,7 +585,7 @@
    ═══════════════════════════════════════════════════════════════ */
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzMdGzTedpOeK7qNCOSWSLKc3iSd3GzWNPTfE8WUXzO2K0-ILqThn7mnUUhzu09t0fG/exec';
 const TZ = 'Europe/Warsaw';
-const LS = { admin: 'tol_kal_admin', chart: 'tol_panel_chart', imported: 'tol_panel_rejestr_przeniesiony', bannerOff: 'tol_panel_rejestr_baner' };
+const LS = { admin: 'tol_kal_admin', teacher: 'tol_kal_nauczyciel', who: 'tol_panel_kto', chart: 'tol_panel_chart', imported: 'tol_panel_rejestr_przeniesiony', bannerOff: 'tol_panel_rejestr_baner' };
 const REJESTR_KEY = 'rejestr-lekcji-uczniowie';      // dane starej aplikacji Rejestr Lekcji (ta sama domena)
 const DURATION_HINTS = [20, 30, 45, 60, 90, 120];
 
@@ -639,7 +659,9 @@ const P = {
     modal: null,           // { kind: 'student', id, tab, more } — okno, które odświeżamy po zmianach
     filter: '',
     flash: null,
-    openAfterLoad: new URLSearchParams(location.search).get('uczen')
+    openAfterLoad: new URLSearchParams(location.search).get('uczen'),
+    // Czyj panel: administrator otworzy każdy (lista w pasku), nauczyciel tylko swój ('' = wybiera serwer).
+    teacher: (new URLSearchParams(location.search).get('nauczyciel') || '').replace(/[^a-z0-9-]/g, '')
 };
 let loadSeq = 0;
 let mutSeq = 0;
@@ -647,6 +669,7 @@ let mutSeq = 0;
 /* ═══ BACKEND ═══ */
 async function api(action, data = {}, timeoutMs = 60000) {
     const body = { action, ...data };
+    if (P.teacher && !body.teacher) body.teacher = P.teacher;
     if (P.token) body.adminToken = P.token;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -745,6 +768,9 @@ async function load(quiet) {
         hydrate(d);
         P.data = d;
         P.lastLoad = Date.now();
+        if (d.config.teacher) P.teacher = d.config.teacher.id;
+        renderTeacher();
+        if (!P.openAfterLoad) syncUrl();
         showApp();
         render();
         refreshModal();
@@ -752,11 +778,17 @@ async function load(quiet) {
         if (P.openAfterLoad) {
             const id = P.openAfterLoad;
             P.openAfterLoad = null;
-            history.replaceState(null, '', location.pathname);
+            syncUrl();
             if (P.byId.has(id)) openStudent(id);
         }
     } catch (err) {
         if (seq !== loadSeq) return;
+        if (err.code === 'OTHER_TEACHER' || (err.code === 'TEACHER' && P.teacher)) {     // link do cudzego albo usuniętego panelu → własny
+            P.teacher = err.data.own || '';
+            toast(err.code === 'TEACHER' ? err.message : 'To panel innego nauczyciela — otwieram Twój.', 'info', 5000);
+            load();
+            return;
+        }
         console.error(err);
         setSync('err', err.message);
         if (!P.token) return;
@@ -789,6 +821,107 @@ async function mutate({ apply, request, done, failTitle }) {
     }
 }
 
+/* ═══ NAUCZYCIEL ═══ */
+function syncUrl() {
+    const many = P.data && (P.data.config.teachers || []).length > 1;
+    history.replaceState(null, '', location.pathname + (P.teacher && many ? '?nauczyciel=' + encodeURIComponent(P.teacher) : ''));
+}
+function renderTeacher() {
+    const list = P.data.teachers || [];
+    const me = P.data.config.teacher;
+    const owner = !!(P.data.staff && P.data.staff.admin);
+    const sel = $('#teacherSel');
+    sel.hidden = !(owner && list.length > 1);
+    if (document.activeElement !== sel) sel.innerHTML = list.map((t) => `<option value="${esc(t.id)}"${t.id === P.teacher ? ' selected' : ''}>${esc(t.name)}${t.state === 'off' ? ' (ukryty)' : ''}</option>`).join('');
+    $('#ownerLink').hidden = !owner;
+    if (me) $('#calLink').href = 'kalendarz.html?nauczyciel=' + encodeURIComponent(me.id);
+    $('.topbar-tag').textContent = me && !sel.hidden ? 'Panel' : me && !owner ? me.name : 'Panel nauczyciela';
+}
+$('#teacherSel').addEventListener('change', (e) => {
+    P.teacher = e.target.value;
+    P.data = null;
+    P.filter = '';
+    $('#search').value = '';
+    e.target.blur();
+    closeModal();
+    $('#app').hidden = true;
+    $('#addBar').hidden = true;
+    $('#loading').hidden = false;
+    $('#loading').innerHTML = '<div class="spin"></div>Wczytuję panel…';
+    load();
+});
+// Lista nauczycieli na ekranie logowania (bez ukrytych — oni wchodzą z linku ?nauczyciel=…, który dostali w mailu).
+let whoP = null;
+function loadWho() {
+    if (whoP) return;
+    whoP = api('teachers').then((r) => {
+        const list = r.teachers.slice();
+        if (P.teacher && !list.some((t) => t.id === P.teacher)) list.push({ id: P.teacher, name: 'Mój panel' });
+        const want = P.teacher || store.get(LS.who) || '';
+        $('#loginWho').innerHTML = list.map((t) => `<option value="${esc(t.id)}"${t.id === want ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+        $('#loginWhoBox').hidden = list.length < 2;
+    }).catch((err) => { whoP = null; if (err.code === 'TEACHER' && P.teacher) { P.teacher = ''; loadWho(); } });   // starszy backend albo brak sieci: zostaje samo hasło
+}
+
+/* ─── hasło z jednorazowego linku od administratora (panel.html?nauczyciel=…#ustaw=…) ─── */
+const invite = (location.hash.match(/^#ustaw=([\w-]+)$/) || [])[1] || '';
+function showSetPw() {
+    $('#loading').hidden = true;
+    $('#setPw').hidden = false;
+    $('#setPwUser').value = P.teacher;
+    setTimeout(() => $('#setPw1').focus(), 50);
+    api('teachers').then((r) => {
+        const t = r.teachers.find((x) => x.id === P.teacher);
+        if (t) $('#setPwLead').textContent = 'Cześć, ' + t.name.split(/\s+/)[0] + '! Tym hasłem będziesz się logować do swojego panelu nauczyciela.';
+    }).catch(() => {});
+}
+$('#setPwForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#setPwErr');
+    const fail = (m) => { err.hidden = false; err.textContent = m; };
+    err.hidden = true;
+    if ($('#setPw1').value.length < 8) { fail('Hasło musi mieć co najmniej 8 znaków.'); return; }
+    if ($('#setPw1').value !== $('#setPw2').value) { fail('Hasła różnią się od siebie.'); return; }
+    const btn = $('#setPwBtn');
+    setBtnBusy(btn, true, 'Zapisuję…');
+    try {
+        const res = await api('teacherPassword', { invite, password: $('#setPw1').value });
+        setAdminToken(res.adminToken);
+        store.set(LS.teacher, res.teacher);
+        store.set(LS.who, res.teacher);
+        history.replaceState(null, '', location.pathname + '?nauczyciel=' + encodeURIComponent(res.teacher));
+        $('#setPw').hidden = true;
+        $('#loading').hidden = false;
+        await load();
+        if (P.data && !hasHours()) toast('Hasło zapisane. Teraz ustaw godziny lekcji w „Ustawieniach” na dole.', 'ok', 8000);
+    } catch (x) {
+        fail(x.message);
+    } finally {
+        setBtnBusy(btn, false);
+    }
+});
+const hasHours = () => Object.values((P.data.config && P.data.config.availability) || {}).some((r) => r.length);
+function openPassword() {
+    openModal('Zmień hasło', `<form id="pwForm">
+        <label class="f"><span>Obecne hasło</span><input type="password" id="pwOld" autocomplete="current-password" required></label>
+        <label class="f"><span>Nowe hasło (co najmniej 8 znaków)</span><input type="password" id="pwNew" autocomplete="new-password" minlength="8" required></label>
+        <div class="modal-actions"><button class="btn ghost" type="button" data-close>Anuluj</button><button class="btn primary" type="submit" id="pwSave">Zmień hasło</button></div></form>`);
+    $('#pwForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = $('#pwSave');
+        setBtnBusy(btn, true, 'Zapisuję…');
+        try {
+            const res = await api('teacherPassword', { old: $('#pwOld').value, password: $('#pwNew').value });
+            setAdminToken(res.adminToken);
+            closeModal();
+            toast('Hasło zmienione. Inne urządzenia trzeba zalogować ponownie.', 'ok', 5000);
+        } catch (err) {
+            setBtnBusy(btn, false);
+            showFormErr(err.message);
+        }
+    });
+}
+
 /* ═══ EKRANY ═══ */
 function showApp() {
     $('#loading').hidden = true;
@@ -802,6 +935,9 @@ function showLogin(msg) {
     $('#app').hidden = true;
     $('#addBar').hidden = true;
     $('#sync').hidden = true;
+    $('#teacherSel').hidden = true;
+    $('#ownerLink').hidden = true;
+    loadWho();
     document.body.classList.add('no-bar');
     $('#login').hidden = false;
     const e = $('#loginErr');
@@ -829,8 +965,10 @@ $('#loginForm').addEventListener('submit', async (e) => {
     setBtnBusy(btn, true, 'Sprawdzam…');
     $('#loginErr').hidden = true;
     try {
+        if (whoP && !$('#loginWhoBox').hidden) P.teacher = $('#loginWho').value;
         const res = await api('adminLogin', { password: $('#loginPw').value });
         setAdminToken(res.adminToken);
+        if (res.teacher) { store.set(LS.teacher, res.teacher); store.set(LS.who, res.teacher); }     // kalendarz otworzy się na swoim
         $('#loginPw').value = '';
         $('#login').hidden = true;
         $('#loading').hidden = false;
@@ -848,6 +986,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
 function render() {
     if (!P.data) return;
     computeStats();
+    $('#setHours').hidden = hasHours();
     renderBanner();
     renderSummary();
     renderList();
@@ -1111,9 +1250,12 @@ function renderSettings() {
         <div class="set-row"><div class="set-main"><b>Powiadomienia mailowe</b><span>${esc(d.notifyTo || '—')}</span></div></div>
         ${rej.length ? `<div class="set-row"><div class="set-main"><b>Stary Rejestr Lekcji</b><small>W tej przeglądarce zostały dane starej aplikacji (uczniowie: ${rej.length}).${store.get(LS.imported) ? ' Przeniesione ' + fmtDate(store.get(LS.imported)) + '.' : ''}</small></div>
             <button class="btn sm" type="button" data-set="import">Przenieś…</button></div>` : ''}
+        ${d.staff && !d.staff.admin ? `<div class="set-row"><div class="set-main"><b>Hasło do panelu</b><small>Zmiana wylogowuje panel na innych urządzeniach.</small></div>
+            <button class="btn sm" type="button" data-set="password">Zmień</button></div>` : ''}
         <div class="set-row"><div class="set-main"><b>Wyloguj</b><small>Wylogowuje panel i kalendarz na tym urządzeniu.</small></div>
             <button class="btn sm ghost" type="button" data-set="logout">Wyloguj panel</button></div>`;
 }
+$('#setHoursBtn').addEventListener('click', () => openAvailabilityEditor());
 $('#settings').addEventListener('click', (e) => {
     const b = e.target.closest('[data-set]');
     if (!b) return;
@@ -1121,7 +1263,8 @@ $('#settings').addEventListener('click', (e) => {
     if (a === 'avail') openAvailabilityEditor();
     else if (a === 'ledger') openLedgerFrom();
     else if (a === 'import') openImport();
-    else if (a === 'logout') { setAdminToken(null); P.data = null; showLogin(); toast('Wylogowano panel nauczyciela'); }
+    else if (a === 'password') openPassword();
+    else if (a === 'logout') { setAdminToken(null); P.data = null; P.teacher = ''; showLogin(); toast('Wylogowano panel nauczyciela'); }
 });
 
 /* ═══ MODAL ═══ */
@@ -1561,6 +1704,8 @@ function openLedgerFrom() {
    Rejestr trzymał uczniów tylko w tej przeglądarce (localStorage, ta sama domena). Przenosimy uczniów i ich saldo:
    liczba niezapłaconych lekcji × cena = jeden wpis „Zaległe z Rejestru Lekcji” (lekcje z kalendarza liczą się osobno). */
 function rejestrData() {
+    const main = P.data && (P.data.teachers || [])[0];
+    if (P.data && P.data.config.teacher && !(main && main.id === P.data.config.teacher.id)) return [];   // stary Rejestr był głównego nauczyciela
     try {
         const a = JSON.parse(store.get(REJESTR_KEY) || 'null');
         return Array.isArray(a) ? a.filter((x) => x && typeof x.name === 'string' && x.name.trim()) : [];
@@ -1789,7 +1934,7 @@ if ('serviceWorker' in navigator) {
 })();
 
 /* ═══ START ═══ */
-if (P.token) load(); else showLogin();
+if (invite && P.teacher) showSetPw(); else if (P.token) load(); else showLogin();
 </script>
 <!-- licznik odwiedzin -> panel kacperos.html -->
 <script type="module" src="/track.js"></script>

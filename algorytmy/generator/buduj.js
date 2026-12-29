@@ -21,7 +21,7 @@ if (process.argv.includes('--sprawdz')) {
     const { bundle, uruchom, normalizeOutput } = require('../../lekcje-cpp-zadania/build');
     (async () => {
         const zad = s.programy.map((p, i) => ({ id: 'p' + i, _cpp: p.kod, tests: p.testy.map(([we, wy]) => ({ input: we, output: normalizeOutput(wy) })) }));
-        const r = await uruchom(bundle(zad));
+        const r = await uruchom(bundle(zad, temat.osobno));
         if (r.compileError) { console.log(r.compileError.slice(0, 5000)); process.exitCode = 1; return; }
         const wiersze = r.stdout.split('\n').filter((w) => /^(OK|ZLE) /.test(w));
         const zle = wiersze.filter((w) => w.startsWith('ZLE'));

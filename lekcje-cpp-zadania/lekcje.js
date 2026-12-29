@@ -2608,6 +2608,161 @@ const LEKCJE = [
             },
         ],
     },
+    {
+        temat: 'Grafy od zera',
+        prefix: 'gr-',
+        dzial: 'Algorytmy na finalistę OIJ',
+        plik: 'grafy.html',
+        // Treści są w grafy-zadania/, a zadania na stronę wstawia node grafy-zadania/wstaw.js (bez kart ćwiczeń i spisu z build.js).
+        wlasnaStrona: true,
+        pliki: ['grafy-cwiczenia-1.js', 'grafy-cwiczenia-2.js', 'grafy-cwiczenia-3.js'],
+        note: 'Zadania autorskie do strony o grafach: wczytywanie, rodzaje grafów, słowniczek, zapisywanie, DFS, etap szkolny, plansza i drzewo.',
+        kroki: [
+            {
+                nr: 1, kotwica: 'intro', spis: 'Czym jest graf',
+                nazwa: '1 · Czym jest graf',
+                kategoria: 'Grafy od zera / czym jest graf',
+                note: 'Wczytywanie krawędzi, sąsiedzi, stopnie i pierwsze wagi.',
+            },
+            {
+                nr: 2, kotwica: 'rodzaje', spis: 'Rodzaje grafów',
+                nazwa: '2 · Rodzaje grafów',
+                kategoria: 'Grafy od zera / rodzaje grafów',
+                note: 'Ulice jednokierunkowe, loty z cenami, szefowie i podwładni, plansza i skoczek.',
+            },
+            {
+                nr: 3, kotwica: 'slowniczek', spis: 'Słowniczek',
+                nazwa: '3 · Słowniczek',
+                kategoria: 'Grafy od zera / słowniczek',
+                note: 'Stopień, liść, ścieżka, cykl, klika i spójność w praktyce.',
+            },
+            {
+                nr: 4, kotwica: 'zapisywanie', spis: 'Zapisywanie grafu',
+                nazwa: '4 · Zapisywanie grafu',
+                kategoria: 'Grafy od zera / zapisywanie grafu',
+                note: 'Lista, macierz, lista krawędzi i plansza: przepisywanie jednego zapisu na drugi.',
+            },
+            {
+                nr: 5, kotwica: 'dfs', spis: 'DFS',
+                nazwa: '5 · DFS',
+                kategoria: 'Grafy od zera / DFS',
+                note: 'Dokąd da się dojść, ile jest grup, czy jest cykl i co jest po kolei odwiedzane.',
+            },
+            {
+                nr: 6, kotwica: 'zadania', spis: 'Etap szkolny',
+                nazwa: '6 · Etap szkolny',
+                kategoria: 'Grafy od zera / etap szkolny',
+                note: 'Krótkie zadania w stylu etapu szkolnego OIJ.',
+            },
+            {
+                nr: 7, kotwica: 'plansza', spis: 'Plansza',
+                nazwa: '7 · Plansza',
+                kategoria: 'Grafy od zera / plansza',
+                note: 'Zadania na prostokątnych planszach: ruchy, plamy, jeziora, portale i ściany.',
+            },
+            {
+                nr: 8, kotwica: 'drzewo', spis: 'Drzewo',
+                nazwa: '8 · Drzewo',
+                kategoria: 'Grafy od zera / drzewo',
+                note: 'Rodzice i dzieci, droga do korzenia, przecinanie, poddrzewa i najdłuższa trasa.',
+            },
+        ],
+    },
+    {
+        temat: 'DP na drzewach',
+        prefix: 'dd-',
+        osobno: true, // wzorcówki trzymają drzewo w zmiennych globalnych
+        dzial: 'Algorytmy na finalistę OI',
+        plik: 'algorytmy/dp-na-drzewach.html',
+        pliki: ['drzewa-dp-cwiczenia-1.js', 'drzewa-dp-cwiczenia-2.js'],
+        note: 'Programowanie dynamiczne na drzewach od zera: 27 zadań autorskich w kolejności nauki. Wyjaśnienia, rysunki i zadania z OI są w lekcji.',
+        kroki: [
+            {
+                nr: 1, kotwica: 'c1', spis: 'Drzewo w programie',
+                nazwa: '1 · Drzewo w programie',
+                kategoria: 'DP na drzewach / część 1',
+                note: 'Wczytanie drzewa, korzeń, szefowie i piętra.',
+            },
+            {
+                nr: 2, kotwica: 'c2', spis: 'Wynik z dzieci',
+                nazwa: '2 · Wynik z dzieci',
+                kategoria: 'DP na drzewach / część 2',
+                note: 'Zespoły, skarby i sprawiedliwy podział.',
+            },
+            {
+                nr: 3, kotwica: 'c3', spis: 'Stan i decyzja',
+                nazwa: '3 · Stan i decyzja',
+                kategoria: 'DP na drzewach / część 3',
+                note: 'Ogród wokół domu i zakręcanie wody.',
+            },
+            {
+                nr: 4, kotwica: 'c4', spis: 'Wziąć czy nie wziąć',
+                nazwa: '4 · Wziąć czy nie wziąć',
+                kategoria: 'DP na drzewach / część 4',
+                note: 'Przyjęcie bez szefa i oświetlone ulice.',
+            },
+            {
+                nr: 5, kotwica: 'c5', spis: 'Liczenie sposobów',
+                nazwa: '5 · Liczenie sposobów',
+                kategoria: 'DP na drzewach / część 5',
+                note: 'Wyspy do kupienia i tańce w parach.',
+            },
+            {
+                nr: 6, kotwica: 'c6', spis: 'Średnica i ścieżki',
+                nazwa: '6 · Średnica i ścieżki',
+                kategoria: 'DP na drzewach / część 6',
+                note: 'Szlaki górskie, najsłodsza trasa i zliczanie najdłuższych szlaków.',
+            },
+            {
+                nr: 7, kotwica: 'c7', spis: 'Wkład krawędzi',
+                nazwa: '7 · Wkład krawędzi',
+                kategoria: 'DP na drzewach / część 7',
+                note: 'Podróże między wszystkimi miastami i listy.',
+            },
+            {
+                nr: 8, kotwica: 'c8', spis: 'Przekorzenianie: sumy',
+                nazwa: '8 · Przekorzenianie: sumy',
+                kategoria: 'DP na drzewach / część 8',
+                note: 'Magazyn i szkoła w najlepszym miejscu.',
+            },
+            {
+                nr: 9, kotwica: 'c9', spis: 'Przekorzenianie: maksimum',
+                nazwa: '9 · Przekorzenianie: maksimum',
+                kategoria: 'DP na drzewach / część 9',
+                note: 'Najdalsze miasto i zamknięta droga.',
+            },
+            {
+                nr: 10, kotwica: 'c10', spis: 'Więcej niż dwa stany',
+                nazwa: '10 · Więcej niż dwa stany',
+                kategoria: 'DP na drzewach / część 10',
+                note: 'Strażnicy zamku i stragany z lodami.',
+            },
+            {
+                nr: 11, kotwica: 'c11', spis: 'Plecak na drzewie',
+                nazwa: '11 · Plecak na drzewie',
+                kategoria: 'DP na drzewach / część 11',
+                note: 'Wyprawa z latarkami i spokojne drużyny.',
+            },
+            {
+                nr: 12, kotwica: 'c12', spis: 'Kolejność dzieci',
+                nazwa: '12 · Kolejność dzieci',
+                kategoria: 'DP na drzewach / część 12',
+                note: 'Łańcuch telefonów.',
+            },
+            {
+                nr: 13, kotwica: 'c13', spis: 'Zgadnij wynik',
+                nazwa: '13 · Zgadnij wynik',
+                kategoria: 'DP na drzewach / część 13',
+                note: 'Podział królestwa.',
+            },
+            {
+                nr: 14, kotwica: 'c14', spis: 'Rozłączne ścieżki',
+                nazwa: '14 · Rozłączne ścieżki',
+                kategoria: 'DP na drzewach / część 14',
+                note: 'Nocne patrole.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

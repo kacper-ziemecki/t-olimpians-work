@@ -1031,7 +1031,7 @@
             .topbar .ava { display: none; }
         }
 
-        /* tryb ekranu (TV / duży monitor): zegar w panelu */
+        /* tryb ekranu (TV / duży monitor, link z ?tv): zegar w panelu */
         body.tv .topbar { display: none; }
         body.tv .tv-clock { display: block; margin: 0; text-align: center; }
         body.tv .mini .tv-clock { font-size: 18px; }
@@ -1084,7 +1084,7 @@
                     <span><i class="sw-free"></i> kliknij wolne miejsce, aby umówić lekcję</span>
                     <span><i class="sw-busy"></i> termin zajęty</span>
                     <span class="no-touch">swoją lekcję możesz przeciągnąć myszką na inny termin</span>
-                    <span class="no-touch"><span class="kbd">←</span> <span class="kbd">→</span> zmiana terminu · <span class="kbd">T</span> dziś · <span class="kbd">F</span> pełny ekran</span>
+                    <span class="no-touch"><span class="kbd">←</span> <span class="kbd">→</span> zmiana terminu · <span class="kbd">T</span> dziś</span>
                 </div>
                 <div class="help-foot">
                     <button class="link-btn" id="adminLink" type="button">Panel nauczyciela</button>
@@ -3527,20 +3527,6 @@ legendEl.addEventListener('click', (e) => {
 });
 gridMsg.addEventListener('click', (e) => { if (e.target.closest('[data-act="retry"]')) { hideGridMsg(); refresh(); } });
 
-function toggleTv(force) {
-    const on = typeof force === 'boolean' ? force : !document.body.classList.contains('tv');
-    document.body.classList.toggle('tv', on);
-    if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => { /* bez pełnego ekranu też działa */ });
-    } else if (!on && document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-    }
-    render();
-}
-document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && document.body.classList.contains('tv')) { document.body.classList.remove('tv'); render(); }
-});
-
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         if (!modalEl.hidden) { closeModal(); return; }
@@ -3562,7 +3548,6 @@ document.addEventListener('keydown', (e) => {
     else if (k === 'w') setView(7);
     else if (k === 'd') setView(1);
     else if (k === 'x') setView(3);
-    else if (k === 'f') toggleTv();
     else if (k === 'c') openLessonModal('book', null, {});
     else return;
     e.preventDefault();

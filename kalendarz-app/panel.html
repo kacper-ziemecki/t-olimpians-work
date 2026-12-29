@@ -714,6 +714,7 @@ function computeStats() {
         x.all.push(l);
         if (l.date < x.from) return;                       // przed początkiem rozliczeń — rozliczona
         x.counted.push(l);
+        if (l.free) { if (l.s > now) x.upcoming.push(l); return; }   // darmowe spotkanie: nic do zapłaty
         if (l.s <= now) {                                   // lekcja się zaczęła: jej kwota dochodzi do zapłaty
             if (!l.paid) {
                 x.due.push(l);
@@ -976,6 +977,7 @@ $('#unassigned').addEventListener('click', (e) => {
     }
 });
 function amountFor(l, st) {
+    if (l.free || l.fixed) return l.amount;              // darmowe spotkanie / grupa z ceną od osoby
     if (!st || typeof st.price !== 'number') return null;
     if (!st.length || !l.dur || l.dur === st.length) return st.price;
     return Math.round(st.price * l.dur / st.length * 100) / 100;
@@ -985,9 +987,10 @@ function amountFor(l, st) {
 function startOfMonth(s) { return s.slice(0, 8) + '01'; }
 function earningsIn(from, to) {        // [from, to) — daty 'YYYY-MM-DD'
     const now = nowIso();
-    let gr = 0, lessons = 0, inGr = 0;
+    let gr = 0, inGr = 0;
+    const held = new Set();                               // grupa to jedna lekcja, choć ma kilku uczestników
     P.data.lessons.forEach((l) => {
-        if (l.date >= from && l.date < to && l.s <= now) { lessons++; if (l.amountGr) gr += l.amountGr; }
+        if (l.date >= from && l.date < to && l.s <= now) { held.add(l.gid || l.id); if (l.amountGr) gr += l.amountGr; }
         if (l.paid && l.paidAt && l.amountGr) {
             const d = isoOfMs(Date.parse(l.paidAt)).slice(0, 10);
             if (d >= from && d < to) inGr += l.amountGr;
@@ -998,7 +1001,7 @@ function earningsIn(from, to) {        // [from, to) — daty 'YYYY-MM-DD'
         if (d < from || d >= to) return;
         if (a.a > 0) gr += toGr(a.a); else inGr += toGr(-a.a);
     }));
-    return { gr, lessons, inGr };
+    return { gr, lessons: held.size, inGr };
 }
 function renderEarnings() {
     const today = nowWaw().date;
@@ -1192,6 +1195,7 @@ function renderStudentModal() {
 function lessonStatus(l, x) {
     const now = nowIso();
     if (l.date < x.from) return { cls: 'settled', pill: 'settled', text: 'rozliczona wcześniej' };
+    if (l.free) return { cls: l.s <= now ? 'paid' : 'plan', pill: 'paid', text: 'darmowa' };
     if (l.s <= now) return l.paid ? { cls: 'paid', pill: 'paid', text: l.paid === 'card' ? 'opłacona kartą' : 'opłacona' } : { cls: 'due', pill: 'due', text: 'nieopłacona' };
     return l.paid ? { cls: 'pre', pill: 'paid', text: 'opłacona z góry' } : { cls: 'plan', pill: 'plan', text: 'zaplanowana' };
 }
@@ -1199,13 +1203,13 @@ function lessonRow(l, x) {
     const d = dparse(l.date);
     const s = lessonStatus(l, x);
     const amount = l.amountGr === null ? 'brak kwoty' : fmtZl(l.amountGr);
-    const btn = s.cls === 'settled' ? ''
+    const btn = s.cls === 'settled' || l.free ? ''
         : l.paid ? `<button class="ibtn ok" type="button" data-lunpay="${esc(l.id)}" title="Cofnij „opłacona”">✓</button>`
         : `<button class="ibtn" type="button" data-lpay="${esc(l.id)}" title="Oznacz jako opłaconą">zł</button>`;
     return `<div class="hrow ${s.cls}">
         <div class="date-badge"><div class="dn">${DAY_SHORT[d.getUTCDay()]}</div><div class="dd">${d.getUTCDate()}</div><div class="dm">${MONTH_SHORT[d.getUTCMonth()]}</div></div>
         <div class="hmain"><div class="htitle">${l.start}–${l.end} · ${l.dur} min <span class="pill ${s.pill}">${s.text}</span></div>
-            <div class="hsub">${amount}${l.rec ? ' · co tydzień' : ''} · ${esc(fmtLong(l.date))}</div></div>${btn}</div>`;
+            <div class="hsub">${l.grp ? 'grupa: ' + esc(l.grp) + ' · ' : ''}${amount}${l.rec ? ' · co tydzień' : ''} · ${esc(fmtLong(l.date))}</div></div>${btn}</div>`;
 }
 function adjRow(a) {
     const plus = a.a > 0;
@@ -1301,10 +1305,10 @@ function openPay(id) {
     if (!st) return;
     const x = P.stats.get(id);
     const past = x.due.slice();                                         // od najstarszych
-    const ahead = x.upcoming.filter((l) => !l.paid).slice(0, 30);       // od najbliższych
+    const ahead = x.upcoming.filter((l) => !l.paid && !l.free).slice(0, 30);       // od najbliższych
     const pre = new Set(past.length ? [past[0].id] : []);               // jak „−” w Rejestrze: jedna (najstarsza) lekcja
     const row = (l, kind) => `<label class="pick"><input type="checkbox" value="${esc(l.id)}"${pre.has(l.id) ? ' checked' : ''}>
-        <span class="grow">${cap(fmtShort(l.date))}.${dparse(l.date).getUTCFullYear()} · ${l.start}–${l.end}<small>${kind} · ${l.dur} min</small></span>
+        <span class="grow">${cap(fmtShort(l.date))}.${dparse(l.date).getUTCFullYear()} · ${l.start}–${l.end}<small>${kind} · ${l.dur} min${l.grp ? ' · grupa: ' + esc(l.grp) : ''}</small></span>
         <span class="amt">${l.amountGr === null ? 'brak kwoty' : fmtZl(l.amountGr)}</span></label>`;
     let list = '';
     if (past.length) list += '<div class="pick-sep">Odbyły się — nieopłacone</div>' + past.map((l) => row(l, 'odbyła się')).join('');
@@ -1414,10 +1418,10 @@ function editorHtml(st, prefill = {}) {
         <label class="f"><span>Imię i nazwisko / nick *</span><input type="text" name="name" maxlength="80" required value="${esc(v.name || '')}" autocomplete="off"></label>
         <div class="f-row2">
             <label class="f"><span>Kwota za lekcję (zł)</span><input type="text" name="price" inputmode="decimal" maxlength="9" value="${priceVal(v.price)}" placeholder="np. 100"></label>
-            <label class="f"><span>Długość lekcji (min)</span><input type="number" name="lessonLen" min="5" max="600" step="5" list="durList" value="${v.length || ''}" placeholder="np. 60"></label>
+            <label class="f"><span>Długość lekcji (min)</span><input type="number" name="lessonLen" min="5" max="600" step="1" list="durList" value="${v.length || ''}" placeholder="np. 60"></label>
         </div>
         <datalist id="durList">${DURATION_HINTS.map((d) => `<option value="${d}">`).join('')}</datalist>
-        <p class="hint">Kwota dotyczy lekcji o tej długości — krótsza albo dłuższa lekcja w kalendarzu liczy się proporcjonalnie (np. 100 zł / 60 min → lekcja 45 min = 75 zł). Bez długości: ta sama kwota za każdą lekcję.</p>
+        <p class="hint">Kwota dotyczy lekcji o tej długości — krótsza albo dłuższa lekcja w kalendarzu liczy się proporcjonalnie (np. 100 zł / 60 min → lekcja 45 min = 75 zł). Bez długości: ta sama kwota za każdą lekcję — a uczeń może zarezerwować dowolną liczbę minut, więc lepiej ją wpisać.</p>
         <div class="f-row2">
             <label class="f"><span>Email</span><input type="email" name="email" maxlength="120" value="${esc(v.email || '')}" placeholder="opcjonalnie" autocomplete="off"></label>
             <label class="f"><span>Nick na Discordzie</span><input type="text" name="discord" maxlength="64" value="${esc(v.discord || '')}" placeholder="opcjonalnie" autocomplete="off" spellcheck="false"></label>

@@ -28,7 +28,13 @@ const CONFIG = {
 
   DAY_START: '10:00',                  // domyślne godziny rezerwacji — dopóki nie ustawisz własnych
   DAY_END: '21:00',                    // w panelu nauczyciela („Godziny dostępności”)
-  DURATIONS: [20, 45, 60],             // dostępne długości lekcji (minuty)
+  DURATIONS: [20, 45, 60],             // podpowiadane długości spotkań (minuty) — każdy może wpisać też własną
+  DURATION_MIN: 5,                     // własna długość: od tylu…
+  DURATION_MAX: 480,                   // …do tylu minut
+  GROUP_MAX_PEOPLE: 12,                // spotkanie grupowe: najwięcej osób, gdy zakłada je nauczyciel
+  GROUP_MAX_BY_STUDENT: 6,             // …i gdy zakłada je uczeń (razem z nim)
+  INTRO_DURATIONS: [15, 20, 30],       // darmowe pierwsze spotkanie (poznawcze): podpowiadane długości
+  INTRO_MAX_MIN: 30,                   // …i najdłuższe, jakie uczeń może sam zarezerwować
   SLOT_STEP_MIN: 5,                    // co ile minut może zaczynać się lekcja
   MIN_NOTICE_MIN: 30,                  // najpóźniej ile minut przed startem da się zarezerwować
   MAX_DAYS_AHEAD: 60,                  // jak daleko do przodu uczeń może zarezerwować (pierwszą) lekcję
@@ -93,6 +99,8 @@ const ACTIONS = {
   book: actionBook_,
   move: actionMove_,
   cancel: actionCancel_,
+  groupSave: actionGroupSave_,
+  leave: actionLeave_,
   sendLink: actionSendLink_,
   loginCode: actionLoginCode_,
   pushSubscribe: actionPushSubscribe_,
@@ -240,7 +248,7 @@ function actionWeek_(body) {
 
   // Goście (bez logowania) dostają tę samą odpowiedź — trzymamy ją gotową w pamięci podręcznej.
   const publicKey = ctx.role === 'public' && !ctx.tokenInvalid && !ctx.adminInvalid
-    ? 'w3:' + version_() + ':' + from + ':' + to : null;
+    ? 'w4:' + version_() + ':' + from + ':' + to : null;
   const cache = CacheService.getScriptCache();
   if (publicKey) {
     const hit = cache.get(publicKey);
@@ -270,23 +278,30 @@ function actionWeek_(body) {
   return out;
 }
 
+/** type: '' (indywidualne) | 'group' (people = uczestnicy, title, price od osoby) | 'intro' (darmowe, poznawcze). */
 function actionBook_(body) {
   const ctx = auth_(body);
   const isAdmin = ctx.role === 'admin';
+  const type = body.type === 'group' || body.type === 'intro' ? body.type : '';
   const info = {
     name: clean_(body.name, 80),
     email: clean_(body.email, 120).toLowerCase(),
     phone: clean_(body.phone, 30),
     topic: clean_(body.topic, 600, true)
   };
-  if (!info.name) throw userError_('Podaj imię i nazwisko lub nick.', 'NAME');
-  if (!(isAdmin && !info.email) && !isEmail_(info.email)) throw userError_('Podaj prawidłowy adres email.', 'EMAIL');
+  if (!(type === 'group' && isAdmin)) {                                // grupa od nauczyciela: osoby są tylko na liście
+    if (!info.name) throw userError_('Podaj imię i nazwisko lub nick.', 'NAME');
+    if (!(isAdmin && !info.email) && !isEmail_(info.email)) throw userError_('Podaj prawidłowy adres email.', 'EMAIL');
+  }
+  const group = type === 'group' ? groupInput_(body, isAdmin, isAdmin ? null : info) : null;
 
   const dur = Number(body.duration) || 60;
   validateSlot_(body.date, body.time, dur, isAdmin);
+  if (type === 'intro' && !isAdmin && dur > CONFIG.INTRO_MAX_MIN) throw introTooLong_();
 
   const rep = body.repeat || {};
   const weekly = !!rep.weekly;
+  if (weekly && type === 'intro') throw userError_('Darmowe spotkanie jest jednorazowe.', 'WEEKS');
   const weeks = weekly ? Math.floor(Number(rep.weeks) || 0) : 1;
   if (weekly && !(weeks === 0 || (weeks >= 2 && weeks <= CONFIG.MAX_SERIES_WEEKS))) {
     throw userError_('Nieprawidłowa liczba tygodni.', 'WEEKS');
@@ -295,6 +310,9 @@ function actionBook_(body) {
 
   let after = null;
   const res = withLock_(() => {
+    if (type === 'intro' && !isAdmin && hadLessons_(info.email)) {
+      throw userError_('Darmowe spotkanie poznawcze jest tylko na start, a na ten adres email są już spotkania w kalendarzu. Wybierz zwykłe spotkanie.', 'INTRO_USED');
+    }
     const slots = dates.map((d) => slot_(d, body.time, dur));
     const conflicts = findConflicts_(slots, []);
     const busyDates = conflicts.map((c) => c.slot.date);
@@ -322,34 +340,45 @@ function actionBook_(body) {
     const free = slots.filter((s) => busyDates.indexOf(s.date) < 0);
 
     // uczeń z panelu (nauczyciel wybrał go z listy), po emailu, po imieniu — albo nowy
-    const ens = ensureStudent_(info, isAdmin, isAdmin ? clean_(body.studentId, 140) : '');
-    info.sid = ens.st.id;
-    info.color = ens.st.color;
-    info.seriesId = '';
+    // rec = co zapisujemy w wydarzeniu; ens = kto rezerwuje (w grupie nauczyciela: pierwsza osoba z listy)
+    let ens;
+    let rec;
+    if (group) {
+      const g = ensurePeople_(group.people, isAdmin);
+      ens = g.first;
+      rec = { type: 'group', name: group.title, email: '', phone: '', topic: info.topic, people: g.people, price: group.price,
+        org: isAdmin ? '' : g.people[0].s, sid: '', color: colorFor_('grp|' + group.title) };
+    } else {
+      ens = ensureStudent_(info, isAdmin, isAdmin ? clean_(body.studentId, 140) : '');
+      rec = Object.assign({}, info, { type: type, sid: ens.st.id, color: ens.st.color });
+    }
+    rec.seriesId = '';
     if (weekly) {
-      info.seriesId = newId_('s');
-      saveSeries_({
-        id: info.seriesId, email: info.email, name: info.name, phone: info.phone, topic: info.topic, color: info.color, stu: info.sid,
+      rec.seriesId = newId_('s');
+      const s = {
+        id: rec.seriesId, email: rec.email, name: rec.name, phone: rec.phone, topic: rec.topic, color: rec.color, stu: rec.sid,
         time: body.time, duration: dur, weekday: weekdayOf_(body.date), startDate: body.date,
         open: weeks === 0, endDate: weeks === 0 ? null : dates[dates.length - 1],
         generatedUntil: dates[dates.length - 1], created: new Date().toISOString()
-      });
+      };
+      if (group) { s.type = 'group'; s.people = rec.people; s.price = rec.price; s.org = rec.org; }
+      saveSeries_(s);
     }
-    const created = free.map((s, i) => modelOf_(insertLesson_(s, info, i === 0)));
-    discordQueue_(ctx, feedKey_(ens.st, info.email), info.name, {
+    const created = free.map((s, i) => modelOf_(insertLesson_(s, rec, i === 0)));
+    expand_(created[0]).forEach((x) => discordQueue_(ctx, feedKey_(studentFor_(x), x.email), x.name, {
       type: 'booked', series: weekly, open: weekly && weeks === 0, count: created.length,
-      lessons: created.slice(0, 8).map(discordLite_), skipped: busyDates
-    });
+      lessons: created.slice(0, group ? 4 : 8).map(discordLite_), skipped: busyDates
+    }));
     bumpVersion_();
 
     const out = {
       ok: true,
-      created: created.map((m) => viewOf_(m, { role: 'student', email: info.email })),
+      created: created.map((m) => viewOf_(m, isAdmin ? { role: 'admin', email: '' } : { role: 'student', email: info.email })),
       skipped: busyDates,
-      seriesId: info.seriesId
+      seriesId: rec.seriesId
     };
     if (info.email && !isAdmin && (ens.isNew || ctx.email === info.email)) out.token = studentToken_(info.email);
-    after = () => mailBooked_(info, created, busyDates, weekly ? weeks : 1, ctx);
+    after = () => mailBooked_(rec, created, busyDates, weekly ? weeks : 1, ctx);
     return out;
   });
   safeRun_(after);
@@ -367,6 +396,7 @@ function actionMove_(body) {
     const L = getLesson_(body.id);
     if (!L) throw goneError_();
     requireEdit_(ctx, L);
+    if (!isAdmin && L.type === 'intro' && dur > Math.max(CONFIG.INTRO_MAX_MIN, L.duration)) throw introTooLong_();
     const following = body.scope === 'following' && !!L.seriesId;
     const targets = following ? seriesEvents_(L.seriesId, dateOf_(L)) : [L];
     const delta = diffDays_(dateOf_(L), body.date);
@@ -392,10 +422,10 @@ function actionMove_(body) {
       });
     }
     const to = plan[0].slot;
-    discordQueue_(ctx, feedKey_(studentFor_(L), L.email), L.name, {
+    expand_(L).forEach((x) => discordQueue_(ctx, feedKey_(studentFor_(x), x.email), x.name, {
       type: 'moved', following: following, count: plan.length, from: discordLite_(L),
       to: { s: to.date + 'T' + to.time, e: localIso_(to.end), dur: to.dur }
-    });
+    }));
     bumpVersion_();
     after = () => mailMoved_(L, plan, ctx, following);
     return { ok: true, moved: plan.length };
@@ -421,15 +451,241 @@ function actionCancel_(body) {
     if (following) {
       updateSeries_(L.seriesId, (s) => { s.open = false; s.ended = true; s.endDate = addDaysStr_(dateOf_(L), -1); });
     }
-    const credited = creditCancelled_(targets.filter((t) => t.paid));
-    discordQueue_(ctx, feedKey_(studentFor_(L), L.email), L.name, { type: 'cancelled', following: following, count: targets.length, lesson: discordLite_(L) });
+    const credited = creditCancelled_(expandAll_(targets).filter((t) => t.paid));
+    expand_(L).forEach((x) => discordQueue_(ctx, feedKey_(studentFor_(x), x.email), x.name,
+      { type: 'cancelled', following: following, count: targets.length, lesson: discordLite_(L) }));
     bumpVersion_();
     after = () => mailCancelled_(L, targets, ctx, following, credited);
-    cancelledIds = targets.map((t) => t.id);
+    cancelledIds = expandAll_(targets).map((t) => t.id);
     return { ok: true, cancelled: targets.length };
   });
   safeRun_(after);
   safeRun_(() => closePendingPays_(cancelledIds));   // nikt już nie zapłaci kartą za odwołaną lekcję
+  return res;
+}
+
+/* ─── spotkania grupowe i darmowe ───
+   Grupa to JEDNO wydarzenie w Kalendarzu Google (tolType = 'group', tolName = nazwa grupy) z uczestnikami w polach
+   tolP0, tolP1, … — każdy to { s: id ucznia, n, e, f (telefon), p: opłacone, t: kiedy, r: sesja Stripe }. Każdy płaci
+   za siebie, więc rozliczenia, panel i bot widzą grupę jako osobne lekcje uczestników (expand_) o id „<wydarzenie>--<klucz
+   ucznia>”. Cena od osoby (tolPrice) jest opcjonalna: bez niej każdy płaci swoją stawkę jak za lekcję indywidualną.
+   tolOrg = uczeń, który założył grupę (puste = nauczyciel) — tylko on i nauczyciel zmieniają termin; reszta może się wypisać.
+   Darmowe spotkanie poznawcze (tolType = 'intro') kosztuje 0 zł; uczeń sam zarezerwuje je tylko jako pierwsze. */
+
+const REF_SEP = '--';                  // id wydarzeń Google nie zawierają myślników
+
+function refOf_(id, sid) { return id + REF_SEP + studentKey_('id:' + sid); }
+function splitRef_(ref) {
+  const s = typeof ref === 'string' ? ref : '';
+  const i = s.indexOf(REF_SEP);
+  return i < 0 ? { id: s, key: '' } : { id: s.slice(0, i), key: s.slice(i + REF_SEP.length) };
+}
+function isFree_(m) { return !!m && (m.type === 'intro' || m.price === 0); }
+function introTooLong_() { return userError_('Darmowe spotkanie poznawcze może trwać najwyżej ' + CONFIG.INTRO_MAX_MIN + ' minut.', 'DURATION'); }
+
+/** Uczestnicy zapisani w ukrytych polach wydarzenia. */
+function peopleOf_(p) {
+  const out = [];
+  for (let i = 0; i < 40; i++) {
+    if (!p['tolP' + i]) continue;
+    try {
+      const x = JSON.parse(p['tolP' + i]);
+      out.push({ s: x.s || '', n: x.n || '', e: x.e || '', f: x.f || '', paid: x.p || '', paidAt: x.t || '', ref: x.r || '' });
+    } catch (e) { console.error(e); }
+  }
+  return out;
+}
+/** Uczestnicy → pola wydarzenia; was = ilu ich było (zwolnione miejsca czyścimy). */
+function peopleProps_(people, was) {
+  const out = {};
+  people.forEach((x, i) => {
+    const o = { s: x.s, n: x.n };
+    if (x.e) o.e = x.e;
+    if (x.f) o.f = x.f;
+    if (x.paid) { o.p = x.paid; o.t = x.paidAt; }
+    if (x.ref) o.r = x.ref;
+    out['tolP' + i] = JSON.stringify(o);
+  });
+  for (let i = people.length; i < (was || 0); i++) out['tolP' + i] = '';
+  return out;
+}
+// Imię i email bierzemy z panelu (mogły się zmienić od rezerwacji); zapisane w wydarzeniu — gdy ucznia już nie ma.
+function personName_(x) { const st = studentById_(x.s); return (st && st.name) || x.n; }
+function personEmail_(x) { const st = studentById_(x.s); return st ? st.email || '' : x.e; }
+
+/** Lekcja → lekcje poszczególnych osób: zwykła zostaje sobą, grupa rozpada się na uczestników. */
+function expand_(m) {
+  if (!m.people) return [m];
+  return m.people.map((x) => ({
+    id: refOf_(m.id, x.s), kind: 'lesson', type: m.type, grp: m.name, allDay: m.allDay, s: m.s, e: m.e, duration: m.duration,
+    color: m.color, name: personName_(x), email: personEmail_(x), phone: x.f, topic: m.topic, seriesId: m.seriesId,
+    price: m.price, stu: x.s, paid: x.paid, paidAt: x.paidAt
+  }));
+}
+function expandAll_(list) { return list.reduce((out, m) => out.concat(expand_(m)), []); }
+/** Lekcja wskazana przez ref: zwykła albo część jednego uczestnika (null, gdy nie ma go w grupie). */
+function oneOf_(m, ref) {
+  if (!m || !m.people) return m;
+  return expand_(m).filter((x) => x.id === ref)[0] || null;
+}
+/** Lekcja do zapłaty. Rzuca błąd, gdy przy grupie nie wiadomo, za kogo. */
+function payLesson_(ref) {
+  const r = splitRef_(ref);
+  const m = getLesson_(r.id);
+  if (!m) return null;
+  const one = oneOf_(m, ref);
+  if (!one && !r.key) throw userError_('To spotkanie grupowe — wybierz, za kogo płacisz.', 'WHO');
+  return one;
+}
+/** Kto może zmieniać termin: właściciel lekcji, a w grupie uczeń, który ją założył. */
+function ownerEmail_(m) {
+  if (!m.people) return m.email;
+  const o = m.org ? m.people.filter((x) => x.s === m.org)[0] : null;
+  return o ? personEmail_(o) : '';
+}
+
+/** Dane grupy ze strony. me = uczeń, który ją zakłada (pierwszy na liście); nauczyciel podaje wszystkich sam. */
+function groupInput_(body, isAdmin, me) {
+  const list = (Array.isArray(body.people) ? body.people : []).slice(0, 40).map((x) => ({
+    name: clean_(x && x.name, 80), email: clean_(x && x.email, 120).toLowerCase(), phone: clean_(x && x.phone, 30),
+    sid: isAdmin ? clean_(x && x.studentId, 140) : ''
+  })).filter((x) => x.name || x.email);
+  const all = me ? [{ name: me.name, email: me.email, phone: me.phone, sid: '' }].concat(list) : list;
+  const max = isAdmin ? CONFIG.GROUP_MAX_PEOPLE : CONFIG.GROUP_MAX_BY_STUDENT;
+  if (all.length < (me ? 2 : 1)) throw userError_(me ? 'Dodaj przynajmniej jedną osobę oprócz siebie.' : 'Dodaj przynajmniej jedną osobę.', 'PEOPLE');
+  if (all.length > max) throw userError_('W spotkaniu grupowym może być najwyżej ' + max + ' osób.', 'PEOPLE');
+  const seen = {};
+  all.forEach((x) => {
+    if (!x.name) throw userError_('Podaj imię każdej osoby (' + x.email + ').', 'NAME');
+    if (x.email ? !isEmail_(x.email) : !isAdmin) throw userError_('Podaj prawidłowy adres email: ' + x.name + '.', 'EMAIL');
+    if (x.email && seen[x.email]) throw userError_('Ten email jest na liście dwa razy: ' + x.email + '.', 'PEOPLE');
+    seen[x.email] = true;
+  });
+  return { title: clean_(body.title, 60) || 'Spotkanie grupowe', people: all,
+    price: isAdmin ? moneyOrNull_(body.price, 'Nieprawidłowa cena od osoby.') : null };
+}
+/** Każdy uczestnik jest uczniem w panelu (istniejącym albo nowym). Wołaj pod blokadą. */
+function ensurePeople_(list, isAdmin) {
+  const people = [];
+  let first = null;
+  list.forEach((x) => {
+    const ens = ensureStudent_({ name: x.name, email: x.email, phone: x.phone }, isAdmin, x.sid);
+    if (!first) first = ens;
+    if (people.some((y) => y.s === ens.st.id)) return;
+    people.push({ s: ens.st.id, n: x.name, e: x.email || ens.st.email || '', f: x.phone || ens.st.phone || '' });
+  });
+  return { people: people, first: first };
+}
+
+/** Grupy z podanego czasu, w których jest osoba o tym emailu. */
+function groupsWith_(email, from, to) {
+  const keep = (m) => !!m && !!m.people && m.people.some((x) => personEmail_(x) === email);
+  return applyJournal_(listEvents_({ timeMin: from.toISOString(), timeMax: to.toISOString(), privateExtendedProperty: 'tolType=group' })
+    .map(modelOf_).filter(keep), localIso_(from), localIso_(to), keep);
+}
+/** Czy ten email miał już (albo ma zaplanowane) jakiekolwiek spotkanie? Odwołane się nie liczą. */
+function hadLessons_(email) {
+  const from = toDate_(addDaysStr_(todayStr_(), -730), '00:00');
+  const to = toDate_(addDaysStr_(todayStr_(), 400), '00:00');
+  const st = getStudent_(email);
+  const keep = (m) => !!m && m.kind === 'lesson' && !m.people && (m.email === email || (!!st && m.stu === st.id));
+  const find = (prop) => listEvents_({ timeMin: from.toISOString(), timeMax: to.toISOString(), privateExtendedProperty: prop }).map(modelOf_).filter(keep);
+  const own = applyJournal_(find('tolEmail=' + email).concat(st ? find('tolStu=' + st.id) : []), localIso_(from), localIso_(to), keep);
+  return own.length > 0 || groupsWith_(email, from, to).length > 0;
+}
+
+/** Zmienia skład grupy (i opcjonalnie nazwę oraz cenę: set) w tym terminie albo też w następnych z serii.
+    next(uczestnicy) zwraca nowy skład. Pusta grupa znika z kalendarza. Wołaj pod blokadą.
+    Zwraca lekcje osób, które wypadły (z ich wpłatami). */
+function changeGroup_(L, following, next, set) {
+  const targets = (following ? seriesEvents_(L.seriesId, dateOf_(L)) : [L]).filter((t) => t.people);
+  let out = [];
+  targets.forEach((t) => {
+    const people = next(t.people);
+    out = out.concat(expand_(t).filter((x) => !people.some((y) => y.s === x.stu)));
+    if (!people.length) {
+      Calendar.Events.remove(CONFIG.CALENDAR_ID, t.id, { sendUpdates: 'none' });
+      journalDel_(t.id);
+      return;
+    }
+    const m = Object.assign({}, t, { people: people }, set ? { name: set.title } : {});
+    const priv = Object.assign(peopleProps_(people, t.people.length),
+      set ? { tolName: set.title, tolPrice: set.price === null ? '' : String(set.price) } : {});
+    journalUp_(Calendar.Events.patch({
+      summary: titleOf_(m, m.duration), description: calendarDescription_(m), attendees: attendeesOf_(m),
+      extendedProperties: { private: priv }
+    }, CONFIG.CALENDAR_ID, t.id, { sendUpdates: 'none' }));
+  });
+  if (following) {
+    updateSeries_(L.seriesId, (s) => {
+      s.people = next(s.people || []).map((x) => ({ s: x.s, n: x.n, e: x.e, f: x.f }));
+      if (set) { s.name = set.title; s.price = set.price; }
+      if (!s.people.length) { s.open = false; s.ended = true; s.endDate = addDaysStr_(dateOf_(L), -1); }
+    });
+  }
+  return out;
+}
+
+/** Po zmianie składu (pod blokadą): nadpłaty za opłacone miejsca, wiadomości bota. Zwraca kwotę nadpłat. */
+function groupChanged_(ctx, L, following, added, out) {
+  const evt = (type) => (type === 'booked'
+    ? { type: type, series: false, open: false, count: 1, lessons: [discordLite_(L)], skipped: [] }
+    : { type: type, following: following, count: 1, lesson: discordLite_(L) });
+  const tell = (list, type) => list.forEach((x) => discordQueue_(ctx, feedKey_(studentFor_(x), x.email), x.name, evt(type)));
+  tell(added, 'booked');
+  tell(out.filter((x) => x.s === L.s), 'cancelled');
+  const credited = creditCancelled_(out.filter((x) => x.paid));
+  bumpVersion_();
+  return credited;
+}
+
+/** Nauczyciel: uczestnicy, nazwa i cena od osoby istniejącej grupy. Kto zostaje, zachowuje swoją wpłatę. */
+function actionGroupSave_(body) {
+  const ctx = adminOnly_(body);
+  const g = groupInput_(body, true, null);
+  let after = null;
+  let gone = [];
+  const res = withLock_(() => {
+    const L = getLesson_(body.id);
+    if (!L || !L.people) throw goneError_();
+    const following = body.scope === 'following' && !!L.seriesId;
+    const list = ensurePeople_(g.people, true).people;
+    const out = changeGroup_(L, following, (cur) => list.map((x) => {
+      const old = cur.filter((y) => y.s === x.s)[0];
+      return old ? Object.assign({}, old, { n: x.n, e: x.e, f: x.f || old.f }) : x;
+    }), g);
+    const M = Object.assign({}, L, { name: g.title, price: g.price === null ? undefined : g.price });
+    const added = expand_(Object.assign({}, M, { people: list.filter((x) => !L.people.some((y) => y.s === x.s)) }));
+    const credited = groupChanged_(ctx, M, following, added, out);
+    gone = out.map((x) => x.id);
+    after = () => mailGroup_(M, ctx, following, added, out, credited);
+    return { ok: true, added: added.length, removed: out.filter((x) => x.s === L.s).length };
+  });
+  safeRun_(after);
+  safeRun_(() => closePendingPays_(gone));
+  return res;
+}
+
+/** Uczestnik wypisuje się z grupy (całe spotkanie odwołuje nauczyciel albo uczeń, który je założył). */
+function actionLeave_(body) {
+  const ctx = auth_(body);
+  let after = null;
+  let gone = [];
+  const res = withLock_(() => {
+    const L = getLesson_(body.id);
+    if (!L || !L.people) throw goneError_();
+    const me = ctx.email ? L.people.filter((x) => personEmail_(x) === ctx.email)[0] : null;
+    if (!me) throw userError_('Nie ma Cię na liście tego spotkania.', 'FORBIDDEN');
+    if (parseLocal_(L.s) < new Date()) throw userError_('To spotkanie już się odbyło lub właśnie trwa.', 'PAST');
+    const following = body.scope === 'following' && !!L.seriesId;
+    const out = changeGroup_(L, following, (cur) => cur.filter((x) => x.s !== me.s), null);
+    const credited = groupChanged_(ctx, L, following, [], out);
+    gone = out.map((x) => x.id);
+    after = () => mailGroup_(L, ctx, following, [], out, credited);
+    return { ok: true, left: out.length };
+  });
+  safeRun_(after);
+  safeRun_(() => closePendingPays_(gone));
   return res;
 }
 
@@ -563,7 +819,7 @@ const PAY_PROCESSING_MSG = 'Płatność za tę lekcję jest w toku — lekcja oz
 
 function actionPayInfo_(body) {
   const ctx = auth_(body);
-  let m = getLesson_(body.id);
+  let m = payLesson_(body.id);
   if (!m) throw goneError_();
   let pending = '';
   if (!m.paid && stripeKey_() && pendingPays_()[m.id]) {               // ktoś zaczął płacić kartą — co na to Stripe?
@@ -575,7 +831,7 @@ function actionPayInfo_(body) {
   const name = payerName_(m, ctx);
   return {
     ok: true, id: m.id, s: m.s, e: m.e, duration: m.duration, name: name,
-    title: payTitle_(name, m), price: price, paid: !!m.paid, pending: pending,
+    title: payTitle_(name, m), price: price, paid: !!m.paid, pending: pending, free: isFree_(m),
     account: CONFIG.PAY_ACCOUNT, recipient: CONFIG.PAY_RECIPIENT,
     card: !!stripeKey_() && price !== null && price >= 2
   };
@@ -584,8 +840,9 @@ function actionPayInfo_(body) {
 function actionPayCard_(body) {
   const ctx = auth_(body);
   if (!stripeKey_()) throw userError_('Płatność kartą nie jest jeszcze włączona — zapłać przelewem.', 'NO_CARD');
-  const m = getLesson_(body.id);
+  const m = payLesson_(body.id);
   if (!m) throw goneError_();
+  if (isFree_(m)) throw userError_('To spotkanie jest darmowe — nie trzeba za nie płacić.', 'FREE');
   if (m.paid) throw userError_('Ta lekcja jest już opłacona.', 'PAID');
   const price = priceFor_(m);
   if (price === null || price < 2) throw userError_('Nauczyciel nie ustawił jeszcze ceny tej lekcji.', 'NO_PRICE');
@@ -659,10 +916,10 @@ function actionSetPaid_(body) {
   const ctx = auth_(body);
   if (ctx.role !== 'admin') throw userError_('Status płatności może zmieniać tylko nauczyciel.', 'FORBIDDEN');
   return withLock_(() => {
-    const it = lessonEvent_(body.id);
-    if (!it) throw goneError_();
-    patchPaid_(it, body.paid ? 'manual' : '');                         // tolPaidRef zostaje — Stripe nie cofnie Twojej decyzji
-    return { ok: true, id: it.id, paid: !!body.paid };
+    const it = lessonEvent_(splitRef_(body.id).id);
+    if (!it || !payOf_(it, body.id)) throw goneError_();
+    patchPaid_(it, body.paid ? 'manual' : '', undefined, body.id);     // tolPaidRef zostaje — Stripe nie cofnie Twojej decyzji
+    return { ok: true, id: body.id, paid: !!body.paid };
   });
 }
 
@@ -671,6 +928,8 @@ function priceFor_(m) { return lessonAmount_(m, studentFor_(m)); }
 /** Kwota za lekcję: cena ucznia dotyczy lekcji o jego długości (pole length), więc lekcja krótsza
     albo dłuższa w kalendarzu kosztuje proporcjonalnie. Bez długości — ta sama cena za każdą lekcję. */
 function lessonAmount_(m, st) {
+  if (isFree_(m)) return 0;                                            // darmowe spotkanie poznawcze
+  if (m && typeof m.price === 'number') return m.price;                // grupa: cena od osoby
   if (!st || typeof st.price !== 'number') return null;
   const len = Number(st.length) || 0;
   const dur = Number(m && m.duration) || 0;
@@ -716,29 +975,53 @@ function lessonEventStrict_(id) {
   return m && m.kind === 'lesson' ? it : null;
 }
 
+/** Wpłata zapisana w wydarzeniu: { paid, ref (sesja Stripe) }; w grupie — uczestnika z lessonRef (null, gdy go nie ma). */
+function payOf_(it, lessonRef) {
+  const p = it.extendedProperties.private;
+  if (p.tolType !== 'group') return { paid: p.tolPaid || '', ref: p.tolPaidRef || '' };
+  const key = splitRef_(lessonRef).key;
+  return peopleOf_(p).filter((x) => studentKey_('id:' + x.s) === key)[0] || null;
+}
+
 /** how: 'card' | 'manual' | '' (nieopłacona). Zapisujemy w ukrytych polach wydarzenia — przesunięcie lekcji ich nie gubi.
-    ref (id sesji Stripe) podajemy tylko przy płatności kartą; bez niego zostaje poprzedni. */
-function patchPaid_(it, how, ref) {
-  const add = { tolPaid: how, tolPaidAt: how ? new Date().toISOString() : '' };   // kiedy zapisano wpłatę (statystyki panelu)
-  if (ref !== undefined) add.tolPaidRef = ref;
-  const priv = Object.assign({}, it.extendedProperties.private, add);
+    ref (id sesji Stripe) podajemy tylko przy płatności kartą; bez niego zostaje poprzedni.
+    lessonRef wskazuje uczestnika, gdy to spotkanie grupowe. */
+function patchPaid_(it, how, ref, lessonRef) {
+  const p = it.extendedProperties.private;
+  const at = how ? new Date().toISOString() : '';                                 // kiedy zapisano wpłatę (statystyki panelu)
+  let add;
+  if (p.tolType === 'group') {
+    const key = splitRef_(lessonRef).key;
+    const people = peopleOf_(p);
+    people.filter((x) => studentKey_('id:' + x.s) === key).forEach((x) => {
+      x.paid = how;
+      x.paidAt = at;
+      if (ref !== undefined) x.ref = ref;
+    });
+    add = peopleProps_(people);
+  } else {
+    add = { tolPaid: how, tolPaidAt: at };
+    if (ref !== undefined) add.tolPaidRef = ref;
+  }
+  const priv = Object.assign({}, p, add);
   const m = modelOf_(journalUp_(Calendar.Events.patch({ extendedProperties: { private: priv } }, CONFIG.CALENDAR_ID, it.id, { sendUpdates: 'none' })));
   bumpVersion_();
-  return m;
+  return oneOf_(m, lessonRef);
 }
 
 /** Zapisuje opłaconą sesję Stripe w lekcji — raz na sesję, choćby sprawdzało ją kilka miejsc naraz.
     Wywołuj pod blokadą. Zwraca model lekcji (null, gdy lekcji już nie ma). */
 function recordCardPayment_(s) {
-  const it = lessonEventStrict_(s.metadata && s.metadata.lessonId);
-  const m0 = it ? modelOf_(it) : null;
+  const lref = s.metadata && s.metadata.lessonId;                      // w grupie: „<wydarzenie>--<uczestnik>”
+  const it = lessonEventStrict_(splitRef_(lref).id);
+  const m0 = it ? oneOf_(modelOf_(it), lref) : null;
   if (paySeen_(s.id)) return m0;                                       // już zapisane wcześniej
-  const p = it ? it.extendedProperties.private : {};
+  const p = m0 ? payOf_(it, lref) : { paid: '', ref: '' };
   let m = m0;
-  if (it && !p.tolPaid && p.tolPaidRef !== s.id) {
-    m = patchPaid_(it, 'card', s.id);
+  if (m0 && !p.paid && p.ref !== s.id) {
+    m = patchPaid_(it, 'card', s.id, lref);
     safeRun_(() => mailPaid_(m, s));
-  } else if (!it || p.tolPaidRef !== s.id) {                           // lekcję odwołano albo opłacono inaczej → do rozliczenia
+  } else if (!m0 || p.ref !== s.id) {                                  // lekcję odwołano albo opłacono inaczej → do rozliczenia
     safeRun_(() => mailExtraPayment_(s, m0));
   }
   markPaySeen_(s.id);
@@ -999,8 +1282,9 @@ function auth_(body) {
 
 function requireEdit_(ctx, L) {
   if (ctx.role === 'admin') return;
-  if (ctx.role !== 'student' || !L.email || L.email !== ctx.email) {
-    throw userError_('Możesz zmieniać tylko swoje lekcje.', 'FORBIDDEN');
+  const owner = ownerEmail_(L);
+  if (ctx.role !== 'student' || !owner || owner !== ctx.email) {
+    throw userError_(L.people ? 'Termin spotkania grupowego zmienia nauczyciel albo osoba, która je założyła.' : 'Możesz zmieniać tylko swoje lekcje.', 'FORBIDDEN');
   }
   if (parseLocal_(L.s) < new Date()) throw userError_('Ta lekcja już się odbyła lub właśnie trwa.', 'PAST');
 }
@@ -1024,7 +1308,11 @@ function hmac_(text, len) {
 }
 
 function studentToken_(email) { return 'u' + hmac_('student|' + email, 26); }
-function studentKey_(emailOrName) { return 'k' + hmac_('key|' + String(emailOrName || '').toLowerCase(), 10); }
+const keyMemo_ = {};
+function studentKey_(emailOrName) {
+  const s = String(emailOrName || '').toLowerCase();
+  return keyMemo_[s] || (keyMemo_[s] = 'k' + hmac_('key|' + s, 10));
+}
 function adminToken_() {
   const pw = props_().getProperty('ADMIN_PASSWORD');
   return pw ? 'a' + hmac_('admin|' + pw, 32) : null;
@@ -1109,6 +1397,9 @@ function modelOf_(it) {
     m.paid = p.tolPaid || '';                                            // '' | 'card' | 'manual'
     m.paidAt = p.tolPaidAt || '';
     m.stu = p.tolStu || '';                                              // id ucznia z panelu (starsze lekcje: brak)
+    m.type = p.tolType || '';                                            // '' | 'group' | 'intro'
+    if (p.tolPrice) m.price = Number(p.tolPrice);                        // grupa: cena od osoby
+    if (m.type === 'group') { m.people = peopleOf_(p); m.org = p.tolOrg || ''; }
   } else {
     m.kind = 'busy';
     m.title = it.summary || '(bez tytułu)';
@@ -1117,7 +1408,7 @@ function modelOf_(it) {
 }
 
 function rangeModels_(from, to) {
-  const key = 'r2:' + version_() + ':' + from + ':' + to;
+  const key = 'r3:' + version_() + ':' + from + ':' + to;
   const cache = CacheService.getScriptCache();
   const got = cache.getAll([key, JOURNAL_KEY]);
   journalMemo_ = parseJournal_(got[JOURNAL_KEY]);
@@ -1204,16 +1495,27 @@ function insertLesson_(slot, info, invite) {
   if (info.topic) priv.tolTopic = info.topic;
   if (info.seriesId) priv.tolSeries = info.seriesId;
   if (info.sid) priv.tolStu = info.sid;
+  if (info.type) priv.tolType = info.type;
+  if (typeof info.price === 'number') priv.tolPrice = String(info.price);
+  if (info.people) Object.assign(priv, peopleProps_(info.people), info.org ? { tolOrg: info.org } : {});
   const ev = {
-    summary: title_(info.name, slot.dur),
+    summary: titleOf_(info, slot.dur),
     description: calendarDescription_(info),
     start: { dateTime: rfcLocal_(slot.start), timeZone: CONFIG.TIMEZONE },
     end: { dateTime: rfcLocal_(slot.end), timeZone: CONFIG.TIMEZONE },
     colorId: info.color || knownColor_(info.email, info.name),
     extendedProperties: { private: priv }
   };
-  if (info.email) ev.attendees = [{ email: info.email, displayName: info.name }];
-  return journalUp_(Calendar.Events.insert(ev, CONFIG.CALENDAR_ID, { sendUpdates: invite && info.email ? 'all' : 'none' }));
+  const guests = attendeesOf_(info);
+  if (guests.length) ev.attendees = guests;
+  if (info.people) ev.guestsCanSeeOtherGuests = false;                 // uczestnicy nie widzą nawzajem swoich adresów
+  return journalUp_(Calendar.Events.insert(ev, CONFIG.CALENDAR_ID, { sendUpdates: invite && guests.length ? 'all' : 'none' }));
+}
+
+/** Goście wydarzenia: uczeń albo wszyscy uczestnicy grupy, którzy mają email. */
+function attendeesOf_(info) {
+  if (!info.people) return info.email ? [{ email: info.email, displayName: info.name }] : [];
+  return info.people.map((x) => ({ email: personEmail_(x), displayName: personName_(x) })).filter((x) => x.email);
 }
 
 function patchLesson_(m, slot) {
@@ -1221,14 +1523,24 @@ function patchLesson_(m, slot) {
     start: { dateTime: rfcLocal_(slot.start), timeZone: CONFIG.TIMEZONE },
     end: { dateTime: rfcLocal_(slot.end), timeZone: CONFIG.TIMEZONE }
   };
-  if (slot.dur !== m.duration) patch.summary = title_(m.name, slot.dur);
+  if (slot.dur !== m.duration) patch.summary = titleOf_(m, slot.dur);
   journalUp_(Calendar.Events.patch(patch, CONFIG.CALENDAR_ID, m.id, { sendUpdates: 'none' }));
 }
 
 function title_(name, dur) { return CONFIG.EVENT_TITLE + ': ' + name + ' (' + dur + ' min)'; }
+/** Tytuł wydarzenia wg rodzaju spotkania. */
+function titleOf_(m, dur) {
+  if (m.people) return 'Grupa: ' + m.name + ' (' + m.people.length + ' os., ' + dur + ' min)';
+  if (m.type === 'intro') return 'Darmowe spotkanie: ' + m.name + ' (' + dur + ' min)';
+  return title_(m.name, dur);
+}
 
 function calendarDescription_(info) {
-  const lines = ['Uczeń: ' + info.name];
+  // opis widzą wszyscy zaproszeni, więc przy grupie są w nim tylko skrócone imiona — bez emaili i telefonów
+  const lines = info.people
+    ? ['Spotkanie grupowe: ' + info.name, 'Uczestnicy: ' + info.people.map((x) => publicName_(personName_(x))).filter((n) => n !== 'Zajęte').join(', ')]
+    : ['Uczeń: ' + info.name];
+  if (info.type === 'intro') lines.push('Darmowe spotkanie poznawcze (pierwsze)');
   if (info.email) lines.push('Email: ' + info.email);
   if (info.phone) lines.push('Telefon: ' + info.phone);
   if (info.topic) lines.push('Temat: ' + info.topic);
@@ -1273,7 +1585,10 @@ function conflictMsg_(conflicts, total) {
 
 function validateSlot_(date, time, dur, isAdmin) {
   if (!isDateStr_(date) || !isTimeStr_(time)) throw userError_('Nieprawidłowa data lub godzina.', 'INVALID');
-  if (CONFIG.DURATIONS.indexOf(dur) < 0) throw userError_('Lekcja może trwać ' + CONFIG.DURATIONS.join(', ') + ' minut.', 'DURATION');
+  if (!(dur >= CONFIG.DURATION_MIN && dur <= CONFIG.DURATION_MAX) || dur % 1) {
+    throw userError_('Spotkanie może trwać od ' + CONFIG.DURATION_MIN + ' do ' + CONFIG.DURATION_MAX + ' minut (pełne minuty).', 'DURATION');
+  }
+  if (toMin_(time) + dur > 1440) throw userError_('Spotkanie musi skończyć się tego samego dnia.', 'INVALID');
   if (isAdmin) return;
   const st = toMin_(time);
   if (st % CONFIG.SLOT_STEP_MIN) throw userError_('Godzina rozpoczęcia musi być wielokrotnością ' + CONFIG.SLOT_STEP_MIN + ' minut.', 'INVALID');
@@ -1340,7 +1655,9 @@ function extendOpenSeries_() {
     const slots = dates.map((d) => slot_(d, s.time, s.duration));
     const busy = findConflicts_(slots, []).map((c) => c.slot.date);
     slots.filter((x) => busy.indexOf(x.date) < 0).forEach((x) => {
-      insertLesson_(x, { name: s.name, email: s.email, phone: s.phone, topic: s.topic, seriesId: s.id, color: s.color, sid: s.stu || '' }, false);
+      const info = { name: s.name, email: s.email, phone: s.phone, topic: s.topic, seriesId: s.id, color: s.color, sid: s.stu || '' };
+      if (s.type === 'group') Object.assign(info, { type: 'group', people: s.people || [], price: s.price, org: s.org || '' });
+      insertLesson_(x, info, false);
       created++;
     });
     s.generatedUntil = dates[dates.length - 1];
@@ -1449,7 +1766,7 @@ function studentByName_(name, noEmail) {
 
 /** Uczeń, do którego należy lekcja (albo null): wskazany w lekcji, po emailu, po imieniu. */
 function studentFor_(m) {
-  if (!m || m.kind !== 'lesson') return null;
+  if (!m || m.kind !== 'lesson' || m.people) return null;              // grupa należy do uczestników (expand_)
   const byStu = m.stu ? studentById_(m.stu) : null;
   if (byStu) return byStu;
   const byEmail = m.email ? getStudent_(m.email) : null;
@@ -1566,15 +1883,18 @@ function panelStudent_(r) {
 }
 function panelLesson_(m) {
   const st = studentFor_(m);
-  return {
+  const v = {
     id: m.id, s: m.s, e: m.e, dur: m.duration, name: m.name, email: m.email || '', sid: st ? st.id : '',
     paid: m.paid || '', paidAt: m.paidAt || '', amount: lessonAmount_(m, st), rec: !!m.seriesId
   };
+  if (m.grp) { v.grp = m.grp; v.gid = splitRef_(m.id).id; if (typeof m.price === 'number') v.fixed = true; }
+  if (isFree_(m)) v.free = true;
+  return v;
 }
 
 /** Same lekcje (bez innych wydarzeń) z zakresu dat — z pamięci podręcznej i dziennika ostatnich zmian. */
 function lessonModels_(from, to) {
-  const key = 'lm1:' + version_() + ':' + from + ':' + to;
+  const key = 'lm2:' + version_() + ':' + from + ':' + to;
   const cache = CacheService.getScriptCache();
   const got = cache.getAll([key, JOURNAL_KEY]);
   journalMemo_ = parseJournal_(got[JOURNAL_KEY]);
@@ -1586,7 +1906,7 @@ function lessonModels_(from, to) {
     privateExtendedProperty: 'tol=lesson'
   }).map(modelOf_).filter(keep), from, to, keep);
   const slim = models.map((m) => ({ id: m.id, kind: m.kind, s: m.s, e: m.e, duration: m.duration, name: m.name,
-    email: m.email, stu: m.stu, seriesId: m.seriesId, paid: m.paid, paidAt: m.paidAt }));
+    email: m.email, stu: m.stu, seriesId: m.seriesId, paid: m.paid, paidAt: m.paidAt, type: m.type, people: m.people, price: m.price }));
   try { cache.put(key, JSON.stringify(slim), CONFIG.CACHE_SECONDS); } catch (e) { /* za duże do cache — trudno */ }
   return models;
 }
@@ -1607,7 +1927,7 @@ function actionPanel_(body) {
     ok: true, version: version_(), now: localIso_(new Date()), today: today, ledgerFrom: ledger, from: from, to: to,
     config: publicConfig_(), notifyTo: notifyTo_(),
     students: Object.keys(ix.byId).map((id) => panelStudent_(ix.byId[id])).sort((a, b) => a.name.localeCompare(b.name, 'pl')),
-    lessons: lessonModels_(from, to).map(panelLesson_)
+    lessons: expandAll_(lessonModels_(from, to)).map(panelLesson_)
   };
 }
 
@@ -1686,7 +2006,7 @@ function syncStudentLessons_(x) {
     const p = it.extendedProperties.private;
     if (p.tolStu === x.id && p.tolName === x.name && (p.tolEmail || '') === x.email) return;
     const patch = { extendedProperties: { private: Object.assign({}, p, { tolStu: x.id, tolName: x.name, tolEmail: x.email }) } };
-    if (p.tolName !== x.name) patch.summary = title_(x.name, m.duration);
+    if (p.tolName !== x.name) patch.summary = titleOf_({ name: x.name, type: m.type }, m.duration);
     try {
       journalUp_(Calendar.Events.patch(patch, CONFIG.CALENDAR_ID, it.id, { sendUpdates: 'none' }));
       n++;
@@ -1698,6 +2018,7 @@ function syncStudentLessons_(x) {
   Object.keys(all).filter((k) => k.indexOf('series_') === 0).forEach((k) => {
     let s = null;
     try { s = JSON.parse(all[k]); } catch (e) { return; }
+    if (s.type === 'group') return;                                    // uczestników grupy czytamy na bieżąco z panelu
     const mine = s.stu ? s.stu === x.id
       : (x.oldEmail ? s.email === x.oldEmail : !s.email && normName_(s.name) === normName_(x.oldName));
     if (!mine) return;
@@ -1770,9 +2091,10 @@ function actionPayLessons_(body) {
     if (credit && !st) throw studentGone_();
     const done = [];
     ids.forEach((id) => {
-      const it = lessonEvent_(id);
-      if (!it) return;
-      if (!!it.extendedProperties.private.tolPaid !== paid) patchPaid_(it, paid ? 'manual' : '');
+      const it = lessonEvent_(splitRef_(id).id);
+      const cur = it && payOf_(it, id);
+      if (!cur) return;
+      if (!!cur.paid !== paid) patchPaid_(it, paid ? 'manual' : '', undefined, id);
       done.push(id);
     });
     if (credit) {
@@ -1798,9 +2120,18 @@ function actionLinkLessons_(body) {
     if (!studentById_(sid)) throw studentGone_();
     let n = 0;
     ids.forEach((id) => {
-      const it = lessonEvent_(id);
+      const it = lessonEvent_(splitRef_(id).id);
       if (!it) return;
-      const priv = Object.assign({}, it.extendedProperties.private, { tolStu: sid });
+      const p = it.extendedProperties.private;
+      let add = { tolStu: sid };
+      if (p.tolType === 'group') {                                     // uczestnik, którego usunięto z panelu
+        const people = peopleOf_(p);
+        const x = people.filter((y) => studentKey_('id:' + y.s) === splitRef_(id).key)[0];
+        if (!x || people.some((y) => y.s === sid)) return;
+        x.s = sid;
+        add = peopleProps_(people);
+      }
+      const priv = Object.assign({}, p, add);
       journalUp_(Calendar.Events.patch({ extendedProperties: { private: priv } }, CONFIG.CALENDAR_ID, it.id, { sendUpdates: 'none' }));
       n++;
     });
@@ -1879,7 +2210,7 @@ function actionImportStudents_(body) {
 
 function meInfo_(ctx) {
   const cache = CacheService.getScriptCache();
-  const key = 'me2:' + version_() + ':' + ctx.email;
+  const key = 'me3:' + version_() + ':' + ctx.email;
   const hit = cache.get(key);
   if (hit) return JSON.parse(hit);
   const now = new Date();
@@ -1890,6 +2221,7 @@ function meInfo_(ctx) {
     timeMax: until.toISOString(),
     privateExtendedProperty: 'tolEmail=' + ctx.email
   }).map(modelOf_).filter(keep), localIso_(now), localIso_(until), keep)
+    .concat(groupsWith_(ctx.email, now, until)).sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : 0))
     .slice(0, 60).map((m) => viewOf_(m, ctx));
   const me = { email: ctx.email, name: ctx.name, upcoming: upcoming };
   try { cache.put(key, JSON.stringify(me), CONFIG.CACHE_SECONDS); } catch (e) { /* trudno */ }
@@ -1898,7 +2230,57 @@ function meInfo_(ctx) {
 
 /* ─── co kto widzi ─── */
 
+/** Spotkanie grupowe: wszyscy widzą nazwę i skrócone imiona (rodzic musi móc wybrać, za kogo płaci),
+    uczestnik — swoje pełne dane, nauczyciel — wszystko. */
+function groupView_(m, ctx) {
+  const admin = ctx.role === 'admin';
+  const all = expand_(m);
+  const me = ctx.email ? all.filter((x) => x.email === ctx.email)[0] || null : null;
+  const who = 'grp|' + normName_(m.name);
+  const v = {
+    id: m.id, kind: 'lesson', type: 'group', s: m.s, e: m.e, duration: m.duration, count: all.length,
+    color: m.color || colorFor_(who), key: studentKey_(who), recurring: !!m.seriesId,
+    name: CONFIG.PUBLIC_NAMES === 'hidden' && !admin && !me ? 'Zajęte' : m.name
+  };
+  if (isFree_(m)) v.free = true;
+  let sum = null;
+  const settled = {};
+  v.people = all.map((x, i) => {
+    const st = studentFor_(x);
+    const name = admin || x === me ? x.name : publicName_(x.name);
+    const o = { ref: x.id, name: name === 'Zajęte' ? 'Uczestnik ' + (i + 1) : name };
+    if (x.paid) o.paid = true;
+    if (x === me) o.me = true;
+    if (isSettled_(x, st)) settled[x.id] = o.settled = true;
+    if (admin) {
+      o.sid = x.stu;
+      o.email = x.email;
+      o.phone = x.phone || (st && st.phone) || '';
+      o.amount = lessonAmount_(x, st);
+      if (x.paid) o.paidVia = x.paid;
+      if (o.amount !== null) sum = round2_((sum || 0) + o.amount);
+    }
+    return o;
+  });
+  const mineOrAll = me && !admin ? [me] : all;
+  if (mineOrAll.length && mineOrAll.every((x) => x.paid)) v.paid = true;
+  if (admin || me) {
+    const owner = ownerEmail_(m);
+    v.topic = m.topic;
+    v.mine = !!me;
+    v.canEdit = admin || owner === ctx.email;
+    v.canLeave = !!me && !v.canEdit;
+    if (mineOrAll.length && mineOrAll.every((x) => settled[x.id])) v.settled = true;
+  }
+  if (admin) {
+    v.amount = sum;
+    v.price = typeof m.price === 'number' ? m.price : null;
+  }
+  return v;
+}
+
 function viewOf_(m, ctx) {
+  if (m.kind === 'lesson' && m.people) return groupView_(m, ctx);
   if (m.kind === 'lesson') {
     const st = studentFor_(m);
     const who = st ? 'id:' + st.id : (m.email || m.name);
@@ -1906,6 +2288,8 @@ function viewOf_(m, ctx) {
       id: m.id, kind: 'lesson', s: m.s, e: m.e, duration: m.duration,
       color: m.color || colorFor_(who), key: studentKey_(who), recurring: !!m.seriesId
     };
+    if (m.type) v.type = m.type;
+    if (isFree_(m)) v.free = true;
     if (m.paid) v.paid = true;
     const mine = !!(ctx.email && m.email && m.email === ctx.email);
     if (ctx.role === 'admin' || mine) {
@@ -1970,6 +2354,9 @@ function publicConfig_() {
     dayStart: CONFIG.DAY_START,
     dayEnd: CONFIG.DAY_END,
     durations: CONFIG.DURATIONS,
+    custom: { min: CONFIG.DURATION_MIN, max: CONFIG.DURATION_MAX },      // strona pokazuje nowe opcje, gdy backend je zna
+    group: { max: CONFIG.GROUP_MAX_BY_STUDENT, maxAdmin: CONFIG.GROUP_MAX_PEOPLE },
+    intro: { durations: CONFIG.INTRO_DURATIONS, max: CONFIG.INTRO_MAX_MIN },
     slotStep: CONFIG.SLOT_STEP_MIN,
     minNoticeMin: CONFIG.MIN_NOTICE_MIN,
     maxDaysAhead: CONFIG.MAX_DAYS_AHEAD,
@@ -2085,8 +2472,20 @@ function weekCta_(date) {
   return { label: 'Otwórz kalendarz', url: CONFIG.APP_URL + '?data=' + date };
 }
 
+/** Napisy w mailach wg rodzaju spotkania. */
+function kindText_(m) {
+  if (m.people) return { ico: '👥', news: 'Nowe spotkanie grupowe', booked: 'Spotkanie grupowe zarezerwowane', who: 'Grupa', of: 'spotkania grupowego', yours: 'spotkanie grupowe „' + m.name + '” jest zapisane.' };
+  if (m.type === 'intro') return { ico: '🎁', news: 'Nowe darmowe spotkanie', booked: 'Darmowe spotkanie zarezerwowane', who: 'Uczeń', of: 'spotkania', yours: 'darmowe spotkanie poznawcze jest zapisane.' };
+  return { ico: '🆕', news: 'Nowa lekcja', booked: 'Lekcja zarezerwowana', who: 'Uczeń', of: 'lekcji', yours: '' };
+}
+function namesOf_(m, full) {
+  return expand_(m).map((x) => (full ? x.name : publicName_(x.name))).filter((n) => n && n !== 'Zajęte').join(', ');
+}
+
 function mailBooked_(info, created, skipped, weeks, ctx) {
   if (!created.length) return;
+  const k = kindText_(info);
+  const people = expand_(created[0]);
   const first = created[0];
   const d = dateOf_(first);
   const t = first.s.slice(11, 16);
@@ -2097,7 +2496,8 @@ function mailBooked_(info, created, skipped, weeks, ctx) {
     : plLong_(d) + ', ' + t + '–' + first.e.slice(11, 16) + ' (' + dur + ' min)';
   // same daty w jednej zawijanej linii (godzina jest w „Termin”) — na telefonie zamiast długiej kolumny
   const listHtml = { html: created.map((m) => '<span style="white-space:nowrap;">' + esc_(plShort_(dateOf_(m))) + '</span>').join(' · ') };
-  const rows = [['Uczeń', info.name], ['Termin', when]];
+  const rows = [[k.who, info.name], ['Termin', when]];
+  if (info.type === 'intro') rows.push(['Cena', 'bezpłatnie — pierwsze, poznawcze spotkanie']);
   if (series) {
     rows.push(['Liczba lekcji', created.length + (weeks === 0 ? ' (do odwołania — kolejne dopisują się same)' : '')]);
     rows.push(['Daty', listHtml]);
@@ -2106,26 +2506,59 @@ function mailBooked_(info, created, skipped, weeks, ctx) {
   const contact = [];
   if (info.email) contact.push(['Email', info.email]);
   if (info.phone) contact.push(['Telefon', info.phone]);
+  if (info.people) {
+    contact.push(['Uczestnicy (' + people.length + ')', { html: people.map((x) => esc_(x.name + (x.email ? ' · ' + x.email : '') + (x.phone ? ' · ' + x.phone : ''))).join('<br>') }]);
+    contact.push(['Cena od osoby', typeof info.price === 'number' ? fmtPln_(Math.round(info.price * 100))
+      : 'nie ustawiona — każdy płaci swoją stawkę jak za lekcję indywidualną (zmienisz w kalendarzu: kliknij spotkanie → Uczestnicy)']);
+  }
   if (info.topic) contact.push(['Temat', info.topic]);
 
   teacherMail_(ctx,
-    (series ? '🔁 Nowa seria lekcji: ' : '🆕 Nowa lekcja: ') + info.name + ' — ' + (series ? DAY_SHORT[weekdayOf_(d)] + ' ' + t : plShort_(d) + ' ' + t) + ' (' + dur + ' min)',
-    series ? 'Nowa seria lekcji' : 'Nowa lekcja',
-    info.name + (series ? ' zarezerwował(a) lekcje cykliczne.' : ' zarezerwował(a) lekcję.'),
+    (series ? '🔁 Nowa seria lekcji: ' : k.ico + ' ' + k.news + ': ') + info.name + ' — ' + (series ? DAY_SHORT[weekdayOf_(d)] + ' ' + t : plShort_(d) + ' ' + t) + ' (' + dur + ' min)',
+    series ? 'Nowa seria lekcji' : k.news,
+    info.people ? (series ? 'Spotkania grupowe co tydzień' : 'Spotkanie grupowe') + ' „' + info.name + '” w kalendarzu.'
+      : info.name + (series ? ' zarezerwował(a) lekcje cykliczne.' : info.type === 'intro' ? ' zarezerwował(a) darmowe spotkanie poznawcze.' : ' zarezerwował(a) lekcję.'),
     rows.concat(contact), [weekCta_(d)]);
 
-  if (info.email) {
-    studentMail_(info.email,
-      '✅ ' + (series ? 'Seria lekcji zarezerwowana — ' + DAY_SHORT[weekdayOf_(d)] + ' ' + t : 'Lekcja zarezerwowana — ' + plShort_(d) + ' ' + t),
-      series ? 'Lekcje zarezerwowane!' : 'Lekcja zarezerwowana!',
-      'Cześć ' + firstName_(info.name) + '! ' + (series ? 'Twoje lekcje cykliczne są zapisane.' : 'Twoja lekcja jest zapisana.') +
+  const own = info.people ? [['Grupa', info.name]].concat(rows.slice(1), [['Uczestnicy', namesOf_(created[0], false)]]) : rows.slice(1);
+  people.filter((x) => x.email).forEach((x) => {
+    studentMail_(x.email,
+      '✅ ' + (series ? 'Seria lekcji zarezerwowana — ' + DAY_SHORT[weekdayOf_(d)] + ' ' + t : k.booked + ' — ' + plShort_(d) + ' ' + t),
+      series ? 'Lekcje zarezerwowane!' : k.booked + '!',
+      'Cześć ' + firstName_(x.name) + '! ' + (k.yours && !series ? 'Twoje ' + k.yours : series ? 'Twoje lekcje cykliczne są zapisane.' : 'Twoja lekcja jest zapisana.') +
       ' Zaproszenie znajdziesz też w Kalendarzu Google.',
-      rows.slice(1), [manageCta_(info.email)],
-      'Z linku „Moje lekcje” możesz zmienić termin lekcji albo ją odwołać. Nie przekazuj go innym osobom.');
-  }
+      own, [manageCta_(x.email)],
+      info.people ? 'Z linku „Moje lekcje” zapłacisz za swoje miejsce albo wypiszesz się ze spotkania. Nie przekazuj go innym osobom.'
+        : 'Z linku „Moje lekcje” możesz zmienić termin lekcji albo ją odwołać. Nie przekazuj go innym osobom.');
+  });
   const pushWhen = (series ? DAY_SHORT[weekdayOf_(d)] + ' ' + t + ', co tydzień' : plShort_(d) + ' ' + t) + ' (' + dur + ' min)';
-  pushTeacher_(ctx, { title: (series ? '🔁 Nowa seria: ' : '🆕 Nowa lekcja: ') + info.name, body: pushWhen, url: weekUrl_(d), tag: 'book-' + first.id });
-  if (ctx.role === 'admin') pushStudent_(info.email, { title: '📅 Nowa lekcja w Twoim kalendarzu', body: pushWhen, url: weekUrl_(d), tag: 'book-' + first.id });
+  pushTeacher_(ctx, { title: (series ? '🔁 Nowa seria: ' : k.ico + ' ' + k.news + ': ') + info.name, body: pushWhen, url: weekUrl_(d), tag: 'book-' + first.id });
+  people.forEach((x) => {
+    if (ctx.email !== x.email && (ctx.role === 'admin' || info.people)) pushStudent_(x.email, { title: '📅 ' + k.news + ' w Twoim kalendarzu', body: pushWhen, url: weekUrl_(d), tag: 'book-' + first.id });
+  });
+}
+
+/** Zmiana składu grupy: dodani i wypisani dostają maila, nauczyciel — podsumowanie. */
+function mailGroup_(L, ctx, following, added, out, credited) {
+  const when = whenOf_(L);
+  const scope = following ? ' i następne' : '';
+  const left = out.filter((x) => x.s === L.s);
+  if (!added.length && !left.length) return;
+  const rows = [['Grupa', L.name], ['Termin', when + scope]];
+  const names = (list) => list.map((x) => x.name).join(', ');
+  const what = [];
+  if (added.length) what.push(['Dopisani', names(added)]);
+  if (left.length) what.push(['Wypisani', names(left)]);
+  if (credited) what.push(['Płatność', fmtPln_(Math.round(credited * 100)) + ' za opłacone miejsca zostało jako nadpłata (panel nauczyciela). Jeśli oddajesz pieniądze, usuń ten wpis w panelu.']);
+  const title = (added.length ? '+ ' + names(added) : '') + (added.length && left.length ? ' · ' : '') + (left.length ? '− ' + names(left) : '');
+  teacherMail_(ctx, '👥 ' + L.name + ': ' + title + ' — ' + when, 'Zmiana uczestników', 'Zmienił się skład spotkania grupowego.', rows.concat(what), [weekCta_(dateOf_(L))]);
+  const tell = (list, subject, head, text) => list.filter((x) => x.email).forEach((x) => {
+    studentMail_(x.email, subject + when, head, 'Cześć ' + firstName_(x.name) + '! ' + text, rows, [manageCta_(x.email)]);
+    if (ctx.email !== x.email) pushStudent_(x.email, { title: subject.replace(/: $/, ''), body: L.name + ' · ' + when + scope, url: weekUrl_(dateOf_(L)), tag: 'grp-' + L.id });
+  });
+  tell(added, '👥 Spotkanie grupowe: ', 'Masz nowe spotkanie grupowe', 'Jesteś na liście spotkania grupowego.');
+  tell(left, '❌ Wypisano Cię ze spotkania: ', 'Wypisano Cię ze spotkania', 'Nie ma Cię już na liście tego spotkania grupowego.');
+  pushTeacher_(ctx, { title: '👥 ' + L.name + ': ' + title, body: when + scope, url: weekUrl_(dateOf_(L)), tag: 'grp-' + L.id });
 }
 
 function mailMoved_(L, plan, ctx, following) {
@@ -2133,36 +2566,40 @@ function mailMoved_(L, plan, ctx, following) {
   const oldWhen = plShort_(dateOf_(L)) + ' ' + L.s.slice(11, 16) + ' (' + L.duration + ' min)';
   const newWhen = plShort_(first.slot.date) + ' ' + first.slot.time + ' (' + first.slot.dur + ' min)';
   const more = following && plan.length > 1 ? ' + ' + (plan.length - 1) + ' kolejnych' : '';
-  const rows = [['Uczeń', L.name], ['Było', oldWhen], ['Jest', newWhen + more]];
+  const k = kindText_(L);
+  const rows = [[k.who, L.name], ['Było', oldWhen], ['Jest', newWhen + more]];
   if (following) rows.push(['Zakres', 'ta i wszystkie następne lekcje z serii']);
   teacherMail_(ctx, '✏️ Zmiana terminu: ' + L.name + ' — ' + oldWhen + ' → ' + newWhen + more,
     'Zmiana terminu lekcji', L.name + ' — lekcja ma nowy termin.', rows, [weekCta_(first.slot.date)]);
-  studentMail_(L.email, '✏️ Nowy termin lekcji: ' + newWhen, 'Nowy termin lekcji',
-    'Cześć ' + firstName_(L.name) + '! Termin Twojej lekcji został zmieniony.', rows.slice(1), [manageCta_(L.email)]);
+  const people = expand_(L);
+  people.forEach((x) => studentMail_(x.email, '✏️ Nowy termin ' + k.of + ': ' + newWhen, 'Nowy termin ' + k.of,
+    'Cześć ' + firstName_(x.name) + '! Termin ' + (L.people ? 'spotkania grupowego „' + L.name + '”' : 'Twojej lekcji') + ' został zmieniony.', rows.slice(1), [manageCta_(x.email)]));
   const n = { body: oldWhen + ' → ' + newWhen + more, url: weekUrl_(first.slot.date), tag: 'move-' + L.id };
-  if (ctx.email !== L.email) pushStudent_(L.email, Object.assign({ title: '✏️ Zmiana terminu Twojej lekcji' }, n));
+  people.forEach((x) => { if (ctx.email !== x.email) pushStudent_(x.email, Object.assign({ title: '✏️ Zmiana terminu Twojej lekcji' }, n)); });
   pushTeacher_(ctx, Object.assign({ title: '✏️ ' + L.name + ' — zmiana terminu' }, n));
 }
 
 function mailCancelled_(L, targets, ctx, following, credited) {
   const when = plShort_(dateOf_(L)) + ' ' + L.s.slice(11, 16) + ' (' + L.duration + ' min)';
-  const rows = [['Uczeń', L.name], ['Termin', when]];
+  const people = expand_(L);
+  const rows = [[kindText_(L).who, L.name], ['Termin', when]];
   if (following) rows.push(['Zakres', 'ta i wszystkie następne (' + targets.length + ' lekcji)']);
-  const paid = targets.filter((t) => t.paid);                         // targets = [L] albo L i następne z serii
+  const paid = expandAll_(targets).filter((t) => t.paid);             // targets = [L] albo L i następne z serii
   const card = paid.some((t) => t.paid === 'card');
   const payRow = !paid.length ? [] : [['Płatność',
-    (following ? 'opłacone lekcje: ' + paid.length : L.paid === 'card' ? 'była opłacona kartą / BLIK-iem (Stripe)' : 'była oznaczona jako opłacona') +
+    (following || L.people ? 'opłacone lekcje: ' + paid.length : L.paid === 'card' ? 'była opłacona kartą / BLIK-iem (Stripe)' : 'była oznaczona jako opłacona') +
     (credited
       ? ' — ' + fmtPln_(Math.round(credited * 100)) + ' zostało uczniowi jako nadpłata (panel nauczyciela) i zaliczy się na kolejne lekcje. ' +
         'Jeśli oddajesz pieniądze' + (card ? ' (panel Stripe → Płatności → Zwróć)' : '') + ', usuń ten wpis w panelu.'
       : card ? ' — zwróć pieniądze w panelu Stripe (Płatności → Zwróć) albo zalicz je na inną lekcję' : ' — zwróć pieniądze albo zalicz je na inną lekcję')]];
   teacherMail_(ctx, '❌ Odwołana lekcja: ' + L.name + ' — ' + when + (following ? ' i następne' : ''),
     following ? 'Odwołana seria lekcji' : 'Odwołana lekcja', L.name + ' — lekcja została odwołana.', rows.concat(payRow), [weekCta_(dateOf_(L))]);
-  studentMail_(L.email, '❌ Lekcja odwołana: ' + when, 'Lekcja odwołana',
-    'Cześć ' + firstName_(L.name) + '! ' + (following ? 'Twoje lekcje (od tej daty) zostały odwołane.' : 'Twoja lekcja została odwołana.'),
-    rows.slice(1), [manageCta_(L.email)]);
+  people.forEach((x) => studentMail_(x.email, '❌ ' + (L.people ? 'Spotkanie grupowe odwołane: ' : 'Lekcja odwołana: ') + when, L.people ? 'Spotkanie grupowe odwołane' : 'Lekcja odwołana',
+    'Cześć ' + firstName_(x.name) + '! ' + (following ? 'Twoje lekcje (od tej daty) zostały odwołane.'
+      : L.people ? 'Spotkanie grupowe „' + L.name + '” zostało odwołane.' : 'Twoja lekcja została odwołana.'),
+    rows.slice(1), [manageCta_(x.email)]));
   const n = { body: when + (following ? ' i wszystkie następne' : ''), url: weekUrl_(dateOf_(L)), tag: 'cancel-' + L.id };
-  if (ctx.email !== L.email) pushStudent_(L.email, Object.assign({ title: '❌ Twoja lekcja została odwołana' }, n));
+  people.forEach((x) => { if (ctx.email !== x.email) pushStudent_(x.email, Object.assign({ title: '❌ Twoja lekcja została odwołana' }, n)); });
   pushTeacher_(ctx, Object.assign({ title: '❌ ' + L.name + ' — odwołana lekcja' }, n));
 }
 
@@ -2594,8 +3031,8 @@ function actionDiscordFeed_(body) {
   const now = Date.now();
   const until = now + hours * 3600000;
   // bot łączy lekcje z uczniami po polu email — uczeń bez emaila ma tam „id:…” (feedKey_)
-  const lessons = rangeModels_(todayStr_(), addDaysStr_(localIso_(new Date(until)).slice(0, 10), 1))
-    .filter((m) => m.kind === 'lesson' && !m.allDay)
+  const lessons = expandAll_(rangeModels_(todayStr_(), addDaysStr_(localIso_(new Date(until)).slice(0, 10), 1))
+    .filter((m) => m.kind === 'lesson' && !m.allDay))                  // grupa: przypomnienie dla każdego uczestnika
     .map((m) => {
       const st = studentFor_(m);
       return { id: m.id, s: m.s, e: m.e, dur: m.duration, start: parseLocal_(m.s).getTime(), end: parseLocal_(m.e).getTime(),

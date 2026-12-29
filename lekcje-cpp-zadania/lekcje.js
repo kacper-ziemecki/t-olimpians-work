@@ -2608,6 +2608,66 @@ const LEKCJE = [
             },
         ],
     },
+    {
+        temat: 'Grafy od zera',
+        prefix: 'gr-',
+        dzial: 'Algorytmy na finalistę OIJ',
+        plik: 'grafy.html',
+        // Treści są w grafy-zadania/, a zadania na stronę wstawia node grafy-zadania/wstaw.js (bez kart ćwiczeń i spisu z build.js).
+        wlasnaStrona: true,
+        pliki: ['grafy-cwiczenia-1.js', 'grafy-cwiczenia-2.js', 'grafy-cwiczenia-3.js'],
+        note: 'Zadania autorskie do strony o grafach: wczytywanie, rodzaje grafów, słowniczek, zapisywanie, DFS, etap szkolny, plansza i drzewo.',
+        kroki: [
+            {
+                nr: 1, kotwica: 'intro', spis: 'Czym jest graf',
+                nazwa: '1 · Czym jest graf',
+                kategoria: 'Grafy od zera / czym jest graf',
+                note: 'Wczytywanie krawędzi, sąsiedzi, stopnie i pierwsze wagi.',
+            },
+            {
+                nr: 2, kotwica: 'rodzaje', spis: 'Rodzaje grafów',
+                nazwa: '2 · Rodzaje grafów',
+                kategoria: 'Grafy od zera / rodzaje grafów',
+                note: 'Ulice jednokierunkowe, loty z cenami, szefowie i podwładni, plansza i skoczek.',
+            },
+            {
+                nr: 3, kotwica: 'slowniczek', spis: 'Słowniczek',
+                nazwa: '3 · Słowniczek',
+                kategoria: 'Grafy od zera / słowniczek',
+                note: 'Stopień, liść, ścieżka, cykl, klika i spójność w praktyce.',
+            },
+            {
+                nr: 4, kotwica: 'zapisywanie', spis: 'Zapisywanie grafu',
+                nazwa: '4 · Zapisywanie grafu',
+                kategoria: 'Grafy od zera / zapisywanie grafu',
+                note: 'Lista, macierz, lista krawędzi i plansza: przepisywanie jednego zapisu na drugi.',
+            },
+            {
+                nr: 5, kotwica: 'dfs', spis: 'DFS',
+                nazwa: '5 · DFS',
+                kategoria: 'Grafy od zera / DFS',
+                note: 'Dokąd da się dojść, ile jest grup, czy jest cykl i co jest po kolei odwiedzane.',
+            },
+            {
+                nr: 6, kotwica: 'zadania', spis: 'Etap szkolny',
+                nazwa: '6 · Etap szkolny',
+                kategoria: 'Grafy od zera / etap szkolny',
+                note: 'Krótkie zadania w stylu etapu szkolnego OIJ.',
+            },
+            {
+                nr: 7, kotwica: 'plansza', spis: 'Plansza',
+                nazwa: '7 · Plansza',
+                kategoria: 'Grafy od zera / plansza',
+                note: 'Zadania na prostokątnych planszach: ruchy, plamy, jeziora, portale i ściany.',
+            },
+            {
+                nr: 8, kotwica: 'drzewo', spis: 'Drzewo',
+                nazwa: '8 · Drzewo',
+                kategoria: 'Grafy od zera / drzewo',
+                note: 'Rodzice i dzieci, droga do korzenia, przecinanie, poddrzewa i najdłuższa trasa.',
+            },
+        ],
+    },
 ];
 
 module.exports = { SITE, KATEGORIA, LEKCJE };

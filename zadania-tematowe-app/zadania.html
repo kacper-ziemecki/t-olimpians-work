@@ -656,6 +656,13 @@
     }
     .hint-box[open] summary::before { transform: rotate(90deg); }
     .hint-box[open] summary { margin-bottom: 10px; }
+    .rozw-kod {
+        margin: 12px 0 0; padding: 14px 16px; max-height: 480px; overflow: auto;
+        background: rgba(0,0,0,0.28); border: 1px solid var(--border); border-radius: 10px;
+        font: 13px/1.6 'JetBrains Mono', Consolas, monospace; white-space: pre; tab-size: 4;
+    }
+    .task-zrodlo { margin: 14px 0; font-size: 13.5px; opacity: .8; }
+    .task-zrodlo a, .task-plik { color: var(--accent-bright); }
 
     /* ─── SUBMIT / TESTY ─── */
     .submit-section {
@@ -1115,6 +1122,8 @@
 <script>try { if (localStorage.getItem('tolimpians_focus_mode') === '1') document.documentElement.classList.add('focus-mode'); } catch (e) {}</script>
 <script src="/motyw/menu-algorytmy.js" defer></script>
 <script src="/motyw/navbar.js" defer></script>
+<!-- duże testy, wiele poprawnych wyników i zadania interaktywne (kursy) -->
+<script src="/zadania-tematowe-app/plus.js"></script>
 <!-- NAVBAR-HEAD:END -->
 </head>
 <body>
@@ -1531,8 +1540,13 @@
             '<div class="task-section"><h4>Wejście</h4>' + paragraphs(task.input_format) + '</div>' +
             '<div class="task-section"><h4>Wyjście</h4>' + paragraphs(task.output_format) + '</div>' +
             (task.constraints && task.constraints.length ? '<div class="task-section"><h4>Ograniczenia</h4>' + renderList(task.constraints) + '</div>' : '') +
+            (task.pliki ? '<div class="task-section"><h4>Pliki</h4><p>' + task.pliki.map(function (p) {
+                return '<a class="task-plik" href="' + escapeHtml(p.url) + '" download>' + escapeHtml(p.nazwa) + ' ↓</a>';
+            }).join(' ') + ' — biblioteka do testów u siebie. Połóż ją obok programu; przy „Wyślij” sprawdzarka dołącza ją sama.</p></div>' : '') +
             (task.examples && task.examples.length ? '<div class="task-section"><h4>Przykłady</h4>' + renderExamples(task.examples) + '</div>' : '') +
             (task.hint ? '<details class="task-section hint-box"><summary>Wskazówka</summary><p>' + escapeHtml(task.hint) + '</p></details>' : '') +
+            (task.rozwiazanie ? '<details class="task-section hint-box rozw-box" data-rozw="' + task.id + '"><summary>Gotowe rozwiązanie (kod)</summary><p>Zajrzyj dopiero wtedy, gdy spróbujesz sam.</p><pre class="rozw-kod">Wczytywanie…</pre></details>' : '') +
+            (task.zrodlo ? '<p class="task-zrodlo">Źródło: ' + escapeHtml(task.zrodlo.nazwa) + ' · <a href="' + escapeHtml(task.zrodlo.url) + '" target="_blank" rel="noopener">oryginał na Szkopule ↗</a> (trzeba mieć konto w kursie). Treść i testy: T-Olimpians.</p>' : '') +
             '<button class="copy-link-bottom" type="button" data-copy-link="' + task.id + '">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>' +
                 '<span>Skopiuj link do zadania</span>' +
@@ -1576,7 +1590,10 @@
                     return res.json();
                 })
                 .then(function (tests) {
-                    task.tests = Array.isArray(tests) ? tests : [];
+                    return TolPlus.testy(task.id, Array.isArray(tests) ? tests : []);
+                })
+                .then(function (tests) {
+                    task.tests = tests;
                     return task.tests;
                 }, function (err) {
                     task._testsReq = null;
@@ -1955,8 +1972,8 @@
 
     function classifyRun(result, test, limitMs) {
         if (result.timedOut || (result.timeMs && result.timeMs > limitMs)) return 'TLE';
-        if (result.exitCode !== 0) return 'RE';
-        return normalizeOutput(result.stdout) === normalizeOutput(test.output) ? 'OK' : 'WA';
+        if (result.exitCode !== 0 && !TolPlus.uciete(result.stdout)) return 'RE';   // serwis ubija program po 32 KB wyjścia
+        return TolPlus.dobrze(test, result.stdout) ? 'OK' : 'WA';
     }
 
     function setVerdict(section, tone, text, detail) {
@@ -2094,7 +2111,7 @@
             setVerdict(section, 'run', 'Test ' + (idx + 1) + ' z ' + total + '…',
                 activeProvider ? activeProvider.name : '');
 
-            return runOnJudge(source, test.input || '').then(function (result) {
+            return runOnJudge(TolPlus.kod(task.id, source), test.input || '').then(function (result) {
                 if (result.compileError) {
                     log.style.display = 'block';
                     log.textContent = result.compileError;
@@ -2176,7 +2193,7 @@
             }
 
             checked++;
-            var pass = normalizeOutput(pasted) === normalizeOutput(t.output);
+            var pass = TolPlus.dobrze(t, pasted);
             if (pass) {
                 passCount++;
                 badge.className = 'test-badge pass';
@@ -2247,6 +2264,17 @@
     // do każdego przycisku przy każdym przerysowaniu — lista przerysowuje się przy
     // każdej literze w wyszukiwarce i każdym kliknięciu w dział.
     function wireTaskList() {
+        // kod rozwiązania pobieramy dopiero po otwarciu (zdarzenie toggle nie bąbelkuje, stąd „true”)
+        taskList.addEventListener('toggle', function (e) {
+            var box = e.target.closest ? e.target.closest('[data-rozw]') : null;
+            if (!box || !box.open || box.getAttribute('data-gotowe')) return;
+            var pre = box.querySelector('pre');
+            fetch('rozwiazania/' + encodeURIComponent(box.getAttribute('data-rozw')) + '.cpp', { cache: 'no-cache' }).then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.text();
+            }).then(function (kod) { pre.textContent = kod; box.setAttribute('data-gotowe', '1'); },
+                function () { pre.textContent = 'Nie udało się wczytać kodu. Zamknij i otwórz jeszcze raz.'; });
+        }, true);
         taskList.addEventListener('click', function (e) {
             var t = e.target;
             var btn;

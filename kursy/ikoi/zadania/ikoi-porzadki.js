@@ -1,0 +1,28 @@
+module.exports = {
+    id: 'ikoi-porzadki',
+    szkopul: 'por',
+    zrodlo: 'IKOI 2026/2027 · XXXII OI, etap II',
+    title: 'Świąteczne porządki',
+    level: 'trudne',
+    time_limit: '4 s',
+    memory_limit: '256 MB',
+    statement: [
+        'To zadanie jest interaktywne: Twój program rozmawia z biblioteką porlib.h.',
+        'Na półce, na pozycjach od 1 do n, stoją prezenty o różnych numerach od 1 do n. Nie wiesz, który gdzie stoi. Prezent numer i ma trafić na pozycję i.',
+        'Możesz tylko zamieniać miejscami prezenty z dwóch wybranych pozycji (wolno też podać dwa razy tę samą pozycję). Po każdej zamianie dowiadujesz się, ile jest teraz inwersji, czyli par, w których prezent o większym numerze stoi bardziej na lewo niż prezent o mniejszym numerze.',
+        'Na początku programu napisz #include "porlib.h". Biblioteka daje dwie funkcje:',
+        'int DajN() — zwraca n. Nie liczy się do limitu.',
+        'int Zamiana(int a, int b) — zamienia prezenty z pozycji a i b, a potem zwraca liczbę inwersji.',
+        'Gdy Zamiana zwróci 0, prezenty są ułożone i program ma się od razu skończyć. Zero trzeba zobaczyć co najmniej raz, nawet jeśli prezenty od początku stoją dobrze. Wolno wykonać najwyżej m zamian; zamiana pozycji z nią samą też się liczy. Nie czytaj niczego ze standardowego wejścia i niczego nie wypisuj.',
+    ],
+    input_format: ['Dane czyta biblioteka, a nie Twój program. Do testów u siebie podaj w pierwszym wierszu liczby całkowite n i m (liczba prezentów i limit zamian), a w drugim n różnych liczb od 1 do n: numery prezentów na kolejnych pozycjach.'],
+    output_format: ['Wynik wypisuje biblioteka: OK, jeśli prezenty zostały ułożone, albo ZLE z powodem.'],
+    constraints: ['2 ≤ n ≤ 10 000', 'n ≤ 6: m = 200', 'n ≤ 100: m = 20 000', 'n ≤ 1000: m = 25 000', 'n ≤ 5000: m = 15 010', 'n ≤ 10 000: m = 19 999'],
+    examples: [
+        { input: '4 200\n2 1 4 3', note: 'Przykładowa rozmowa: Zamiana(1, 2) ustawia 1 2 4 3 i zwraca 1. Zamiana(3, 4) ustawia 1 2 3 4 i zwraca 0, więc program się kończy.' },
+    ],
+    hint: 'Zamiana dwóch pozycji zmienia liczbę inwersji o nieparzystą liczbę. Co mówi jej znak, a co wielkość? Spróbuj najpierw poznać całą kolejność.',
+    testy: ['2 200\n1 2', '2 200\n2 1', '6 200\n6 5 4 3 2 1', '5 200\n3 1 5 2 4', ['los', 100, 20000], ['malejacy', 100, 20000], ['los', 1000, 25000], ['przeplot', 1000, 25000], ['los', 4999, 15010], ['malejacy', 5000, 15010], ['los', 10000, 19999], ['przeplot', 10000, 19999], ['przesuniety', 10000, 19999, 1], ['przesuniety', 9999, 19999, 9998]],
+    stres: (r) => { const n = r.int(2, r.z([4, 7, 30])); return `${n} ${2 * n - 1}\n${r.perm(n).join(' ')}`; },
+    brut: () => 'OK',
+};

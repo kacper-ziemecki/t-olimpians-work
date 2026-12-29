@@ -168,12 +168,16 @@ function writeJson(file, meta, data) {
 
 const taskUrl = (id) => `${SITE}/zadania-tematowe-app/zadania.html#${id}`;
 
+// Zadania kursów (kursy/narzedzia.js) mają numery od 5001 i stoją zawsze na końcu — lekcje ich nie ruszają.
+const zKursu = (t) => (t.number || 0) >= 5001;
+
 // Jedna lekcja: jej zadania wchodzą na swoje dotychczasowe miejsce i dostają te same numery co przy pełnym przebiegu.
 function writeZadaniaLekcji(built) {
     const meta = readJson(ZADANIA_JSON);
     const lekcyjne = (t) => LEKCJE.findIndex((l) => t.id.startsWith(l.prefix));
     const moja = LEKCJE.indexOf(ROBIONE[0]);
-    const inne = meta.data.tasks.filter((t) => lekcyjne(t) !== moja);
+    const kursowe = meta.data.tasks.filter(zKursu);
+    const inne = meta.data.tasks.filter((t) => !zKursu(t) && lekcyjne(t) !== moja);
     const przed = inne.filter((t) => lekcyjne(t) < moja);
     const po = inne.filter((t) => lekcyjne(t) > moja);
     let num = przed.reduce((m, t) => Math.max(m, t.number || 0), 0);
@@ -183,7 +187,7 @@ function writeZadaniaLekcji(built) {
         return o;
     });
     po.forEach((t) => { t.number = ++num; });
-    meta.data.tasks = przed.concat(fresh, po);
+    meta.data.tasks = przed.concat(fresh, po, kursowe);
     writeJson(ZADANIA_JSON, meta, meta.data);
     podzielTesty();
     return fresh;
@@ -193,14 +197,15 @@ function writeZadania(built) {
     if (PREFIKS) return writeZadaniaLekcji(built);
     const meta = readJson(ZADANIA_JSON);
     const prefixes = LEKCJE.map((l) => l.prefix);
-    const rest = meta.data.tasks.filter((t) => !prefixes.some((p) => t.id.startsWith(p)));
+    const kursowe = meta.data.tasks.filter(zKursu);
+    const rest = meta.data.tasks.filter((t) => !zKursu(t) && !prefixes.some((p) => t.id.startsWith(p)));
     let num = rest.reduce((m, t) => Math.max(m, t.number || 0), 0);
     const fresh = built.map((b) => {
         const o = { id: b.id, number: ++num };
         for (const [k, v] of Object.entries(b)) if (!k.startsWith('_') && k !== 'id') o[k] = v;
         return o;
     });
-    meta.data.tasks = rest.concat(fresh);
+    meta.data.tasks = rest.concat(fresh, kursowe);
     writeJson(ZADANIA_JSON, meta, meta.data);
     // Testy idą do zadania-tematowe-app/testy/<id>.json — strona pobiera je dopiero przy „Wyślij”.
     podzielTesty();
@@ -236,7 +241,7 @@ function writeLekcjeJson(built) {
         cat,
         topics: LEKCJE.filter((l) => dzialLekcji(l) === cat).map((l) => (ROBIONE.includes(l) ? temat(l) : stary(l))),
     }));
-    writeJson(LEKCJE_JSON, meta, data);
+    writeJson(LEKCJE_JSON, meta, data.concat(meta.data.filter((d) => d.cat === 'Kursy')));
 }
 
 // ------------------------------------------------------------------ wstawki do pliku lekcji

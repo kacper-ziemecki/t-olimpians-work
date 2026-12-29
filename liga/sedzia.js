@@ -5,6 +5,17 @@
    (Compiler Explorer, a gdy nie odpowiada — Wandbox). Różnica: w konkursie nie pokazujemy treści testów.
    ══════════════════════════════════════════════════════════════════ */
 
+// Duże testy z generatorów, zadania z wieloma poprawnymi wynikami i interaktywne (kursy): zadania-tematowe-app/plus.js
+let plus = null;
+const wczytajPlus = () => plus ||= new Promise((ok, zle) => {
+  if(window.TolPlus) return ok(window.TolPlus);
+  const s = document.createElement("script");
+  s.src = "/zadania-tematowe-app/plus.js";
+  s.onload = () => ok(window.TolPlus);
+  s.onerror = () => { plus = null; zle(new Error("Nie udało się wczytać sprawdzarki.")); };
+  document.head.append(s);
+});
+
 const GODBOLT = ["g132", "g142", "gsnapshot"], WANDBOX = ["gcc-13.2.0", "gcc-head"];
 const LIMIT_MS = 45000;                  // Compiler Explorer przerywa zbyt wolny program dopiero po ok. 20 s
 let dziala = null;                       // { kto, kompilator }, które ostatnio odpowiedziały
@@ -57,8 +68,10 @@ const limitMs = s => { const m = /([\d.,]+)\s*(ms)?/i.exec(s || ""); const v = m
 export async function ocen(zad, kod, { wszystkie, postep, przyklady }){
   const r = await fetch("/zadania-tematowe-app/testy/" + zad.id + ".json");
   if(!r.ok) throw new Error("Nie udało się pobrać testów.");
-  const testy = await r.json(), limit = limitMs(zad.czas);
-  const werdykt = (x, wy) => x.wolno || x.ms > limit ? "TLE" : x.kod ? "RE" : norma(x.wy) === norma(wy) ? "OK" : "WA";
+  const P = await wczytajPlus(), testy = await P.testy(zad.id, await r.json()), limit = limitMs(zad.czas);
+  kod = P.kod(zad.id, kod);
+  // t = test { input, output }; przykłady z rundy nie mają pola plus, więc bierzemy je z pierwszego testu
+  const werdykt = (x, t) => x.wolno || x.ms > limit ? "TLE" : x.kod && !P.uciete(x.wy) ? "RE" : P.dobrze(t, x.wy) ? "OK" : "WA";
   const ce = x => ({ w: "CE", p: 0, zaliczone: 0, razem: testy.length, test: 0, ms: 0, log: x.ce });
   let w = "OK", zaliczone = 0, test = 0, ms = 0;
   if(przyklady){
@@ -66,7 +79,7 @@ export async function ocen(zad, kod, { wszystkie, postep, przyklady }){
     for(const p of zad.przyklady){
       const x = await uruchom(kod, p.we);
       if(x.ce) return ce(x);
-      pr = werdykt(x, p.wy);
+      pr = werdykt(x, { input: p.we, output: p.wy, plus: testy[0]?.plus });
       if(pr !== "OK") break;
     }
     przyklady(pr);
@@ -75,7 +88,7 @@ export async function ocen(zad, kod, { wszystkie, postep, przyklady }){
     postep(i + 1, testy.length);
     const x = await uruchom(kod, testy[i].input || "");
     if(x.ce) return ce(x);
-    const tu = werdykt(x, testy[i].output);
+    const tu = werdykt(x, testy[i]);
     ms = Math.max(ms, x.ms);
     if(tu === "OK"){ zaliczone++; continue; }
     if(w === "OK"){ w = tu; test = i + 1; }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kalendarz lekcji — T-Olimpians</title>
     <meta name="robots" content="noindex">
-    <meta name="description" content="Kalendarz lekcji T-Olimpians Team Poland. Zobacz wolne terminy i umów lekcję 20, 45 lub 60 minut — jednorazowo albo co tydzień.">
+    <meta name="description" content="Kalendarz lekcji T-Olimpians Team Poland. Zobacz wolne terminy i umów lekcję na dowolną liczbę minut, spotkanie grupowe albo darmowe pierwsze spotkanie.">
     <link rel="icon" href="../img/favicon2.png">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#1D1E20">
@@ -467,6 +467,17 @@
         .pop-pay-sub .link-btn { font-size: 12px; }
         .pop-pay .btn { flex-shrink: 0; }
 
+        /* uczestnicy spotkania grupowego */
+        .pop-people { margin-top: 12px; padding: 11px 14px 6px; border-radius: 12px; background: rgba(90,158,108,.07); border: 1px solid rgba(90,158,108,.22); max-height: 260px; overflow-y: auto; }
+        .pp { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 0; border-top: 1px solid rgba(242,239,233,.06); font-size: 13.5px; }
+        .pop-people .pop-pay-l + .pp { border-top: 0; }
+        .pp-n { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+        .pp-n a { color: inherit; text-decoration: none; }
+        .pp-n a:hover { color: var(--accent-bright); text-decoration: underline; }
+        .pp-n small { display: block; font-weight: 400; font-size: 12px; color: var(--text-muted); }
+        .pp .link-btn { font-size: 12.5px; white-space: nowrap; }
+        .pp .st { font: 600 10px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; padding: 2px 7px; border-radius: 5px; color: #8cc4ae; background: rgba(100,170,144,.14); white-space: nowrap; }
+
         /* akcje: równe kafelki */
         .pop-grid { display: grid; gap: 8px; margin-top: 12px; }
         .pop-act {
@@ -602,6 +613,43 @@
             background: #5a9e6c; border-color: transparent; color: #08170D;
             box-shadow: 0 4px 16px rgba(0,0,0,0.45);
         }
+        .dur-own {
+            flex: 1.3; min-width: 96px; height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+            border-radius: 10px; border: 1px solid var(--border); background: rgba(52,54,58,.85); cursor: text;
+            font: 600 14px var(--font-mono); color: var(--text-secondary); transition: border-color .2s, box-shadow .2s;
+        }
+        .dur-own input[type="number"] {
+            flex: 1; width: 0; min-width: 0; background: none; border: 0; outline: none; padding: 0; text-align: right;
+            color: var(--text-primary); font: inherit; appearance: textfield; -moz-appearance: textfield;
+        }
+        .dur-own input::-webkit-inner-spin-button, .dur-own input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        .dur-own input::placeholder { color: var(--text-muted); }
+        .dur-own:focus-within { border-color: rgba(90,158,108,.55); box-shadow: 0 0 0 3px rgba(90,158,108,.12); }
+        .dur-own.active { border-color: #5a9e6c; }
+        .dur-own.bad { border-color: var(--err); }
+        /* rodzaj spotkania */
+        .type-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 14px; }
+        .type-seg button {
+            min-height: 54px; padding: 7px 6px; border-radius: 10px; border: 1px solid var(--border); background: rgba(52,54,58,.85);
+            color: var(--text-primary); font: 600 13.5px var(--font-body); line-height: 1.25; cursor: pointer; transition: all .2s;
+        }
+        .type-seg button small { display: block; font: 400 11.5px var(--font-body); color: var(--text-muted); margin-top: 2px; }
+        .type-seg button:hover { border-color: rgba(90,158,108,.45); }
+        .type-seg button.active { border-color: #5a9e6c; background: rgba(90,158,108,.16); }
+        .type-seg button.active small { color: var(--accent-bright); }
+        .type-note { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; color: #8cc4ae; background: rgba(100,170,144,.07); border: 1px solid rgba(100,170,144,.3); }
+        /* uczestnicy grupy */
+        .ppl { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+        .ppl-row { display: grid; grid-template-columns: 1fr 1fr 32px; gap: 8px; align-items: center; }
+        .ppl-tools { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; }
+        .f-hint { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin: -8px 0 14px; }
+        @media (max-width: 480px) {
+            .dur-chips { flex-wrap: wrap; }
+            .dur-chips button { min-width: 60px; }
+            .dur-own { flex-basis: 100%; }
+            .ppl-row { grid-template-columns: 1fr 32px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+            .ppl-row .pp-email { grid-column: 1; grid-row: 2; }
+        }
         .avail {
             font-size: 13px; padding: 10px 12px; border-radius: 10px; margin-bottom: 14px; line-height: 1.45;
             background: rgba(242,239,233,.03); border: 1px solid var(--border); color: var(--text-secondary);
@@ -611,6 +659,7 @@
         .avail.warn { color: #cbb87b; border-color: rgba(193,166,97,.35); background: rgba(193,166,97,.07); }
         .force-row { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; color: #cbb87b; margin: -6px 0 14px; cursor: pointer; }
         .force-row input { accent-color: #b79151; margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
+        .ev-kind { font-style: normal; font-weight: 600; font-size: .92em; margin-left: 5px; opacity: .9; white-space: nowrap; }
         .ev.saving {
             background-image: repeating-linear-gradient(135deg, rgba(242,239,233,.18) 0 7px, transparent 7px 14px), var(--ev-bg);
             background-size: 20px 20px, auto; animation: savingStripes .8s linear infinite; cursor: progress;
@@ -1100,6 +1149,7 @@ const DEFAULT_CFG = {
     dayStart: '10:00', dayEnd: '21:00', durations: [20, 45, 60], slotStep: 5,
     minNoticeMin: 30, maxDaysAhead: 60, seriesWeeks: [4, 8, 12, 16, 0], maxSeriesWeeks: 40,
     publicNames: 'short', allDayBlocks: true, limits: {},
+    custom: null, group: null, intro: null,          // własna długość, grupy, darmowe spotkania — włącza backend, który je zna
     pay: { account: '36109016230000000151997290', recipient: 'T-Olimpians', card: false }
 };
 const LS_KEYS = {
@@ -1155,6 +1205,7 @@ function plural(n, one, few, many) {
     const n10 = n % 10, n100 = n % 100;
     return n10 >= 2 && n10 <= 4 && !(n100 >= 12 && n100 <= 14) ? few : many;
 }
+const peopleWord = (n) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 const lessonsWord = (n) => `${n} ${plural(n, 'lekcja', 'lekcje', 'lekcji')}`;
 function hoursLabel(min) {
     const h = Math.floor(min / 60), m = min % 60;
@@ -1302,6 +1353,7 @@ const byId = (id) => S.events.find((e) => e.id === id) || (S.me && S.me.upcoming
 const isStarted = (e) => e.s <= nowIso();
 const isOver = (e) => (e.allDay ? e.e <= nowWaw().date : e.e <= nowIso());
 const colorOf = () => LESSON_COLOR;
+const canLeave = (e) => e.kind === 'lesson' && !!e.canLeave && !isStarted(e);     // uczestnik grupy, której sam nie założył
 const canEdit = (e) => e.kind === 'lesson' && !!e.canEdit && (S.role === 'admin' || !isStarted(e));
 
 async function refresh() {
@@ -1493,7 +1545,7 @@ function render() {
 // „odbyła się” = już się zaczęła. Lekcje sprzed początku rozliczeń w panelu (settled) liczą się jak opłacone.
 function payState(e) {
     if (e.kind !== 'lesson' || !(S.role === 'admin' || e.mine)) return '';
-    const paid = !!(e.paid || e.settled);
+    const paid = !!(e.paid || e.settled || e.free);
     if (isStarted(e)) return paid ? 'st-done' : 'st-due';
     return paid ? 'st-pre' : 'st-plan';
 }
@@ -1526,6 +1578,8 @@ function slicesFor(date) {
 function allDayFor(date) { return S.events.filter((e) => e.allDay && e.s <= date && date < e.e); }
 
 // Nachodzące na siebie wydarzenia układamy obok siebie, jak w Kalendarzu Google.
+// (Bardzo krótkie spotkanie ma na ekranie wysokość kwadransa — inaczej nie dałoby się przeczytać imienia).
+const seenEnd = (it) => Math.max(it.b, it.a + 15);
 function layoutDay(items) {
     items.sort((x, y) => x.a - y.a || (y.b - y.a) - (x.b - x.a));
     const out = [];
@@ -1536,7 +1590,7 @@ function layoutDay(items) {
         cluster.forEach((it) => {
             let c = cols.findIndex((end) => end <= it.a);
             if (c < 0) { c = cols.length; cols.push(0); }
-            cols[c] = it.b;
+            cols[c] = seenEnd(it);
             it.col = c;
         });
         cluster.forEach((it) => { it.cols = cols.length; out.push(it); });
@@ -1545,7 +1599,7 @@ function layoutDay(items) {
     items.forEach((it) => {
         if (cluster.length && it.a >= clusterEnd) { flush(); clusterEnd = -1; }
         cluster.push(it);
-        clusterEnd = Math.max(clusterEnd, it.b);
+        clusterEnd = Math.max(clusterEnd, seenEnd(it));
     });
     if (cluster.length) flush();
     return out;
@@ -1745,7 +1799,8 @@ function evHtml(it) {
     const style = `top:${top}px;height:${h}px;left:calc(${(it.col / it.cols) * 100}% + 2px);width:calc(${100 / it.cols}% - 5px)`;
 
     const name = e.kind === 'lesson' ? e.name : e.title;
-    const you = (e.mine ? '<i class="you">Ty</i>' : '') + (e.kind === 'lesson' && e.paid ? '<i class="paid-mark" title="Opłacona">✓</i>' : '');
+    const kind = e.type === 'group' ? `<i class="ev-kind" title="Spotkanie grupowe">${e.count || ''} os.</i>` : e.type === 'intro' ? '<i class="ev-kind" title="Darmowe spotkanie poznawcze">🎁</i>' : '';
+    const you = kind + (e.mine ? '<i class="you">Ty</i>' : '') + (e.kind === 'lesson' && e.paid ? '<i class="paid-mark" title="Opłacona">✓</i>' : '');
     let inner;
     if (h < 36) {
         inner = `<span class="ev-name">${esc(name)}${you}</span><span class="ev-time">${e.start}${e.recurring ? ' ↻' : ''}</span>`;
@@ -1847,13 +1902,15 @@ function reasonText(chk) {
     }
 }
 // Kliknięcie w siatkę: przyciągamy do kwadransa, a jeśli tuż przed nami kończy się lekcja — zaczynamy zaraz po niej.
+const stepUp = (m) => Math.ceil(m / S.cfg.slotStep) * S.cfg.slotStep;
 function suggestStart(date, rawMin, dur) {
     const start = Math.floor(rawMin / 15) * 15;
     let chk = checkSlot(date, start, dur);
     let pick = chk.ok ? start : null;
-    if (!chk.ok && chk.reason === 'busy' && chk.hit.b > start && chk.hit.b < start + 15) {
-        const c2 = checkSlot(date, chk.hit.b, dur);
-        if (c2.ok) { pick = chk.hit.b; chk = c2; }
+    const after = !chk.ok && chk.reason === 'busy' ? stepUp(chk.hit.b) : 0;
+    if (after > start && after < start + 15) {
+        const c2 = checkSlot(date, after, dur);
+        if (c2.ok) { pick = after; chk = c2; }
     }
     if (pick === null) return { ok: false, chk };
     if (chk.outside) return { ok: false, chk: { reason: 'adminOutside', date } };
@@ -1865,7 +1922,7 @@ function freeStarts(date, dur, excludeId, extra) {
     const cands = [];
     rangesFor(date).forEach(([x, y]) => {
         for (let m = x; m + dur <= y; m += 15) cands.push(m);
-        slicesFor(date).forEach((sl) => { if (sl.b >= x && sl.b + dur <= y) cands.push(sl.b); });   // zaraz po innej lekcji
+        slicesFor(date).forEach((sl) => { const b = stepUp(sl.b); if (b >= x && b + dur <= y) cands.push(b); });   // zaraz po innej lekcji
     });
     if (extra) cands.push(toMin(extra));
     return [...new Set(cands)].sort((a, b) => a - b).filter((m) => checkSlot(date, m, dur, excludeId).ok);
@@ -2058,6 +2115,8 @@ function popoverHtml(ev) {
     const chips = [];
     if (lesson) {
         if (ev.mine) chips.push('<span class="pop-chip you">Twoja</span>');
+        if (ev.type === 'group') chips.push(`<span class="pop-chip">grupa · ${peopleWord(ev.count || 0)}</span>`);
+        if (ev.type === 'intro') chips.push('<span class="pop-chip">darmowe · poznawcze</span>');
         if (ev.recurring) chips.push('<span class="pop-chip">↻ co tydzień</span>');
         if (isOver(ev)) chips.push('<span class="pop-chip">Odbyła się</span>');
         else if (isStarted(ev)) chips.push('<span class="pop-chip">Trwa</span>');
@@ -2090,7 +2149,12 @@ function popoverHtml(ev) {
     const price = admin && typeof ev.amount === 'number' ? ev.amount : null;
     const amount = price !== null ? `<span>${fmtPrice(price)}</span>` : '';
     const panelLink = admin && ev.sid ? ` · <a class="link-btn" href="${esc(panelUrl(ev.sid))}">rozliczenie ucznia →</a>` : '';
-    if (ev.paid) {
+    if (ev.type === 'group') h += peopleHtml(ev);
+    else if (ev.free) {
+        h += `<div class="pop-pay paid"><div class="pop-pay-main"><div class="pop-pay-l">Płatność</div>
+            <div class="pop-pay-v"><span class="st ok">Darmowe</span></div>
+            <div class="pop-pay-sub">pierwsze spotkanie, na poznanie się${panelLink}</div></div></div>`;
+    } else if (ev.paid) {
         const via = admin && ev.paidVia ? (ev.paidVia === 'card' ? 'karta / BLIK (Stripe) · ' : 'oznaczona ręcznie · ') : '';
         h += `<div class="pop-pay paid"><div class="pop-pay-main"><div class="pop-pay-l">Płatność</div>
             <div class="pop-pay-v">${amount}<span class="st ok">✓ Opłacona</span></div>
@@ -2106,9 +2170,13 @@ function popoverHtml(ev) {
             ${(S.cfg.pay || {}).off ? '' : '<button class="btn sm primary" type="button" data-act="pay">💳 Zapłać</button>'}</div>`;
     }
 
-    if (canEdit(ev)) {
-        h += `<div class="pop-grid" style="grid-template-columns:repeat(2,1fr)">
+    if (canLeave(ev)) {
+        h += '<div class="pop-grid one"><button class="pop-act danger" type="button" data-act="leave"><span class="ai">✕</span>Wypisz mnie z tego spotkania</button></div>';
+    } else if (canEdit(ev)) {
+        const people = admin && ev.type === 'group';
+        h += `<div class="pop-grid" style="grid-template-columns:repeat(${people ? 3 : 2},1fr)">
             <button class="pop-act" type="button" data-act="edit"><span class="ai">⇄</span>Zamień termin</button>
+            ${people ? '<button class="pop-act" type="button" data-act="people"><span class="ai">☰</span>Uczestnicy</button>' : ''}
             <button class="pop-act danger" type="button" data-act="cancel"><span class="ai">✕</span>Odwołaj</button></div>`;
     } else if (S.role === 'public' && !S.staff && !isStarted(ev)) {
         h += '<div class="pop-foot">To Twoja lekcja? Zaloguj się w <button class="link-btn" type="button" data-act="mine">Moje lekcje →</button>, żeby zamienić termin albo ją odwołać.</div>';
@@ -2116,19 +2184,42 @@ function popoverHtml(ev) {
     return h;
 }
 
+// Grupa: każdy płaci za siebie. Nauczyciel oznacza wpłaty, pozostali mają „Zapłać” przy swoim imieniu.
+function peopleHtml(ev) {
+    const admin = S.role === 'admin';
+    const rows = (ev.people || []).map((p) => {
+        const name = admin && p.sid ? `<a href="panel.html?uczen=${encodeURIComponent(p.sid)}" title="Rozliczenie ucznia">${esc(p.name)}</a>` : esc(p.name);
+        const sub = [];
+        if (admin && !ev.free) sub.push(typeof p.amount === 'number' ? fmtPrice(p.amount) : 'brak kwoty');
+        if (admin && p.email) sub.push(esc(p.email));
+        if (p.me && !admin) sub.push('to Ty');
+        let right = '';
+        if (ev.free) right = '';
+        else if (p.paid) right = '<span class="st">✓ opłacone</span>' + (admin ? `<button class="link-btn" type="button" data-act="paid-off" data-ref="${esc(p.ref)}">Cofnij</button>` : '');
+        else if (p.settled) right = '<span class="st">rozliczone</span>';
+        else if (admin) right = `<button class="link-btn" type="button" data-act="paid-on" data-ref="${esc(p.ref)}">✓ Oznacz jako opłacone</button>`;
+        else right = `<button class="btn sm${p.me ? ' primary' : ''}" type="button" data-act="pay" data-ref="${esc(p.ref)}">💳 Zapłać</button>`;
+        return `<div class="pp"><span class="pp-n">${name}${sub.length ? `<small>${sub.join(' · ')}</small>` : ''}</span>${right}</div>`;
+    }).join('');
+    return `<div class="pop-people"><div class="pop-pay-l">Uczestnicy${ev.free ? ' · spotkanie darmowe' : ''}</div>${rows}</div>`;
+}
+
 popEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const ev = byId(S.popId);
     const act = b.dataset.act;
+    const ref = b.dataset.ref;
     if (act === 'close') { closePopover(); return; }
     if (!ev) { closePopover(); return; }
     closePopover();
     if (act === 'edit') openLessonModal('edit', ev, {});
     else if (act === 'cancel') openCancelModal(ev);
     else if (act === 'mine') openDrawer();
-    else if (act === 'pay') openPayModal(ev);
-    else if (act === 'paid-on' || act === 'paid-off') setLessonPaid(ev, act === 'paid-on');
+    else if (act === 'people') openPeopleModal(ev);
+    else if (act === 'leave') openLeaveModal(ev);
+    else if (act === 'pay') openPayModal(ev, ref);
+    else if (act === 'paid-on' || act === 'paid-off') setLessonPaid(ev, act === 'paid-on', ref);
 });
 document.addEventListener('pointerdown', (e) => {
     if (popEl.hidden) return;
@@ -2194,6 +2285,7 @@ function payHtml(d) {
     let h = `<div class="pay-sum"><div class="pay-what"><b>${esc(d.name || 'Lekcja')}</b>
             <span>${cap(fmtLong(d.date))} · ${d.start}–${d.end} · ${d.duration} min</span></div>
         <div class="pay-amt${loading ? ' loading' : ''}">${loading ? '…' : d.price !== null ? fmtPrice(d.price) : '—'}</div></div>`;
+    if (d.free) return h + '<div class="pay-done">To spotkanie jest darmowe — nic nie płacisz.</div>';
     if (d.paid) return h + '<div class="pay-done">✓ Ta lekcja jest już opłacona — dziękujemy!</div>';
     if (d.off) return h + '<p class="pay-note">Za lekcje u tego nauczyciela nie płaci się przez stronę — sposób płatności ustal z nauczycielem.</p>';
     if (!d.account) return h + (loading ? '<p class="pay-note">Wczytuję dane do przelewu…</p>' : '');
@@ -2221,13 +2313,17 @@ function payHtml(d) {
     return h;
 }
 
-async function openPayModal(ev) {
+async function openPayModal(ev, ref) {
     const teacher = ev.teacher || S.teacher;
     // lekcja u innego nauczyciela niż oglądany: konto do przelewu poda dopiero serwer
     const pay = teacher === S.teacher ? { ...DEFAULT_CFG.pay, ...(S.cfg.pay || {}) } : { account: '', recipient: '', card: false };
+    // w grupie płacimy za jedną osobę: wskazaną w okienku lekcji albo — z „Moich lekcji” — za siebie
+    const who = ev.type === 'group' ? (ev.people || []).find((p) => (ref ? p.ref === ref : p.me)) : null;
+    if (ev.type === 'group' && !who) { toast('Wybierz w okienku spotkania, za kogo płacisz.'); return; }
+    const shown = who ? who.name : ev.name;
     let d = {
-        id: ev.id, name: ev.name === 'Zajęte' ? '' : ev.name, date: ev.date, start: ev.start, end: ev.end, duration: ev.duration,
-        paid: !!ev.paid, price: null, card: false, off: !!pay.off, cardMaybe: pay.card, account: pay.account, recipient: pay.recipient, loading: true
+        id: who ? who.ref : ev.id, name: shown === 'Zajęte' || /^Uczestnik \d+$/.test(shown) ? '' : shown, date: ev.date, start: ev.start, end: ev.end, duration: ev.duration,
+        paid: !!(who || ev).paid, price: null, card: false, off: !!pay.off, cardMaybe: pay.card, account: pay.account, recipient: pay.recipient, loading: true
     };
     d.title = payTitleOf(d.name, d.date, d.start);
     openModal('Zapłać za lekcję', `<div id="payBox">${payHtml(d)}</div>`);
@@ -2253,7 +2349,7 @@ async function openPayModal(ev) {
         }
     });
     try {
-        const info = await api('payInfo', { id: ev.id, teacher });
+        const info = await api('payInfo', { id: d.id, teacher });
         const s = normEvent({ s: info.s, e: info.e, duration: info.duration });
         d = { ...d, ...info, date: s.date, start: s.start, end: s.end, loading: false };
     } catch (err) {
@@ -2279,17 +2375,23 @@ async function openPayModal(ev) {
 }
 
 /** Panel nauczyciela: przelew doszedł / gotówka → „opłacona” (albo cofnięcie). */
-function setLessonPaid(ev, paid) {
+function setLessonPaid(ev, paid, ref) {
+    const who = ref ? (ev.people || []).find((p) => p.ref === ref) : null;
     runOptimistic({
         apply: () => {
             const e = S.events.find((x) => x.id === ev.id);
-            if (e) { e.paid = paid; e.paidVia = paid ? 'manual' : ''; e.saving = true; }
+            if (!e) return;
+            if (who) {
+                e.people = e.people.map((p) => (p.ref === ref ? { ...p, paid } : p));
+                e.paid = e.people.every((p) => p.paid);
+            } else { e.paid = paid; e.paidVia = paid ? 'manual' : ''; }
+            e.saving = true;
         },
-        request: () => api('setPaid', { id: ev.id, paid }).catch((err) => {
+        request: () => api('setPaid', { id: ref || ev.id, paid }).catch((err) => {
             if (/Nieznana akcja/.test(err.message)) err.message = 'Backend nie zna jeszcze płatności — wdróż nową wersję Code.gs (Zarządzaj wdrożeniami → Nowa wersja).';
             throw err;
         }),
-        done: () => toast(paid ? `✓ ${ev.name}: lekcja opłacona` : `Cofnięto „opłacona”: ${ev.name}`, 'ok'),
+        done: () => toast(paid ? `✓ ${(who || ev).name}: lekcja opłacona` : `Cofnięto „opłacona”: ${(who || ev).name}`, 'ok'),
         failTitle: 'Nie udało się zmienić statusu płatności'
     });
 }
@@ -2369,6 +2471,89 @@ function saveContact(c) { store.set(LS_KEYS.contact, JSON.stringify(c)); }
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 function weeksLabel(w) { return w ? `przez ${w} ${plural(w, 'tydzień', 'tygodnie', 'tygodni')}` : 'do odwołania'; }
 
+/* ─── uczestnicy grupy: wiersze imię + email (rezerwacja i okno „Uczestnicy”) ─── */
+function studentsDatalist() {
+    return `<datalist id="studentsList">${S.students.map((s) => `<option value="${esc(s.name)}">${esc(s.email || s.phone || '')}</option>`).join('')}</datalist>`;
+}
+function peopleEditor(box, start, max) {
+    const admin = S.role === 'admin';
+    const norm = (v) => (v || '').trim().toLowerCase();
+    const list = $('.ppl', box);
+    const count = $('.ppl-count', box);
+    const upd = () => {
+        const n = list.children.length;
+        count.textContent = `${admin ? peopleWord(n) : 'z Tobą ' + peopleWord(n + 1)} · najwyżej ${max}`;
+        $('.ppl-add', box).disabled = n + (admin ? 0 : 1) >= max;
+    };
+    const add = (p = {}, focus) => {
+        const row = document.createElement('div');
+        row.className = 'ppl-row';
+        row.innerHTML = `<input type="text" class="pp-name" maxlength="80" placeholder="Imię i nazwisko / nick" aria-label="Imię i nazwisko" autocomplete="off"${admin ? ' list="studentsList"' : ''} value="${esc(p.name || '')}">
+            <input type="email" class="pp-email" maxlength="120" placeholder="Email${admin ? ' (opcjonalnie)' : ''}" aria-label="Email" autocomplete="off" value="${esc(p.email || '')}">
+            <button type="button" class="ibtn danger" data-ppdel title="Usuń z listy" aria-label="Usuń z listy">✕</button>`;
+        if (p.sid) { row._sid = p.sid; row._name = norm(p.name); }
+        list.appendChild(row);
+        if (focus) $('.pp-name', row).focus();
+        upd();
+    };
+    box.addEventListener('click', (e) => {
+        if (e.target.closest('.ppl-add')) { add({}, true); return; }
+        const del = e.target.closest('[data-ppdel]');
+        if (del) { del.closest('.ppl-row').remove(); upd(); }
+    });
+    // nauczyciel: osoba z panelu wpisana z podpowiedzi — uzupełniamy email i łączymy z jej rozliczeniami
+    if (admin) list.addEventListener('input', (e) => {
+        const row = e.target.closest('.ppl-row');
+        if (!e.target.classList.contains('pp-name')) return;
+        const name = norm(e.target.value);
+        if (row._sid && row._name === name) return;
+        const s = name && S.students.find((x) => norm(x.name) === name);
+        row._sid = s ? s.id : '';
+        row._name = name;
+        if (s) $('.pp-email', row).value = s.email || '';
+    });
+    start.forEach((p) => add(p));
+    upd();
+    return () => {                                        // → { people } albo { error }; puste wiersze pomijamy
+        const people = [];
+        let error = '';
+        $$('.ppl-row', list).forEach((row) => {
+            const n = $('.pp-name', row), m = $('.pp-email', row);
+            const name = n.value.trim(), email = m.value.trim();
+            const empty = !name && !email;
+            const badName = !empty && !name;
+            const badMail = !empty && (email ? !isValidEmail(email) : !admin);
+            fieldErr(n, null, badName);
+            fieldErr(m, null, badMail);
+            if (badName) error = error || 'Podaj imię każdej osoby.';
+            if (badMail) error = error || 'Podaj prawidłowy adres email każdej osoby.';
+            if (!empty) people.push({ name, email, studentId: row._sid && row._name === norm(name) ? row._sid : '' });
+        });
+        if (!error && !people.length) error = admin ? 'Dodaj przynajmniej jedną osobę.' : 'Dodaj przynajmniej jedną osobę oprócz siebie.';
+        return error ? { error } : { people };
+    };
+}
+function groupFieldsHtml(title, price) {
+    const admin = S.role === 'admin';
+    return `<label class="f"><span>Nazwa grupy (opcjonalnie, widoczna w kalendarzu)</span><input type="text" id="fTitle" maxlength="60" value="${esc(title || '')}" placeholder="Np. Grupa OIJ" autocomplete="off"></label>
+        <div id="fPeople"><div class="f-lab" style="margin-bottom:6px">${admin ? 'Uczestnicy' : 'Pozostałe osoby (Ty jesteś na liście automatycznie)'}</div>
+            <div class="ppl"></div>
+            <div class="ppl-tools"><button type="button" class="btn sm ppl-add">＋ Dodaj osobę</button><span class="ppl-count"></span></div></div>
+        ${admin ? `<label class="f"><span>Cena od osoby (zł, opcjonalnie)</span><input type="text" id="fPrice" inputmode="decimal" maxlength="9" value="${price === null || price === undefined ? '' : String(price).replace('.', ',')}" placeholder="np. 50"></label>
+        <p class="f-hint">Puste: każdy płaci swoją stawkę jak za lekcję indywidualną. 0: spotkanie bezpłatne.</p>` : ''}`;
+}
+// '' → null (bez ceny), liczba ≥ 0 albo NaN, gdy wpisano coś innego
+function readPrice() {
+    const el = $('#fPrice');
+    const v = el ? el.value.trim().replace(/\s|zł/g, '').replace(',', '.') : '';
+    if (!v) return null;
+    const n = Number(v);
+    const bad = !(n >= 0 && n <= 100000);
+    fieldErr(el, null, bad);
+    return bad ? NaN : n;
+}
+const BAD_PRICE = 'Nieprawidłowa cena — wpisz np. 50 albo 49,50.';
+
 function openLessonModal(mode, ev, preset) {
     const edit = mode === 'edit';
     const admin = S.role === 'admin';
@@ -2383,10 +2568,16 @@ function openLessonModal(mode, ev, preset) {
         date: preset.date || (ev && ev.date) || '',
         time: preset.time || (ev && ev.start) || '',
         dur: (ev && ev.duration) || keep.dur || S.dur,
+        type: (ev && ev.type) || keep.type || '',                     // '' | 'group' | 'intro'
         weekly: false,
         weeks: cfg.seriesWeeks.includes(12) ? 12 : cfg.seriesWeeks[0]
     };
-    if (!cfg.durations.includes(st.dur)) st.dur = cfg.durations[cfg.durations.length - 1];
+    // długość: podpowiedzi albo własna liczba minut (darmowe spotkanie ma swój, krótszy limit)
+    const durOpts = () => (st.type === 'intro' && cfg.intro ? cfg.intro.durations : cfg.durations);
+    const durMin = cfg.custom ? cfg.custom.min : 0;
+    const durMax = () => (st.type === 'intro' && cfg.intro && !admin ? Math.max(cfg.intro.max, edit ? ev.duration : 0) : cfg.custom ? cfg.custom.max : 0);
+    const durOk = (d) => (cfg.custom ? Number.isInteger(d) && d >= durMin && d <= durMax() : cfg.durations.includes(d));
+    if (!durOk(st.dur)) st.dur = cfg.durations[cfg.durations.length - 1];
     if (!st.date) { const f = findNextFree(st.dur); st.date = f.date; st.time = st.time || f.time; }
 
     const contact = loadContact();
@@ -2396,7 +2587,7 @@ function openLessonModal(mode, ev, preset) {
         email: keep.email || (me && me.email) || contact.email || '',
         phone: keep.phone || contact.phone || ''
     };
-    const asMe = !admin && me && me.email;
+    const asMe = !admin && me && me.email && (!keep.email || keep.email === me.email);
 
     const dateAttrs = admin ? '' : `min="${n.date}" max="${addDays(n.date, cfg.maxDaysAhead)}"`;
     let html = `<form id="lessonForm" novalidate>`;
@@ -2408,6 +2599,16 @@ function openLessonModal(mode, ev, preset) {
     } else if (edit && manyTeachers()) {
         html += `<p class="modal-lead">Nauczyciel: <b>${esc(teacherName())}</b></p>`;
     }
+    if (!edit && (cfg.group || cfg.intro)) {
+        const known = !admin && me && me.upcoming.some((e) => !e.teacher || e.teacher === S.teacher);       // ma już spotkania, więc darmowe pierwsze nie jest dla niego
+        const types = [['', 'Indywidualne', 'jeden uczeń']];
+        if (cfg.group) types.push(['group', 'Grupowe', 'kilka osób']);
+        if (cfg.intro && !known) types.push(['intro', 'Darmowe', 'pierwsze, poznawcze']);
+        if (!types.some((t) => t[0] === st.type)) st.type = '';
+        html += `<div class="type-seg" id="fType" role="group" aria-label="Rodzaj spotkania">${types.map((t) => `<button type="button" data-t="${t[0]}">${t[1]}<small>${t[2]}</small></button>`).join('')}</div>
+            <div class="type-note" id="fIntroNote" hidden>${admin ? 'Darmowe spotkanie poznawcze kosztuje 0 zł i nie dolicza się do salda ucznia.'
+                : `Bezpłatne spotkanie na poznanie się: opowiesz o swoich celach i ustalimy plan. Tylko raz, dla nowych uczniów, do ${cfg.intro ? cfg.intro.max : 30} minut.`}</div>`;
+    }
     html += `<div class="f-row2 dt">
             <label class="f"><span>Data</span><input type="date" id="fDate" required value="${st.date}" ${dateAttrs}></label>
             <label class="f"><span>Godzina</span>${admin
@@ -2415,12 +2616,12 @@ function openLessonModal(mode, ev, preset) {
                 : '<select id="fTime" required></select>'}</label>
         </div>
         <div class="f"><span class="f-lab">Długość lekcji</span>
-            <div class="dur-chips" id="fDur">${cfg.durations.map((d) => `<button type="button" data-d="${d}" class="${d === st.dur ? 'active' : ''}">${d} min</button>`).join('')}</div>
+            <div class="dur-chips" id="fDur"></div>
         </div>
         <div class="avail" id="fAvail"></div>
         ${admin ? '<label class="force-row" id="fForceWrap" hidden><input type="checkbox" id="fForce"><span>Tak, dodaj mimo to</span></label>' : ''}`;
     if (!edit) {
-        html += `<div class="repeat">
+        html += `<div class="repeat" id="fRepeat">
             <label class="switch"><input type="checkbox" id="fWeekly"><span class="sw"></span>
                 <span>Powtarzaj co tydzień<small>ten sam dzień i godzina, np. stała lekcja w każdy wtorek</small></span></label>
             <div class="repeat-opts" id="fRepeatOpts" hidden>
@@ -2443,11 +2644,10 @@ function openLessonModal(mode, ev, preset) {
             </div>
             <label class="f"><span>Telefon (opcjonalnie)</span><input type="tel" id="fPhone" maxlength="30" autocomplete="tel" value="${esc(admin ? '' : prefill.phone)}"></label>
         </div>
+        ${cfg.group ? `<div id="fGroup" hidden>${groupFieldsHtml(keep.title || '', null)}</div>` : ''}
         <label class="f"><span>Temat / czego dotyczy lekcja (opcjonalnie)</span>
             <textarea id="fTopic" maxlength="600" placeholder="Np. przygotowanie do etapu okręgowego OI, pomoc z konkretnym działem algorytmiki…">${esc(keep.topic || '')}</textarea></label>`;
-        if (admin) {
-            html += `<datalist id="studentsList">${S.students.map((s) => `<option value="${esc(s.name)}">${esc(s.email || s.phone || '')}</option>`).join('')}</datalist>`;
-        }
+        if (admin) html += studentsDatalist();
     } else if (ev.recurring) {
         html += `<div class="f-lab" style="margin-bottom:8px">Ta lekcja jest cykliczna — co zmienić?</div>
             <div class="radio-list">
@@ -2460,7 +2660,7 @@ function openLessonModal(mode, ev, preset) {
             <button type="submit" class="btn primary" id="fSubmit">${edit ? 'Zapisz zmianę' : 'Zarezerwuj'}</button>
         </div>
         ${!edit && !admin ? '<p class="note-muted">Po rezerwacji dostaniesz maila z potwierdzeniem, zaproszenie do Kalendarza Google i link „Moje lekcje” do zarządzania rezerwacjami.</p>' : ''}
-        ${edit ? '<p class="note-muted">Nauczyciel i uczeń dostaną maila o zmianie.</p>' : ''}
+        ${edit ? `<p class="note-muted">${ev.type === 'group' ? 'Nauczyciel i uczestnicy' : 'Nauczyciel i uczeń'} dostaną maila o zmianie.</p>` : ''}
     </form>
     <div id="conflictStep" hidden></div>`;
 
@@ -2478,7 +2678,11 @@ function openLessonModal(mode, ev, preset) {
     if (fTeacher) {
         fTeacher.addEventListener('change', async () => {
             const id = fTeacher.value;
-            const saved = { dur: st.dur, name: $('#fName').value, email: $('#fEmail').value, phone: $('#fPhone').value, topic: $('#fTopic').value };
+            const saved = { dur: st.dur, name: $('#fName').value, email: $('#fEmail').value, phone: $('#fPhone').value, topic: $('#fTopic').value, type: st.type };
+            if (readPeople) {
+                saved.title = $('#fTitle').value;
+                saved.people = $$('#fPeople .ppl-row').map((x) => ({ name: $('.pp-name', x).value, email: $('.pp-email', x).value }));
+            }
             const date = fDate.value;
             $$('input, select, textarea, button', form).forEach((x) => { if (!x.hasAttribute('data-close')) x.disabled = true; });
             fAvail.className = 'avail';
@@ -2492,7 +2696,7 @@ function openLessonModal(mode, ev, preset) {
 
     // Uczeń: lista tylko wolnych godzin w jego godzinach dostępności — nie da się wybrać zajętej ani „zamkniętej”.
     function fillTimes() {
-        if (admin) return;
+        if (admin || !durOk(st.dur)) return;
         st.date = fDate.value;
         const list = freeStarts(st.date, st.dur, excludeId, st.time);
         const cur = st.time ? toMin(st.time) : -1;
@@ -2503,10 +2707,29 @@ function openLessonModal(mode, ev, preset) {
         fTime.value = pick === undefined ? '' : fromMin(pick);
     }
 
+    function renderDur() {
+        const own = !durOpts().includes(st.dur);
+        $('#fDur').innerHTML = durOpts().map((d) => `<button type="button" data-d="${d}">${d} min</button>`).join('')
+            + (cfg.custom ? `<label class="dur-own" title="Własna długość"><input type="number" id="fDurOwn" inputmode="numeric" min="${durMin}" max="${durMax()}" step="1" placeholder="inna" aria-label="Inna długość w minutach" value="${own ? st.dur : ''}"><span>min</span></label>` : '');
+    }
+
     function update() {
         st.date = fDate.value;
         st.time = fTime.value;
-        $$('#fDur button').forEach((b) => b.classList.toggle('active', Number(b.dataset.d) === st.dur));
+        const ownEl = $('#fDurOwn');
+        const isOwn = !!(ownEl && ownEl.value);
+        $$('#fDur button').forEach((b) => b.classList.toggle('active', !isOwn && Number(b.dataset.d) === st.dur));
+        if (ownEl) {
+            ownEl.parentNode.classList.toggle('active', isOwn && durOk(st.dur));
+            ownEl.parentNode.classList.toggle('bad', isOwn && !durOk(st.dur));
+        }
+        if (!durOk(st.dur)) {
+            fAvail.className = 'avail bad';
+            fAvail.textContent = `✕ Wpisz długość od ${durMin} do ${durMax()} minut.`;
+            if (fForce) $('#fForceWrap').hidden = true;
+            fSubmit.disabled = true;
+            return;
+        }
         const dayRanges = st.date ? rangesFor(st.date) : [];
         let ok = false;
         let outside = false;
@@ -2560,9 +2783,37 @@ function openLessonModal(mode, ev, preset) {
         const b = e.target.closest('button[data-d]');
         if (!b) return;
         st.dur = Number(b.dataset.d);
+        if ($('#fDurOwn')) $('#fDurOwn').value = '';
         fillTimes();
         update();
     });
+    $('#fDur').addEventListener('input', (e) => {
+        if (e.target.id !== 'fDurOwn') return;
+        const v = e.target.value.trim();
+        st.dur = v ? Number(v) : (durOpts().includes(S.dur) ? S.dur : durOpts()[durOpts().length - 1]);
+        fillTimes();
+        update();
+    });
+    // rodzaj spotkania: indywidualne / grupowe / darmowe poznawcze
+    let readPeople = null;
+    let normalDur = st.dur;
+    function setType(t) {
+        if (st.type !== 'intro') normalDur = st.dur;
+        st.type = t;
+        if (t === 'intro' && !(durOk(st.dur) && st.dur <= cfg.intro.max)) st.dur = cfg.intro.durations.includes(20) ? 20 : cfg.intro.durations[0];
+        else if (t !== 'intro') st.dur = normalDur;
+        $$('#fType button').forEach((b) => { b.classList.toggle('active', b.dataset.t === t); b.setAttribute('aria-pressed', String(b.dataset.t === t)); });
+        $('#fIntroNote').hidden = t !== 'intro';
+        const fGroup = $('#fGroup');
+        if (fGroup) fGroup.hidden = t !== 'group';
+        if (t === 'group' && !readPeople) readPeople = peopleEditor($('#fPeople'), keep.people || (admin ? [{}, {}] : [{}]), admin ? cfg.group.maxAdmin : cfg.group.max);
+        $('#fRepeat').hidden = t === 'intro';                 // darmowe jest jednorazowe
+        $('#fPerson').hidden = (admin && t === 'group') || (!!$('#asWho') && !$('#asWho').hidden);
+        renderDur();
+        fillTimes();
+        update();
+    }
+    if ($('#fType')) $('#fType').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b) setType(b.dataset.t); });
     const fWeekly = $('#fWeekly');
     if (fWeekly) {
         fWeekly.addEventListener('change', () => { st.weekly = fWeekly.checked; $('#fRepeatOpts').hidden = !st.weekly; update(); });
@@ -2579,15 +2830,15 @@ function openLessonModal(mode, ev, preset) {
             if (s && s !== picked) {
                 $('#fEmail').value = s.email || '';
                 $('#fPhone').value = s.phone || '';
-                if (s.length && cfg.durations.includes(s.length) && s.length !== st.dur) { st.dur = s.length; fillTimes(); update(); }
+                if (s.length && st.type !== 'intro' && durOk(s.length) && s.length !== st.dur) { st.dur = s.length; renderDur(); fillTimes(); update(); }
             }
             picked = s;
         };
         $('#fName').addEventListener('change', pick);
         $('#fName').addEventListener('input', pick);
     }
-    fillTimes();
-    update();
+    if ($('#fType')) setType(st.type);
+    else { renderDur(); fillTimes(); update(); }
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -2598,6 +2849,19 @@ function openLessonModal(mode, ev, preset) {
         if (!chk.ok) { showFormErr(reasonText(chk)); return; }
         if ((chk.outside || chk.overLimit) && !(fForce && fForce.checked)) { showFormErr('Zaznacz „Tak, dodaj mimo to”.'); return; }
         if (edit) { submitMove(ev, st); return; }
+        const group = {};
+        if (st.type === 'group') {
+            const got = readPeople();
+            const price = readPrice();
+            if (got.error || Number.isNaN(price)) { showFormErr(got.error || BAD_PRICE); return; }
+            Object.assign(group, { type: 'group', title: $('#fTitle').value.trim(), people: got.people });
+            if (admin) group.price = price;
+            if (admin) {                                       // osoby są na liście — nie ma jednej „głównej”
+                await submitBook({ date: st.date, time: st.time, duration: st.dur, name: group.title || 'Spotkanie grupowe', email: '', phone: '', ...group,
+                    topic: $('#fTopic').value.trim(), repeat: st.weekly ? { weekly: true, weeks: st.weeks } : null }, fSubmit);
+                return;
+            }
+        } else if (st.type) group.type = st.type;
         const person = {
             name: $('#fName').value.trim(),
             email: $('#fEmail').value.trim(),
@@ -2613,9 +2877,9 @@ function openLessonModal(mode, ev, preset) {
         fieldErr($('#fEmail'), $('#fEmailErr'), !emailOk);
         if (!nameOk || !emailOk) return;
         const payload = {
-            date: st.date, time: st.time, duration: st.dur, ...person,
+            date: st.date, time: st.time, duration: st.dur, ...person, ...group,
             topic: $('#fTopic').value.trim(),
-            repeat: st.weekly ? { weekly: true, weeks: st.weeks } : null
+            repeat: st.weekly && st.type !== 'intro' ? { weekly: true, weeks: st.weeks } : null
         };
         if (admin && picked && picked.id && (picked.name || '').trim().toLowerCase() === person.name.toLowerCase()) payload.studentId = picked.id;
         await submitBook(payload, fSubmit);
@@ -2635,8 +2899,7 @@ function createdEvents(res) {
 function afterBooked(res, payload, series) {
     if (S.role !== 'admin') saveContact({ name: payload.name, email: payload.email, phone: payload.phone });
     if (res.token) setToken(res.token);
-    S.dur = payload.duration;
-    store.set(LS_KEYS.dur, String(S.dur));
+    if (payload.type !== 'intro') { S.dur = payload.duration; store.set(LS_KEYS.dur, String(S.dur)); }
     const created = res.created || [];
     const first = created[0] ? normEvent(created[0]) : null;
     let desc = '';
@@ -2647,8 +2910,9 @@ function afterBooked(res, payload, series) {
         desc = `${cap(fmtLong(first.date))}, ${first.start}–${first.end} (${payload.duration} min).`;
     }
     if (manyTeachers()) desc += ' Nauczyciel: ' + teacherName() + '.';
-    if (payload.email) desc += S.role === 'admin' ? ` Uczeń dostanie maila na ${payload.email}.` : ` Potwierdzenie wysłaliśmy na ${payload.email}.`;
-    showPopup('success', desc, S.role === 'admin' ? 'Lekcja dodana!' : (series ? 'Lekcje zarezerwowane!' : 'Termin zarezerwowany!'));
+    if (payload.type === 'group') desc += S.role === 'admin' ? ' Uczestnicy z adresem email dostaną maila.' : ' Ty i pozostałe osoby dostaniecie maila z potwierdzeniem.';
+    else if (payload.email) desc += S.role === 'admin' ? ` Uczeń dostanie maila na ${payload.email}.` : ` Potwierdzenie wysłaliśmy na ${payload.email}.`;
+    showPopup('success', desc, payload.type === 'intro' ? 'Darmowe spotkanie umówione!' : payload.type === 'group' && !series ? 'Spotkanie grupowe dodane!' : S.role === 'admin' ? 'Lekcja dodana!' : (series ? 'Lekcje zarezerwowane!' : 'Termin zarezerwowany!'));
 }
 
 async function submitBook(payload, btn, skipConflicts = false) {
@@ -2658,7 +2922,9 @@ async function submitBook(payload, btn, skipConflicts = false) {
         const temp = normEvent({
             id: 'tmp-' + Date.now(), kind: 'lesson', s: payload.date + 'T' + payload.time,
             e: isoAt(payload.date, toMin(payload.time) + payload.duration), duration: payload.duration,
-            name: payload.name, mine: S.role !== 'admin', key: 'tmp', saving: true
+            name: payload.type === 'group' ? payload.title || 'Spotkanie grupowe' : payload.name, mine: S.role !== 'admin', key: 'tmp', saving: true,
+            type: payload.type || '', free: payload.type === 'intro' || payload.price === 0,
+            count: payload.people ? payload.people.length + (S.role === 'admin' ? 0 : 1) : 0
         });
         runOptimistic({
             apply: () => { S.events.push(temp); },
@@ -2775,7 +3041,7 @@ function openCancelModal(ev) {
             <label class="radio"><input type="radio" name="cScope" value="one" checked><span>Tylko tę lekcję</span></label>
             <label class="radio"><input type="radio" name="cScope" value="following"><span>Tę i wszystkie następne<small>kończy lekcje cykliczne od tego dnia</small></span></label>
         </div>` : ''}
-        <p class="note-muted">${S.role === 'admin' ? 'Uczeń dostanie maila o odwołaniu.' : 'Nauczyciel dostanie maila o odwołaniu, a termin zwolni się dla innych.'}</p>
+        <p class="note-muted">${ev.type === 'group' ? 'Odwołujesz spotkanie całej grupy — wszyscy uczestnicy dostaną maila.' : S.role === 'admin' ? 'Uczeń dostanie maila o odwołaniu.' : 'Nauczyciel dostanie maila o odwołaniu, a termin zwolni się dla innych.'}</p>
         <div class="modal-actions">
             <button type="button" class="btn ghost" data-close>Nie, zostaw</button>
             <button type="button" class="btn danger" id="cOk">Odwołaj lekcję</button>
@@ -2796,6 +3062,60 @@ function openCancelModal(ev) {
             failTitle: 'Nie udało się odwołać lekcji'
         });
     };
+}
+
+/* ─── grupa: wypisanie się (uczestnik) i zmiana składu (nauczyciel) ─── */
+const scopeRadios = (one, all, hint) => `<div class="radio-list">
+        <label class="radio"><input type="radio" name="gScope" value="one" checked><span>${one}</span></label>
+        <label class="radio"><input type="radio" name="gScope" value="following"><span>${all}<small>${hint}</small></span></label></div>`;
+const pickedScope = () => { const el = modalBody.querySelector('input[name="gScope"]:checked'); return el ? el.value : 'one'; };
+
+function openLeaveModal(ev) {
+    openModal('Wypisać się?', `<p class="modal-lead"><b>${esc(ev.name)}</b> · ${cap(fmtLong(ev.date))}, ${ev.start}–${ev.end} (${ev.duration} min)</p>
+        ${ev.recurring ? scopeRadios('Tylko z tego spotkania', 'Z tego i wszystkich następnych', 'pozostałe osoby spotykają się dalej') : ''}
+        <p class="note-muted">Spotkanie odbędzie się bez Ciebie. Nauczyciel dostanie maila.</p>
+        <div class="modal-actions"><button type="button" class="btn ghost" data-close>Nie, zostaję</button>
+            <button type="button" class="btn danger" id="lOk">Wypisz mnie</button></div>`);
+    $('#lOk').onclick = () => {
+        const scope = pickedScope();
+        closeModal();
+        runOptimistic({
+            apply: () => { const e = S.events.find((x) => x.id === ev.id); if (e) e.saving = true; },
+            request: () => api('leave', { id: ev.id, scope, teacher: ev.teacher }),
+            pending: 'Wypisuję…',
+            done: () => toast('✓ Nie ma Cię już na liście tego spotkania', 'ok'),
+            failTitle: 'Nie udało się wypisać'
+        });
+    };
+}
+
+function openPeopleModal(ev) {
+    openModal('Uczestnicy', `<form id="peopleForm" novalidate>
+        <p class="modal-lead"><b>${esc(ev.name)}</b> · ${cap(fmtLong(ev.date))}, ${ev.start}–${ev.end} (${ev.duration} min)</p>
+        ${groupFieldsHtml(ev.name === 'Spotkanie grupowe' ? '' : ev.name, ev.price)}${studentsDatalist()}
+        ${ev.recurring ? scopeRadios('Zmień tylko to spotkanie', 'To i wszystkie następne', 'nowy skład, nazwa i cena obowiązują od teraz co tydzień') : ''}
+        <p class="note-muted">Dopisani i wypisani dostaną maila. Opłacone miejsce wypisanej osoby zostaje jej jako nadpłata.</p>
+        <div class="modal-actions"><button type="button" class="btn ghost" data-close>Anuluj</button>
+            <button type="submit" class="btn primary">Zapisz zmiany</button></div></form>`);
+    const read = peopleEditor($('#fPeople'), ev.people || [], S.cfg.group ? S.cfg.group.maxAdmin : 12);
+    $('#peopleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const got = read();
+        const price = readPrice();
+        if (got.error || Number.isNaN(price)) { showFormErr(got.error || BAD_PRICE); return; }
+        const data = { id: ev.id, scope: pickedScope(), title: $('#fTitle').value.trim(), price, people: got.people };
+        closeModal();
+        runOptimistic({
+            apply: () => {
+                const x = S.events.find((y) => y.id === ev.id);
+                if (x) { x.name = data.title || 'Spotkanie grupowe'; x.count = data.people.length; x.saving = true; }
+            },
+            request: () => api('groupSave', data),
+            pending: 'Zapisuję uczestników…',
+            done: () => toast('✓ Zapisano uczestników', 'ok'),
+            failTitle: 'Nie udało się zapisać uczestników'
+        });
+    });
 }
 
 /* ─── panel nauczyciela: osobna strona panel.html (uczniowie, płatności, godziny i limity, logowanie) ─── */
@@ -2823,8 +3143,8 @@ function lessonLi(e, actions) {
     const d = dparse(e.date);
     return `<div class="li" data-id="${esc(e.id)}">
         <div class="date-badge"><div class="dn">${DAY_SHORT[d.getUTCDay()]}</div><div class="dd">${d.getUTCDate()}</div></div>
-        <div class="li-main"><div class="li-title">${e.start}–${e.end} · ${e.duration} min${e.recurring ? ' · ↻' : ''}${e.paid ? ' · <span class="paid-txt">✓ opłacona</span>' : ''}</div>
-            <div class="li-sub">${esc(e.mine || S.role !== 'admin' ? MONTH_GEN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : e.name)}${manyTeachers() && e.teacher ? ' · ' + esc(teacherName(e.teacher)) : ''}</div></div>
+        <div class="li-main"><div class="li-title">${e.start}–${e.end} · ${e.duration} min${e.recurring ? ' · ↻' : ''}${e.free ? ' · <span class="paid-txt">darmowe</span>' : e.paid ? ' · <span class="paid-txt">✓ opłacona</span>' : ''}</div>
+            <div class="li-sub">${e.type === 'group' ? 'Grupa: ' + esc(e.name) + ' · ' : ''}${esc(e.mine || S.role !== 'admin' ? MONTH_GEN[d.getUTCMonth()] + ' ' + d.getUTCFullYear() : e.name)}${manyTeachers() && e.teacher ? ' · ' + esc(teacherName(e.teacher)) : ''}</div></div>
         <div class="li-actions">${actions}</div></div>`;
 }
 
@@ -2841,7 +3161,8 @@ function renderDrawer() {
         if (me.upcoming.length) {
             h += me.upcoming.map((e) => lessonLi(e, `
                 <button class="ibtn" type="button" title="Pokaż w kalendarzu" data-li="show">👁</button>
-                ${e.paid ? '' : '<button class="ibtn" type="button" title="Zapłać za lekcję" data-li="pay">💳</button>'}
+                ${e.paid || e.free ? '' : '<button class="ibtn" type="button" title="Zapłać za lekcję" data-li="pay">💳</button>'}
+                ${canLeave(e) ? '<button class="ibtn danger" type="button" title="Wypisz się" data-li="leave">✕</button>' : ''}
                 ${canEdit(e) ? `<button class="ibtn" type="button" title="Zamień termin" data-li="edit">⇄</button>
                 <button class="ibtn danger" type="button" title="Odwołaj" data-li="cancel">✕</button>` : ''}`)).join('');
         } else {
@@ -2936,6 +3257,7 @@ drawerEl.addEventListener('click', (e) => {
             else switchTeacher(ev.teacher, ev.date).then((ok) => { if (ok) openLessonModal('edit', ev, {}); });
         }
         else if (a === 'cancel') openCancelModal(ev);
+        else if (a === 'leave') openLeaveModal(ev);
         else if (a === 'pay') openPayModal(ev);
     }
 });

@@ -117,6 +117,12 @@ Dopóki nie ma `DISCORD_BOT_KEY`, kalendarz nie zapisuje zmian dla bota.
   tak jak dotąd. Możesz dopisać kolejne adresy.
 - `DAY_START` / `DAY_END`: domyślne godziny rezerwacji (10:00–21:00), dopóki nie
   ustawisz własnych w panelu (patrz niżej: „Godziny dostępności”).
+- `DURATIONS`: podpowiadane długości spotkań. Obok nich jest pole na dowolną liczbę
+  minut, od `DURATION_MIN` (5) do `DURATION_MAX` (480).
+- `GROUP_MAX_PEOPLE` / `GROUP_MAX_BY_STUDENT`: najwięcej osób w spotkaniu grupowym,
+  gdy zakładasz je Ty (12) albo uczeń (6, razem z nim).
+- `INTRO_DURATIONS` / `INTRO_MAX_MIN`: długości darmowego pierwszego spotkania
+  (15, 20, 30 min) i najdłuższe, jakie uczeń zarezerwuje sam (30 min).
 - `PUBLIC_NAMES`: jak uczniowie widzą cudze lekcje. Masz do wyboru `'short'`
   („Jan K.”), `'full'` (pełne imię i nazwisko) albo `'hidden'` (tylko „Zajęte”).
   Ty w panelu zawsze widzisz wszystko.
@@ -173,6 +179,20 @@ jest niepotrzebny).
   45 min = 75 zł); bez długości każda lekcja kosztuje tyle samo. Uczeń, który sam
   zarezerwuje lekcję, pojawia się w panelu automatycznie. Przy dodawaniu lekcji
   w kalendarzu wybierz ucznia z podpowiedzi — kontakt i długość lekcji uzupełnią się same.
+- **Dowolna długość:** przy rezerwacji i zmianie terminu wybierasz podpowiedź (20, 45,
+  60 min) albo wpisujesz własną liczbę minut. Uczniowie mogą to samo, w godzinach
+  dostępności i w dziennym limicie. Wpisz uczniom długość lekcji w **Dane ucznia** —
+  bez niej każda lekcja, także dwugodzinna, kosztuje tyle samo.
+- **Spotkania grupowe:** w oknie rezerwacji wybierz **Grupowe** i dodaj uczestników
+  (Ty z podpowiedzi albo nowych, email opcjonalny; uczeń podaje imiona i emaile
+  pozostałych osób). To jedno wydarzenie w kalendarzu, ale każdy płaci za siebie: na jego
+  koncie w panelu pojawia się osobna pozycja. „Cena od osoby” jest opcjonalna — puste
+  pole oznacza zwykłą stawkę każdego ucznia, a 0 spotkanie bezpłatne. Skład, nazwę i cenę
+  zmienisz po kliknięciu spotkania → **☰ Uczestnicy**. Termin zmieniasz Ty albo uczeń,
+  który założył grupę; pozostali mogą się wypisać. Pełne dane uczestników widzisz tylko Ty.
+- **Darmowe pierwsze spotkanie:** rodzaj **Darmowe** kosztuje 0 zł i nie dolicza się do
+  salda. Uczeń zarezerwuje je raz i tylko wtedy, gdy na jego adres email nie ma jeszcze
+  żadnych spotkań (odwołane się nie liczą). Ty możesz je dodać każdemu.
 - **Rozliczenia (dawny Rejestr Lekcji):** saldo ucznia liczy się samo z kalendarza —
   na początku każdej lekcji dochodzi jej kwota. **−** zapisuje wpłatę: zaznaczasz
   dokładnie te terminy, za które uczeń zapłacił (także przyszłe, z góry), i ewentualnie
@@ -244,4 +264,5 @@ jest niepotrzebny).
   zmianie dostaną maila. Nowe rezerwacje trafiają do nich jako zaproszenie
   z Twojego kalendarza, więc przesunięcia widzą automatycznie.
 - Darmowe konto Gmail może wysłać przez Apps Script około 100 maili dziennie.
-  Rezerwacja i zmiana terminu zużywają po 2 (dla Ciebie i dla ucznia).
+  Rezerwacja i zmiana terminu zużywają po 2 (dla Ciebie i dla ucznia), a w grupie
+  po jednym dla każdego uczestnika z adresem email i jednym dla Ciebie.

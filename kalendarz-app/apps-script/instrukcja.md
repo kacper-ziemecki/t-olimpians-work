@@ -277,6 +277,13 @@ nauczyciela). Logujesz się tym samym hasłem `ADMIN_PASSWORD`.
 - **Link do kalendarza jednego nauczyciela:** `…/kalendarz.html?nauczyciel=<id>`.
 - **Nauczyciel** widzi i zmienia tylko swoich uczniów, godziny i rozliczenia. Ty
   otworzysz każdy panel: lista nauczycieli jest w pasku na górze.
+- **Przenieś lekcję:** naciśnij lekcję na liście „Najbliższe lekcje”. W planie dnia
+  naciśnij wolne miejsce w kolumnie nauczyciela albo przeciągnij tam lekcję. Możesz
+  przenieść jedną lekcję, ją i następne z serii albo wszystkie lekcje ucznia (wtedy
+  zmienia się tylko nauczyciel). Lekcje, których nowy termin jest zajęty, zostają bez
+  zmian. Uczeń trafia do nowego nauczyciela ze swoimi danymi i stawką, chyba że ma tam
+  już własną. Opłacone lekcje zostają opłacone, a dawna nadpłata lub zaległość
+  zostaje w panelu poprzedniego nauczyciela. Uczeń i nauczyciele dostają maila.
 - **Płatności:** na Twoje konto (przelew, karta, BLIK), na konto nauczyciela (tylko
   przelew) albo bez płatności na stronie. Zwroty z karty robisz Ty w Stripe.
 - **Ukryj** zatrzymuje nowe zapisy, a umówione lekcje zostają. **Usuń** działa, gdy

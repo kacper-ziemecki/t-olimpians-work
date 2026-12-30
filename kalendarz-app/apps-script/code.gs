@@ -140,6 +140,8 @@ const ACTIONS = {
   teacherSave: actionTeacherSave_,
   teacherInvite: actionTeacherInvite_,
   teacherState: actionTeacherState_,
+  transferData: actionTransferData_,
+  lessonsTransfer: actionLessonsTransfer_,
   busyWeek: (b) => legacyBusyWeek_(b.start)
 };
 
@@ -1476,6 +1478,292 @@ function actionAdminPanel_(body) {
   return { ok: true, now: now, today: today, teachers: list, lessons: upcoming.slice(0, 300), payRecipient: CONFIG.MAIN_PAY_RECIPIENT };
 }
 
+/* ─── przenoszenie lekcji (panel admina) ───
+   Administrator zmienia nauczyciela, termin albo jedno i drugie: jednej lekcji ('one'), jej i następnych z serii
+   ('following') albo wszystkich lekcji ucznia ('student' — różne terminy, więc tylko nauczyciel).
+   Ten sam nauczyciel: przesuwamy wydarzenia. Inny: każda lekcja powstaje w jego kalendarzu (razem z wpłatą), a potem
+   znika ze starego — uczeń, seria i rozliczenia są osobne u każdego nauczyciela. Uczeń trafia do nowego nauczyciela ze
+   swoimi danymi i stawką, chyba że ma tam już własną. Lekcje, których nowy termin jest zajęty, zostają bez zmian. */
+
+const TRANSFER_DAYS = 400;
+
+function transferTeacher_(id) {
+  const t = teacherById_(String(id || ''));
+  if (!t || t.state === 'gone') throw userError_('Nie ma już tego nauczyciela — odśwież panel.', 'NOT_FOUND');
+  return t;
+}
+
+/** Lekcje bieżącego nauczyciela od dziś, prosto z Kalendarza Google (pełne dane, bez pamięci podręcznej). */
+function lessonsAhead_() {
+  const from = todayStr_();
+  const to = addDaysStr_(from, TRANSFER_DAYS);
+  const keep = (m) => !!m && m.kind === 'lesson' && !m.allDay;
+  return applyJournal_(listEvents_({
+    timeMin: toDate_(from, '00:00').toISOString(),
+    timeMax: toDate_(to, '00:00').toISOString(),
+    privateExtendedProperty: 'tol=lesson'
+  }).map(modelOf_).filter(keep), from, to, keep);
+}
+
+function transferTargets_(L, scope, ahead) {
+  if (scope === 'following' && L.seriesId) return ahead.filter((m) => m.seriesId === L.seriesId && m.s >= L.s);
+  const st = scope === 'student' ? studentFor_(L) : null;
+  if (!st) return [L];
+  const now = localIso_(new Date());
+  return ahead.filter((m) => m.s > now && (studentFor_(m) || {}).id === st.id);   // grupy zostają: są wspólne z innymi
+}
+
+/** Uczeń u bieżącego nauczyciela pasujący do osoby od innego — tak samo szuka ensureStudent_. */
+function transferMatch_(name, email) { return (email && getStudent_(email)) || studentByName_(name, !!email); }
+
+/** Zajęte terminy bieżącego nauczyciela od dziś, pocięte na dni. */
+function transferBusy_(until) {
+  const from = todayStr_();
+  const out = [];
+  rangeModels_(from, until).forEach((m) => {
+    if (m.allDay && !CONFIG.ALL_DAY_BLOCKS) return;
+    const s = m.allDay ? m.s + 'T00:00' : m.s;
+    const e = m.allDay ? m.e + 'T00:00' : m.e;
+    for (let d = s.slice(0, 10) < from ? from : s.slice(0, 10); d < until && d + 'T00:00' < e; d = addDaysStr_(d, 1)) {
+      const next = addDaysStr_(d, 1) + 'T00:00';
+      out.push({ id: m.id, s: s > d + 'T00:00' ? s : d + 'T00:00', e: e < next ? e : d + 'T24:00',
+        name: m.kind === 'lesson' ? m.name : m.title, lesson: m.kind === 'lesson' });
+    }
+  });
+  return out;
+}
+
+/** Wszystko do okna „Przenieś lekcję”: lekcje serii i ucznia, zajęte terminy, godziny i stawki każdego nauczyciela. */
+function actionTransferData_(body) {
+  ownerOnly_(body);
+  const from = transferTeacher_(body.from);
+  const src = withTeacher_(from.id, () => {
+    const L = getLesson_(body.id);
+    if (!L || L.allDay) throw goneError_();
+    const ahead = lessonsAhead_();
+    const open = {};
+    const isOpen = (m) => {
+      if (!m.seriesId) return false;
+      if (!(m.seriesId in open)) { const s = getSeries_(m.seriesId); open[m.seriesId] = !!(s && s.open && !s.ended); }
+      return open[m.seriesId];
+    };
+    const slim = (m) => ({ id: m.id, s: m.s, e: m.e, dur: m.duration, paid: expand_(m).some((x) => !!x.paid), open: isOpen(m) });
+    const st = studentFor_(L);
+    const now = localIso_(new Date());
+    return {
+      following: transferTargets_(L, 'following', ahead).map(slim),
+      student: st ? transferTargets_(L, 'student', ahead).map(slim) : [],
+      groups: st ? ahead.filter((m) => m.s > now && m.people && m.people.some((x) => x.s === st.id)).length : 0,
+      kind: L.people ? 'group' : isFree_(L) ? 'free' : '',
+      fixed: typeof L.price === 'number' ? L.price : null,
+      people: expand_(L).map((x) => {
+        const p = studentFor_(x) || {};
+        return { name: x.name, email: x.email, price: typeof p.price === 'number' ? p.price : null, length: p.length || null };
+      })
+    };
+  });
+  const last = src.following.concat(src.student).reduce((d, m) => (m.s.slice(0, 10) > d ? m.s.slice(0, 10) : d), addDaysStr_(todayStr_(), CONFIG.OPEN_SERIES_HORIZON_DAYS));
+  const until = addDaysStr_(last, 56);
+  const out = { ok: true, following: src.following, student: src.student, groups: src.groups, kind: src.kind, fixed: src.fixed,
+    price: src.people.length === 1 && src.kind === '' ? { price: src.people[0].price, length: src.people[0].length } : null,
+    until: until, busy: {}, hours: {}, rates: {} };
+  eachTeacher_((t) => {
+    try {
+      out.busy[t.id] = transferBusy_(until);
+    } catch (e) {                                                      // nie znamy jego terminów — okno nie pokaże tego nauczyciela
+      if (t.id === from.id) throw e;
+      console.error(e);
+      return;
+    }
+    out.hours[t.id] = availability_().days;
+    // stawki, które uczeń ma już u tego nauczyciela, inne niż teraz
+    out.rates[t.id] = t.id === from.id || src.kind === 'free' || src.fixed !== null ? [] : src.people.map((x) => {
+      const st = transferMatch_(x.name, x.email);
+      if (!st || typeof st.price !== 'number' || (st.price === x.price && (st.length || null) === x.length)) return null;
+      return { name: x.name, price: st.price, length: st.length || null };
+    }).filter(Boolean);
+  });
+  return out;
+}
+
+/** Uczeń od innego nauczyciela u bieżącego: istniejący albo nowy, z uzupełnionymi danymi i stawką. Wołaj pod blokadą. */
+function transferStudent_(x, used) {
+  const old = x.st || {};
+  const hit = transferMatch_(x.name, x.email);
+  let id;
+  if (hit && used[hit.id]) {                                           // dwie osoby z grupy o tym samym imieniu to dwóch uczniów
+    const now = new Date().toISOString();
+    id = newId_('i');
+    saveStudentRec_({ id: id, name: x.name, phone: x.phone, color: pickColor_(x.name), first: now, last: now });
+  } else {
+    id = ensureStudent_({ name: x.name, email: x.email, phone: x.phone }, true, hit ? hit.id : '').st.id;
+  }
+  used[id] = true;
+  const r = Object.assign({}, studentById_(id));
+  ['phone', 'phoneDad', 'phoneMom', 'discord'].forEach((k) => { if (!r[k] && old[k]) r[k] = old[k]; });
+  if (typeof r.price !== 'number' && typeof old.price === 'number') {
+    r.price = old.price;
+    if (typeof old.length === 'number') r.length = old.length; else delete r.length;
+  }
+  saveStudentRec_(r);
+  return studentById_(id);
+}
+
+function actionLessonsTransfer_(body) {
+  const ctx = ownerOnly_(body);
+  const from = transferTeacher_(body.from);
+  const to = transferTeacher_(body.to);
+  const same = from.id === to.id;
+  const scope = ['following', 'student'].indexOf(body.scope) >= 0 ? body.scope : 'one';
+  const fixed = scope === 'student' || !body.time;                     // bez nowego terminu każda lekcja zostaje o swojej porze
+  if (same && fixed) throw userError_('Wybierz innego nauczyciela albo inny termin.', 'SAME');
+  // wpłaty kartą, o których jeszcze nie wiemy, zapisujemy, zanim lekcja dostanie nowe id
+  safeRun_(() => { if (stripeKey_() && Object.keys(pendingPays_()).length) checkPendingPays_(); });
+
+  let after = null;
+  let oldIds = [];
+  const res = withLock_(() => {
+    let L = null;
+    let list = [];
+    withTeacher_(from.id, () => {
+      L = getLesson_(body.id);
+      if (!L || L.allDay) throw goneError_();
+      list = transferTargets_(L, scope, scope === 'one' ? [] : lessonsAhead_());
+    });
+    if (!list.length) throw goneError_();
+    const date = fixed ? dateOf_(L) : body.date;
+    if (!fixed) validateSlot_(date, body.time, L.duration, true);
+    const delta = diffDays_(dateOf_(L), date);
+    const plan = list.map((m) => ({ m: m, busy: false, slot: slot_(addDaysStr_(dateOf_(m), delta), fixed ? m.s.slice(11, 16) : body.time, m.duration) }));
+    if (plan.some((p) => p.slot.start.getTime() <= Date.now())) throw userError_('Ten termin już minął, wybierz późniejszy.', 'PAST');
+
+    const hits = withTeacher_(to.id, () => findConflicts_(plan.map((p) => p.slot), same ? list.map((m) => m.id) : []));
+    plan.forEach((p) => { p.busy = hits.some((c) => c.slot === p.slot); });
+    // lekcja, która zostaje na miejscu, też zajmuje termin — nie wejdzie na nią inna z tej samej serii
+    for (let again = same; again;) {
+      again = false;
+      plan.forEach((p) => {
+        if (!p.busy && plan.some((q) => q.busy && parseLocal_(q.m.s) < p.slot.end && p.slot.start < parseLocal_(q.m.e))) p.busy = again = true;
+      });
+    }
+    const go = plan.filter((p) => !p.busy);
+    const left = plan.filter((p) => p.busy);
+    if (!go.length) throw userError_(plan.length === 1 ? 'Ten termin jest już zajęty. Wybierz inny.' : 'Wszystkie te terminy są zajęte. Wybierz inny.', 'CONFLICT');
+    if (typeof body.expect === 'number' && body.expect !== go.length) {
+      throw userError_('W międzyczasie coś się zmieniło w kalendarzu. Sprawdź terminy jeszcze raz.', 'CHANGED');
+    }
+
+    const job = { from: from, to: to, scope: scope, moved: !fixed, go: go, left: left };
+    let stuck = 0;
+    if (same) withTeacher_(from.id, () => transferShift_(L, go, scope, date, body.time, delta));
+    else stuck = transferOver_(job, delta, fixed ? '' : body.time);
+    if (!fixed) {
+      withTeacher_(to.id, () => expand_(go[0].made || go[0].m).forEach((x) => discordQueue_(ctx, feedKey_(studentFor_(x), x.email), x.name, {
+        type: 'moved', following: scope !== 'one', count: go.length, from: discordLite_(go[0].m),
+        to: { s: go[0].slot.date + 'T' + go[0].slot.time, e: localIso_(go[0].slot.end), dur: go[0].slot.dur }
+      })));
+    }
+    bumpVersion_();
+    if (same) after = () => withTeacher_(from.id, () => mailMoved_(go[0].m, go, ctx, scope === 'following', left.map((p) => dateOf_(p.m))));
+    else {
+      after = () => mailTransferred_(ctx, job);
+      oldIds = expandAll_(go.map((p) => p.m)).map((x) => x.id);
+    }
+    const out = { ok: true, moved: go.length, skipped: left.length };
+    if (stuck) out.warning = 'Nie udało się usunąć starych lekcji (' + stuck + ') z kalendarza: ' + from.name + '. Odwołaj je tam ręcznie.';
+    return out;
+  });
+  safeRun_(after);
+  safeRun_(() => closePendingPays_(oldIds));                           // strony płatności dotyczą starych id lekcji
+  return res;
+}
+
+/** Ten sam nauczyciel, nowy termin (jak actionMove_, ale zajęte tygodnie zostają na miejscu). */
+function transferShift_(L, go, scope, date, time, delta) {
+  go.forEach((p) => patchLesson_(p.m, p.slot));
+  if (scope !== 'following') return;
+  updateSeries_(L.seriesId, (s) => {
+    s.time = time;
+    s.weekday = weekdayOf_(date);
+    if (s.generatedUntil) s.generatedUntil = addDaysStr_(s.generatedUntil, delta);
+    if (s.endDate) s.endDate = addDaysStr_(s.endDate, delta);
+  });
+}
+
+/** Inny nauczyciel. Najpierw powstają wszystkie nowe lekcje, dopiero potem znikają stare: błąd w połowie nic nie gubi.
+    Zwraca, ilu starych lekcji nie udało się usunąć. */
+function transferOver_(job, delta, time) {
+  const go = job.go;
+  const whole = job.scope !== 'one';                                   // seria przechodzi tylko razem ze swoimi lekcjami
+  const who = (x, st) => ({ key: st ? st.id : x.s || normName_(x.n) + '|' + x.e, st: st, s: x.s, name: (st && st.name) || x.n,
+    email: (st && st.email) || x.e || '', phone: x.f || (st && st.phone) || '' });
+  const group = (people) => people.map((x) => who(x, studentById_(x.s)));
+  const old = {};                                                      // id serii → jej zapis u dotychczasowego nauczyciela
+  withTeacher_(job.from.id, () => {
+    go.forEach((p) => {
+      const m = p.m;
+      p.who = m.people ? group(m.people) : [who({ s: m.stu, n: m.name, e: m.email, f: m.phone }, studentFor_(m))];
+      if (whole && m.seriesId && !old[m.seriesId]) {
+        const s = getSeries_(m.seriesId);
+        old[m.seriesId] = { rec: s, who: s && s.people ? group(s.people) : p.who, id: newId_('s'), first: p };
+      }
+    });
+  });
+
+  withTeacher_(job.to.id, () => {
+    const here = {};
+    const used = {};
+    const student = (x) => here[x.key] || (here[x.key] = transferStudent_(x, used));
+    const people = (list, src) => list.map((x, i) => Object.assign({}, x, { s: student(src[i]).id }));
+    const org = (id, list, src) => { const i = list.map((x) => x.s).indexOf(id); return id && i >= 0 ? student(src[i]).id : ''; };
+    try {
+      go.forEach((p, i) => {
+        const m = p.m;
+        const x = p.who[0];
+        const info = { type: m.type, topic: m.topic, price: m.price, seriesId: whole && m.seriesId ? old[m.seriesId].id : '' };
+        if (m.people) Object.assign(info, { name: m.name, email: '', phone: '', color: m.color, people: people(m.people, p.who), org: org(m.org, m.people, p.who) });
+        else Object.assign(info, { name: x.name, email: x.email, phone: x.phone, sid: student(x).id, color: student(x).color, pay: m });
+        p.made = modelOf_(insertLesson_(p.slot, info, i === 0));
+      });
+    } catch (e) {
+      go.filter((p) => p.made).forEach((p) => {
+        safeRun_(() => Calendar.Events.remove(CONFIG.CALENDAR_ID, p.made.id, { sendUpdates: 'none' }));
+        journalDel_(p.made.id);
+      });
+      bumpVersion_();
+      throw e;
+    }
+    Object.keys(old).forEach((sid) => {
+      const o = old[sid];
+      const s = o.rec;
+      if (!s) return;
+      const r = Object.assign({}, s, { id: o.id, time: time || s.time, weekday: time ? weekdayOf_(o.first.slot.date) : s.weekday,
+        startDate: o.first.slot.date, created: new Date().toISOString() });
+      if (s.generatedUntil) r.generatedUntil = addDaysStr_(s.generatedUntil, delta);
+      if (s.endDate) r.endDate = addDaysStr_(s.endDate, delta);
+      if (s.people) Object.assign(r, { people: people(s.people, o.who), org: org(s.org, s.people, o.who) });
+      else { const st = student(o.who[0]); Object.assign(r, { stu: st.id, name: o.who[0].name, email: o.who[0].email, color: st.color }); }
+      saveSeries_(r);
+    });
+  });
+
+  let stuck = 0;
+  withTeacher_(job.from.id, () => {
+    go.forEach((p) => {
+      try {
+        Calendar.Events.remove(CONFIG.CALENDAR_ID, p.m.id, { sendUpdates: 'none' });
+        journalDel_(p.m.id);
+      } catch (e) {
+        if (/not ?found|deleted|\b40[04]\b|\b410\b/i.test(String(e && e.message))) return;
+        console.error(e);
+        stuck++;
+      }
+    });
+    Object.keys(old).forEach((sid) => updateSeries_(sid, (s) => { s.open = false; s.ended = true; s.endDate = addDaysStr_(dateOf_(old[sid].first.m), -1); }));
+  });
+  return stuck;
+}
+
 function teacherSlug_(name) {
   const pl = { 'ą': 'a', 'ć': 'c', 'ę': 'e', 'ł': 'l', 'ń': 'n', 'ó': 'o', 'ś': 's', 'ź': 'z', 'ż': 'z' };
   const base = String(name).toLowerCase().replace(/[ąćęłńóśźż]/g, (c) => pl[c]).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'nauczyciel';
@@ -1804,6 +2092,7 @@ function modelOf_(it) {
     m.seriesId = p.tolSeries || '';
     m.paid = p.tolPaid || '';                                            // '' | 'card' | 'manual'
     m.paidAt = p.tolPaidAt || '';
+    if (p.tolPaidRef) m.payRef = p.tolPaidRef;                           // sesja Stripe, którą opłacono lekcję
     m.stu = p.tolStu || '';                                              // id ucznia z panelu (starsze lekcje: brak)
     m.type = p.tolType || '';                                            // '' | 'group' | 'intro'
     if (p.tolPrice) m.price = Number(p.tolPrice);                        // grupa: cena od osoby
@@ -1906,6 +2195,10 @@ function insertLesson_(slot, info, invite) {
   if (info.type) priv.tolType = info.type;
   if (typeof info.price === 'number') priv.tolPrice = String(info.price);
   if (info.people) Object.assign(priv, peopleProps_(info.people), info.org ? { tolOrg: info.org } : {});
+  if (info.pay && info.pay.paid) {                                     // lekcja od innego nauczyciela zachowuje wpłatę
+    Object.assign(priv, { tolPaid: info.pay.paid, tolPaidAt: info.pay.paidAt || '' });
+  }
+  if (info.pay && info.pay.payRef) priv.tolPaidRef = info.pay.payRef;
   const ev = {
     summary: titleOf_(info, slot.dur),
     description: calendarDescription_(info),
@@ -2989,7 +3282,7 @@ function mailGroup_(L, ctx, following, added, out, credited) {
   pushTeacher_(ctx, { title: '👥 ' + L.name + ': ' + title, body: when + scope, url: weekUrl_(dateOf_(L)), tag: 'grp-' + L.id });
 }
 
-function mailMoved_(L, plan, ctx, following) {
+function mailMoved_(L, plan, ctx, following, left) {
   const first = plan[0];
   const oldWhen = plShort_(dateOf_(L)) + ' ' + L.s.slice(11, 16) + ' (' + L.duration + ' min)';
   const newWhen = plShort_(first.slot.date) + ' ' + first.slot.time + ' (' + first.slot.dur + ' min)';
@@ -2997,6 +3290,7 @@ function mailMoved_(L, plan, ctx, following) {
   const k = kindText_(L);
   const rows = [[k.who, L.name], ['Było', oldWhen], ['Jest', newWhen + more]];
   if (following) rows.push(['Zakres', 'ta i wszystkie następne lekcje z serii']);
+  if (left && left.length) rows.push(['Bez zmian (nowy termin zajęty)', left.map(plShort_).join(', ')]);
   teacherMail_(ctx, '✏️ Zmiana terminu: ' + L.name + ' — ' + oldWhen + ' → ' + newWhen + more,
     'Zmiana terminu lekcji', L.name + ' — lekcja ma nowy termin.', rows, [weekCta_(first.slot.date)]);
   const people = expand_(L);
@@ -3005,6 +3299,70 @@ function mailMoved_(L, plan, ctx, following) {
   const n = { body: oldWhen + ' → ' + newWhen + more, url: weekUrl_(first.slot.date), tag: 'move-' + L.id };
   people.forEach((x) => { if (ctx.email !== x.email) pushStudent_(x.email, Object.assign({ title: '✏️ Zmiana terminu Twojej lekcji' }, n)); });
   pushTeacher_(ctx, Object.assign({ title: '✏️ ' + L.name + ' — zmiana terminu' }, n));
+}
+
+/** Terminy przeniesionych lekcji do maila: { short, rows }. list = [{ date, time, dur }] po kolei. */
+function transferWhen_(list, label) {
+  const a = list[0];
+  const n = list.length;
+  const even = list.every((x) => x.time === a.time && weekdayOf_(x.date) === weekdayOf_(a.date));
+  const at = (x) => plShort_(x.date) + (even ? '' : ' ' + x.time);
+  if (n === 1) return { short: plShort_(a.date) + ' ' + a.time, rows: [[label, plLong_(a.date) + ', ' + a.time + ' (' + a.dur + ' min)']] };
+  return {
+    short: even ? DAY_SHORT[weekdayOf_(a.date)] + ' ' + a.time + ', co tydzień' : 'od ' + plShort_(a.date) + ' ' + a.time,
+    rows: [[label, even ? 'co tydzień: ' + DAY_ACC[weekdayOf_(a.date)] + ', ' + a.time + ' (' + a.dur + ' min)' : 'od ' + plLong_(a.date)],
+      ['Daty (' + n + ')', { html: list.map((x) => '<span style="white-space:nowrap;">' + esc_(at(x)) + '</span>').join(' · ') }]]
+  };
+}
+
+/** Lekcje przeszły do innego nauczyciela: mail dla ucznia i dla obu nauczycieli. */
+function mailTransferred_(ctx, job) {
+  const go = job.go;
+  const L = go[0].m;
+  const N = go[0].made;
+  const k = kindText_(L);
+  const many = go.length > 1;
+  const was = transferWhen_(go.map((p) => ({ date: dateOf_(p.m), time: p.m.s.slice(11, 16), dur: p.m.duration })), 'Poprzednio');
+  const now = transferWhen_(go.map((p) => p.slot), 'Termin');
+  const left = (label) => (job.left.length ? [[label, job.left.map((p) => plShort_(dateOf_(p.m)) + ' ' + p.m.s.slice(11, 16)).join(', ')]] : []);
+  const paid = expandAll_(go.map((p) => p.m)).filter((x) => x.paid).length;
+  const free = isFree_(L);
+  const what = L.people ? (many ? 'Spotkania grupowe' : 'Spotkanie grupowe') : many ? 'Lekcje' : 'Lekcja';
+  const date = go[0].slot.date;
+  const payee = (id) => withTeacher_(id, () => payMode_() + '|' + CONFIG.PAY_ACCOUNT);
+  const newPay = !free && payee(job.from.id) !== payee(job.to.id);
+
+  withTeacher_(job.from.id, () => {
+    teacherMail_(ctx, '➡️ ' + what + ' u innego nauczyciela: ' + L.name + ' → ' + job.to.name, what + ' u innego nauczyciela',
+      L.name + ': od teraz prowadzi ' + job.to.name + '.',
+      [[k.who, L.name], ['Nowy nauczyciel', job.to.name]].concat(was.rows, left('Zostają u Ciebie')), [weekCta_(dateOf_(L))]);
+    pushTeacher_(ctx, { title: '➡️ ' + L.name + ' → ' + job.to.name, body: was.short, url: weekUrl_(dateOf_(L)), tag: 'over-' + L.id });
+  });
+  withTeacher_(job.to.id, () => {
+    const people = expand_(N);
+    const rows = [[k.who, L.name], ['Poprzedni nauczyciel', job.from.name]].concat(now.rows, left('Zostają u poprzedniego nauczyciela'));
+    if (L.people) rows.push(['Uczestnicy (' + people.length + ')', people.map((x) => x.name).join(', ')]);
+    else {
+      if (N.email) rows.push(['Email', N.email]);
+      if (N.phone) rows.push(['Telefon', N.phone]);
+    }
+    if (L.topic) rows.push(['Temat', L.topic]);
+    if (paid) rows.push(['Opłacone', paid + (newPay ? ' (wpłata poszła na wcześniejsze konto, rozlicza to administrator)' : '')]);
+    teacherMail_(ctx, '🆕 ' + what + ' od innego nauczyciela: ' + L.name + ' — ' + now.short, 'Masz nowe lekcje',
+      L.name + ': te lekcje prowadzisz teraz Ty.', rows, [weekCta_(date)]);
+    pushTeacher_(ctx, { title: '🆕 ' + L.name + ' — wcześniej: ' + job.from.name, body: now.short, url: weekUrl_(date), tag: 'over-' + N.id });
+    const own = (job.moved ? was.rows.slice(0, 1) : []).concat(now.rows, [['Poprzedni nauczyciel', job.from.name]], left('Bez zmian zostają'));
+    if (newPay) {
+      own.push(['Płatność', (payMode_() === 'off' ? 'sposób płatności ustal z nauczycielem' : 'zmieniło się konto do przelewu, aktualne dane są przy lekcji w kalendarzu')
+        + (paid ? '. Opłacone lekcje zostają opłacone.' : '')]);
+    }
+    people.forEach((x) => {
+      studentMail_(x.email, '🔄 Nowy nauczyciel: ' + job.to.name + ' — ' + now.short, 'Zmiana nauczyciela',
+        'Cześć ' + firstName_(x.name) + '! ' + (L.people ? 'Spotkanie grupowe „' + L.name + '” prowadzi' : many ? 'Twoje lekcje prowadzi' : 'Twoją lekcję prowadzi') + ' teraz ' + job.to.name + '.'
+        + (job.moved ? ' Zmienił się też termin.' : ''), own, [manageCta_(x.email)]);
+      pushStudent_(x.email, { title: '🔄 Zmiana nauczyciela', body: now.short, url: weekUrl_(date), tag: 'over-' + N.id });
+    });
+  });
 }
 
 function mailCancelled_(L, targets, ctx, following, credited) {

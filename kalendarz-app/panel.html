@@ -893,7 +893,7 @@ $('#setPwForm').addEventListener('submit', async (e) => {
         $('#setPw').hidden = true;
         $('#loading').hidden = false;
         await load();
-        if (P.data && !hasHours()) toast('Hasło zapisane. Teraz ustaw godziny lekcji w „Ustawieniach” na dole.', 'ok', 8000);
+        if (P.data) toast('Hasło zapisane. ' + (hasHours() ? 'Godziny, w których uczniowie mogą rezerwować, zmienisz' : 'Teraz ustaw godziny lekcji') + ' w „Ustawieniach” na dole.', 'ok', 8000);
     } catch (x) {
         fail(x.message);
     } finally {
@@ -1776,7 +1776,7 @@ function currentAvailability() {
     const c = P.data.config || {};
     const out = {};
     for (let d = 0; d < 7; d++) {
-        const list = c.availability ? (c.availability[d] || []) : [[c.dayStart || '10:00', c.dayEnd || '21:00']];
+        const list = c.availability ? (c.availability[d] || []) : [[c.dayStart || '10:00', c.dayEnd || '22:00']];
         out[d] = list.map((r) => [r[0], r[1]]);
     }
     return out;
@@ -1797,7 +1797,7 @@ function openAvailabilityEditor() {
     const av = currentAvailability();
     const lim = currentLimits();
     const step = (P.data.config && P.data.config.slotStep) || 5;
-    const lastUsed = () => { for (const d of WEEK_ORDER) if (av[d].length) return av[d].map((r) => [r[0], r[1]]); return [['10:00', '21:00']]; };
+    const lastUsed = () => { for (const d of WEEK_ORDER) if (av[d].length) return av[d].map((r) => [r[0], r[1]]); return [['10:00', '22:00']]; };
     const rowHtml = (d) => {
         const on = av[d].length > 0;
         return `<div class="av-row${on ? '' : ' off'}" data-d="${d}">

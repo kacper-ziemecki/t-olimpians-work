@@ -28,8 +28,8 @@ const CONFIG = {
   NOTIFY_ON_ADMIN_ACTIONS: true,       // maile i powiadomienia na telefon także wtedy, gdy zmiany robisz sam w panelu
   SEND_STUDENT_EMAILS: true,           // potwierdzenia i powiadomienia dla uczniów
 
-  DAY_START: '10:00',                  // domyślne godziny rezerwacji — dopóki nie ustawisz własnych
-  DAY_END: '21:00',                    // w panelu nauczyciela („Godziny dostępności”)
+  DAY_START: '10:00',                  // domyślne godziny rezerwacji każdego nauczyciela, codziennie — dopóki
+  DAY_END: '22:00',                    // nie ustawi własnych w panelu („Godziny dostępności”)
   DURATIONS: [20, 45, 60],             // podpowiadane długości spotkań (minuty) — każdy może wpisać też własną
   DURATION_MIN: 5,                     // własna długość: od tylu…
   DURATION_MAX: 480,                   // …do tylu minut
@@ -1811,10 +1811,12 @@ function newInvite_(t) {
   return panelUrl_(t.id) + '#ustaw=' + token;             // po „#”, żeby token nie trafiał do logów serwera
 }
 function mailInvite_(t, link, isNew) {
+  const own = withTeacher_(t.id, () => !!props_().getProperty('AVAIL'));   // godziny ustawione już w panelu (np. przez administratora)
   sendMail_(t.email, isNew ? '🎓 Twój kalendarz lekcji w ' + CONFIG.BRAND : '🔑 Ustaw nowe hasło do panelu nauczyciela',
     isNew ? 'Masz swój kalendarz lekcji' : 'Ustaw nowe hasło',
     'Cześć ' + firstName_(t.name) + '! ' + (isNew
-      ? 'Uczniowie mogą teraz zapisywać się do Ciebie przez stronę. Najpierw ustaw hasło, a potem w panelu wpisz godziny, w których masz lekcje.'
+      ? 'Uczniowie mogą już zapisywać się do Ciebie przez stronę' + (own ? '. Ustaw hasło, a potem sprawdź w panelu swoje godziny lekcji.'
+        : ', codziennie od ' + CONFIG.DAY_START + ' do ' + CONFIG.DAY_END + '. Ustaw hasło, a jeśli wolisz inne godziny, zmień je potem w panelu.')
       : 'Kliknij przycisk i ustaw nowe hasło do swojego panelu.'),
     [['Panel nauczyciela', panelUrl_(t.id)], ['Twój kalendarz dla uczniów', CONFIG.APP_URL + '?nauczyciel=' + t.id]],
     [{ label: 'Ustaw hasło', url: link }],
@@ -3097,8 +3099,8 @@ function availability_() {
   try { a = JSON.parse(props_().getProperty('AVAIL') || 'null'); } catch (e) { a = null; }
   if (!a || !a.days) {
     a = { days: {} };
-    // nowy nauczyciel nie ma żadnych godzin, dopóki sam ich nie ustawi — nikt nie zapisze się do niego w ciemno
-    for (let d = 0; d < 7; d++) a.days[d] = teacherId_ ? [] : [[CONFIG.DAY_START, CONFIG.DAY_END]];
+    // bez własnych godzin (także nowy nauczyciel): codziennie od DAY_START do DAY_END
+    for (let d = 0; d < 7; d++) a.days[d] = [[CONFIG.DAY_START, CONFIG.DAY_END]];
   }
   availMemo_ = a;
   return a;

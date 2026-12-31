@@ -29,7 +29,7 @@ const ARKUSZ = '<link rel="stylesheet" href="/motyw/klawiatura.css">';
 
 // Strony serwisu. Celowo poza listą: index.html (przeniesiony ręcznie z projektu), materialy.html (przepisana
 // ręcznie w stylu strony głównej: latające wyspy, klawisze 3D), pdf-src/ (źródła PDF-ów),
-// animacja.html (źródło nagrania wideo z wynikami), prezentacja.html, email-instrukcja.html,
+// animacja.html (źródło nagrania wideo z wynikami), prezentacja.html, email-instrukcja-pl.html, email-instrukcja-en.html,
 // szukanie-nauczyciela-reklama.html (grafika reklamy), kacperos-test.html.
 const STRONY = [
     '404.html', 'cennik.html', 'gp_hash_table.html', 'instrukcja.html', 'kachim2.html', 'kacperos.html',

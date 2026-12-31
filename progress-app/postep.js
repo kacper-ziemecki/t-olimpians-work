@@ -38,8 +38,8 @@
    to tylko jego zadania (bez „tematu”), a to samo zadanie w dwóch krokach kursu liczy się raz.
      { …, klucz }  „cz|<id>” albo „oij|<id>”, gdy to zadanie ze sprawdzarki T-Olimpians albo z OIJ. Takie zadanie
                    completionEvents liczy raz, choćby było w kilku kursach i na stronie (najwcześniejsza data).
-                   „szk|<id>” = zadanie znane tylko z konta Szkopuł ucznia, „cf|<konkurs>/<litera>” = tylko z konta Codeforces.
-                   Każde zadanie z linkiem do Szkopuła albo Codeforces też liczy się raz.
+                   „szk|<id>” = zadanie znane tylko z konta Szkopuł ucznia, „cf|<konkurs>/<litera>” = tylko z konta Codeforces,
+                   „cc|<kod>” = tylko z CodeChefa, „ac|<zadanie>” = tylko z AtCodera, „lc|<nazwa z adresu>” = tylko z LeetCode. Każde zadanie z linkiem do jednego z tych serwisów też liczy się raz.
 
    ZADANIA ZE STRONY — to, co uczeń zaliczył w sprawdzarce albo odhaczył na stronie Materiały, leży osobno (dokument
    „strona”, opis w konto/konto.js). dolaczStrone() dokłada te zadania do kursów z listy, a z wszystkich razem robi
@@ -49,8 +49,9 @@
    elementSzkopul() robi z nich element typu „szkopul”: liczy się do statystyk i mapy aktywności w dniu zrobienia,
    ale niczego na liście nie odhacza.
 
-   ZADANIA Z CODEFORCES — zaliczone na koncie, które uczeń podał w oknie banera (dokument „cf”, opis w konta.js).
-   elementCodeforces() robi z nich element typu „codeforces”, liczony tak samo jak zadania ze Szkopuła: w chwili pierwszego zaliczenia.
+   ZADANIA Z CODEFORCES, CODECHEFA, ATCODERA I LEETCODE — zaliczone na koncie, które uczeń podał w oknie banera (dokumenty „cf”, „cc”, „ac” i „lc”, opis w konta.js).
+   elementyKont() robi z nich elementy typu „konto”, liczone tak samo jak zadania ze Szkopuła: w chwili pierwszego zaliczenia.
+   Ukończenie z polem okolo: true ma czas przybliżony do godziny, bo dokładnego CodeChef jeszcze nie podał.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const KOMP_VIDEO_HOSTS = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com/i;
@@ -435,6 +436,22 @@ export function kluczCodeforces(url){
   const m = /codeforces\.com\/(?:problemset\/problem\/(\d+)\/(\w+)|(?:[\w/-]*\/)?(?:contest|gym)\/(\d+)\/problem\/(\w+))/i.exec(String(url || ""));
   return m ? "cf|" + (m[1] || m[3]) + "/" + (m[2] || m[4]).toUpperCase() : "";
 }
+/** link do zadania na CodeChefie (archiwum albo konkurs) → „cc|<kod>” albo "" */
+export function kluczCodechefa(url){
+  const m = /codechef\.com\/(?:\w+\/)?(?:problems|submit)\/(\w+)/i.exec(String(url || ""));
+  return m ? "cc|" + m[1].toUpperCase() : "";
+}
+/** link do zadania na AtCoderze → „ac|<zadanie>” albo ""; to samo zadanie bywa w dwóch konkursach, więc konkursu nie ma w kluczu */
+export function kluczAtcodera(url){
+  const m = /atcoder\.jp\/contests\/[\w-]+\/tasks\/([\w-]+)/i.exec(String(url || ""));
+  return m ? "ac|" + m[1].toLowerCase() : "";
+}
+/** link do zadania na LeetCode → „lc|<nazwa z adresu>” albo "" */
+export function kluczLeetcode(url){
+  const m = /leetcode\.(?:com|cn)\/(?:contest\/[\w-]+\/)?problems\/([\w-]+)/i.exec(String(url || ""));
+  return m ? "lc|" + m[1].toLowerCase() : "";
+}
+const kluczSerwisu = url => kluczSzkopula(url) || kluczCodeforces(url) || kluczCodechefa(url) || kluczAtcodera(url) || kluczLeetcode(url);
 const zKluczem = e => {
   const klucz = e.klucz || (e.kind === "zadanie" ? kluczZLinku(e.url) : "");
   return klucz ? { ...e, klucz } : e;
@@ -456,8 +473,11 @@ export function itemEvents(item, komp, cpp){
     for(const [key, t] of Object.entries(kp)) out.push({ t, kind: "zadanie", ...opisSzkopula(key, komp, item.nazwy), klucz: key });
     return out;
   }
-  if(item.type === "codeforces"){
-    for(const [id, z] of item.zadania) out.push({ t: z.t, kind: "zadanie", title: z.nazwa || "Zadanie " + id.replace("/", ""), url: urlCodeforces(id), klucz: "cf|" + id });
+  if(item.type === "konto"){
+    for(const [id, z] of item.zadania){
+      const url = SERWIS[item.serwis].url(id);
+      out.push({ t: z.t, kind: "zadanie", title: z.nazwa || SERWIS[item.serwis].kod(id), url, klucz: kluczSerwisu(url) || item.serwis + "|" + id, ...(z.okolo ? { okolo: true } : {}) });
+    }
     return out;
   }
   const cref = itemCppRef(item);
@@ -530,7 +550,7 @@ export function itemEvents(item, komp, cpp){
 export function completionEvents(items, komp, cpp){
   const out = [], gdzie = new Map();
   for(const item of items || []) for(const surowe of itemEvents(item, komp, cpp)){
-    const e = zKluczem(surowe), klucze = [...new Set([e.klucz, e.kind === "zadanie" && (kluczSzkopula(e.url) || kluczCodeforces(e.url))])].filter(Boolean);     // zadanie z OIJ ma dwa
+    const e = zKluczem(surowe), klucze = [...new Set([e.klucz, e.kind === "zadanie" && kluczSerwisu(e.url)])].filter(Boolean);     // zadanie z OIJ ma dwa
     if(!klucze.length){ out.push(e); continue; }
     let i = gdzie.get(klucze.find(k => gdzie.has(k)));
     if(i === undefined){ i = out.length; out.push(e); }
@@ -582,12 +602,13 @@ export function elementSzkopul(dok, nazwy){
   for(const [id, t] of Object.entries(mapa(dok && dok.daty))) if(markTime(Math.abs(t))) kp["szk|" + id] = Math.abs(t);
   return { id: "_szkopul", type: "szkopul", title: "Szkopuł", kp, nazwy };
 }
-/** Dokument „cf” → Map(„<konkurs>/<litera>” → { t: ms pierwszego zaliczenia, nazwa }). Pole lista to wiersze „1234/A 1798556438 Nazwa” (sekundy). */
-export function zadaniaCodeforces(dok){
+/** Dokument konta z serwisu → Map(id zadania → { t: ms pierwszego zaliczenia, nazwa, okolo }). Pole lista to wiersze „1234/A 1798556438 Nazwa”
+ *  (sekundy; „~” przed nimi = czas przybliżony). id: na Codeforces „<konkurs>/<litera>”, na CodeChefie kod zadania, na AtCoderze „<konkurs>/<zadanie>”, na LeetCode nazwa z adresu. */
+export function zadaniaKonta(dok){
   const m = new Map();
   for(const w of String(dok && typeof dok.lista === "string" ? dok.lista : "").split("\n")){
-    const x = /^(\S+) (\d+) ?(.*)$/.exec(w);
-    if(x && +x[2]) m.set(x[1], { t: x[2] * 1000, nazwa: x[3] });
+    const x = /^(\S+) (~?)(\d+) ?(.*)$/.exec(w);
+    if(x && +x[3]) m.set(x[1], { t: x[3] * 1000, nazwa: x[4], okolo: !!x[2] });
   }
   return m;
 }
@@ -596,8 +617,15 @@ function urlCodeforces(id){
   const [k, l] = id.split("/"), a = "https://codeforces.com/";
   return !/^\d+$/.test(k) ? a + "problemsets/" + k + "/problem/99999/" + l : +k >= 100000 ? a + "gym/" + k + "/problem/" + l : a + "problemset/problem/" + k + "/" + l;
 }
-/** Dokument „cf” → element do statystyk dla completionEvents (nie do wyświetlania na liście). */
-export const elementCodeforces = dok => ({ id: "_codeforces", type: "codeforces", title: "Codeforces", zadania: zadaniaCodeforces(dok) });
+/* kod = co pokazać, gdy nie znamy nazwy zadania */
+const SERWIS = {
+  cf: { url: urlCodeforces, kod: id => id.replace("/", "") },
+  cc: { url: id => "https://www.codechef.com/problems/" + id, kod: id => id },
+  ac: { url: id => "https://atcoder.jp/contests/" + id.replace("/", "/tasks/"), kod: id => id.replace(/^.*\//, "") },
+  lc: { url: id => "https://leetcode.com/problems/" + id + "/", kod: id => id }
+};
+/** { cf, cc, ac, lc } (dokumenty, może ich nie być) → elementy do statystyk dla completionEvents (nie do wyświetlania na liście). */
+export const elementyKont = dokumenty => Object.keys(SERWIS).map(id => ({ id: "_" + id, type: "konto", serwis: id, zadania: zadaniaKonta(dokumenty[id]) }));
 /** klucz zadania ze strony → { title, url }. oij: Map(id → { nazwa, szkopul }) albo nic, gdy katalog się nie wczytał */
 export function opisZadania(key, komp, cpp, oij){
   if(key.startsWith("oij|")){

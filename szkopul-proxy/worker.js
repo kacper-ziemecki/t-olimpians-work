@@ -20,7 +20,10 @@
  *   POST /submit/<klucz>       -> wysłanie pliku z rozwiązaniem (multipart, pole "file")
  *   GET  /history               -> { solved: { klucz: "RRRR-MM-DD" } } — kiedy padło 100 pkt
  *   GET  /codechef/<login>     -> { user, solved, rating, max, stars } z profilu na CodeChefie
- *   GET  /codechef/<login>/submissions?from=&pages=  -> zaakceptowane zgłoszenia z datami
+ *   GET  /codechef/<login>/submissions?from=&pages=  -> { v, rows, maxPage, next } zgłoszenia z czasem, od najnowszych
+ *                                  limit: true przy błędzie = CodeChef prosi o wolniej
+ *   GET  /atcoder-zadania      -> [{ id, name, … }] lista zadań z AtCoder Problems, bez zmian
+ *   GET  /leetcode/<login>     -> { user, solved, rating, rows } rows = 20 ostatnich zaliczonych zadań
  *   POST /cses/login           -> { nick, password } => { session, user }
  *   GET  /cses/solved         -> { solved: [id...], count, total } z listy zadań CSES
  *
@@ -551,13 +554,34 @@ async function handleHistory(request, origin, env) {
 const CODECHEF = 'https://www.codechef.com';
 
 // Lista zgłoszeń użytkownika (ta sama, co zakładka "Recent activity" na profilu)
-// jest jawna i stronicowana po ~13 wierszy. Oddajemy z niej same zaakceptowane
-// zgłoszenia: kod zadania + dzień. Pierwsze rozwiązanie każdego zadania wyliczy
-// już strona, bo tylko ona widzi wszystkie pobrane strony naraz.
+// jest jawna i stronicowana po ~12 wierszy. Oddajemy z niej wszystkie zgłoszenia:
+// { p: kod zadania, t: sekundy UTC, ok: zaakceptowane, okolo: czas tylko przybliżony }.
+// Pierwsze rozwiązanie każdego zadania wylicza już strona (progress-app/konta.js),
+// bo tylko ona widzi wszystkie pobrane strony naraz.
+// v = wersja odpowiedzi. Wersja 1 gubiła zgłoszenia z konkursów i podawała czas
+// indyjski jako UTC, więc strona przyjmuje dopiero wersję 2.
 // Jedno wywołanie bierze najwyżej 40 stron — Cloudflare pozwala na 50 zapytań
-// podrzędnych na jedno wejście do workera.
+// podrzędnych na jedno wejście do workera. CodeChef przyjmuje od nas razem około
+// 10 zapytań na minutę, a potem oddaje HTTP 429, więc tempo wyznacza strona (konta.js).
+const CC_WERSJA = 2;
 const CC_MAX_STRON = 40;
-const CC_ROWNOLEGLE = 5;
+const CC_ROWNOLEGLE = 3;
+const CC_STREFA = 19800;        // CodeChef pokazuje czas indyjski, UTC+5:30
+const CC_DAWNO = { sec: 1, min: 60, hour: 3600, day: 86400 };
+
+// "10:39 PM 12/09/26" -> { t }; "2 hours ago" -> { t, okolo: true }; inny zapis -> null
+function czasCodechefa(txt) {
+    const c = /(\d{1,2}):(\d{2})\s*([AP])M\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i.exec(txt);
+    if (c) {
+        const rok = c[6].length === 2 ? 2000 + Number(c[6]) : Number(c[6]);
+        const godz = Number(c[1]) % 12 + (c[3].toUpperCase() === 'P' ? 12 : 0);
+        return { t: Date.UTC(rok, Number(c[5]) - 1, Number(c[4]), godz, Number(c[2])) / 1000 - CC_STREFA };
+    }
+    const d = /(\d+|an?)\s*(sec|min|hour|day)[a-z]*\s+ago/i.exec(txt);
+    if (!d) return null;
+    const ile = /^a/i.test(d[1]) ? 1 : Number(d[1]);
+    return { t: Math.floor(Date.now() / 1000) - ile * CC_DAWNO[d[2].toLowerCase()], okolo: true };
+}
 
 function parseCodechefRows(html) {
     const out = [];
@@ -565,24 +589,13 @@ function parseCodechefRows(html) {
     let m;
     while ((m = rowRe.exec(html)) !== null) {
         const row = m[1];
-        const kod = /href='\/problems\/([A-Za-z0-9_]+)'/.exec(row);
-        if (!kod) continue;
-        const ok = /title='accepted'/i.test(row);
-        // Data siedzi w title pierwszej komórki, w formacie "10:39 PM 12/09/26".
-        const czas = /<td[^>]*title='(\d{1,2}:\d{2}\s*[AP]M\s+\d{1,2}\/\d{1,2}\/\d{2,4})'/i.exec(row);
-        let data = null, sek = null;
-        if (czas) {
-            const c = /(\d{1,2}):(\d{2})\s*([AP])M\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i.exec(czas[1]);
-            if (c) {
-                const rok = c[6].length === 2 ? 2000 + Number(c[6]) : Number(c[6]);
-                let godz = Number(c[1]) % 12;
-                if (c[3].toUpperCase() === 'P') godz += 12;
-                data = rok + '-' + pad2(c[5]) + '-' + pad2(c[4]);
-                sek = Math.floor(Date.UTC(rok, Number(c[5]) - 1, Number(c[4]), godz, Number(c[2])) / 1000);
-            }
-        }
-        if (!data) continue;
-        out.push({ p: kod[1], d: data, t: sek, ok: ok });
+        // "/problems/KOD" z archiwum albo "/START100A/problems/KOD" z konkursu
+        const kod = /href='\/(?:[A-Za-z0-9_]+\/)?problems\/([A-Za-z0-9_]+)'/.exec(row);
+        // Czas siedzi w title pierwszej komórki.
+        const kiedy = /<td[^>]*title='([^']*)'/i.exec(row);
+        const czas = kod && kiedy && czasCodechefa(kiedy[1]);
+        if (!czas) continue;
+        out.push(Object.assign({ p: kod[1], ok: /title='accepted'/i.test(row) }, czas));
     }
     return out;
 }
@@ -603,10 +616,11 @@ async function handleCodechefSubmissions(user, url, origin, env) {
         return { max: typeof d.max_page === 'number' ? d.max_page : null, rows: parseCodechefRows(d.content || '') };
     };
 
-    let maxPage = null;
+    // next = pierwsza strona, której jeszcze nie oddaliśmy, także gdy CodeChef odmówił w połowie
+    let maxPage = null, next = od;
     const wiersze = [];
     try {
-        for (let i = 0; i < ile; i += CC_ROWNOLEGLE) {
+        for (let i = 0; i < ile && (maxPage === null || od + i < maxPage); i += CC_ROWNOLEGLE) {
             const paczka = [];
             for (let k = 0; k < CC_ROWNOLEGLE && i + k < ile; k++) paczka.push(strona(od + i + k));
             const wyniki = await Promise.all(paczka);
@@ -614,13 +628,14 @@ async function handleCodechefSubmissions(user, url, origin, env) {
                 if (w.max !== null) maxPage = w.max;
                 w.rows.forEach(r => wiersze.push(r));
             });
+            next = od + i + paczka.length;
         }
     } catch (e) {
         // Oddajemy to, co już mamy — strona i tak dolicza resztę przy kolejnym wywołaniu.
-        if (!wiersze.length) return json({ error: 'CodeChef nie odpowiada: ' + e.message }, 502, origin, env);
+        if (next === od) return json({ error: 'CodeChef nie odpowiada: ' + e.message, limit: e.message === 'HTTP 429' }, 502, origin, env);
     }
 
-    return json({ rows: wiersze, maxPage: maxPage, next: od + ile }, 200, origin, env);
+    return json({ v: CC_WERSJA, rows: wiersze, maxPage: maxPage, next: next }, 200, origin, env);
 }
 
 async function handleCodechef(user, origin, env) {
@@ -656,6 +671,41 @@ async function handleCodechef(user, origin, env) {
         rating: rating ? Number(rating[1]) : null,
         max: max ? Number(max[1]) : null,
         stars: ileGwiazd ? '★'.repeat(ileGwiazd) : ''
+    }, 200, origin, env);
+}
+
+/* ─────────────────────────── AtCoder i LeetCode ─────────────────────────── */
+
+// Zadania z AtCodera strona bierze sama z AtCoder Problems (kenkoooo.com), bo tamten serwis wysyła CORS.
+// Stąd potrzebuje tylko pliku z nazwami zadań: jego kopie w CDN mają CORS raz tak, raz nie.
+// Ma ponad 1 MB, więc idzie dalej bez czytania. Profili z atcoder.jp nie ma, bo AtCoder nie wpuszcza Cloudflare (403).
+async function handleAtcoderZadania(origin, env) {
+    const res = await fetch('https://kenkoooo.com/atcoder/resources/problems.json', { cf: { cacheEverything: true, cacheTtl: 21600 } });
+    if (!res.ok) return json({ error: 'AtCoder Problems odpowiedział HTTP ' + res.status }, 502, origin, env);
+    return new Response(res.body, { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=21600' }, corsHeaders(origin, env)) });
+}
+// LeetCode bez logowania pokazuje tylko 20 ostatnich zaliczonych zadań i łączne liczby.
+const LC_PYTANIE = 'query($u:String!){matchedUser(username:$u){username submitStatsGlobal{acSubmissionNum{difficulty count}}}'
+    + 'userContestRanking(username:$u){rating}recentAcSubmissionList(username:$u,limit:20){title titleSlug timestamp}}';
+async function handleLeetcode(user, origin, env) {
+    if (!/^[A-Za-z0-9_.\-]{1,64}$/.test(user)) return json({ error: 'Nieprawidłowy login.' }, 400, origin, env);
+    const res = await fetch('https://leetcode.com/graphql', {
+        method: 'POST',
+        headers: { 'User-Agent': UA, 'Content-Type': 'application/json', 'Accept': 'application/json', 'Referer': 'https://leetcode.com/' },
+        body: JSON.stringify({ query: LC_PYTANIE, variables: { u: user } })
+    });
+    if (!res.ok) return json({ error: 'LeetCode odpowiedział HTTP ' + res.status }, 502, origin, env);
+    const d = await res.json(), dane = d.data || {}, u = dane.matchedUser;
+    if (!u) {
+        const brak = (d.errors || []).some(e => /does not exist/i.test(e.message));
+        return json({ brakKonta: brak, error: brak ? 'Nie ma takiego konta na LeetCode.' : 'LeetCode nie oddał danych.' }, brak ? 404 : 502, origin, env);
+    }
+    const liczby = (u.submitStatsGlobal && u.submitStatsGlobal.acSubmissionNum) || [], razem = liczby.find(x => x.difficulty === 'All');
+    return json({
+        user: u.username,
+        solved: razem ? razem.count : null,
+        rating: dane.userContestRanking ? Math.round(dane.userContestRanking.rating) : null,
+        rows: (dane.recentAcSubmissionList || []).map(x => ({ p: x.titleSlug, n: x.title, t: Number(x.timestamp) }))
     }, 200, origin, env);
 }
 
@@ -702,6 +752,13 @@ export default {
             const ccSub = /^\/codechef\/([^\/]+)\/submissions$/.exec(path);
             if (ccSub && request.method === 'GET') {
                 return await handleCodechefSubmissions(decodeURIComponent(ccSub[1]), url, origin, env);
+            }
+            if (path === '/atcoder-zadania' && request.method === 'GET') {
+                return await handleAtcoderZadania(origin, env);
+            }
+            const lc = /^\/leetcode\/([^\/]+)$/.exec(path);
+            if (lc && request.method === 'GET') {
+                return await handleLeetcode(decodeURIComponent(lc[1]), origin, env);
             }
             const cc = /^\/codechef\/([^\/]+)$/.exec(path);
             if (cc && request.method === 'GET') {

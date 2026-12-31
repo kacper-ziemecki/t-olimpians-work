@@ -33,7 +33,7 @@ let slot = { odznaki: 0, staty: 0 };
 let kadr = {};               // { avatar, baner }: { src, sw, sh, x, y, k } — wgrane zdjęcie i jego wymiary, środek kadru i powiększenie
                              // filmik ma jeszcze: film (<video>, to samo co src), od (początek fragmentu), dl (długość), plik (gotowe nagranie)
 let zajete = "";             // napis na przycisku w trakcie zapisu
-let kont = {};               // { cf, cc }: { wpis, trwa, blad } — pole z loginem i łączenie konta
+let kont = {};               // { cf, cc, ac, lc }: { wpis, trwa, blad } — pole z loginem i łączenie konta
 let ol = {};                 // imię i nazwisko do wyników z olimpiad: { wpis, trwa, blad, osoby (imiennicy do wyboru), zmiana (otwarte pole mimo zapisanego nazwiska) }
 let noweLiczby = false;      // zmieniło się coś z kont: baner warto zapisać, choć sam profil jest bez zmian
 const NOWY = "nowy";         // rob.film, póki filmik nie jest nagrany i zapisany
@@ -196,13 +196,17 @@ function odswiezRamki(){
   d.querySelector('[name="pfKolor"][value=""] + i').style.setProperty("--a", kolorRamki("", rob.ramka, f.liga));
 }
 
-/* loginy na Codeforces i CodeChefie: bez nich odznaki i statystyki stamtąd są zablokowane */
+/* loginy w innych serwisach: bez Codeforces i CodeChefa odznaki i statystyki stamtąd są zablokowane */
+const UWAGA = {
+  lc: () => "LeetCode pokazuje tylko 20 ostatnich zadań, starsze się nie policzą.",
+  cc: x => x.hist >= 0 ? "Starsze zadania dochodzą po trochu, gdy masz otwartą listę postępów." : ""
+};
 function kontaHTML(){
   const dane = zrodlo.konta(), polaczone = k => !!(dane[k.id] && dane[k.id].login && dane[k.id].sync);
-  return `<div class="pf-konta">${KONTA.every(polaczone) ? "" : `<p>Podaj swój login, żeby odblokować odznaki i statystyki. Zadania z Codeforces policzą się też w Twojej aktywności, z datą i godziną. Hasła nie potrzebujemy.</p>`}${KONTA.map(k => {
+  return `<div class="pf-konta">${KONTA.every(polaczone) ? "" : `<p>Podaj swój login, a zadania z tych serwisów policzą się w Twojej aktywności, z datą i godziną. Codeforces i CodeChef odblokują też odznaki i statystyki na banerze. Hasła nie potrzebujemy.</p>`}${KONTA.map(k => {
     const s = kont[k.id], x = dane[k.id];
     return `<form class="pf-konto" data-konto="${k.id}" novalidate>${polaczone(k)
-      ? `<div><b>${k.nazwa}: ${esc(x.login)}</b><small>${x.max ? `Rating ${x.rating}, najwyższy ${x.max}` : "Jeszcze bez ratingu"}, rozwiązane zadania: ${x.zadania}</small></div>
+      ? `<div><b>${k.nazwa}: ${esc(x.login)}</b><small>${x.max ? `Rating ${x.rating}, najwyższy ${x.max}, r` : k.id === "ac" ? "R" : "Jeszcze bez ratingu, r"}ozwiązane zadania: ${x.zadania}</small>${UWAGA[k.id] && UWAGA[k.id](x) ? `<small>${UWAGA[k.id](x)}</small>` : ""}</div>
         <button type="button" class="btn-ghost" data-odswiez="${k.id}" ${s.trwa ? "disabled" : ""}>${s.trwa || "Odśwież"}</button><button type="button" class="btn-ghost" data-odlacz="${k.id}" ${s.trwa ? "disabled" : ""}>Odłącz</button>`
       : `<label for="pfKonto-${k.id}">${k.nazwa}</label><input type="text" id="pfKonto-${k.id}" data-login="${k.id}" value="${esc(s.wpis)}" placeholder="Twój login" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" ${s.trwa ? "disabled" : ""}>
         <button class="btn-primary" ${s.trwa ? "disabled" : ""}>${s.trwa || "Połącz"}</button>`}${s.blad ? `<p class="pf-blad" role="alert">${esc(s.blad)}</p>` : ""}</form>`;
@@ -218,7 +222,7 @@ async function polacz(id, login){
   const s = kont[id], okno = d, k = kontoOf(id);
   if(s.trwa) return;
   const l = loginZ(id, login);
-  s.blad = l ? "" : "Wpisz sam login z " + (id === "cf" ? "Codeforces." : "CodeChefa.");
+  s.blad = l ? "" : "Wpisz sam login z " + k.z + ".";
   if(!l){ rysujKonta(); return; }
   s.trwa = "Sprawdzam…"; rysujKonta();
   try{

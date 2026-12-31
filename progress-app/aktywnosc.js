@@ -36,7 +36,7 @@ function plural(n, one, few, many){
 
 /* ─ platforma zadania z linku ─ */
 const PLATFORMY = [
-  [/codeforces\.com/i, "Codeforces"], [/szkopul\.edu\.pl/i, "Szkopuł"], [/(main|oi|solve)\.edu\.pl|sio2/i, "OI"],
+  [/codeforces\.com/i, "Codeforces"], [/codechef\.com/i, "CodeChef"], [/szkopul\.edu\.pl/i, "Szkopuł"], [/(main|oi|solve)\.edu\.pl|sio2/i, "OI"],
   [/atcoder\.jp/i, "AtCoder"], [/cses\.fi/i, "CSES"], [/spoj\.com/i, "SPOJ"], [/leetcode\.com/i, "LeetCode"],
   [/usaco\.org/i, "USACO"], [/vjudge\.net/i, "VJudge"], [/onlinejudge\.org|uhunt/i, "UVa"],
   [/e-olymp\.com/i, "e-olymp"], [/youtube\.com|youtu\.be/i, "YouTube"], [/meetit\.pl/i, "meetIt"]
@@ -459,7 +459,9 @@ function renderHeatmap(){
 
 /* o której; zadanie dopisane później ma tylko dzień, więc bez godziny */
 const hmGodzina = e => e.klucz && dane.dopisane && dane.dopisane.has(e.klucz) ? `<span class="g"></span>`
-  : `<time class="g">${new Date(e.t).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}</time>`;
+  : `<time class="g"${e.okolo ? ' title="Godzina przybliżona, dokładną CodeChef poda później"' : ""}>${e.okolo ? "~" : ""}${new Date(e.t).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}</time>`;
+/* zadanie znane tylko z konta w innym serwisie */
+const zSerwisu = k => { const n = { szk: "Szkopuł", cf: "Codeforces " + k.slice(3).replace("/", ""), cc: "CodeChef", ac: "AtCoder " + k.slice(3), lc: "LeetCode" }[k.split("|")[0]]; return n ? `<small> · ${esc(n)}</small>` : ""; };
 function renderHmDay(){
   if(!hmSelected){ hmDay.hidden = true; hmDay.innerHTML = ""; return; }
   const evs = (hmByDay.get(hmSelected) || []).slice().sort((a, b) => a.t - b.t);
@@ -469,7 +471,7 @@ function renderHmDay(){
     <div class="hm-day-head"><span><b>${esc(label)}</b> · ${evs.length ? "ukończone: " + evs.length : "nic nie ukończono"}</span>
       <button type="button" class="hm-day-x" data-hm="close">✕ Zamknij</button></div>
     ${evs.length ? `<ul>${evs.map(e => `<li>${hmGodzina(e)}<span class="tag ${e.kind}">${KIND_LABEL[e.kind] || e.kind}</span>
-      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && dane.dopisane && dane.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}${(e.klucz || "").startsWith("szk|") ? "<small> · Szkopuł</small>" : ""}${(e.klucz || "").startsWith("cf|") ? `<small> · Codeforces ${esc(e.klucz.slice(3).replace("/", ""))}</small>` : ""}</span></li>`).join("")}</ul>`
+      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && dane.dopisane && dane.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}${zSerwisu(e.klucz || "")}</span></li>`).join("")}</ul>`
       : `<div class="none">Tego dnia nie ma odhaczonych zadań, materiałów ani tematów.</div>`}`;
 }
 function hmSelect(key){

@@ -301,7 +301,7 @@ function odznakiHTML(){
         const ok = odblokowana(o, f), na = rob.odznaki.includes(o.id), ile = f[o.z], s = stopien(o, f);
         const st = o.ewolucje ? [o, ...o.ewolucje] : [], cel = st.find(e => !odblokowana(e, f));      // cel = następny stopień ewolucji
         return `<button type="button" class="pf-odznaka" data-odznaka="${o.id}" aria-pressed="${na}" ${ok ? "" : "disabled"}>
-          <img src="${odznakaUrl(s.id)}" alt=""><b>${s.nazwa}</b>${na && ok ? "<small>Na banerze</small>"
+          <img src="${odznakaUrl(s.id)}" alt=""><b>${nazwaHTML(s.nazwa)}</b>${na && ok ? "<small>Na banerze</small>"
           : ok ? "" : o.olimp ? `<small>${ile === null ? "Podaj imię i nazwisko" : o.brak || "Nie ma w wynikach"}</small>` : `<small>${o.konto && ile === null ? "Połącz konto " + o.konto : `${ile || 0} / ${o.ile}`}</small>`}${st.length ? `<span class="pf-ewolucje">${st.map(e => `<img src="${odznakaUrl(e.id)}" alt="" title="${e.nazwa}" class="${odblokowana(e, f) ? "" : "brak"}">`).join("")}</span>${ok ? `<small class="pf-cel">${cel ? `Ewolucja: ${ile} / ${cel.ile}` : "Najwyższy stopień"}</small>` : ""}` : ""}</button>`;
       }).join("")}</div></section>`).join("");
 }

@@ -98,6 +98,12 @@ export const ODZNAKI = [
     ] }
   ] },
   { grupa: "Odblokowywane na T-Olimpians", auto: true, lista: [
+    { id: "tol-10", nazwa: "10 zadań T-Olimpians", ile: 10, z: "zadania", ewolucje: [
+      { id: "tol-50", nazwa: "50 zadań T-Olimpians", ile: 50, z: "zadania" },
+      { id: "tol-100", nazwa: "100 zadań T-Olimpians", ile: 100, z: "zadania" },
+      { id: "tol-300", nazwa: "300 zadań T-Olimpians", ile: 300, z: "zadania" },
+      { id: "tol-500", nazwa: "500 zadań T-Olimpians", ile: 500, z: "zadania" }
+    ] },
     { id: "szkopul-10", nazwa: "10 zadań na Szkopule", ile: 10, z: "szkopul", konto: "Szkopuł", ewolucje: [
       { id: "szkopul-50", nazwa: "50 zadań na Szkopule", ile: 50, z: "szkopul" },
       { id: "szkopul-100", nazwa: "100 zadań na Szkopule", ile: 100, z: "szkopul" },
@@ -213,8 +219,11 @@ export function czystaKarta(id, k){
 
 /* ─ karta w bazie ─ */
 
-/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga, cf, cc, olimp } z kolekcji ligi ucznia,
-    a = { zadania, tematy, seria } z listy postępów; null = jeszcze nieznane albo konto niepołączone. */
+/* zadania zaliczone na stronie (dokument „strona”, konto/konto.js) */
+const zeStrony = d => d ? ["zad", "oij"].reduce((n, k) => n + Object.values(d[k] && typeof d[k] === "object" ? d[k] : {}).filter(Boolean).length, 0) : null;
+/** Liczby, z których korzystają odznaki i statystyki. dokumenty = { szkopul, liga, cf, cc, olimp, strona } z kolekcji ligi ucznia,
+    a = { zadania, tematy, seria } z listy postępów; null = jeszcze nieznane albo konto niepołączone.
+    Liga nie zna listy postępów (a = null), więc zadania T-Olimpians liczy z dokumentu „strona”. */
 export function faktyZ(dokumenty, a){
   const l = dokumenty.liga, h = (l && Array.isArray(l.historia) ? l.historia : []).filter(x => x && Number.isFinite(x.po)), s = dokumenty.szkopul;
   const konto = (id, pole) => { const k = dokumenty[id]; return k && k.login && k.sync ? liczba(k[pole]) : null; };
@@ -224,7 +233,7 @@ export function faktyZ(dokumenty, a){
     cf: konto("cf", "zadania"), cfRating: konto("cf", "rating"), cfMax: konto("cf", "max"),
     cc: konto("cc", "zadania"), ccRating: konto("cc", "rating"), ccMax: konto("cc", "max"),
     ...faktyOlimp(dokumenty.olimp),
-    zadania: a ? a.zadania : null, tematy: a ? a.tematy : null, seria: a ? a.seria : null,
+    zadania: a ? a.zadania : zeStrony(dokumenty.strona), tematy: a ? a.tematy : null, seria: a ? a.seria : null,
     zawody: h.length, wygrane: h.filter(x => x.miejsce === 1).length,
     passa: h.reduce((p, x) => { const n = x.miejsce === 1 ? p.n + 1 : 0; return { n, max: Math.max(p.max, n) }; }, { n: 0, max: 0 }).max      // najwięcej wygranych pod rząd
   };

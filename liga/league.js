@@ -92,7 +92,12 @@ const powrot = () => { if(!document.hidden && ja && !nowyHasz && !brakSzkopula(j
 document.addEventListener("visibilitychange", powrot);
 addEventListener("focus", powrot);
 const polaczOkno = () => oknoSzkopula(ja, () => { dymek("Konto Szkopuł połączone"); rysuj(); odswiezSzkopul(ja); });
-const mojaKarta = () => karta(czystyProfil(ja.dokumenty.profil, ja.imie), faktyZ(ja.dokumenty, null));
+/* uczeń: lista postępów zna więcej zadań i serię, więc odznaki i statystyki są z karty, którą widzą inni (jest w rankingu) */
+const mojaKarta = () => {
+  const k = karta(czystyProfil(ja.dokumenty.profil, ja.imie), faktyZ(ja.dokumenty, null)), z = !ja.otwarte && Array.isArray(tabela) && tabela.find(x => x.id === ja.idK);
+  return z ? { ...k, odznaki: z.odznaki, staty: z.staty } : k;
+};
+const mojBanerHTML = () => banerHTML(zTlem(mojaKarta(), idTla(ja.dokumenty)));
 function tloOkno(){
   const u = ja;
   oknoTla({
@@ -186,7 +191,7 @@ const bezLigiHTML = () => `<section class="lw-start"><h1>Wybierz ligę</h1><p>Za
 function mojeHTML(){
   const l = ligaOf(ja.liga), f = faktyZ(ja.dokumenty, null), h = ((ja.dokumenty.liga || {}).historia || []).filter(x => x && Number.isFinite(x.po));
   return `<section class="obudowa lw-ja" style="--lk:${l.kolor}">
-      <div class="lw-baner">${banerHTML(zTlem(mojaKarta(), idTla(ja.dokumenty)))}</div>
+      <div class="lw-baner">${mojBanerHTML()}</div>
       <div class="lw-stan"><div class="naglowek">${ranga(l)}<div><h1>Liga ${l.nazwa}</h1><p>${l.url ? `<a href="${l.url}">${l.opis}</a>` : l.opis}</p></div></div>
         <dl class="lw-liczby"><div><dt>Rating</dt><dd>${f.rating}</dd></div><div><dt>Miejsce</dt><dd id="lwMiejsce">${miejsce()}</dd></div><div><dt>Rundy</dt><dd>${h.length}</dd></div></dl>
         ${wykresHTML(h)}</div>
@@ -279,7 +284,9 @@ async function wczytajTabele(){
   try{ t = ranking((await getDocs(kartyLigiCol(liga))).docs); }
   catch(e){ console.error("Ranking:", e); }
   if(ja !== u || u.liga !== liga || !$("#lwRanking")) return;
+  const bylo = mojBanerHTML();
   tabela = t;
+  if(mojBanerHTML() !== bylo) $(".lw-baner").innerHTML = mojBanerHTML();
   $("#lwRanking").innerHTML = rankingHTML();
   $("#lwMiejsce").textContent = miejsce();
 }

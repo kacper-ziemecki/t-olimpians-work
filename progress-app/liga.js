@@ -26,7 +26,7 @@
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
      profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js, filmik na banerze w film.js)
      cf, cc   konta na Codeforces i CodeChefie (konta.js, podaje się je w oknie banera)
-     strona   zadania zrobione na stronie (konto/konto.js) — nie dotyczą ligi, pokazuje je index.html
+     strona   zadania zrobione na stronie (konto/konto.js); pokazuje je index.html, a liga liczy z nich odznakę za zadania T-Olimpians (baner.js)
    ══════════════════════════════════════════════════════════════════ */
 
 import { collection, doc, setDoc, getDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";

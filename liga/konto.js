@@ -231,6 +231,15 @@ export async function dopiszZadania(u){
   if(!Array.isArray(u.tol) || u.tol.join() !== tol.join()) nowe.tol = tol;
   if(s && s.login && (!u.zadania || JSON.stringify(publiczne(u.zadania)) !== JSON.stringify(publiczne(s)))) nowe.zadania = publiczne(s);
   if(Object.keys(nowe).length) await setDoc(kontoRef(u.idK), nowe, { merge: true });
+  await odswiezKarte(u);
+}
+/* Zadanie zaliczone na stronie mogło odblokować odznakę albo zmienić statystykę: poprawia je na karcie, którą widzą inni. */
+async function odswiezKarte(u){
+  const k = karta(czystyProfil(u.dokumenty.profil, u.imie), faktyZ(u.dokumenty, null)), co = x => JSON.stringify([x.odznaki, x.staty]);
+  if(!u.liga || u.naKarcie === co(k)) return;      // woła się przy każdym powrocie do karty przeglądarki, a czytać bazę trzeba raz
+  const ref = kartaLigiRef(u.liga, u.idK), jest = (await getDoc(ref)).data();
+  if(jest && co(jest) !== co(k)) await updateDoc(ref, { odznaki: k.odznaki, staty: k.staty });
+  u.naKarcie = co(k);
 }
 
 /** Zapisuje baner konta otwartego (okno z profil.js). */

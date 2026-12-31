@@ -136,6 +136,7 @@ const ACTIONS = {
   // nauczyciele: lista do wyboru, hasło nauczyciela, panel admina (admin.html)
   teachers: actionTeachers_,
   teacherPassword: actionTeacherPassword_,
+  teacherPasswords: actionTeacherPasswords_,
   adminPanel: actionAdminPanel_,
   teacherSave: actionTeacherSave_,
   teacherInvite: actionTeacherInvite_,
@@ -1300,7 +1301,8 @@ function legacyBusyWeek_(start) {
 
    Nauczyciel to właściwość tch_<id>: { name, about, email, cal, state, pw, inv, pay, shared, created }.
    state: 'on' (uczniowie mogą się zapisywać) | 'off' (ukryty: bez nowych zapisów) | 'gone' (usunięty, dane zostają).
-   Hasło ustawia sam nauczyciel z jednorazowego linku (inv) — administrator go nie zna. */
+   Hasło ustawia sam nauczyciel z jednorazowego linku (inv). Do logowania służy skrót (pw), a czytelna kopia dla administratora
+   leży osobno, we właściwości tpw_<id>: { text, at } — nie ma jej w rekordzie nauczyciela, więc żadna inna akcja jej nie odda. */
 
 const TENANT_KEYS = /^(stu_|series_|AVAIL$|LEDGER_FROM$)/;
 const TENANT = 'T~';
@@ -1933,8 +1935,27 @@ function actionTeacherPassword_(body) {
     t.pw = pwHash_(t.id, pw);
     t.inv = null;
     saveTeacher_(t);
+    props_().setProperty('tpw_' + t.id, JSON.stringify({ text: pw, at: todayStr_() }));   // strona uprzedza nauczyciela, że administrator to widzi
     return { ok: true, adminToken: teacherToken_(t), teacher: t.id, name: t.name, admin: false };
   });
+}
+
+/** Panel admina: hasła nauczycieli. state: 'main' (administrator) | 'set' (text, at) | 'old' (ustawione przed zapisywaniem kopii) | 'none' (until = do kiedy działa link). */
+function actionTeacherPasswords_(body) {
+  ownerOnly_(body);
+  const out = {};
+  liveTeachers_().forEach((t) => {
+    if (t.main) { out[t.id] = { state: 'main' }; return; }
+    if (!t.pw) {
+      const live = t.inv && t.inv.exp > Date.now();
+      out[t.id] = { state: 'none', until: live ? localIso_(new Date(t.inv.exp)).slice(0, 10) : '' };
+      return;
+    }
+    let c = null;
+    try { c = JSON.parse(props_().getProperty('tpw_' + t.id) || 'null'); } catch (e) { c = null; }
+    out[t.id] = c && pwHash_(t.id, c.text) === t.pw ? { state: 'set', text: c.text, at: c.at } : { state: 'old' };
+  });
+  return { ok: true, passwords: out };
 }
 
 /** Po 8 złych hasłach z rzędu — kwadrans przerwy (osobno dla każdego nauczyciela). */

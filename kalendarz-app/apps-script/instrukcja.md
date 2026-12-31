@@ -117,8 +117,8 @@ Dopóki nie ma `DISCORD_BOT_KEY`, kalendarz nie zapisuje zmian dla bota.
   skrypcie. Nie trzeba zmieniać.
 - `NOTIFY_EMAILS`: maile o zmianach idą na `t.olympians.poland@gmail.com`,
   tak jak dotąd. Możesz dopisać kolejne adresy.
-- `DAY_START` / `DAY_END`: domyślne godziny rezerwacji (10:00–21:00), dopóki nie
-  ustawisz własnych w panelu (patrz niżej: „Godziny dostępności”).
+- `DAY_START` / `DAY_END`: domyślne godziny rezerwacji każdego nauczyciela
+  (codziennie 10:00–22:00), dopóki nie ustawi własnych w panelu (patrz niżej: „Godziny dostępności”).
 - `DURATIONS`: podpowiadane długości spotkań. Obok nich jest pole na dowolną liczbę
   minut, od `DURATION_MIN` (5) do `DURATION_MAX` (480).
 - `GROUP_MAX_PEOPLE` / `GROUP_MAX_BY_STUDENT`: najwięcej osób w spotkaniu grupowym,
@@ -269,8 +269,8 @@ nauczyciela). Logujesz się tym samym hasłem `ADMIN_PASSWORD`.
   do którego trafiają płatności. Skrypt sam zakłada mu osobny Kalendarz Google na
   Twoim koncie i wysyła mailem link do ustawienia hasła. Link działa raz, przez
   7 dni. Nowy wygenerujesz przyciskiem „Nowy link do hasła”.
-- **Godziny:** nowy nauczyciel nie ma żadnych godzin, więc nikt się do niego nie
-  zapisze, dopóki on (albo Ty w jego panelu) ich nie ustawi.
+- **Godziny:** do nowego nauczyciela można się zapisywać od razu, codziennie od 10:00
+  do 22:00. Inne godziny ustawia on albo Ty w jego panelu.
 - **Uczeń** wybiera nauczyciela nad kalendarzem albo w oknie „Umów lekcję”.
   W „Moje lekcje” widzi spotkania u wszystkich nauczycieli razem. Wybór pojawia
   się dopiero wtedy, gdy jest co najmniej dwóch nauczycieli.

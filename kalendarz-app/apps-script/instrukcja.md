@@ -269,6 +269,9 @@ nauczyciela). Logujesz się tym samym hasłem `ADMIN_PASSWORD`.
   do którego trafiają płatności. Skrypt sam zakłada mu osobny Kalendarz Google na
   Twoim koncie i wysyła mailem link do ustawienia hasła. Link działa raz, przez
   7 dni. Nowy wygenerujesz przyciskiem „Nowy link do hasła”.
+- **Hasła:** przycisk „Hasła” w panelu admina pokazuje hasła wszystkich nauczycieli.
+  Nauczyciel ustawia hasło sam, a strona uprzedza go, że administrator je widzi.
+  Hasła ustawionego przed tą zmianą nie da się odczytać: wyślij nowy link.
 - **Godziny:** do nowego nauczyciela można się zapisywać od razu, codziennie od 10:00
   do 22:00. Inne godziny ustawia on albo Ty w jego panelu.
 - **Uczeń** wybiera nauczyciela nad kalendarzem albo w oknie „Umów lekcję”.

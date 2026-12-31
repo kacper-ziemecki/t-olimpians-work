@@ -175,6 +175,19 @@
         @media (max-width: 1080px) { .desk { grid-template-columns: minmax(0, 1fr); } .unit { position: static; order: -1; } .lcd { max-height: 430px; } .sums { grid-template-columns: repeat(4, auto); } }
         @media (max-width: 640px) { .top { padding: 0 10px 0 12px; } .head { padding: 28px 2px 18px; } .head .btn { width: 100%; } .board { padding: 10px; } .mod { grid-template-columns: auto minmax(0, 1fr); padding: 14px 12px 10px; gap: 6px 14px; } .cap { width: 58px; height: 56px; font-size: 16px; }
             .row2, .warns { grid-column: 1 / -1; padding-top: 8px; } .row2 .btn { flex: 1; padding: 0 8px; } .sums { grid-template-columns: 1fr 1fr; } .sums b { font-size: 26px; } }
+        /* ─── okno „Hasła nauczycieli”: naklejki z hasłami ─── */
+        .head-r { display: flex; gap: 12px; flex-wrap: wrap; }
+        .modal-card:has(.pwt) { max-width: 800px; }
+        .pwt { display: grid; gap: 10px; }
+        .pwt > div { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.35fr); gap: 4px 16px; align-items: center; min-height: 78px; padding: 12px 14px; border-radius: 13px; background: #202123; box-shadow: inset 0 3px 0 rgba(0,0,0,.35); }
+        .pwt .mini { width: 50px; height: 42px; font-size: 15px; border-radius: 9px; }
+        .pwt h4 { font: 700 17px/1.25 var(--body); } .pwt small { display: block; font-size: 14px; color: var(--ink2); overflow-wrap: anywhere; }
+        .lab { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; border-radius: 6px; background: #E7E2D6; color: #1F1D1A; text-align: left; cursor: pointer; box-shadow: 0 2px 0 #A9A293; }
+        .lab:hover { background: #F3EFE6; }
+        .lab b { font: 700 19px/1.25 var(--mono); letter-spacing: -.02em; overflow-wrap: anywhere; user-select: text; }
+        .lab span { flex: none; font: 600 14px var(--body); text-decoration: underline; text-underline-offset: 3px; }
+        .pwt p { font-size: 15px; line-height: 1.45; color: var(--ink2); } .pwt p .link-btn { color: var(--ink); }
+        @media (max-width: 640px) { .head-r, .head-r .btn { width: 100%; } .pwt > div { grid-template-columns: auto minmax(0, 1fr); } .pwt > div > :last-child { grid-column: 1 / -1; margin-top: 6px; } }
         /* ─── najbliższe lekcje: naciśnięta otwiera okno przenoszenia ─── */
         .tip { font: 500 13px/1.4 var(--body); margin-top: 2px; }
         button.l-row { width: calc(100% + 12px); border: 0; background: none; color: inherit; text-align: left; font-family: var(--mono); cursor: pointer; padding: 7px 6px; }
@@ -255,7 +268,7 @@
 </section>
 
 <div id="app" hidden><main class="pad">
-    <div class="head"><h1>Nauczyciele</h1><button class="btn key green" type="button" id="addBtn">Dodaj nauczyciela</button></div>
+    <div class="head"><h1>Nauczyciele</h1><div class="head-r"><button class="btn key" type="button" id="pwBtn">Hasła</button><button class="btn key green" type="button" id="addBtn">Dodaj nauczyciela</button></div></div>
     <div class="desk">
         <section class="case board" aria-label="Lista nauczycieli"><div class="plate" id="list"></div>
             <div id="goneBox" hidden><h2>Usunięci</h2><div id="gone"></div></div></section>
@@ -277,7 +290,7 @@
 /* ═══════════════════════════════════════════════════════════════
    PANEL ADMINA KALENDARZA — nauczyciele i ich kalendarze.
    Dane trzyma backend kalendarza (apps-script/code.gs, blok NAUCZYCIELE):
-   adminPanel (lista ze statystykami), teacherSave, teacherInvite, teacherState,
+   adminPanel (lista ze statystykami), teacherSave, teacherInvite, teacherState, teacherPasswords,
    transferData i lessonsTransfer (okno „Przenieś lekcję”).
    Logowanie wspólne z kalendarzem i panelem nauczyciela (hasło ADMIN_PASSWORD).
    ═══════════════════════════════════════════════════════════════ */
@@ -358,7 +371,7 @@ async function api(action, data = {}) {
     try { json = await res.json(); } catch (e) { throw new Error('Serwer zwrócił nieprawidłową odpowiedź (' + res.status + ').'); }
     // Google czasem odbija odpowiedź z powrotem na /exec jako GET — wtedy dostajemy „ping” zamiast wyniku.
     if (json.ok && json.service === 'kalendarz-lekcji') {
-        if (/^(adminPanel|transferData)$/.test(action) && !data._retried) return api(action, { ...data, _retried: true });
+        if (/^(adminPanel|transferData|teacherPasswords)$/.test(action) && !data._retried) return api(action, { ...data, _retried: true });
         throw new Error('Nie dostaliśmy potwierdzenia z serwera. Odśwież panel i sprawdź, czy zmiana się zapisała.');
     }
     if (!json.ok) {
@@ -570,6 +583,32 @@ function showFormErr(msg) {
     el.textContent = msg;
     el.scrollIntoView({ block: 'nearest' });
 }
+
+/* ─── hasła nauczycieli ───
+   Osobna akcja teacherPasswords: hasła pobieramy dopiero po otwarciu okna, a znikają ze strony razem z nim. */
+const dayGen = (s) => { const d = dparse(s); return `${d.getUTCDate()} ${MONTH_GEN[d.getUTCMonth()]}`; };
+/** Dlaczego nie ma hasła do pokazania. */
+function noPwText(t, p) {
+    if (p.state === 'main') return 'Hasło to samo, którym się tu logujesz. Zmienisz je w Apps Script.';
+    return (p.state === 'old' ? 'Hasło ustawione, zanim panel je pokazywał. Zobaczysz je, gdy nauczyciel ustawi nowe.'
+        : p.until ? `Jeszcze nie ustawione, link działa do ${dayGen(p.until)}.` : 'Jeszcze nie ustawione, a link już wygasł.')
+        + ` <button class="link-btn" type="button" data-act="invite" data-id="${esc(t.id)}">Wyślij nowy link</button>`;
+}
+async function openPasswords() {
+    const res = await run($('#pwBtn'), 'Wczytuję…', () => api('teacherPasswords'));
+    if (!res || !P.data) return;
+    openModal('Hasła nauczycieli', `<div class="pwt">${active().map((t) => {
+        const p = res.passwords[t.id] || { state: 'none' };
+        return `<div>${miniCap(t)}<div><h4>${esc(t.name)}</h4><small>${t.main ? 'administrator' : p.state === 'set' ? 'ustawione ' + dayGen(p.at) : esc(t.email)}</small></div>
+            ${p.state === 'set' ? `<button class="lab" type="button" data-copy><b>${esc(p.text)}</b><span>Kopiuj</span></button>` : `<p>${noPwText(t, p)}</p>`}</div>`;
+    }).join('')}</div><div class="modal-actions"><button class="btn" type="button" data-close>Zamknij</button></div>`);
+    $$('[data-copy]', modalBody).forEach((b) => {
+        b.onclick = async () => {
+            try { await navigator.clipboard.writeText($('b', b).textContent); toast('Skopiowano hasło', 'ok'); } catch (e) { toast('Zaznacz hasło i skopiuj je skrótem Ctrl+C'); }
+        };
+    });
+}
+$('#pwBtn').onclick = openPasswords;
 
 /* ─── dodawanie i edycja ─── */
 function openEditor(t) {

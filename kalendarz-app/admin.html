@@ -102,6 +102,8 @@
         .toast.err { background: var(--bad); color: #fff; }
         .gone-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; }
         .gone-row .btn { flex: none; }
+        .gone-row div { display: flex; gap: 8px; flex: none; }
+        @media (max-width: 640px) { .gone-row { flex-direction: column; align-items: stretch; } .gone-row .btn { flex: 1; } }
         .gone-row small { font-size: 14px; color: var(--ink2); }
         .more { margin-top: 18px; }
 
@@ -290,7 +292,7 @@
 /* ═══════════════════════════════════════════════════════════════
    PANEL ADMINA KALENDARZA — nauczyciele i ich kalendarze.
    Dane trzyma backend kalendarza (apps-script/code.gs, blok NAUCZYCIELE):
-   adminPanel (lista ze statystykami), teacherSave, teacherInvite, teacherState, teacherPasswords,
+   adminPanel (lista ze statystykami), teacherSave, teacherInvite, teacherState, teacherPurge, teacherPasswords,
    transferData i lessonsTransfer (okno „Przenieś lekcję”).
    Logowanie wspólne z kalendarzem i panelem nauczyciela (hasło ADMIN_PASSWORD).
    ═══════════════════════════════════════════════════════════════ */
@@ -477,7 +479,8 @@ function render() {
     const gone = P.data.teachers.filter((t) => t.state === 'gone');
     $('#goneBox').hidden = !gone.length;
     $('#gone').innerHTML = gone.map((t) => `<div class="gone-row"><span><b>${esc(t.name)}</b> <small>${esc(t.email)}, dane i Kalendarz Google zostały zachowane</small></span>
-        <button class="btn sm" type="button" data-act="restore" data-id="${esc(t.id)}">Przywróć</button></div>`).join('');
+        <div><button class="btn sm" type="button" data-act="restore" data-id="${esc(t.id)}">Przywróć</button>
+            <button class="btn sm danger" type="button" data-act="purge" data-id="${esc(t.id)}">Usuń na stałe</button></div></div>`).join('');
 }
 
 // Co wymaga uwagi admina i od razu przycisk, który to załatwia.
@@ -540,6 +543,7 @@ document.addEventListener('click', (e) => {
     if (b.dataset.act === 'edit') openEditor(t);
     else if (b.dataset.act === 'invite') newInvite(t, b);
     else if (b.dataset.act === 'restore') setState(t, 'on', b);
+    else if (b.dataset.act === 'purge') openPurge(t);
 });
 
 /* ═══ MODAL ═══ */
@@ -712,6 +716,19 @@ function openDelete(t) {
         <p class="note-muted">Jeśli ma zaplanowane lekcje, trzeba je najpierw odwołać. Gdy chcesz tylko zatrzymać nowe zapisy, wystarczy go ukryć.</p>
         <div class="modal-actions"><button class="btn ghost" type="button" data-close>Anuluj</button><button class="btn danger" type="button" id="delYes">Usuń nauczyciela</button></div>`);
     $('#delYes').onclick = (e) => setState(t, 'gone', e.currentTarget);
+}
+
+function openPurge(t) {
+    openModal('Usunąć na stałe?', `
+        <p class="modal-lead">Znikną wszystkie dane nauczyciela <b>${esc(t.name)}</b>: uczniowie i ich rozliczenia, historia lekcji oraz Kalendarz Google. Tego nie da się cofnąć.</p>
+        <p class="note-muted">Jeśli te dane mogą się jeszcze przydać, zostaw tę osobę na liście usuniętych. Uczniowie i tak jej nie widzą.</p>
+        <div class="modal-actions"><button class="btn ghost" type="button" data-close>Anuluj</button><button class="btn danger" type="button" id="purgeYes">Usuń na stałe</button></div>`);
+    $('#purgeYes').onclick = async (e) => {
+        if (!await run(e.currentTarget, 'Usuwam…', () => api('teacherPurge', { id: t.id }))) return;
+        closeModal();
+        toast(`Usunięto na stałe: ${t.name}`, 'ok');
+        load(true);
+    };
 }
 
 /* ═══ PRZENOSZENIE LEKCJI: inny nauczyciel, inny termin albo jedno i drugie ═══

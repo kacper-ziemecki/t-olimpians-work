@@ -292,6 +292,8 @@ nauczyciela). Logujesz się tym samym hasłem `ADMIN_PASSWORD`.
 - **Ukryj** zatrzymuje nowe zapisy, a umówione lekcje zostają. **Usuń** działa, gdy
   nauczyciel nie ma zaplanowanych lekcji. Dane i Kalendarz Google zostają, więc
   możesz go przywrócić.
+- **Usuń na stałe** (przy nauczycielu na liście „Usunięci”) kasuje jego Kalendarz
+  Google z historią lekcji, uczniów, rozliczenia i hasło. Tego nie da się cofnąć.
 
 Dane nauczyciela są we właściwościach skryptu `tch_<id>` i `T~<id>~…`. Nie zmieniaj
 ich ręcznie. Twoje dane mają te same nazwy co wcześniej.

@@ -141,6 +141,7 @@ const ACTIONS = {
   teacherSave: actionTeacherSave_,
   teacherInvite: actionTeacherInvite_,
   teacherState: actionTeacherState_,
+  teacherPurge: actionTeacherPurge_,
   transferData: actionTransferData_,
   lessonsTransfer: actionLessonsTransfer_,
   busyWeek: (b) => legacyBusyWeek_(b.start)
@@ -1300,7 +1301,7 @@ function legacyBusyWeek_(start) {
    - dziennik ostatnich zmian zapisuje, czyja to zmiana.
 
    Nauczyciel to właściwość tch_<id>: { name, about, email, cal, state, pw, inv, pay, shared, created }.
-   state: 'on' (uczniowie mogą się zapisywać) | 'off' (ukryty: bez nowych zapisów) | 'gone' (usunięty, dane zostają).
+   state: 'on' (uczniowie mogą się zapisywać) | 'off' (ukryty: bez nowych zapisów) | 'gone' (usunięty, dane zostają, aż admin usunie go na stałe).
    Hasło ustawia sam nauczyciel z jednorazowego linku (inv). Do logowania służy skrót (pw), a czytelna kopia dla administratora
    leży osobno, we właściwości tpw_<id>: { text, at } — nie ma jej w rekordzie nauczyciela, więc żadna inna akcja jej nie odda. */
 
@@ -1849,7 +1850,7 @@ function actionTeacherSave_(body) {
   const res = withLock_(() => {
     const other = teachers_().filter((t) => t.email === email && (!cur || t.id !== cur.id))[0];
     if (other) {
-      throw userError_(other.state === 'gone' ? 'Ten email ma usunięty nauczyciel: ' + other.name + '. Przywróć go z listy usuniętych.'
+      throw userError_(other.state === 'gone' ? 'Ten email ma usunięty nauczyciel: ' + other.name + '. Przywróć go z listy usuniętych albo usuń na stałe.'
         : 'Ten email ma już nauczyciel: ' + other.name + '.', 'EMAIL_TAKEN');
     }
     const t = cur ? Object.assign({}, teacherById_(cur.id)) : { id: teacherSlug_(name), state: 'on', created: new Date().toISOString() };
@@ -1893,7 +1894,38 @@ function actionTeacherInvite_(body) {
   return { ok: true, invite: link, email: t.email };
 }
 
-/** Panel admina: ukryj ('off'), pokaż albo przywróć ('on'), usuń ('gone'). Kalendarz Google i dane zostają zawsze. */
+/** Panel admina: usuwa na stałe nauczyciela z listy usuniętych, razem z Kalendarzem Google, uczniami, rozliczeniami i hasłem.
+    Kalendarz idzie pierwszy: gdy Google odmówi, reszta danych zostaje i można spróbować jeszcze raz. */
+function actionTeacherPurge_(body) {
+  ownerOnly_(body);
+  return withLock_(() => {
+    const t = teacherById_(String(body.id || ''));
+    if (!t) throw userError_('Nie ma już tego nauczyciela — odśwież panel.', 'NOT_FOUND');
+    if (t.main || t.cal === CONFIG.MAIN_CALENDAR_ID) throw userError_('Głównego nauczyciela nie można usunąć.', 'MAIN');
+    if (t.state !== 'gone') throw userError_('Na stałe można usunąć tylko nauczyciela z listy usuniętych.', 'NOT_GONE');
+    try {
+      Calendar.Calendars.remove(t.cal);
+    } catch (e) {
+      if (!/not ?found|\b404\b|\b410\b/i.test(String(e && e.message))) {       // skasowany wcześniej ręcznie = też dobrze
+        console.error(e);
+        throw userError_('Nie udało się usunąć Kalendarza Google, więc nic nie zostało usunięte. Spróbuj ponownie za chwilę.', 'CALENDAR');
+      }
+    }
+    const all = props_().getProperties();
+    Object.keys(all).filter((k) => k.indexOf('push_') === 0).forEach((k) => {
+      const x = JSON.parse(all[k]);
+      if (x.admin && x.t === t.id) props_().deleteProperty(k);                  // jego telefony: id może kiedyś dostać ktoś o tym samym nazwisku
+    });
+    withTeacher_(t.id, () => Object.keys(props_().getProperties()).filter((k) => TENANT_KEYS.test(k)).forEach((k) => props_().deleteProperty(k)));
+    props_().deleteProperty('tpw_' + t.id);
+    props_().deleteProperty('tch_' + t.id);                                     // na końcu: przerwane usuwanie da się dokończyć z listy
+    tchMemo_ = null;
+    bumpVersion_();
+    return { ok: true, id: t.id };
+  });
+}
+
+/** Panel admina: ukryj ('off'), pokaż albo przywróć ('on'), usuń ('gone'). Kalendarz Google i dane zostają; kasuje je dopiero teacherPurge. */
 function actionTeacherState_(body) {
   ownerOnly_(body);
   const state = ['on', 'off', 'gone'].indexOf(body.state) >= 0 ? body.state : '';

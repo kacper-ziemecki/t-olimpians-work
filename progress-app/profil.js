@@ -198,7 +198,7 @@ function odswiezRamki(){
 
 /* loginy w innych serwisach: bez Codeforces i CodeChefa odznaki i statystyki stamtąd są zablokowane */
 const UWAGA = {
-  lc: () => "LeetCode pokazuje tylko 20 ostatnich zadań, starsze się nie policzą.",
+  lc: () => "LeetCode podaje datę tylko 20 ostatnich zadań, starsze liczą się bez daty, poza mapą aktywności.",
   cc: x => x.hist >= 0 ? "Starsze zadania dochodzą po trochu, gdy masz otwartą listę postępów." : ""
 };
 function kontaHTML(){

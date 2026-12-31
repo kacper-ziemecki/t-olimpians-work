@@ -9,12 +9,13 @@
 
 import { KIND_CAT, KIND_LABEL } from "/progress-app/postep.js";
 
-let dane = { gotowe: false, komunikat: "", zdarzenia: [], kursy: [], dopisane: null };
+let dane = { gotowe: false, komunikat: "", zdarzenia: [], kursy: [], dopisane: null, konta: {} };
 /** Rysuje oba widoki i zwraca { seria } (najdłuższa seria dni).
  *  gotowe     false = dane się wczytują (widać „Ładowanie…” albo komunikat)
- *  zdarzenia  ukończenia z completionEvents(), kursy = wyniki courseProgress(), dopisane = Set kluczy zadań bez daty */
+ *  zdarzenia  ukończenia z completionEvents(), kursy = wyniki courseProgress(), dopisane = Set kluczy zadań bez daty,
+ *             konta = liczbyKont() */
 export function rysujPostepy(nowe){
-  dane = { gotowe: false, komunikat: "", zdarzenia: [], kursy: [], dopisane: null, ...nowe };
+  dane = { gotowe: false, komunikat: "", zdarzenia: [], kursy: [], dopisane: null, konta: {}, ...nowe };
   renderStats();
   return { seria: renderHeatmap() };
 }
@@ -177,6 +178,12 @@ function renderStatsSources(events){
     counts.set(p, (counts.get(p) || 0) + 1);
     all++;
   }
+  // serwis zna więcej zrobionych zadań, niż mamy na liście: liczy się większa z liczb, bo na liście mogą być te same zadania
+  const bezDat = [];
+  for(const [p, n] of Object.entries(dane.konta)){
+    const brak = n - (counts.get(p) || 0);
+    if(brak > 0){ counts.set(p, n); all += brak; bezDat.push([p, brak]); }
+  }
   const box = document.getElementById("stSrc");
   document.getElementById("stSrcNote").textContent = all ? all + " " + plural(all, "zadanie", "zadania", "zadań") : "";
   if(!all){ box.innerHTML = `<div class="st-none">Jeszcze nie ma ukończonych zadań.</div>`; return; }
@@ -195,7 +202,7 @@ function renderStatsSources(events){
       <span class="st-src-name" title="${esc(name)}">${esc(name)}</span>
       <div class="st-src-bar"><i style="width:${Math.max(3, Math.round(n / max * 100))}%"></i></div>
       <span class="st-src-n"><b>${n}</b> · ${Math.round(n / all * 100)}%</span>
-    </div>`).join("");
+    </div>`).join("") + (bezDat.length ? `<div class="st-none">Bez daty, więc poza mapą aktywności: ${bezDat.map(([p, n]) => esc(p) + " " + n).join(", ")}.</div>` : "");
 }
 
 /* panel „Kursy”: postęp w każdym kursie z planera i mini kursie z kompendium (postep.js → courseProgress).

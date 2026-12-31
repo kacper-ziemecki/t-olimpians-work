@@ -199,7 +199,7 @@ function odswiezRamki(){
 /* loginy na Codeforces i CodeChefie: bez nich odznaki i statystyki stamtąd są zablokowane */
 function kontaHTML(){
   const dane = zrodlo.konta(), polaczone = k => !!(dane[k.id] && dane[k.id].login && dane[k.id].sync);
-  return `<div class="pf-konta">${KONTA.every(polaczone) ? "" : `<p>Podaj swój login, żeby odblokować odznaki i statystyki. Zadania z Codeforces policzą się też w Twojej aktywności, z datą i godziną. Hasła nie potrzebujemy.</p>`}${KONTA.map(k => {
+  return `<div class="pf-konta">${KONTA.every(polaczone) ? "" : `<p>Podaj swój login, żeby odblokować odznaki i statystyki. Zadania z Codeforces i CodeChefa policzą się też w Twojej aktywności, z datą i godziną. Hasła nie potrzebujemy.</p>`}${KONTA.map(k => {
     const s = kont[k.id], x = dane[k.id];
     return `<form class="pf-konto" data-konto="${k.id}" novalidate>${polaczone(k)
       ? `<div><b>${k.nazwa}: ${esc(x.login)}</b><small>${x.max ? `Rating ${x.rating}, najwyższy ${x.max}` : "Jeszcze bez ratingu"}, rozwiązane zadania: ${x.zadania}</small></div>

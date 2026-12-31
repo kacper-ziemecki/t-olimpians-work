@@ -97,6 +97,7 @@ adres strony do `ALLOWED_ORIGINS` w pliku.
 | `GET` | `/submissions/<klucz>` | zgłoszenia do jednego zadania (id, status, punkty) |
 | `POST` | `/submit/<klucz>` | wysłanie pliku (`multipart/form-data`, pole `file`) |
 | `GET` | `/codechef/<login>` | licznik rozwiązanych zadań z profilu na CodeChefie |
+| `GET` | `/codechef/<login>/submissions?from=0&pages=9` | zgłoszenia z czasem, od najnowszych: `{v, rows, maxPage, next}` |
 
 Sesja leci w nagłówku `X-Szkopul-Session`, token CSRF w `X-Szkopul-Csrf`.
 `<klucz>` to identyfikator zadania z adresu na Szkopule:
@@ -115,13 +116,16 @@ Sesja leci w nagłówku `X-Szkopul-Session`, token CSRF w `X-Szkopul-Csrf`.
   a nie cała baza.
 * **Punkty za świeże zgłoszenie** proxy dociąga z zakładki „Zgłoszenia"
   danego zadania, dopóki Szkopuł go ocenia.
-* **CodeChef** to jedyny endpoint, który ze Szkopułem nie ma nic wspólnego.
+* **CodeChef** to jedyny serwis, który ze Szkopułem nie ma nic wspólnego.
   CodeChef nie ma publicznego API ani nagłówków CORS, a liczba rozwiązanych
   zadań („Total Problems Solved") siedzi w HTML-u profilu — proxy czyta tę
   jedną liczbę (plus rating i gwiazdki) i oddaje jako JSON. Nie wymaga
   logowania i nie dotyka żadnej sesji. Panel „Ile zadań masz zrobionych"
   na stronie z zadaniami korzysta z niego przy podpinaniu konta CodeChefa;
   gdy proxy jest starsze i nie zna tej ścieżki, liczbę wpisuje się ręcznie.
+  Listę zgłoszeń (`/submissions`) czyta z zakładki „Recent activity”, z niej
+  biorą się zadania z CodeChefa w statystykach uczniów. Strona przyjmuje tylko
+  odpowiedź z `v: 2`, więc po zmianie `worker.js` trzeba go wkleić od nowa.
 
 ---
 

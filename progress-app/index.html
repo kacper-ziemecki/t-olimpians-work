@@ -1270,21 +1270,21 @@ import {
   deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  db, PROFILE_ID, parseHash, formatHash, podajHasz, profileRef, stronaRef, szkopulRef, cfRef, fetchProfile, itemsCollectionOf,
+  db, PROFILE_ID, parseHash, formatHash, podajHasz, profileRef, stronaRef, szkopulRef, cfRef, ccRef, fetchProfile, itemsCollectionOf,
   savedStudentHash, saveStudentHash, forgetStudentHash, takePreviewHash, endPreview
 } from "/progress-app/uczniowie.js";
 import {
   kParseLink, itemKompRef, kResolve, kVideoKey, kTaskKey, kLinkKey, kSecStats, kStats,
   pkKey, pkSteps, pkStepDone, pkStats, pkLesson, pkOijTasks, completionEvents as allCompletionEvents, courseProgress as courseProgressOf,
   CPP_URL, cpKey, cpReadable, cpTasks, cpTaskHref, cpParseLink, itemCppRef, cpResolve, cpTitle, cpKeys, cpPartStats, cpStats,
-  dolaczStrone, elementSzkopul, elementCodeforces, kluczeNaStronie, kluczZLinku
+  dolaczStrone, elementSzkopul, elementyKont, kluczeNaStronie, kluczZLinku
 } from "/progress-app/postep.js";
 import { rysujPostepy, wyczyscWybor, kPlatform } from "/progress-app/aktywnosc.js";
 import { rysujStrone } from "/progress-app/strona.js";
 import "/konto/konto.js";
 import { openLiga, closeLiga, zapomnijSzkopul, polaczonySzkopul, profil, fakty, zapiszProfil, konta, zapiszKonto, odswiezKarte } from "/progress-app/liga.js";
 import { odswiezCicho, sesjaSzkopul, nazwySzkopula } from "/progress-app/szkopul.js";
-import { odswiezCodeforces } from "/progress-app/konta.js";
+import { odswiezCodeforces, odswiezCodechef, zapiszKonto as zapiszKontoW } from "/progress-app/konta.js";
 import { zablokujLige } from "/progress-app/blokada-ligi.js";
 import { otworzProfil, zamknijProfil, zrodloProfilu } from "/progress-app/profil.js";
 zrodloProfilu({ profil, fakty, zapiszProfil, konta, zapiszKonto });
@@ -1313,10 +1313,10 @@ let elStrony = null;                 // element „strona” do statystyk (poste
 let dokSzkopul = null;               // dokument „szkopul”: zadania zrobione na Szkopule (liga.js); null = jeszcze się wczytuje
 let elSzkopul = null;                // element „szkopul” do statystyk (postep.js → elementSzkopul)
 let nazwySzk = null;                 // nazwy zadań ze Szkopuła; null = jeszcze nie ma
-let dokCf = null;                    // dokument „cf”: konto Codeforces z listą zadań (konta.js); null = jeszcze się wczytuje
-let elCf = null;                     // element „codeforces” do statystyk (postep.js → elementCodeforces)
+const dokKont = { cf: null, cc: null };      // dokumenty „cf” i „cc”: Codeforces i CodeChef z listą zadań (konta.js); null = jeszcze się wczytuje
+let elKont = [];                     // ich elementy do statystyk (postep.js → elementyKont)
 function przelicz(){
-  elCf = elementCodeforces(dokCf);
+  elKont = elementyKont(dokKont.cf, dokKont.cc);
   elSzkopul = elementSzkopul(dokSzkopul, nazwySzk);
   ({ items: currentItems, strona: elStrony } = dolaczStrone(surowe, dokStrony, kompData, cppData, ojData && ojData.byId, elSzkopul));
 }
@@ -1525,7 +1525,7 @@ fetch("/network-data.json")
     if(itemsLoaded) renderProgressViews();
   });
 const kRes = ref => kResolve(ref, kompData);
-const completionEvents = items => allCompletionEvents([...items, elStrony, elSzkopul, elCf].filter(Boolean), kompData, cppData);
+const completionEvents = items => allCompletionEvents([...items, elStrony, elSzkopul, ...elKont].filter(Boolean), kompData, cppData);
 const courseProgress = item => courseProgressOf(item, kompData, cppData);
 
 /* katalog kursu „C++ od podstaw” (lekcje, ich części i zadania) — pisze go lekcje-cpp-zadania/kursy.js */
@@ -2825,27 +2825,31 @@ function closeSzkopul(){
   if(unsubSzkopul) unsubSzkopul();
   unsubSzkopul = null; dokSzkopul = null; elSzkopul = null; otwarte = false;
 }
-/* zadania z Codeforces: każdemu, kto podał login w oknie banera. API jest publiczne, więc nowe zadania dochodzą bez logowania */
-let unsubCf = null;
-function openCf(hash){
-  let pierwsze = true;
-  unsubCf = onSnapshot(cfRef(hash), snap => {
-    dokCf = snap.data() || {};
-    pokazDane();
-    if(pierwsze){ pierwsze = false; odswiezCf(); }
-  }, err => { console.error("Zadania z Codeforces:", err); dokCf = {}; pokazDane(); });
+/* zadania z Codeforces i CodeChefa: każdemu, kto podał login w oknie banera. Wyniki są tam publiczne, więc nowe zadania dochodzą bez logowania */
+const SERWISY = { cf: [cfRef, odswiezCodeforces], cc: [ccRef, odswiezCodechef] };
+let unsubKonta = [];
+function openKonta(hash){
+  unsubKonta = Object.entries(SERWISY).map(([id, [ref]]) => {
+    let pierwsze = true;
+    return onSnapshot(ref(hash), snap => {
+      dokKont[id] = snap.data() || {};
+      pokazDane();
+      if(pierwsze){ pierwsze = false; odswiezSerwis(id); }
+    }, err => { console.error("Zadania z konta " + id + ":", err); dokKont[id] = {}; pokazDane(); });
+  });
 }
-function closeCf(){
-  if(unsubCf) unsubCf();
-  unsubCf = null; dokCf = null; elCf = null;
+function closeKonta(){
+  unsubKonta.forEach(f => f());
+  unsubKonta = []; dokKont.cf = dokKont.cc = null; elKont = [];
 }
-function odswiezCf(){
+function odswiezSerwis(id){
   if(document.hidden || !session || session.preview) return;
   const { hash } = session;
-  odswiezCodeforces({ wez: () => dokCf, zapisz: d => setDoc(cfRef(hash), d), zyje: () => !!session && session.hash === hash });
+  SERWISY[id][1]({ wez: () => dokKont[id], zapisz: d => zapiszKontoW(hash, id, d), zyje: () => !!session && session.hash === hash });
 }
-document.addEventListener("visibilitychange", odswiezCf);
-addEventListener("focus", odswiezCf);
+const odswiezSerwisy = () => Object.keys(SERWISY).forEach(odswiezSerwis);
+document.addEventListener("visibilitychange", odswiezSerwisy);
+addEventListener("focus", odswiezSerwisy);
 async function odswiezOtwarte(){
   if(document.hidden || !session || session.preview || !otwarte || !dokSzkopul || !dokSzkopul.login) return;
   const { hash } = session;
@@ -2902,8 +2906,8 @@ function renderProgressViews(){
     gotowe: itemsLoaded, zdarzenia, dopisane: elStrony && elStrony.dopisane,
     kursy: itemsLoaded ? currentItems.map(i => courseProgress(i)).filter(Boolean) : []
   });
-  // na baner ucznia; zadania znane tylko ze Szkopuła i z Codeforces mają tam własne liczby
-  const ile = kind => zdarzenia.filter(e => e.kind === kind && !/^(szk|cf)\|/.test(e.klucz || "")).length;
+  // na baner ucznia; zadania znane tylko ze Szkopuła, Codeforces i CodeChefa mają tam własne liczby
+  const ile = kind => zdarzenia.filter(e => e.kind === kind && !/^(szk|cf|cc)\|/.test(e.klucz || "")).length;
   aktywnosc = itemsLoaded && dokStrony ? { zadania: ile("zadanie"), tematy: ile("temat"), seria } : null;
   if(itemsLoaded) odswiezKarte();
   rysujStrone(document.getElementById("stronaBody"), itemsLoaded && dokStrony ? elStrony : null, { komp: kompData, cpp: cppData, otwarte: stronaOtwarte });
@@ -3085,7 +3089,7 @@ async function signIn(hash, { remember = null, preview = false } = {}){
   document.getElementById("liga").hidden = zLigi;
   document.getElementById("ligaOtwarta").hidden = !zLigi;
   openSzkopul(hash, zLigi);
-  openCf(hash);
+  openKonta(hash);
   if(zLigi && !preview) podajHasz(hash);
   if(!zLigi) openLiga({ ...session, imie: () => whoName.textContent, aktywnosc: () => aktywnosc, zmiana: () => { renderAvatar(); zablokujLige(polaczonySzkopul() === false, !preview); } });
   else zablokujLige(false, !preview);
@@ -3109,7 +3113,7 @@ function signOut(text, isErr){
   closeItems();
   closeStrona();
   closeSzkopul();
-  closeCf();
+  closeKonta();
   zamknijProfil();
   closeLiga();
   zablokujLige(false, !(session && session.preview));

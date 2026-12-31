@@ -457,6 +457,9 @@ function renderHeatmap(){
   return best;
 }
 
+/* o której; zadanie dopisane później ma tylko dzień, więc bez godziny */
+const hmGodzina = e => e.klucz && dane.dopisane && dane.dopisane.has(e.klucz) ? `<span class="g"></span>`
+  : `<time class="g">${new Date(e.t).toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" })}</time>`;
 function renderHmDay(){
   if(!hmSelected){ hmDay.hidden = true; hmDay.innerHTML = ""; return; }
   const evs = (hmByDay.get(hmSelected) || []).slice().sort((a, b) => a.t - b.t);
@@ -465,8 +468,8 @@ function renderHmDay(){
   hmDay.innerHTML = `
     <div class="hm-day-head"><span><b>${esc(label)}</b> · ${evs.length ? "ukończone: " + evs.length : "nic nie ukończono"}</span>
       <button type="button" class="hm-day-x" data-hm="close">✕ Zamknij</button></div>
-    ${evs.length ? `<ul>${evs.map(e => `<li><span class="tag ${e.kind}">${KIND_LABEL[e.kind] || e.kind}</span>
-      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && dane.dopisane && dane.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}${(e.klucz || "").startsWith("szk|") ? "<small> · Szkopuł</small>" : ""}</span></li>`).join("")}</ul>`
+    ${evs.length ? `<ul>${evs.map(e => `<li>${hmGodzina(e)}<span class="tag ${e.kind}">${KIND_LABEL[e.kind] || e.kind}</span>
+      <span class="t" title="${esc(e.title)}">${esc(e.title)}${e.from ? `<small> · ${esc(e.via || "kurs")} „${esc(e.from)}”</small>` : ""}${e.klucz && dane.dopisane && dane.dopisane.has(e.klucz) ? `<small> · zrobione wcześniej, dopisane tego dnia</small>` : ""}${(e.klucz || "").startsWith("szk|") ? "<small> · Szkopuł</small>" : ""}${(e.klucz || "").startsWith("cf|") ? `<small> · Codeforces ${esc(e.klucz.slice(3).replace("/", ""))}</small>` : ""}</span></li>`).join("")}</ul>`
       : `<div class="none">Tego dnia nie ma odhaczonych zadań, materiałów ani tematów.</div>`}`;
 }
 function hmSelect(key){

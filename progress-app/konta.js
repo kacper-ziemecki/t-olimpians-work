@@ -16,7 +16,8 @@
      CodeChef nie podaje nazw (zostaje sam kod) ani sekund, a przy świeżym zgłoszeniu bywa samo „2 hours ago”: taki czas ma „~” i poprawia się później.
      hist = od której strony historii zgłoszeń na CodeChefie pobierać dalej (-1 = mamy całą), do = sekundy najnowszego zgłoszenia, które już znamy.
      Dokument „cc” zapisujemy z merge, bo liczby z profilu i listę zadań pobiera się osobno.
-     Dokument „cf” z samym loginem zapisuje też strona konkursu (liga/strona.js); liczby dochodzą przy najbliższym odświeżeniu.
+     Dokument z samym loginem zapisuje też strona konkursu (liga/strona.js, tylko „cf”) i okno nowego konta (konto/okno.js), gdy serwis akurat
+     nie odpowiada; liczby dochodzą przy najbliższym odświeżeniu.
    Codeforces odpowiada przeglądarce, zadania z AtCodera też (z AtCoder Problems, serwisu społeczności). CodeChef, LeetCode
    i nazwy zadań z AtCodera idą przez nasze proxy (szkopul-proxy/worker.js). CodeChef przyjmuje od proxy razem około 10 zapytań na minutę.
    ══════════════════════════════════════════════════════════════════ */
@@ -44,6 +45,7 @@ export const KONTA = [
 export const kontoOf = id => KONTA.find(k => k.id === id);
 
 const doOsoby = t => Object.assign(new Error(t), { doOsoby: true });
+const zlyLogin = t => Object.assign(doOsoby(t), { zlyLogin: true });      // serwis odpowiedział, że nie ma takiego konta
 const liczba = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
 const czekaj = ms => new Promise(r => setTimeout(r, ms));
 
@@ -53,7 +55,7 @@ async function cf(metoda){
     try{ d = await (await fetch("https://codeforces.com/api/" + metoda)).json(); }catch(e){}
     if(d && d.status === "OK") return d.result;
     const opis = (d && d.comment) || "";
-    if(/not found/i.test(opis)) throw doOsoby("Nie ma takiego konta na Codeforces. Sprawdź login.");
+    if(/not found/i.test(opis)) throw zlyLogin("Nie ma takiego konta na Codeforces. Sprawdź login.");
     if(proba || !/limit/i.test(opis)) throw doOsoby("Codeforces nie odpowiada. Spróbuj za chwilę.");
     await czekaj(2200);      // API przyjmuje jedno zapytanie na dwie sekundy
   }
@@ -79,7 +81,7 @@ async function zProxy(id, sciezka, login){
   const k = kontoOf(id);
   let d = null;
   try{ d = await (await fetch(PROXY + sciezka + encodeURIComponent(login))).json(); }catch(e){}
-  if(d && d.brakKonta) throw doOsoby("Nie ma takiego konta na " + k.na + ". Sprawdź login.");
+  if(d && d.brakKonta) throw zlyLogin("Nie ma takiego konta na " + k.na + ". Sprawdź login.");
   if(!d || d.error || !d.user) throw doOsoby(k.nazwa + " nie odpowiada. Spróbuj za chwilę.");
   return d;
 }
@@ -119,7 +121,7 @@ async function noweAC(login, zadania){
 }
 async function zAtCodera(login, stare){
   const zadania = zadaniaKonta(stare), l = (await noweAC(login, zadania)).user || (stare && stare.login);
-  if(!l) throw doOsoby("Na tym koncie AtCoder nie widać żadnych zgłoszeń. Sprawdź login.");      // AtCoder Problems nie odróżnia nowego konta od literówki
+  if(!l) throw zlyLogin("Na tym koncie AtCoder nie widać żadnych zgłoszeń. Sprawdź login.");      // AtCoder Problems nie odróżnia nowego konta od literówki
   return { login: l, rating: 0, max: 0, zadania: zadania.size, lista: naListe(zadania) };
 }
 

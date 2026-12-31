@@ -70,8 +70,11 @@ async function wynikiDla(imie){
   return { ...o.dokument(imie, l && l.length === 1 ? l[0] : null), ...(l ? {} : { wersja: "" }), ...(l && l.length > 1 ? { kilka: true } : {}) };
 }
 
-/** Zakłada konto otwarte i od razu dopisuje je do ligi. szkopul = dokument z zadaniami (szkopul-konto.js); na stronie ligi jest wymagany. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. imie = imię i nazwisko, nieobowiązkowe. Zwraca hasz. */
-export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
+/** Nick oraz imię i nazwisko z pierwszego kroku zakładania konta; rzuca błąd ze zdaniem dla zakładającego. */
+export async function sprawdzDane(nick, imie){ await sprawdzNick(nick); await wynikiDla(imie); }
+
+/** Zakłada konto otwarte i od razu dopisuje je do ligi. szkopul = dokument z zadaniami (szkopul-konto.js); na stronie ligi jest wymagany. Bez ligi ("") nikt go jeszcze nie widzi; ligę wybiera się potem na /liga/. imie = imię i nazwisko, nieobowiązkowe. serwisy = { cf, cc, ac, lc }: dokumenty kont z progress-app/konta.js, też nieobowiązkowe. Zwraca hasz. */
+export async function zalozKonto(nick, liga = "", imie = "", szkopul = null, serwisy = {}){
   if(liga && !ligaOf(liga)) throw doOsoby("Wybierz ligę.");
   const n = await sprawdzNick(nick), olimp = await wynikiDla(imie), hash = newHash(), idK = await idKarty(hash), t = teraz(), p = czystyProfil({ nick: n }, n), b = writeBatch(db);
   b.set(profileRef(hash), { name: n, createdAt: t, itemsCollection: null, zrodlo: "liga" });
@@ -79,6 +82,7 @@ export async function zalozKonto(nick, liga = "", imie = "", szkopul = null){
   b.set(doc(db, ligaCollection(hash), "profil"), { ...p, t });
   if(olimp) b.set(doc(db, ligaCollection(hash), "olimp"), olimp);
   if(szkopul) b.set(doc(db, ligaCollection(hash), "szkopul"), szkopul);
+  for(const [id, d] of Object.entries(serwisy)) b.set(doc(db, ligaCollection(hash), id), d);
   b.set(kontoRef(idK), { nick: n, nickMaly: maly(n), liga, t, historia: [], ...(szkopul ? { zadania: publiczne(szkopul) } : {}) });
   if(liga) b.set(kartaLigiRef(liga, idK), { ...karta(p, faktyZ({ liga: { liga }, szkopul }, null)), t });
   await b.commit();

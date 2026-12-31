@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════
    T-Olimpians — „Aktywność” i „Statystyka” z listy postępów na innej stronie (zadania-oi-oij.html)
 
-   Zalogowany widzi te same dane co w progress-app: listę, zadania ze strony i ze Szkopuła, na żywo.
+   Zalogowany widzi te same dane co w progress-app: listę, zadania ze strony, ze Szkopuła i z Codeforces, na żywo.
    Bez konta są tu przykładowe dane, przygaszone i nieklikalne, a na nich zachęta do logowania (.pp-zacheta).
    Strona daje HTML sekcji #postepy i okna #kontoOkno, a przed tym plikiem Chart.js. Wygląd: konto/postepy.css.
    Rysuje progress-app/aktywnosc.js, liczy progress-app/postep.js, logowaniem zajmuje się okno.js.
@@ -9,7 +9,7 @@
 
 import { haszKomputera } from "./pamiec.js";
 import { rysujPostepy, wyczyscWybor } from "/progress-app/aktywnosc.js";
-import { completionEvents, dolaczStrone, elementSzkopul, katalogOij, CPP_URL, OIJ_URL } from "/progress-app/postep.js";
+import { completionEvents, dolaczStrone, elementSzkopul, elementCodeforces, katalogOij, CPP_URL, OIJ_URL } from "/progress-app/postep.js";
 import { odswiezCicho, nazwySzkopula } from "/progress-app/szkopul.js";
 import "./okno.js";
 
@@ -46,15 +46,15 @@ const kompendium = () => plik("/network-data.json", d => Array.isArray(d) && d);
 const kursy = () => plik(CPP_URL, d => !!d && Array.isArray(d.kursy) && d);
 const oij = () => plik(OIJ_URL, katalogOij);
 
-let sesja = null;            // { hash, stop: [funkcje], lista, strona, szkopul, blad }; dane z bazy: undefined = jeszcze nie przyszły
+let sesja = null;            // { hash, stop: [funkcje], lista, strona, szkopul, cf, blad }; dane z bazy: undefined = jeszcze nie przyszły
 let narysowane = false;
 
 async function pokaz(s){
-  if(!s.lista || !s.strona || !s.szkopul) return;
+  if(!s.lista || !s.strona || !s.szkopul || !s.cf) return;
   const [komp, cpp, katalog, nazwy] = await Promise.all([kompendium(), kursy(), s.strona.oij ? oij() : null, s.szkopul.daty ? nazwySzkopula() : null]);
   if(sesja !== s) return;
   const zeSzkopula = elementSzkopul(s.szkopul, nazwy), { items, strona } = dolaczStrone(s.lista, s.strona, komp, cpp, katalog || null, zeSzkopula);
-  rysujPostepy({ gotowe: true, zdarzenia: completionEvents([...items, strona, zeSzkopula], komp, cpp), dopisane: strona.dopisane });
+  rysujPostepy({ gotowe: true, zdarzenia: completionEvents([...items, strona, zeSzkopula, elementCodeforces(s.cf)], komp, cpp), dopisane: strona.dopisane });
 }
 function blad(s, e){
   console.error("Postępy:", e);
@@ -66,15 +66,18 @@ async function otworz(hash){
   const s = sesja = { hash, stop: [] };
   rysujPostepy({});
   try{
-    const [u, fs] = await Promise.all([import("/progress-app/uczniowie.js"), import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")]);
+    const [u, k, fs] = await Promise.all([import("/progress-app/uczniowie.js"), import("/progress-app/konta.js"), import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")]);
     const profil = await u.fetchProfile(hash);
     if(sesja !== s || !profil) return;       // konta już nie ma: wyloguje je konto.js
     const sluchaj = (gdzie, zrob) => s.stop.push(fs.onSnapshot(gdzie, x => { if(sesja === s){ zrob(x); pokaz(s); } }, e => blad(s, e)));
     sluchaj(fs.collection(u.db, u.itemsCollectionOf(hash, profil)), x => { s.lista = x.docs.filter(d => d.id !== u.PROFILE_ID).map(d => ({ id: d.id, ...d.data() })); });
     sluchaj(u.stronaRef(hash), x => { s.strona = x.data() || {}; });
-    // zadania zrobione przed chwilą na Szkopule: przy wejściu i po powrocie do karty, tak jak w progress-app
-    s.odswiez = () => { if(!document.hidden && s.szkopul && s.szkopul.login) odswiezCicho(hash, s.szkopul, d => fs.setDoc(u.szkopulRef(hash), d), () => sesja === s); };
-    sluchaj(u.szkopulRef(hash), x => { const pierwszy = !s.szkopul; s.szkopul = x.data() || {}; if(pierwszy) s.odswiez(); });
+    // zadania zrobione przed chwilą na Szkopule i Codeforces: przy wejściu i po powrocie do karty, tak jak w progress-app
+    const zeSzkopula = () => { if(!document.hidden && s.szkopul && s.szkopul.login) odswiezCicho(hash, s.szkopul, d => fs.setDoc(u.szkopulRef(hash), d), () => sesja === s); };
+    const zCodeforces = () => { if(!document.hidden) k.odswiezCodeforces({ wez: () => s.cf, zapisz: d => fs.setDoc(u.cfRef(hash), d), zyje: () => sesja === s }); };
+    s.odswiez = () => { zeSzkopula(); zCodeforces(); };
+    sluchaj(u.szkopulRef(hash), x => { const pierwszy = !s.szkopul; s.szkopul = x.data() || {}; if(pierwszy) zeSzkopula(); });
+    sluchaj(u.cfRef(hash), x => { const pierwszy = !s.cf; s.cf = x.data() || {}; if(pierwszy) zCodeforces(); });
   }catch(e){ blad(s, e); }
 }
 function zamknij(){

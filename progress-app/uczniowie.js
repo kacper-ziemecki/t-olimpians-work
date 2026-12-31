@@ -90,6 +90,7 @@ export const studentCollection = hash => PREFIX + hash;
 export const legacyCollection = id => PREFIX + id;
 export const ligaCollection = hash => PREFIX + hash + "_liga";      // konto Szkopuł, liga i rating (liga.js)
 export const stronaRef = hash => doc(db, ligaCollection(hash), "strona");      // zadania zrobione na stronie (konto/konto.js)
+export const cfRef = hash => doc(db, ligaCollection(hash), "cf");              // konto i zadania z Codeforces (konta.js)
 export const szkopulRef = hash => doc(db, ligaCollection(hash), "szkopul");    // zadania ze Szkopuła (liga.js)
 export const profileRef = hash => doc(db, studentCollection(hash), PROFILE_ID);
 

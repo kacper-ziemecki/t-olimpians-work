@@ -38,7 +38,8 @@
    to tylko jego zadania (bez „tematu”), a to samo zadanie w dwóch krokach kursu liczy się raz.
      { …, klucz }  „cz|<id>” albo „oij|<id>”, gdy to zadanie ze sprawdzarki T-Olimpians albo z OIJ. Takie zadanie
                    completionEvents liczy raz, choćby było w kilku kursach i na stronie (najwcześniejsza data).
-                   „szk|<id>” = zadanie znane tylko z konta Szkopuł ucznia. Każde zadanie z linkiem do Szkopuła też liczy się raz.
+                   „szk|<id>” = zadanie znane tylko z konta Szkopuł ucznia, „cf|<konkurs>/<litera>” = tylko z konta Codeforces.
+                   Każde zadanie z linkiem do Szkopuła albo Codeforces też liczy się raz.
 
    ZADANIA ZE STRONY — to, co uczeń zaliczył w sprawdzarce albo odhaczył na stronie Materiały, leży osobno (dokument
    „strona”, opis w konto/konto.js). dolaczStrone() dokłada te zadania do kursów z listy, a z wszystkich razem robi
@@ -47,6 +48,9 @@
    ZADANIA ZE SZKOPUŁA — zrobione na 100 pkt na koncie Szkopuł ucznia (dokument „szkopul”, opis w liga.js i szkopul.js).
    elementSzkopul() robi z nich element typu „szkopul”: liczy się do statystyk i mapy aktywności w dniu zrobienia,
    ale niczego na liście nie odhacza.
+
+   ZADANIA Z CODEFORCES — zaliczone na koncie, które uczeń podał w oknie banera (dokument „cf”, opis w konta.js).
+   elementCodeforces() robi z nich element typu „codeforces”, liczony tak samo jak zadania ze Szkopuła: w chwili pierwszego zaliczenia.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 export const KOMP_VIDEO_HOSTS = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com/i;
@@ -426,6 +430,11 @@ export function kluczSzkopula(url){
   const m = /szkopul\.edu\.pl\/problemset\/problem\/([\w=-]+)/.exec(String(url || ""));
   return m ? "szk|" + m[1] : "";
 }
+/** link do zadania na Codeforces (problemset, konkurs, gym, grupa) → „cf|<konkurs>/<litera>” albo "" */
+export function kluczCodeforces(url){
+  const m = /codeforces\.com\/(?:problemset\/problem\/(\d+)\/(\w+)|(?:[\w/-]*\/)?(?:contest|gym)\/(\d+)\/problem\/(\w+))/i.exec(String(url || ""));
+  return m ? "cf|" + (m[1] || m[3]) + "/" + (m[2] || m[4]).toUpperCase() : "";
+}
 const zKluczem = e => {
   const klucz = e.klucz || (e.kind === "zadanie" ? kluczZLinku(e.url) : "");
   return klucz ? { ...e, klucz } : e;
@@ -445,6 +454,10 @@ export function itemEvents(item, komp, cpp){
   }
   if(item.type === "szkopul"){
     for(const [key, t] of Object.entries(kp)) out.push({ t, kind: "zadanie", ...opisSzkopula(key, komp, item.nazwy), klucz: key });
+    return out;
+  }
+  if(item.type === "codeforces"){
+    for(const [id, z] of item.zadania) out.push({ t: z.t, kind: "zadanie", title: z.nazwa || "Zadanie " + id.replace("/", ""), url: urlCodeforces(id), klucz: "cf|" + id });
     return out;
   }
   const cref = itemCppRef(item);
@@ -517,7 +530,7 @@ export function itemEvents(item, komp, cpp){
 export function completionEvents(items, komp, cpp){
   const out = [], gdzie = new Map();
   for(const item of items || []) for(const surowe of itemEvents(item, komp, cpp)){
-    const e = zKluczem(surowe), klucze = [e.klucz, e.kind === "zadanie" && kluczSzkopula(e.url)].filter(Boolean);     // zadanie z OIJ ma oba
+    const e = zKluczem(surowe), klucze = [...new Set([e.klucz, e.kind === "zadanie" && (kluczSzkopula(e.url) || kluczCodeforces(e.url))])].filter(Boolean);     // zadanie z OIJ ma dwa
     if(!klucze.length){ out.push(e); continue; }
     let i = gdzie.get(klucze.find(k => gdzie.has(k)));
     if(i === undefined){ i = out.length; out.push(e); }
@@ -569,6 +582,22 @@ export function elementSzkopul(dok, nazwy){
   for(const [id, t] of Object.entries(mapa(dok && dok.daty))) if(markTime(Math.abs(t))) kp["szk|" + id] = Math.abs(t);
   return { id: "_szkopul", type: "szkopul", title: "Szkopuł", kp, nazwy };
 }
+/** Dokument „cf” → Map(„<konkurs>/<litera>” → { t: ms pierwszego zaliczenia, nazwa }). Pole lista to wiersze „1234/A 1798556438 Nazwa” (sekundy). */
+export function zadaniaCodeforces(dok){
+  const m = new Map();
+  for(const w of String(dok && typeof dok.lista === "string" ? dok.lista : "").split("\n")){
+    const x = /^(\S+) (\d+) ?(.*)$/.exec(w);
+    if(x && +x[2]) m.set(x[1], { t: x[2] * 1000, nazwa: x[3] });
+  }
+  return m;
+}
+/* konkursy od 100000 to gym; zadania bez konkursu mają nazwę zbioru (np. acmsguru) */
+function urlCodeforces(id){
+  const [k, l] = id.split("/"), a = "https://codeforces.com/";
+  return !/^\d+$/.test(k) ? a + "problemsets/" + k + "/problem/99999/" + l : +k >= 100000 ? a + "gym/" + k + "/problem/" + l : a + "problemset/problem/" + k + "/" + l;
+}
+/** Dokument „cf” → element do statystyk dla completionEvents (nie do wyświetlania na liście). */
+export const elementCodeforces = dok => ({ id: "_codeforces", type: "codeforces", title: "Codeforces", zadania: zadaniaCodeforces(dok) });
 /** klucz zadania ze strony → { title, url }. oij: Map(id → { nazwa, szkopul }) albo nic, gdy katalog się nie wczytał */
 export function opisZadania(key, komp, cpp, oij){
   if(key.startsWith("oij|")){

@@ -25,7 +25,7 @@
      liga     { liga: "zloto", wybrano, historia: [{ t, nazwa, po, miejsce }] }
                 historia = zawody ucznia od najstarszych, po = rating po zawodach. Pusta → rating 0.
      profil   zdjęcie profilowe i baner (opis w baner.js, okno edycji w profil.js, filmik na banerze w film.js)
-     cf, cc   konta na Codeforces i CodeChefie (konta.js, podaje się je w oknie banera)
+     cf, cc, ac, lc   konta na Codeforces, CodeChefie, AtCoderze i LeetCode (konta.js, podaje się je w oknie banera)
      strona   zadania zrobione na stronie (konto/konto.js); pokazuje je index.html, a liga liczy z nich odznakę za zadania T-Olimpians (baner.js)
    ══════════════════════════════════════════════════════════════════ */
 
@@ -204,7 +204,7 @@ export function openLiga({ hash, preview, imie, aktywnosc, zmiana }){
     dane = {
       szkopul: czystyDok(d.szkopul),
       liga: l && ligaOf(l.liga) ? { liga: l.liga, historia: tab(l.historia).filter(h => h && Number.isFinite(h.po)) } : null,
-      profil: d.profil || null, cf: d.cf || null, cc: d.cc || null, olimp: d.olimp || null
+      profil: d.profil || null, ...Object.fromEntries(KONTA.map(k => [k.id, d[k.id] || null])), olimp: d.olimp || null
     };
     if(polaczony && dane.szkopul && samo(["szkopul"])) rysujMeta();      // sama synchronizacja
     else if(!zajete && !samo(["strona", "olimp", ...KONTA.map(k => k.id)])) rysuj();      // liczb z Codeforces i CodeChefa ani wyników z olimpiad tu nie widać, a ktoś może właśnie wpisywać hasło
@@ -259,7 +259,7 @@ export async function zapiszKonto(id, k){
   await zapiszKontoW(u.hash, id, k);
   if(ucz === u && dane) dane[id] = k;
 }
-export const konta = () => ({ cf: dane && dane.cf, cc: dane && dane.cc, olimp: dane && dane.olimp });
+export const konta = () => Object.fromEntries([...KONTA.map(k => k.id), "olimp"].map(id => [id, dane && dane[id]]));
 
 /** plik = nowy filmik na baner (Blob z film.js); bez niego zostaje ten z p.film, a puste p.film kasuje stary z bazy. */
 export async function zapiszProfil(p, plik){

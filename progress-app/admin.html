@@ -443,7 +443,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   db, PROFILE_ID, PANEL_ID_RE, LEGACY_ID_RE, parseHash, formatHash, maskHash, newHash,
-  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, szkopulRef, cfRef, ccRef, panelIdFromKey, panelCollection,
+  studentCollection, legacyCollection, ligaCollection, itemsCollectionOf, profileRef, stronaRef, szkopulRef, serwisRef, panelIdFromKey, panelCollection,
   panelMetaRef, haszeLigi, newAdminKey, savedPanelId, savePanelId, forgetPanelId, handOffPreview, PREVIEW_URL
 } from "/progress-app/uczniowie.js";
 import { KIND_CAT, KIND_LABEL, CPP_URL, OIJ_URL, completionEvents, courseProgress, dolaczStrone, elementSzkopul, elementyKont, katalogOij, ileDopisanych } from "/progress-app/postep.js";
@@ -452,7 +452,7 @@ import { idKarty, skasujKarty, ligaOf, faktyZ } from "/progress-app/baner.js";
 import { kontaCol, nadajHasz, usunKonto } from "/liga/konto.js";
 import { DISCORD } from "/liga/nowe-konto.js";
 import { filmRef } from "/progress-app/film.js";
-import { zapiszKonto, doOdswiezenia, odswiezCodeforces, odswiezCodechef } from "/progress-app/konta.js";
+import { KONTA, zapiszKonto, doOdswiezenia, odswiezZadania } from "/progress-app/konta.js";
 import { czysteImie, znajdz, dokument, wynikiZ, nazwaWyniku, miejsce, szczegoly, opisOsoby } from "/olimpiady/olimp.js";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -624,9 +624,9 @@ nazwySzkopula().then(m => { nazwySzk = m; if(panelId) scheduleRender(); });
 /* Statystyki jednego ucznia. „Ukończenia” (events) liczymy tak jak wykres na jego liście (postep.js):
    zwykłe zadanie/temat w chwili odhaczenia, a z kursów — każde odhaczone zadanie, film, artykuł i część lekcji osobno.
    dok = dokument „strona”: zadania zrobione na stronie, same z siebie odhaczone w kursach (postep.js → dolaczStrone).
-   szk = dokument „szkopul”: zadania zrobione na Szkopule, same z siebie w ukończeniach; cf i cc = to samo z Codeforces i CodeChefa. */
-function studentStats({ items: surowe, strona: dok, szkopul: szk, cf, cc }){
-  const szkopul = elementSzkopul(szk, nazwySzk), serwisy = elementyKont(cf, cc), { items, strona } = dolaczStrone(surowe, dok, komp, cpp, oij, szkopul);
+   szk = dokument „szkopul”: zadania zrobione na Szkopule, same z siebie w ukończeniach; konta = to samo z innych serwisów (konta.js). */
+function studentStats({ items: surowe, strona: dok, szkopul: szk, konta }){
+  const szkopul = elementSzkopul(szk, nazwySzk), serwisy = elementyKont(konta), { items, strona } = dolaczStrone(surowe, dok, komp, cpp, oij, szkopul);
   const st = { total: items.length, done: 0, z: [0, 0], t: [0, 0], k: [0, 0], steps: [0, 0],
                last: 0, week: 0, days: new Array(14).fill(0), events: completionEvents([...items, strona, szkopul, ...serwisy], komp, cpp), open: [], courses: [] };
   st.strona = Object.keys(strona.kp).length;
@@ -680,46 +680,31 @@ function stopSub(hash, skad = subs){
   if(s && s.unsub) s.unsub();
   if(s && s.unsubStrona) s.unsubStrona();
   if(s && s.unsubSzkopul) s.unsubSzkopul();
-  if(s && s.unsubCf) s.unsubCf();
-  if(s && s.unsubCc) s.unsubCc();
+  if(s) s.unsubKonta.forEach(f => f());
   if(s && s.unsubOlimp) s.unsubOlimp();
   skad.delete(hash);
 }
-/* Codeforces: wyniki są publiczne, więc dawno nieodświeżane konto uzupełnia też panel, nie czekając, aż uczeń wejdzie na stronę.
-   Po kolei i z przerwami, bo API Codeforces przyjmuje jedno zapytanie na dwie sekundy, a konto to dwa. */
-let kolejkaCf = Promise.resolve();
-const wKolejceCf = new Set();          // hasze, o które ten panel już pytał
-function uzupelnijCf(hash, sub){
-  if(wKolejceCf.has(hash) || !doOdswiezenia(sub.cf, "cf")) return;
-  wKolejceCf.add(hash);
+/* Konta w innych serwisach: wyniki są tam publiczne, więc dawno nieodświeżane konto uzupełnia też panel, nie czekając, aż uczeń wejdzie na stronę.
+   Każdy serwis ma swoją kolejkę: po jednym uczniu i z przerwami, bo serwisy ograniczają liczbę zapytań. Historię z CodeChefa bierze tylko raz,
+   a gdy CodeChef odmówi, reszta kont czeka do następnego otwarcia panelu. */
+const kolejki = Object.fromEntries(KONTA.map(k => [k.id, { ostatni: Promise.resolve(), byly: new Set(), stop: false }]));      // byly = hasze, o które ten panel już pytał
+function uzupelnij(id, hash, sub){
+  const q = kolejki[id], k = sub.konta[id];
+  if(q.stop || q.byly.has(hash) || !(doOdswiezenia(k, id) || id === "cc" && k && k.login && k.hist !== -1)) return;
+  q.byly.add(hash);
   const zyje = () => subs.get(hash) === sub || subsLigi.get(hash) === sub;
-  kolejkaCf = kolejkaCf.then(async () => {
-    if(!zyje()) return void wKolejceCf.delete(hash);
-    await odswiezCodeforces({ wez: () => sub.cf, zapisz: d => zapiszKonto(hash, "cf", d), zyje });
+  q.ostatni = q.ostatni.then(async () => {
+    if(q.stop) return;
+    if(!zyje()) return void q.byly.delete(hash);
+    if(await odswiezZadania(id, { wez: () => sub.konta[id], zapisz: d => zapiszKonto(hash, id, d), zyje }) === false) q.stop = true;
     await new Promise(r => setTimeout(r, 4000));
   });
 }
-/* CodeChef tak samo, w osobnej kolejce. Całą historię bierze tylko raz, a gdy CodeChef odmówi, reszta czeka do następnego otwarcia panelu. */
-let kolejkaCc = Promise.resolve(), ccOdmowa = false;
-const wKolejceCc = new Set();
-function uzupelnijCc(hash, sub){
-  if(ccOdmowa || wKolejceCc.has(hash) || !sub.cc || !(doOdswiezenia(sub.cc, "cc") || sub.cc.login && sub.cc.hist !== -1)) return;
-  wKolejceCc.add(hash);
-  const zyje = () => subs.get(hash) === sub || subsLigi.get(hash) === sub;
-  kolejkaCc = kolejkaCc.then(async () => {
-    if(ccOdmowa) return;
-    if(!zyje()) return void wKolejceCc.delete(hash);
-    if(await odswiezCodechef({ wez: () => sub.cc, zapisz: d => zapiszKonto(hash, "cc", d), zyje }) === false) ccOdmowa = true;
-    await new Promise(r => setTimeout(r, 4000));
-  });
-}
-/* nasłuch jednej listy: elementy, zadania ze strony, ze Szkopuła, Codeforces i CodeChefa, wyniki z olimpiad */
+/* nasłuch jednej listy: elementy, zadania ze strony, ze Szkopuła i innych serwisów, wyniki z olimpiad */
 function nasluchuj(hash, path){
-  const sub = { path, items: [], strona: null, szkopul: null, cf: null, cc: null, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubSzkopul: null, unsubCf: null, unsubCc: null, unsubOlimp: null };
-  sub.unsubCc = onSnapshot(ccRef(hash), snap => { sub.cc = snap.data() || null; scheduleRender(); uzupelnijCc(hash, sub); },
-    err => console.error("Zadania z CodeChefa, uczeń " + hash.slice(0, 4) + "…:", err));
-  sub.unsubCf = onSnapshot(cfRef(hash), snap => { sub.cf = snap.data() || null; scheduleRender(); uzupelnijCf(hash, sub); },
-    err => console.error("Zadania z Codeforces, uczeń " + hash.slice(0, 4) + "…:", err));
+  const sub = { path, items: [], strona: null, szkopul: null, konta: {}, olimp: undefined, loaded: false, error: null, unsub: null, unsubStrona: null, unsubSzkopul: null, unsubKonta: [], unsubOlimp: null };
+  sub.unsubKonta = KONTA.map(({ id, nazwa }) => onSnapshot(serwisRef(hash, id), snap => { sub.konta[id] = snap.data() || null; scheduleRender(); uzupelnij(id, hash, sub); },
+    err => console.error("Zadania z " + nazwa + ", uczeń " + hash.slice(0, 4) + "…:", err)));
   sub.unsubOlimp = onSnapshot(doc(db, ligaCollection(hash), "olimp"), snap => { sub.olimp = snap.data() || null; scheduleRender(); },
     err => console.error("Wyniki olimpiad, uczeń " + hash.slice(0, 4) + "…:", err));
   sub.unsubStrona = onSnapshot(stronaRef(hash), snap => { sub.strona = snap.data() || null; scheduleRender(); },
@@ -934,11 +919,10 @@ function szkopulHTML(s){
   const n = s.zrobione.length;
   return `${esc(s.login)}: ${n} ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}, ostatnio sprawdzone ${esc(fmtDate(s.sync))}`;
 }
-const PROFILE = { cf: "https://codeforces.com/profile/", cc: "https://www.codechef.com/users/" };
-function kontoHTML(id, k){
+function kontoHTML({ id, profil }, k){
   if(!k || !k.login) return "uczeń nie połączył konta";
   const n = num(k.zadania);
-  return `<a href="${PROFILE[id]}${encodeURIComponent(k.login)}" target="_blank" rel="noopener">${esc(k.login)}</a>: ${n} ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${k.rating ? ", rating " + num(k.rating) : ""}${k.sync ? ", ostatnio sprawdzone " + esc(fmtDate(k.sync)) : ""}${id === "cc" && k.hist !== -1 ? ", historia zadań jeszcze się pobiera" : ""}`;
+  return `<a href="${profil}${encodeURIComponent(k.login)}" target="_blank" rel="noopener">${esc(k.login)}</a>: ${n} ${plural(n, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${k.rating ? ", rating " + num(k.rating) : ""}${k.sync ? ", ostatnio sprawdzone " + esc(fmtDate(k.sync)) : ""}${id === "cc" && k.hist !== -1 ? ", historia zadań jeszcze się pobiera" : ""}${id === "lc" ? ", w statystykach tylko 20 ostatnich i nowsze" : ""}`;
 }
 function olimpHTML(o){
   if(o === undefined) return "Ładowanie…";
@@ -1023,8 +1007,7 @@ function studentHTML({ hash, e, sub, st }){
           <div><span class="k">Dodany</span><span class="v">${esc(fmtDate(e.createdAt))}</span></div>
           ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? `${st.strona} ${plural(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}${st.dopisane ? ` (w tym ${st.dopisane} zrobione wcześniej, liczone w dniu dopisania do konta)` : ""}` : "jeszcze nic albo uczeń nie zalogował się na stronie Materiały"}</span></div>` : ""}
           <div><span class="k">Szkopuł</span><span class="v">${szkopulHTML(sub && sub.szkopul)}</span></div>
-          <div><span class="k">Codeforces</span><span class="v">${kontoHTML("cf", sub && sub.cf)}</span></div>
-          <div><span class="k">CodeChef</span><span class="v">${kontoHTML("cc", sub && sub.cc)}</span></div>
+          ${KONTA.map(k => `<div><span class="k">${k.nazwa}</span><span class="v">${kontoHTML(k, sub && sub.konta[k.id])}</span></div>`).join("")}
           <div><span class="k">Dane</span><span class="v">${whereText(e)}</span></div>
           <div><span class="k">Olimpiady</span><span class="v">${olimpHTML(sub && sub.olimp)}</span></div>
         </div>
@@ -1123,7 +1106,7 @@ function kontoLigiHTML(idK, k){
           <div><span class="k">Założone</span><span class="v">${esc(fmtDate(k.t))}</span></div>
           ${st ? `<div><span class="k">Na stronie</span><span class="v">${st.strona ? wiecej(st.strona, "zrobione zadanie", "zrobione zadania", "zrobionych zadań") : "jeszcze nic"}</span></div>` : ""}
           <div><span class="k">Szkopuł</span><span class="v">${sub && sub.szkopul ? szkopulHTML(sub.szkopul) : zad === null ? "konto niepołączone" : wiecej(zad, "zrobione zadanie", "zrobione zadania", "zrobionych zadań")}</span></div>
-          ${[["cf", "Codeforces"], ["cc", "CodeChef"]].map(([id, n]) => sub && sub[id] && sub[id].login ? `<div><span class="k">${n}</span><span class="v">${kontoHTML(id, sub[id])}</span></div>` : "").join("")}
+          ${KONTA.map(k => sub && sub.konta[k.id] && sub.konta[k.id].login ? `<div><span class="k">${k.nazwa}</span><span class="v">${kontoHTML(k, sub.konta[k.id])}</span></div>` : "").join("")}
           ${sub && sub.olimp && czysteImie(sub.olimp.imie) ? `<div><span class="k">Olimpiady</span><span class="v">${esc(czysteImie(sub.olimp.imie))}${wynikiZ(sub.olimp).length ? wynikiHTML(wynikiZ(sub.olimp)) : ""}</span></div>` : ""}
         </div>
         <div class="det-actions">

@@ -98,6 +98,8 @@ adres strony do `ALLOWED_ORIGINS` w pliku.
 | `POST` | `/submit/<klucz>` | wysłanie pliku (`multipart/form-data`, pole `file`) |
 | `GET` | `/codechef/<login>` | licznik rozwiązanych zadań z profilu na CodeChefie |
 | `GET` | `/codechef/<login>/submissions?from=0&pages=9` | zgłoszenia z czasem, od najnowszych: `{v, rows, maxPage, next}` |
+| `GET` | `/atcoder-zadania` | nazwy zadań z AtCodera (plik z AtCoder Problems) |
+| `GET` | `/leetcode/<login>` | liczba zadań, rating i 20 ostatnich zaliczonych zadań z LeetCode |
 
 Sesja leci w nagłówku `X-Szkopul-Session`, token CSRF w `X-Szkopul-Csrf`.
 `<klucz>` to identyfikator zadania z adresu na Szkopule:
@@ -116,7 +118,7 @@ Sesja leci w nagłówku `X-Szkopul-Session`, token CSRF w `X-Szkopul-Csrf`.
   a nie cała baza.
 * **Punkty za świeże zgłoszenie** proxy dociąga z zakładki „Zgłoszenia"
   danego zadania, dopóki Szkopuł go ocenia.
-* **CodeChef** to jedyny serwis, który ze Szkopułem nie ma nic wspólnego.
+* **CodeChef, AtCoder i LeetCode** ze Szkopułem nie mają nic wspólnego.
   CodeChef nie ma publicznego API ani nagłówków CORS, a liczba rozwiązanych
   zadań („Total Problems Solved") siedzi w HTML-u profilu — proxy czyta tę
   jedną liczbę (plus rating i gwiazdki) i oddaje jako JSON. Nie wymaga

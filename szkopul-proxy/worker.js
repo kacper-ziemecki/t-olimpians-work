@@ -21,6 +21,9 @@
  *   GET  /history               -> { solved: { klucz: "RRRR-MM-DD" } } — kiedy padło 100 pkt
  *   GET  /codechef/<login>     -> { user, solved, rating, max, stars } z profilu na CodeChefie
  *   GET  /codechef/<login>/submissions?from=&pages=  -> { v, rows, maxPage, next } zgłoszenia z czasem, od najnowszych
+ *                                  limit: true przy błędzie = CodeChef prosi o wolniej
+ *   GET  /atcoder-zadania      -> [{ id, name, … }] lista zadań z AtCoder Problems, bez zmian
+ *   GET  /leetcode/<login>     -> { user, solved, rating, rows } rows = 20 ostatnich zaliczonych zadań
  *   POST /cses/login           -> { nick, password } => { session, user }
  *   GET  /cses/solved         -> { solved: [id...], count, total } z listy zadań CSES
  *
@@ -558,8 +561,8 @@ const CODECHEF = 'https://www.codechef.com';
 // v = wersja odpowiedzi. Wersja 1 gubiła zgłoszenia z konkursów i podawała czas
 // indyjski jako UTC, więc strona przyjmuje dopiero wersję 2.
 // Jedno wywołanie bierze najwyżej 40 stron — Cloudflare pozwala na 50 zapytań
-// podrzędnych na jedno wejście do workera. Pytamy po 3 strony naraz: przy szybszym
-// tempie CodeChef przestaje oddawać dane.
+// podrzędnych na jedno wejście do workera. CodeChef przyjmuje od nas razem około
+// 10 zapytań na minutę, a potem oddaje HTTP 429, więc tempo wyznacza strona (konta.js).
 const CC_WERSJA = 2;
 const CC_MAX_STRON = 40;
 const CC_ROWNOLEGLE = 3;
@@ -629,7 +632,7 @@ async function handleCodechefSubmissions(user, url, origin, env) {
         }
     } catch (e) {
         // Oddajemy to, co już mamy — strona i tak dolicza resztę przy kolejnym wywołaniu.
-        if (next === od) return json({ error: 'CodeChef nie odpowiada: ' + e.message }, 502, origin, env);
+        if (next === od) return json({ error: 'CodeChef nie odpowiada: ' + e.message, limit: e.message === 'HTTP 429' }, 502, origin, env);
     }
 
     return json({ v: CC_WERSJA, rows: wiersze, maxPage: maxPage, next: next }, 200, origin, env);
@@ -668,6 +671,41 @@ async function handleCodechef(user, origin, env) {
         rating: rating ? Number(rating[1]) : null,
         max: max ? Number(max[1]) : null,
         stars: ileGwiazd ? '★'.repeat(ileGwiazd) : ''
+    }, 200, origin, env);
+}
+
+/* ─────────────────────────── AtCoder i LeetCode ─────────────────────────── */
+
+// Zadania z AtCodera strona bierze sama z AtCoder Problems (kenkoooo.com), bo tamten serwis wysyła CORS.
+// Stąd potrzebuje tylko pliku z nazwami zadań: jego kopie w CDN mają CORS raz tak, raz nie.
+// Ma ponad 1 MB, więc idzie dalej bez czytania. Profili z atcoder.jp nie ma, bo AtCoder nie wpuszcza Cloudflare (403).
+async function handleAtcoderZadania(origin, env) {
+    const res = await fetch('https://kenkoooo.com/atcoder/resources/problems.json', { cf: { cacheEverything: true, cacheTtl: 21600 } });
+    if (!res.ok) return json({ error: 'AtCoder Problems odpowiedział HTTP ' + res.status }, 502, origin, env);
+    return new Response(res.body, { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=21600' }, corsHeaders(origin, env)) });
+}
+// LeetCode bez logowania pokazuje tylko 20 ostatnich zaliczonych zadań i łączne liczby.
+const LC_PYTANIE = 'query($u:String!){matchedUser(username:$u){username submitStatsGlobal{acSubmissionNum{difficulty count}}}'
+    + 'userContestRanking(username:$u){rating}recentAcSubmissionList(username:$u,limit:20){title titleSlug timestamp}}';
+async function handleLeetcode(user, origin, env) {
+    if (!/^[A-Za-z0-9_.\-]{1,64}$/.test(user)) return json({ error: 'Nieprawidłowy login.' }, 400, origin, env);
+    const res = await fetch('https://leetcode.com/graphql', {
+        method: 'POST',
+        headers: { 'User-Agent': UA, 'Content-Type': 'application/json', 'Accept': 'application/json', 'Referer': 'https://leetcode.com/' },
+        body: JSON.stringify({ query: LC_PYTANIE, variables: { u: user } })
+    });
+    if (!res.ok) return json({ error: 'LeetCode odpowiedział HTTP ' + res.status }, 502, origin, env);
+    const d = await res.json(), dane = d.data || {}, u = dane.matchedUser;
+    if (!u) {
+        const brak = (d.errors || []).some(e => /does not exist/i.test(e.message));
+        return json({ brakKonta: brak, error: brak ? 'Nie ma takiego konta na LeetCode.' : 'LeetCode nie oddał danych.' }, brak ? 404 : 502, origin, env);
+    }
+    const liczby = (u.submitStatsGlobal && u.submitStatsGlobal.acSubmissionNum) || [], razem = liczby.find(x => x.difficulty === 'All');
+    return json({
+        user: u.username,
+        solved: razem ? razem.count : null,
+        rating: dane.userContestRanking ? Math.round(dane.userContestRanking.rating) : null,
+        rows: (dane.recentAcSubmissionList || []).map(x => ({ p: x.titleSlug, n: x.title, t: Number(x.timestamp) }))
     }, 200, origin, env);
 }
 
@@ -714,6 +752,13 @@ export default {
             const ccSub = /^\/codechef\/([^\/]+)\/submissions$/.exec(path);
             if (ccSub && request.method === 'GET') {
                 return await handleCodechefSubmissions(decodeURIComponent(ccSub[1]), url, origin, env);
+            }
+            if (path === '/atcoder-zadania' && request.method === 'GET') {
+                return await handleAtcoderZadania(origin, env);
+            }
+            const lc = /^\/leetcode\/([^\/]+)$/.exec(path);
+            if (lc && request.method === 'GET') {
+                return await handleLeetcode(decodeURIComponent(lc[1]), origin, env);
             }
             const cc = /^\/codechef\/([^\/]+)$/.exec(path);
             if (cc && request.method === 'GET') {

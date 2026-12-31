@@ -5,6 +5,7 @@
    dopóki ktoś nie kliknie „Wyloguj się”. Nowe konto to konto otwarte z liga/konto.js, na razie bez ligi.
    Okno otwiera skrypt strony (klik w [data-konto]), tu jest jego treść; data-konto="hasz" albo "nowe" wybiera zakładkę.
    Adres …/materialy#konto otwiera je od razu.
+   „Zapomniałem haszu” rozwija pod polem numer telefonu; style .zh-* są w materialy.html i konto/postepy.css.
    ══════════════════════════════════════════════════════════════════ */
 
 import { haszKomputera, konto, wyloguj, ileCudzych, wezCudze, ileDoDopisania, ileZrobionych } from "./pamiec.js";
@@ -32,15 +33,22 @@ function stan(){
 /* ─ okno ─ */
 const haszHTML = h => `<div class="konto-hasz" aria-label="Twój hasz">${grupy(h).map(x => `<b>${x}</b>`).join("")}</div>`;
 const BLAD = `<p class="blad" role="alert"></p>`;
+const TEL = "+48 720 854 368", telHTML = `<a href="tel:${TEL.replace(/ /g, "")}" style="white-space:nowrap">${TEL}</a>`;
+// zwinięty numer jest niewidoczny (visibility), więc nie łapie fokusu
+const numerHTML = `<div class="zh-rozwin" id="kontoNumer"><div><div class="zh-numer">
+        <span class="zh-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.6h2.9l1.6 4.3-2.1 1.4a11.4 11.4 0 0 0 6.1 6.1l1.4-2.1 4.3 1.6v2.9a2.4 2.4 0 0 1-2.6 2.4A15 15 0 0 1 3.8 6.2a2.4 2.4 0 0 1 2.4-2.6z"/></svg></span>
+        <div class="zh-dane">Zadzwoń na numer ${telHTML} Kacper Ziemecki, CEO <span style="white-space:nowrap">T-Olimpians</span></div>
+        <button type="button" class="btn" data-kopiuj-numer>Kopiuj</button></div></div></div>`;
 
 function wejscieHTML(){
   const n = ileDoDopisania(), hasz = karta === "hasz";
   return `<div class="konto-karty" role="tablist" aria-label="Logowanie albo nowe konto">
       <button type="button" role="tab" data-karta="hasz" aria-selected="${hasz}">Mam hasz</button><button type="button" role="tab" data-karta="nowe" aria-selected="${!hasz}">Nowe konto</button></div>
     ${n ? `<p class="konto-uwaga">Na tym komputerze masz zadania zrobione bez logowania (<b>${n}</b>). Dopiszemy je do konta, a tutaj też zostaną.</p>` : ""}
-    ${hasz ? `<form data-f="hasz" novalidate><label for="kontoHasz">Twój hasz</label>
+    ${hasz ? `<form data-f="hasz" novalidate><div class="zh-wiersz"><label for="kontoHasz">Twój hasz</label><button type="button" class="zh-link" data-zapomnialem aria-expanded="false" aria-controls="kontoNumer">Zapomniałem haszu</button></div>
       <input type="text" id="kontoHasz" name="hasz" placeholder="xxxx-xxxx-xxxx-xxxx" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false">
       <p>Ten sam, którym wchodzisz na listę postępów i do ligi.</p>${BLAD}
+      ${numerHTML}
       <button class="btn btn-main">Zaloguj się</button></form>`
     : `<form data-f="nowe" novalidate><label for="kontoNick">Nick</label>
       <input type="text" id="kontoNick" name="nick" maxlength="20" autocomplete="off" spellcheck="false">
@@ -51,7 +59,7 @@ function wejscieHTML(){
       <button class="btn btn-main">Stwórz konto</button></form>`}
     <p>Konto zostanie na tym komputerze, dopóki nie klikniesz „Wyloguj się”.</p>`;
 }
-const nowyHTML = () => `<p>To Twój hasz. Nim logujesz się na innym urządzeniu, także na liście postępów i w lidze. <b>Zapisz go i nikomu nie pokazuj.</b> Gdy go zapomnisz, zadzwoń: <a href="tel:+48720854368" style="white-space:nowrap">+48 720 854 368</a>.</p>
+const nowyHTML = () => `<p>To Twój hasz. Nim logujesz się na innym urządzeniu, także na liście postępów i w lidze. <b>Zapisz go i nikomu nie pokazuj.</b> Gdy go zapomnisz, zadzwoń: ${telHTML}.</p>
   ${haszHTML(nowyHasz)}
   <div class="konto-guziki"><button type="button" class="btn" data-kopiuj>Kopiuj</button><button type="button" class="btn" data-pobierz>Pobierz plik</button></div>
   <button type="button" class="btn btn-main" data-zapisany>Mam go zapisanego</button>`;
@@ -78,6 +86,12 @@ async function naKopiuj(b){
   try{ await navigator.clipboard.writeText(kreski(h)); }catch(e){ t = "Zaznacz i skopiuj ręcznie"; }
   b.textContent = t;
 }
+async function naKopiujNumer(b){
+  let t = "Skopiowano";
+  try{ await navigator.clipboard.writeText(TEL); }catch(e){ t = "Nie udało się"; }
+  b.textContent = t;
+  setTimeout(() => { b.textContent = "Kopiuj"; }, 2000);
+}
 async function naWyloguj(b){
   if(zajete) return;
   zajete = b.disabled = true;
@@ -95,7 +109,7 @@ async function naWyloguj(b){
 box.addEventListener("submit", async e => {
   e.preventDefault();
   if(zajete) return;
-  const f = e.target, b = f.querySelector("button"), p = f.querySelector(".blad"), napis = b.textContent;
+  const f = e.target, b = f.querySelector(".btn-main"), p = f.querySelector(".blad"), napis = b.textContent;
   const zle = t => { p.textContent = t; };
   zle("");
   zajete = b.disabled = true;
@@ -123,6 +137,8 @@ box.addEventListener("click", e => {
   if(!b) return;
   const d = b.dataset;
   if(d.karta){ if(zajete) return; karta = d.karta; rysuj(); fokus(); }
+  else if("zapomnialem" in d) b.setAttribute("aria-expanded", $("#kontoNumer").classList.toggle("jest"));
+  else if("kopiujNumer" in d) naKopiujNumer(b);
   else if("kopiuj" in d) naKopiuj(b);
   else if("pokaz" in d){ widacHasz = !widacHasz; rysuj(); box.querySelector("[data-pokaz]").focus(); }
   else if("cudze" in d){ wezCudze(); synchronizuj(); rysuj(); }

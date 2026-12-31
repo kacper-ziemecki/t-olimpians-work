@@ -9,7 +9,7 @@
 
 import { haszKomputera } from "./pamiec.js";
 import { rysujPostepy, wyczyscWybor } from "/progress-app/aktywnosc.js";
-import { completionEvents, dolaczStrone, elementSzkopul, elementyKont, katalogOij, CPP_URL, OIJ_URL } from "/progress-app/postep.js";
+import { completionEvents, dolaczStrone, elementSzkopul, elementyKont, liczbyKont, katalogOij, CPP_URL, OIJ_URL } from "/progress-app/postep.js";
 import { odswiezCicho, nazwySzkopula } from "/progress-app/szkopul.js";
 import "./okno.js";
 
@@ -54,7 +54,7 @@ async function pokaz(s){
   const [komp, cpp, katalog, nazwy] = await Promise.all([kompendium(), kursy(), s.strona.oij ? oij() : null, s.szkopul.daty ? nazwySzkopula() : null]);
   if(sesja !== s) return;
   const zeSzkopula = elementSzkopul(s.szkopul, nazwy), { items, strona } = dolaczStrone(s.lista, s.strona, komp, cpp, katalog || null, zeSzkopula);
-  rysujPostepy({ gotowe: true, zdarzenia: completionEvents([...items, strona, zeSzkopula, ...elementyKont(s.konta)], komp, cpp), dopisane: strona.dopisane });
+  rysujPostepy({ gotowe: true, zdarzenia: completionEvents([...items, strona, zeSzkopula, ...elementyKont(s.konta)], komp, cpp), dopisane: strona.dopisane, konta: liczbyKont(s.konta) });
 }
 function blad(s, e){
   console.error("Postępy:", e);

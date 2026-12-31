@@ -619,13 +619,16 @@ function urlCodeforces(id){
 }
 /* kod = co pokazać, gdy nie znamy nazwy zadania */
 const SERWIS = {
-  cf: { url: urlCodeforces, kod: id => id.replace("/", "") },
-  cc: { url: id => "https://www.codechef.com/problems/" + id, kod: id => id },
-  ac: { url: id => "https://atcoder.jp/contests/" + id.replace("/", "/tasks/"), kod: id => id.replace(/^.*\//, "") },
-  lc: { url: id => "https://leetcode.com/problems/" + id + "/", kod: id => id }
+  cf: { nazwa: "Codeforces", url: urlCodeforces, kod: id => id.replace("/", "") },
+  cc: { nazwa: "CodeChef", url: id => "https://www.codechef.com/problems/" + id, kod: id => id },
+  ac: { nazwa: "AtCoder", url: id => "https://atcoder.jp/contests/" + id.replace("/", "/tasks/"), kod: id => id.replace(/^.*\//, "") },
+  lc: { nazwa: "LeetCode", url: id => "https://leetcode.com/problems/" + id + "/", kod: id => id }
 };
 /** { cf, cc, ac, lc } (dokumenty, może ich nie być) → elementy do statystyk dla completionEvents (nie do wyświetlania na liście). */
 export const elementyKont = dokumenty => Object.keys(SERWIS).map(id => ({ id: "_" + id, type: "konto", serwis: id, zadania: zadaniaKonta(dokumenty[id]) }));
+/** { cf, cc, ac, lc } → { nazwa serwisu: ile zadań zrobiono na koncie według serwisu }. Bywa więcej niż na liście: LeetCode podaje tylko
+ *  20 ostatnich zadań, a historia z CodeChefa dochodzi po trochu. */
+export const liczbyKont = dokumenty => Object.fromEntries(Object.entries(SERWIS).map(([id, s]) => [s.nazwa, Math.floor(Number(dokumenty[id] && dokumenty[id].zadania)) || 0]));
 /** klucz zadania ze strony → { title, url }. oij: Map(id → { nazwa, szkopul }) albo nic, gdy katalog się nie wczytał */
 export function opisZadania(key, komp, cpp, oij){
   if(key.startsWith("oij|")){

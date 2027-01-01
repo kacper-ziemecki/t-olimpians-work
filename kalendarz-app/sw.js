@@ -2,7 +2,7 @@
    - aplikacja otwiera się też bez internetu (ostatnio zapisana wersja strony),
    - pokazuje powiadomienia push: serwer tylko „budzi” telefon, a treść pobieramy stąd (akcja pushPull).
    Adres backendu przychodzi w parametrze ?api= przy rejestracji (kalendarz.html). */
-const CACHE = 'kalendarz-v3';
+const CACHE = 'kalendarz-v4';
 const ASSETS = ['./kalendarz.html', './manifest.webmanifest', './icons/icon-192.png?v=2', './icons/icon-512.png?v=2', './icons/badge-96.png?v=2'];
 const API = new URL(self.location.href).searchParams.get('api') || '';
 const HOME = './kalendarz.html';

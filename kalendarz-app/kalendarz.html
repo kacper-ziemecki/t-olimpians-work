@@ -841,6 +841,18 @@
             --t: #62A874; background: var(--t);
             box-shadow: inset 0 calc(-1 * var(--kb)) 0 var(--b), inset 3px 0 0 var(--w), inset -3px 0 0 var(--w), inset 0 2px 0 var(--l), 0 2px 0 #121314;
         }
+        /* „Kalendarz jako aplikacja”: klawisz pobierania. data-st: '' = czeka na kliknięcie, wait = pobiera się, done = gotowe */
+        .app .app-banner .ab-get { position: relative; width: 46px; height: 42px; padding: 0 0 4px; -webkit-tap-highlight-color: transparent; }
+        .app-banner .ab-get::after { content: ''; position: absolute; inset: -6px; }   /* większe pole na palec */
+        .ab-get svg { display: block; width: 24px; height: 24px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+        .ab-get .arr { transition: opacity .15s; }
+        .ab-get .ok { opacity: 0; stroke-dasharray: 20; stroke-dashoffset: 20; }
+        .app .app-banner .ab-get:is([data-st="wait"], [data-st="done"]) { cursor: default; }
+        .app .app-banner .ab-get[data-st="wait"] { --kb: 2px; transform: translateY(2px); padding-bottom: 1px; }
+        .ab-get[data-st="wait"] .arr { animation: abDrop 1s cubic-bezier(.5, 0, .7, 1) infinite; }
+        .ab-get[data-st="done"] .arr { opacity: 0; }
+        .ab-get[data-st="done"] .ok { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .35s .1s ease-out; }
+        @keyframes abDrop { 0% { transform: translateY(-5px); opacity: 0; } 25% { opacity: 1; } 75% { transform: translateY(2px); opacity: 1; } 100% { transform: translateY(5px); opacity: 0; } }
         .seg { display: flex; padding: 4px; gap: 3px; border-radius: 12px; background: #1D1E20; box-shadow: inset 0 2px 0 rgba(0, 0, 0, .4); }
         .seg button {
             flex: 1; height: 32px; padding: 0 4px 3px; border: 0; border-radius: 9px; background: none;
@@ -3314,17 +3326,28 @@ const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Noti
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let installPromptEvt = null;
+let installState = '';                       // klawisz w pasku: '' | 'wait' | 'done'
+let installTimer = 0;
 let swReg = null;
 
 window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();                      // własny przycisk „Zainstaluj” zamiast paska przeglądarki
+    e.preventDefault();                      // własny klawisz pobierania zamiast paska przeglądarki
     installPromptEvt = e;
+    if (store.get(LS_KEYS.appBanner) === 'app') store.set(LS_KEYS.appBanner, null);   // aplikacja była i została usunięta — znowu ją proponujemy
     renderAppBanner();
+    const how = $('#installHow');            // otwarta instrukcja: da się już pobrać jednym kliknięciem
+    if (how) how.innerHTML = INSTALL_BTN;
     if (!drawerEl.hidden) renderDrawer();
 });
 window.addEventListener('appinstalled', () => {
     installPromptEvt = null;
-    renderAppBanner();
+    clearTimeout(installTimer);
+    store.set(LS_KEYS.appBanner, 'app');
+    if ($('#installHow')) closeModal();
+    if (!$('#appBanner').hidden) {
+        setInstallState('done');
+        installTimer = setTimeout(() => setInstallState(''), 2500);
+    }
     toast('✓ Aplikacja zainstalowana — znajdziesz ją na ekranie telefonu', 'ok', 5000);
 });
 
@@ -3349,34 +3372,94 @@ function openDeepLink(u) {
 }
 
 async function promptInstall() {
-    if (!installPromptEvt) return;
-    installPromptEvt.prompt();
-    const choice = await installPromptEvt.userChoice.catch(() => null);
-    installPromptEvt = null;
+    const evt = installPromptEvt;
+    if (!evt) return;
+    clearTimeout(installTimer);
+    setInstallState('wait');
+    let choice;
+    try {
+        await evt.prompt();                  // systemowe okno „Zainstalować?” — nie da się go pominąć
+        choice = await evt.userChoice;
+    } catch (e) {                            // za późno po kliknięciu — następne kliknięcie zadziała od razu
+        setInstallState('');
+        return;
+    }
+    if (installPromptEvt === evt) installPromptEvt = null;
+    if (!choice || choice.outcome !== 'accepted') { setInstallState(''); return; }
+    if (installState !== 'wait') return;     // już zainstalowana (appinstalled) albo pasek zamknięty
+    toast('Pobieram aplikację…', 'ok');
+    installTimer = setTimeout(() => setInstallState(''), 60000);   // gdyby telefon nie dał znać, że skończył
+}
+
+/* Kliknięcie w klawisz pobierania. Chrome pozwala stronie instalować dopiero po stuknięciu i ok. 30 s na stronie,
+   więc chwilę na to czekamy (dłużej nie wolno — okno instalacji musi się otworzyć do 5 s od kliknięcia). */
+async function installClick() {
+    if (installState) return;
+    if (installPromptEvt) { promptInstall(); return; }
+    setInstallState('wait');
+    const installed = await isInstalled();
+    if (!installed && 'onbeforeinstallprompt' in window) {
+        for (let i = 0; i < 30 && !installPromptEvt && installState === 'wait'; i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (installState !== 'wait') return;     // w międzyczasie pasek zamknięty albo aplikacja zainstalowana
+    if (installed) {
+        store.set(LS_KEYS.appBanner, 'app');
+        setInstallState('');
+        toast('Masz już tę aplikację — szukaj ikony „Kalendarz” na ekranie telefonu', 'ok', 6000);
+    } else if (installPromptEvt) promptInstall();
+    else { setInstallState(''); openInstallHelp(); }
+}
+// Działa w Chrome i Edge dzięki wpisowi related_applications w manifeście; gdzie indziej odpowiada „nie wiem” (false).
+async function isInstalled() {
+    try {
+        return !!navigator.getInstalledRelatedApps && (await navigator.getInstalledRelatedApps()).some((a) => a.platform === 'webapp');
+    } catch (e) { return false; }
+}
+const INSTALL_BTN = '<p class="modal-lead">Można już pobrać aplikację jednym kliknięciem.</p><div class="modal-actions"><button class="btn primary" type="button" id="installNow">Pobierz aplikację</button></div>';
+function openInstallHelp() {
+    const steps = isIOS
+        ? ['Stuknij <b>Udostępnij</b> <span class="ios-share" aria-hidden="true">⎙</span> w pasku przeglądarki. Jeśli go nie widzisz, najpierw <b>⋯</b>.', 'Wybierz <b>„Do ekranu początkowego”</b>.', 'Stuknij <b>Dodaj</b>.']
+        : ['Otwórz menu przeglądarki <b>⋮</b>.', 'Wybierz <b>„Zainstaluj aplikację”</b> albo <b>„Dodaj do ekranu głównego”</b>.', 'Potwierdź.'];
+    openModal('Kalendarz jako aplikacja', `<div id="installHow"><p class="modal-lead">${isIOS ? 'Na iPhonie i iPadzie dodajesz ją z przeglądarki:' : 'Tym razem dodaj ją z menu przeglądarki:'}</p>
+        <ol class="help-steps">${steps.map((s) => `<li>${s}</li>`).join('')}</ol></div>`);
+}
+modalEl.addEventListener('click', (e) => {
+    if (!e.target.closest('#installNow')) return;
+    closeModal();
+    promptInstall();
+});
+
+const INSTALL_LABEL = { '': 'Pobierz aplikację', wait: 'Pobieram aplikację…', done: 'Aplikacja pobrana' };
+function setInstallState(st) {
+    installState = st;
     renderAppBanner();
-    if (choice && choice.outcome === 'accepted') toast('Instaluję aplikację…', 'ok');
 }
 
 function renderAppBanner() {
     const el = $('#appBanner');
     const touch = window.matchMedia('(pointer: coarse)').matches;
-    const show = !isStandalone() && store.get(LS_KEYS.appBanner) !== '1' && (!!installPromptEvt || touch);
+    const show = !isStandalone() && (!!installState || (!store.get(LS_KEYS.appBanner) && (!!installPromptEvt || touch)));
     const was = !el.hidden;
     el.hidden = !show;
-    if (show) {
+    if (show && !el.firstElementChild) {     // rysujemy raz — potem zmienia się tylko stan klawisza
         el.innerHTML = `<img class="ab-icon" src="icons/icon-192.png?v=2" alt="">
             <div class="ab-main"><b>Kalendarz jako aplikacja</b><small>Szybki dostęp z ekranu telefonu i powiadomienia, gdy ktoś zmieni Twoją lekcję.</small></div>
-            <button class="btn sm primary" type="button" data-ab="go">${installPromptEvt ? 'Zainstaluj' : 'Jak?'}</button>
+            <button class="btn primary ab-get" type="button" data-ab="go"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="arr"><path d="M12 3.5v11"/><path d="M7.3 10 12 14.7 16.7 10"/></g><path class="ok" d="M7 9.5 10.7 13.2 17.3 5.5"/><path d="M4 15.5v2.7a2.3 2.3 0 0 0 2.3 2.3h11.4a2.3 2.3 0 0 0 2.3-2.3v-2.7"/></svg></button>
             <button class="x-btn" type="button" data-ab="x" aria-label="Ukryj">×</button>`;
+    }
+    const get = el.querySelector('.ab-get');
+    if (get) {
+        get.dataset.st = installState;
+        get.title = INSTALL_LABEL[installState];
+        get.setAttribute('aria-label', INSTALL_LABEL[installState]);
     }
     if (was !== show && S.loaded) render();
 }
 $('#appBanner').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ab]');
     if (!b) return;
-    if (b.dataset.ab === 'x') { store.set(LS_KEYS.appBanner, '1'); renderAppBanner(); return; }
-    if (installPromptEvt) promptInstall();
-    else { openDrawer(); setTimeout(() => { const sec = $('#appSec'); if (sec) sec.scrollIntoView({ behavior: 'smooth' }); }, 350); }
+    if (b.dataset.ab === 'x') { store.set(LS_KEYS.appBanner, '1'); setInstallState(''); return; }
+    installClick();
 });
 
 function urlB64ToBytes(b64) {

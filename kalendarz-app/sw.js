@@ -67,9 +67,12 @@ self.addEventListener('fetch', (event) => {
         })());
         return;
     }
-    if (url.pathname.includes('/icons/') || url.pathname.endsWith('.webmanifest')) {
-        event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+    if (url.pathname.endsWith('.webmanifest')) {
+        // Opis aplikacji: najpierw sieć. Ze starą kopią telefon nie rozpoznawał, że aplikacja jest już zainstalowana.
+        event.respondWith(fetch(req).catch(async () => (await caches.match(req)) || Response.error()));
+        return;
     }
+    if (url.pathname.includes('/icons/')) event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
 
 /* ─── powiadomienia ─── */

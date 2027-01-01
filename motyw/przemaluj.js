@@ -35,7 +35,8 @@ const ARKUSZ = '<link rel="stylesheet" href="/motyw/klawiatura.css">';
 const STRONY = [
     '404.html', 'cennik.html', 'gp_hash_table.html', 'instrukcja.html', 'kachim2.html', 'kacperos.html',
     'konkursy.html', 'net.html', 'sciaga-struktury-cpp.html', 'wkuwanie.html', 'wskazniki.html',
-    'zadania-oi-oij.html', 'zapisy.html', 'arkusz-oceny-nauczyciela.html', 'arkusz-oceny-ucznia.html',
+    'zadania-oi-oij.html', 'zapisy.html', 'arkusz-oceny-nauczyciela.html',
+    'arkusz-oceny-ucznia-pl.html', 'arkusz-oceny-ucznia-en.html',
     'code-share-app/wspolne-kodowanie.html', 'kalendarz-app/kalendarz.html',
     'mathematics-ai/fiszki-rachunek-zdan.html', 'planer-app/planer.html', 'progress-app/index.html',
     'progress-app/admin.html', 'zadania-tematowe-app/zadania.html',

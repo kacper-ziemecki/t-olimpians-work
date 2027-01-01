@@ -138,8 +138,7 @@ Dopóki nie ma `DISCORD_BOT_KEY`, kalendarz nie zapisuje zmian dla bota.
 
 Na górze edytora wybierz funkcję **`setup`** → **▶ Uruchom** → zezwól na
 dostęp (Kalendarz, Gmail, wyzwalacze). Funkcja ustawia codzienne zadanie
-o 3:00, które dopisuje kolejne tygodnie lekcji „do odwołania”, oraz
-przypomnienia dla nauczyciela (wyzwalacz `remindTick`, co minutę), i **przenosi
+o 3:00, które dopisuje kolejne tygodnie lekcji „do odwołania”, i **przenosi
 stare rezerwacje** („Konsultacja indywidualna – … (T-Olimpians)”) do nowego
 systemu. Stare rezerwacje dostają imię, email, kolor i dają się przesuwać.
 W logu zobaczysz, ile ich przeniosło i na jaki adres będą szły
@@ -243,16 +242,18 @@ jest niepotrzebny).
   przeglądarki powiadomień nie ma, a wylogowanie z aplikacji je wyłącza.
   - **Uczeń** dostaje: nową lekcję, zmianę terminu, odwołanie i zmianę nauczyciela,
     gdy zrobił to ktoś inny (np. Ty).
-  - **Nauczyciel** dostaje: przypomnienie 30 min przed lekcją, plan dnia o 8:00
-    (tylko w dni z lekcjami), nowe rezerwacje, zmiany, odwołania i płatności kartą.
+  - **Nauczyciel** dostaje: nowe rezerwacje, zmiany, odwołania i płatności kartą.
     Dotyczy to też zmian, które robisz sam w panelu na innym urządzeniu (telefon,
     z którego robisz zmianę, nie dostaje powiadomienia o niej; wyłączysz to
     w `NOTIFY_ON_ADMIN_ACTIONS`).
   - **Wyłączniki:** uczeń ma je w „Moje lekcje”, nauczyciel w panelu → Ustawienia →
     „Powiadomienia na telefonie”. Każdy telefon ma własne ustawienia.
-  - Czas przypomnienia i godzinę planu dnia zmienisz w `CONFIG`: `REMIND_MIN`
-    i `MORNING_AT`. Wyzwalacz `remindTick` zakłada się sam przy pierwszym telefonie
-    nauczyciela albo w nocy, a także po uruchomieniu `setup`.
+  - **Przypomnienia dla nauczyciela** (30 min przed lekcją i plan dnia o 8:00) są
+    wyłączone, bo wymagają zgody Google na wyzwalacze. Żeby je włączyć: ustaw
+    w `CONFIG` `REMINDERS: true`, uruchom `setup` i zatwierdź zgodę, a w pliku
+    `powiadomienia-ui.js` dodaj do listy `NAUCZYCIEL` przełączniki `n30` i `nrano`.
+    Jeśli okno zgody się nie otwiera, dodaj wyzwalacz ręcznie: Reguły → Dodaj
+    wyzwalacz → `remindTick`, Licznik w minutach, Co 1 minutę.
   - Na Androidzie powiadomienie ma ikonę i obrazek z godziną lekcji oraz guziki.
     iPhone pokazuje tylko tekst i ikonę aplikacji; potrzebny jest iOS 16.4.
 - **Ceny i płatności:** w panelu → uczeń → **Dane ucznia** wpisujesz kwotę

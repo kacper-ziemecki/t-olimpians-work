@@ -2,7 +2,7 @@
    Ustawienia są osobne dla każdego telefonu — trzyma je skrypt (akcja pushPrefs, pole off). */
 const POWIADOMIENIA = (() => {
     const UCZEN = [['Nowa lekcja', '', ['nowa']], ['Zmiana terminu', '', ['zmiana']], ['Odwołana lekcja', '', ['odwolana']], ['Zmiana nauczyciela', '', ['nauczyciel']]];
-    const NAUCZYCIEL = [['30 min przed lekcją', '', ['n30']], ['Plan dnia rano', 'o 8:00, w dni z lekcjami', ['nrano']], ['Nowa rezerwacja', '', ['nrez']],
+    const NAUCZYCIEL = [['Nowa rezerwacja', '', ['nrez']],
         ['Zmiany w lekcjach', 'przeniesione, odwołane, inny nauczyciel', ['zmiana', 'odwolana', 'nauczyciel']], ['Płatności kartą', '', ['platnosc']]];
     const KLUCZ = 'tol_kal_push_off';
     const iPhone = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

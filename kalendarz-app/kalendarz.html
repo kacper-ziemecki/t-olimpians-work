@@ -3560,11 +3560,11 @@ function askPushPermission(now) {
     const day = dparse(d.s.slice(0, 10));
     POWIADOMIENIA.zapytaj({
         przyklad: teacher
-            ? { k: 'n30', d: { ...d, s: d.s.slice(0, 10) + 'T17:00' }, tytul: 'Za pół godziny lekcja', opis: '17:00, 60 min' }
+            ? { k: 'nrez', d: { ...d, kto: 'Jan Kowalski' }, tytul: `Rezerwacja na ${DAY_SHORT[day.getUTCDay()]} ${d.s.slice(11)}`, opis: `Jan Kowalski, ${d.m} min` }
             : { k: 'nowa', d, tytul: `Wpisana lekcja: ${DAY_SHORT[day.getUTCDay()]} ${d.s.slice(11)}`, opis: `${day.getUTCDate()} ${MONTH_GEN[day.getUTCMonth()]}, ${d.m} min` },
-        tytul: teacher ? 'Przypominać Ci o lekcjach?' : 'Dawać Ci znać o zmianach?',
+        tytul: 'Dawać Ci znać o zmianach?',
         opis: teacher
-            ? 'Dostaniesz powiadomienie 30 min przed lekcją, rano plan dnia, a w ciągu dnia nowe rezerwacje i zmiany.'
+            ? 'Dostaniesz powiadomienie, gdy ktoś zarezerwuje lekcję, zmieni jej termin albo ją odwoła.'
             : 'Dostaniesz powiadomienie, gdy ktoś wpisze Ci lekcję, zmieni jej termin albo ją odwoła.',
         nie: () => store.set(LS_KEYS.pushLater, addDays(nowWaw().date, 7)),
         wlacz: () => Notification.requestPermission().then((p) => {       // musi paść od razu w reakcji na stuknięcie

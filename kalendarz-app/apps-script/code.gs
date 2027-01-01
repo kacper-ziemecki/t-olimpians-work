@@ -53,6 +53,7 @@ const CONFIG = {
 
   PUSH_ENABLED: true,                  // powiadomienia na telefon (aplikacja zainstalowana z kalendarza)
   PUSH_SUBJECT: 'mailto:t.olympians.poland@gmail.com',
+  REMINDERS: false,                    // przypomnienia dla nauczyciela (przed lekcją i plan dnia); wymagają zgody Google na wyzwalacze, patrz INSTRUKCJA.md
   REMIND_MIN: 30,                      // ile minut przed lekcją nauczyciel dostaje przypomnienie na telefon
   MORNING_AT: '08:00',                 // o której przychodzi „plan dnia rano” (tylko w dni z lekcjami)
 
@@ -192,8 +193,8 @@ function setup() {
     Logger.log('Klucz powiadomień (VAPID): ' + vapidKeys_().pub.slice(0, 16) + '…');
     UrlFetchApp.getRequest('https://fcm.googleapis.com/');   // tylko po to, żeby Google poprosił o uprawnienie „połączenia zewnętrzne”
   }
-  // brak zgody na wyzwalacze: Google pokaże okno zgody (na końcu, bo ta metoda przerywa funkcję)
-  if (noTriggers) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/script.scriptapp']);
+  // brak zgody na wyzwalacze, a przypomnienia jej potrzebują: Google pokaże okno zgody (na końcu, bo ta metoda przerywa funkcję)
+  if (noTriggers && CONFIG.REMINDERS) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/script.scriptapp']);
 }
 
 /**
@@ -3724,7 +3725,7 @@ function sendTickles_(subs) {
 }
 function originOf_(url) { return (String(url).match(/^https:\/\/[^/]+/) || [''])[0]; }
 
-/* ─── przypomnienia nauczyciela: 30 min przed lekcją i plan dnia rano ───
+/* ─── przypomnienia nauczyciela: 30 min przed lekcją i plan dnia rano (włącza je CONFIG.REMINDERS) ───
    Wyzwalacz remindTick chodzi co minutę, więc musi być tani (Google daje wyzwalaczom 90 min pracy na dobę): plan
    najbliższych powiadomień leży 10 min w pamięci podręcznej i zwykle kończy się na jej odczytaniu. Kalendarze czytamy
    tylko przy układaniu planu i tuż przed wysłaniem. Każda zmiana lekcji na stronie kasuje plan (bumpVersion_), a zmiany
@@ -3736,7 +3737,7 @@ const REMIND_LATE_MS = 720000;          // spóźnione przypomnienie (lekcja wpi
 const MORNING_LATE_MS = 1800000;
 
 function ensureRemindTrigger_() {
-  if (!CONFIG.PUSH_ENABLED || props_().getProperty('REMIND_ON')) return;
+  if (!CONFIG.PUSH_ENABLED || !CONFIG.REMINDERS || props_().getProperty('REMIND_ON')) return;
   try {
     if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'remindTick')) {
       ScriptApp.newTrigger('remindTick').timeBased().everyMinutes(1).create();
@@ -3748,7 +3749,7 @@ function ensureRemindTrigger_() {
 }
 
 function remindTick() {
-  if (!CONFIG.PUSH_ENABLED) return;
+  if (!CONFIG.PUSH_ENABLED || !CONFIG.REMINDERS) return;
   const cache = CacheService.getScriptCache();
   const now = Date.now();
   let plan = null;

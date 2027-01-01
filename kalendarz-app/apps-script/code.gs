@@ -835,7 +835,9 @@ function actionSetDiscord_(body) {
 }
 
 /* ─── płatności za lekcje ───
-   Zapłacić może każdy, kto kliknie lekcję w kalendarzu (np. rodzic). Kwota = cena ucznia z panelu.
+   Dane do przelewu widzi każdy, kto kliknie lekcję w kalendarzu. Kwotę (cena ucznia z panelu) i płatność kartą
+   dostaje tylko uczeń z tej lekcji (zalogowany) i nauczyciel, który ją prowadzi: seesPrice_. Inaczej każdy, także
+   inny nauczyciel, mógłby z cen i liczby lekcji policzyć cudze zarobki.
    Przelew: numer konta + tytuł („Lekcja Jan Kowalski 24.10.2026 17:00”) + kod QR dla aplikacji banku;
    nauczyciel oznacza lekcję jako opłaconą po zaksięgowaniu.
    Karta / BLIK / Google Pay: strona płatności Stripe (Checkout). Dane karty nie trafiają do kalendarza,
@@ -860,11 +862,12 @@ function actionPayInfo_(body) {
     if (st && st.state === 'paid' && st.lesson) m = st.lesson;
     else if (st && st.state === 'processing') pending = 'processing';
   }
-  const price = priceFor_(m);
+  const sees = seesPrice_(m, ctx);
+  const price = sees ? priceFor_(m) : null;
   const name = payerName_(m, ctx);
   return {
     ok: true, id: m.id, s: m.s, e: m.e, duration: m.duration, name: name,
-    title: payTitle_(name, m), price: price, paid: !!m.paid, pending: pending, free: isFree_(m),
+    title: payTitle_(name, m), price: price, hidden: !sees, paid: !!m.paid, pending: pending, free: isFree_(m),
     account: CONFIG.PAY_ACCOUNT, recipient: CONFIG.PAY_RECIPIENT,
     card: cardOn_() && price !== null && price >= 2, off: payMode_() === 'off'
   };
@@ -877,6 +880,8 @@ function actionPayCard_(body) {
   if (!m) throw goneError_();
   if (isFree_(m)) throw userError_('To spotkanie jest darmowe — nie trzeba za nie płacić.', 'FREE');
   if (m.paid) throw userError_('Ta lekcja jest już opłacona.', 'PAID');
+  // strona Stripe pokazuje kwotę, więc link do niej też jest tylko dla ucznia i nauczyciela
+  if (!seesPrice_(m, ctx)) throw userError_('Kartą zapłaci tylko uczeń z tej lekcji, po zalogowaniu w „Moje lekcje”. Możesz też zapłacić przelewem.', 'FORBIDDEN');
   const price = priceFor_(m);
   if (price === null || price < 2) throw userError_('Nauczyciel nie ustawił jeszcze ceny tej lekcji.', 'NO_PRICE');
   const amount = Math.round(price * 100);
@@ -958,6 +963,9 @@ function actionSetPaid_(body) {
 }
 
 function priceFor_(m) { return lessonAmount_(m, studentFor_(m)); }
+/** Kto widzi kwotę za lekcję: nauczyciel, który prowadzi ten kalendarz (i administrator), oraz uczeń z tej lekcji.
+    m = lekcja jednej osoby (grupa po expand_), więc uczestnik nie widzi kwot pozostałych. */
+function seesPrice_(m, ctx) { return ctx.role === 'admin' || !!(ctx.email && m.email && ctx.email === m.email); }
 
 /** Kwota za lekcję: cena ucznia dotyczy lekcji o jego długości (pole length), więc lekcja krótsza
     albo dłuższa w kalendarzu kosztuje proporcjonalnie. Bez długości — ta sama cena za każdą lekcję. */

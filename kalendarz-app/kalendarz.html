@@ -2156,6 +2156,7 @@ function popoverHtml(ev) {
     if (info.length) h += `<div class="pop-info">${info.join('')}</div>`;
 
     // płatność: status (+ kwota, ręczne oznaczanie i rozliczenie ucznia dla nauczyciela), przycisk „Zapłać” dla każdego
+    // (kwotę i kartę w oknie płatności dostaje tylko uczeń z tej lekcji i jej nauczyciel)
     const price = admin && typeof ev.amount === 'number' ? ev.amount : null;
     const amount = price !== null ? `<span>${fmtPrice(price)}</span>` : '';
     const panelLink = admin && ev.sid ? ` · <a class="link-btn" href="${esc(panelUrl(ev.sid))}">rozliczenie ucznia →</a>` : '';
@@ -2294,7 +2295,7 @@ function payHtml(d) {
         <button class="btn sm ghost" type="button" data-copy="${esc(copy)}">Kopiuj</button></div>`;
     let h = `<div class="pay-sum"><div class="pay-what"><b>${esc(d.name || 'Lekcja')}</b>
             <span>${cap(fmtLong(d.date))} · ${d.start}–${d.end} · ${d.duration} min</span></div>
-        <div class="pay-amt${loading ? ' loading' : ''}">${loading ? '…' : d.price !== null ? fmtPrice(d.price) : '—'}</div></div>`;
+        ${d.hidden ? '' : `<div class="pay-amt${loading ? ' loading' : ''}">${loading ? '…' : d.price !== null ? fmtPrice(d.price) : '—'}</div>`}</div>`;
     if (d.free) return h + '<div class="pay-done">To spotkanie jest darmowe — nic nie płacisz.</div>';
     if (d.paid) return h + '<div class="pay-done">✓ Ta lekcja jest już opłacona — dziękujemy!</div>';
     if (d.off) return h + '<p class="pay-note">Za lekcje u tego nauczyciela nie płaci się przez stronę — sposób płatności ustal z nauczycielem.</p>';
@@ -2302,10 +2303,13 @@ function payHtml(d) {
     if (d.pending === 'processing') {
         return h + '<div class="pay-done wait">⏳ Płatność za tę lekcję jest w toku — lekcja oznaczy się jako opłacona, gdy bank ją potwierdzi.</div>';
     }
-    if (!loading && d.price === null) {
+    if (d.hidden) {
+        h += `<p class="pay-note">Kwotę i płatność kartą widzi tylko uczeń z tej lekcji i jego nauczyciel.${S.role === 'public' && !S.staff
+            ? ' To Twoja lekcja? <button class="link-btn" type="button" data-pay="login">Zaloguj się w „Moje lekcje” →</button>' : ''}</p>`;
+    } else if (!loading && d.price === null) {
         h += '<p class="pay-note">Cena tej lekcji nie jest jeszcze ustawiona — kwotę ustal z nauczycielem. Dane do przelewu są poniżej.</p>';
     }
-    if (loading ? d.cardMaybe : d.card) {
+    if (!d.hidden && (loading ? d.cardMaybe : d.card)) {
         h += `<button class="btn primary pay-card" type="button" data-pay="card"${loading ? ' disabled' : ''}>💳 Zapłać kartą · BLIK · Google Pay</button>
             <p class="pay-secure">🔒 Bezpieczna strona płatności Stripe — dane karty nie trafiają do nas. Lekcja oznaczy się jako opłacona sama.</p>
             <div class="pay-or">albo zwykłym przelewem</div>`;
@@ -2333,7 +2337,7 @@ async function openPayModal(ev, ref) {
     const shown = who ? who.name : ev.name;
     let d = {
         id: who ? who.ref : ev.id, name: shown === 'Zajęte' || /^Uczestnik \d+$/.test(shown) ? '' : shown, date: ev.date, start: ev.start, end: ev.end, duration: ev.duration,
-        paid: !!(who || ev).paid, price: null, card: false, off: !!pay.off, cardMaybe: pay.card, account: pay.account, recipient: pay.recipient, loading: true
+        paid: !!(who || ev).paid, price: null, hidden: !(S.role === 'admin' || (who ? who.me : ev.mine)), card: false, off: !!pay.off, cardMaybe: pay.card, account: pay.account, recipient: pay.recipient, loading: true
     };
     d.title = payTitleOf(d.name, d.date, d.start);
     openModal('Zapłać za lekcję', `<div id="payBox">${payHtml(d)}</div>`);
@@ -2346,6 +2350,7 @@ async function openPayModal(ev, ref) {
             setTimeout(() => { cp.textContent = 'Kopiuj'; }, 1800);
             return;
         }
+        if (e.target.closest('[data-pay="login"]')) { closeModal(); openDrawer(); return; }
         const card = e.target.closest('[data-pay="card"]');
         if (card) {
             setBtnBusy(card, true, 'Przechodzę do płatności…');

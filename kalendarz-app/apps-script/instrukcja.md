@@ -257,9 +257,12 @@ jest niepotrzebny).
     iPhone pokazuje tylko tekst i ikonę aplikacji; potrzebny jest iOS 16.4.
 - **Ceny i płatności:** w panelu → uczeń → **Dane ucznia** wpisujesz kwotę
   za lekcję. Każdy, kto kliknie lekcję w kalendarzu (przeszłą
-  albo przyszłą), widzi **💳 Zapłać za lekcję**: kwotę, numer konta, tytuł
-  przelewu („Lekcja uczeń data godzina”) z przyciskami „Kopiuj” i kod QR do
-  aplikacji banku, a gdy Stripe jest włączony — także kartę, BLIK i Google Pay.
+  albo przyszłą), widzi **💳 Zapłać za lekcję**: numer konta i tytuł
+  przelewu („Lekcja uczeń data godzina”) z przyciskami „Kopiuj”. Kwotę, kod QR do
+  aplikacji banku, a gdy Stripe jest włączony, także kartę, BLIK i Google Pay widzi
+  tylko uczeń z tej lekcji (po zalogowaniu w „Moje lekcje”) i jej nauczyciel. Inni
+  nauczyciele i goście kwot nie widzą. Uczeń bez emaila w panelu nie może się
+  zalogować, więc kwotę podaj mu sam.
   Płatność przez Stripe oznacza lekcję sama. Gdy dojdzie zwykły przelew, kliknij
   lekcję → **✓ Oznacz jako opłaconą** (albo w panelu: **−** przy uczniu). Opłacone
   lekcje mają zielony znaczek ✓ i kolor opłaconej, a panel pokazuje saldo ucznia.

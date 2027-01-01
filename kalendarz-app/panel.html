@@ -574,6 +574,8 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<script src="powiadomienia.js"></script>
+<script src="powiadomienia-ui.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
    PANEL NAUCZYCIELA — uczniowie, płatności i rozliczenia.
@@ -1250,12 +1252,16 @@ function renderSettings() {
             <small>Wcześniejsze lekcje są traktowane jako rozliczone. Uczeń może mieć własną datę (w „Dane ucznia”).</small></div>
             <button class="btn sm" type="button" data-set="ledger">Zmień</button></div>
         <div class="set-row"><div class="set-main"><b>Powiadomienia mailowe</b><span>${esc(d.notifyTo || '—')}</span></div></div>
+        <div class="set-row"><div class="set-main"><b>Powiadomienia na telefonie</b><div id="pushSwitches" style="margin-top:10px"></div></div></div>
         ${rej.length ? `<div class="set-row"><div class="set-main"><b>Stary Rejestr Lekcji</b><small>W tej przeglądarce zostały dane starej aplikacji (uczniowie: ${rej.length}).${store.get(LS.imported) ? ' Przeniesione ' + fmtDate(store.get(LS.imported)) + '.' : ''}</small></div>
             <button class="btn sm" type="button" data-set="import">Przenieś…</button></div>` : ''}
         ${d.staff && !d.staff.admin ? `<div class="set-row"><div class="set-main"><b>Hasło do panelu</b><small>Zmiana wylogowuje panel na innych urządzeniach.</small></div>
             <button class="btn sm" type="button" data-set="password">Zmień</button></div>` : ''}
         <div class="set-row"><div class="set-main"><b>Wyloguj</b><small>Wylogowuje panel i kalendarz na tym urządzeniu.</small></div>
             <button class="btn sm ghost" type="button" data-set="logout">Wyloguj panel</button></div>`;
+    if (POWIADOMIENIA.aplikacja()) {
+        POWIADOMIENIA.ustawienia($('#pushSwitches'), { nauczyciel: true, api, blad: (t) => toast(t, 'err', 5000), wlacz: () => { location.href = 'kalendarz.html?powiadomienia=1'; } });
+    } else $('#pushSwitches').innerHTML = '<small>Przychodzą na telefon z zainstalowaną aplikacją Kalendarz. Tam też je ustawisz.</small>';
 }
 $('#setHoursBtn').addEventListener('click', () => openAvailabilityEditor());
 $('#settings').addEventListener('click', (e) => {

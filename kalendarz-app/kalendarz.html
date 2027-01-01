@@ -3416,11 +3416,15 @@ async function isInstalled() {
     } catch (e) { return false; }
 }
 const INSTALL_BTN = '<p class="modal-lead">Można już pobrać aplikację jednym kliknięciem.</p><div class="modal-actions"><button class="btn primary" type="button" id="installNow">Pobierz aplikację</button></div>';
+// Chrome milczy najczęściej wtedy, gdy aplikacja już jest na telefonie — więc najpierw mówimy o ikonie, potem o menu.
 function openInstallHelp() {
-    const steps = isIOS
-        ? ['Stuknij <b>Udostępnij</b> <span class="ios-share" aria-hidden="true">⎙</span> w pasku przeglądarki. Jeśli go nie widzisz, najpierw <b>⋯</b>.', 'Wybierz <b>„Do ekranu początkowego”</b>.', 'Stuknij <b>Dodaj</b>.']
-        : ['Otwórz menu przeglądarki <b>⋮</b>.', 'Wybierz <b>„Zainstaluj aplikację”</b> albo <b>„Dodaj do ekranu głównego”</b>.', 'Potwierdź.'];
-    openModal('Kalendarz jako aplikacja', `<div id="installHow"><p class="modal-lead">${isIOS ? 'Na iPhonie i iPadzie dodajesz ją z przeglądarki:' : 'Tym razem dodaj ją z menu przeglądarki:'}</p>
+    const menu = 'menu przeglądarki <b>⋮</b> i wybierz <b>„Zainstaluj aplikację”</b> albo <b>„Dodaj do ekranu głównego”</b>.';
+    const [lead, steps] = isIOS
+        ? ['Na iPhonie i iPadzie dodajesz ją z przeglądarki:', ['Stuknij <b>Udostępnij</b> <span class="ios-share" aria-hidden="true">⎙</span> w pasku przeglądarki. Jeśli go nie widzisz, najpierw <b>⋯</b>.', 'Wybierz <b>„Do ekranu początkowego”</b>.', 'Stuknij <b>Dodaj</b>.']]
+        : 'onbeforeinstallprompt' in window
+        ? ['Przeglądarka nie proponuje pobrania. Zwykle znaczy to, że <b>masz już tę aplikację</b> na telefonie.', ['Poszukaj ikony <b>„Kalendarz”</b> na ekranie albo na liście aplikacji.', 'Nie ma jej? Otwórz ' + menu]]
+        : ['W tej przeglądarce dodajesz ją z menu:', ['Otwórz ' + menu, 'Potwierdź.']];
+    openModal('Kalendarz jako aplikacja', `<div id="installHow"><p class="modal-lead">${lead}</p>
         <ol class="help-steps">${steps.map((s) => `<li>${s}</li>`).join('')}</ol></div>`);
 }
 modalEl.addEventListener('click', (e) => {

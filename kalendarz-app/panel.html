@@ -120,6 +120,8 @@ input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(
 .set > div:first-child { border-top: 0; }
 .set > div > div { flex: 1; } .set b { display: block; font-size: 15px; } .set span { display: block; font-size: 14px; color: var(--ink2); overflow-wrap: anywhere; }
 
+.set .pow-w { margin: 8px 0 0; } .set .pow-w > span { color: inherit; }
+
 /* wykres: słupek = wartość lekcji, czerwona część jeszcze niezapłacona */
 .ch-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
 .ch-head h2 { flex: 1; font-size: 19px; }
@@ -331,6 +333,8 @@ body { background: var(--plate); }
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<script src="powiadomienia.js"></script>
+<script src="powiadomienia-ui.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
    PANEL NAUCZYCIELA — uczniowie, płatności i rozliczenia.
@@ -1427,8 +1431,11 @@ function godzinyTxt() {
 }
 function renderSettings() {
     const d = P.data, rej = rejestrData(), w = (b, s, g) => `<div><div><b>${b}</b>${s}</div>${g}</div>`, k = (a, t) => `<button class="btn sm" type="button" data-set="${a}">${t}</button>`;
-    $('#settings').innerHTML = `<div class="set">${w('Godziny lekcji', godzinyTxt(), k('avail', 'Zmień'))}${w('Płatności liczone od ' + fmtDate(d.ledgerFrom), '<span>Wcześniejsze lekcje są rozliczone.</span>', k('ledger', 'Zmień'))}${w('Maile o rezerwacjach', `<span>${esc(d.notifyTo || 'brak adresu')}</span>`, '')}
+    $('#settings').innerHTML = `<div class="set">${w('Godziny lekcji', godzinyTxt(), k('avail', 'Zmień'))}${w('Płatności liczone od ' + fmtDate(d.ledgerFrom), '<span>Wcześniejsze lekcje są rozliczone.</span>', k('ledger', 'Zmień'))}${w('Maile o rezerwacjach', `<span>${esc(d.notifyTo || 'brak adresu')}</span>`, '')}${w('Powiadomienia na telefonie', '<div id="pushSwitches"></div>', '')}
         ${rej.length ? w('Stary Rejestr Lekcji', `<span>${uczniow(rej.length)} w tej przeglądarce</span>`, k('import', 'Przenieś')) : ''}${d.staff && !d.staff.admin ? w('Hasło do panelu', '<span>Zmiana wylogowuje inne urządzenia.</span>', k('password', 'Zmień')) : ''}${w('Wylogowanie', '<span>Z panelu i kalendarza na tym urządzeniu.</span>', k('logout', 'Wyloguj'))}</div>`;
+    if (POWIADOMIENIA.aplikacja()) {
+        POWIADOMIENIA.ustawienia($('#pushSwitches'), { nauczyciel: true, api, blad: (t) => toast(t, 'err', 5000), wlacz: () => { location.href = 'kalendarz.html?powiadomienia=1'; } });
+    } else $('#pushSwitches').innerHTML = '<span>Przychodzą na telefon z zainstalowaną aplikacją Kalendarz. Tam też je ustawisz.</span>';
 }
 
 /* ─── konto ucznia ─── */

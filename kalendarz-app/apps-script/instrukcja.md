@@ -138,7 +138,8 @@ Dopóki nie ma `DISCORD_BOT_KEY`, kalendarz nie zapisuje zmian dla bota.
 
 Na górze edytora wybierz funkcję **`setup`** → **▶ Uruchom** → zezwól na
 dostęp (Kalendarz, Gmail, wyzwalacze). Funkcja ustawia codzienne zadanie
-o 3:00, które dopisuje kolejne tygodnie lekcji „do odwołania”, i **przenosi
+o 3:00, które dopisuje kolejne tygodnie lekcji „do odwołania”, oraz
+przypomnienia dla nauczyciela (wyzwalacz `remindTick`, co minutę), i **przenosi
 stare rezerwacje** („Konsultacja indywidualna – … (T-Olimpians)”) do nowego
 systemu. Stare rezerwacje dostają imię, email, kolor i dają się przesuwać.
 W logu zobaczysz, ile ich przeniosło i na jaki adres będą szły
@@ -160,7 +161,8 @@ Wgraj na serwer z folderu `kalendarz-app/`:
 - `kalendarz.html`,
 - `panel.html` (panel nauczyciela: uczniowie, płatności, godziny),
 - `admin.html` (panel admina: nauczyciele i ich kalendarze),
-- `sw.js` i `manifest.webmanifest` (aplikacja na telefon i powiadomienia),
+- `sw.js`, `powiadomienia.js`, `powiadomienia-ui.js` i `manifest.webmanifest`
+  (aplikacja na telefon i powiadomienia),
 - cały folder `icons/`.
 
 Folderu `apps-script/` nie trzeba wgrywać (nie ma w nim haseł, ale na stronie
@@ -234,18 +236,25 @@ jest niepotrzebny).
   kalendarzem albo „Moje lekcje”). Na iPhonie i iPadzie: Safari → Udostępnij →
   „Do ekranu początkowego”. Zainstalowana aplikacja na iPhonie ma osobną pamięć,
   więc uczeń loguje się w niej **kodem z maila** („Moje lekcje” → „Wyślij mi kod”).
-- **Powiadomienia na telefon** włączają się same w zainstalowanej aplikacji, gdy
-  ktoś jest w niej zalogowany (uczeń kodem z maila, Ty hasłem do panelu). Telefon
-  raz zapyta systemowo „Zezwolić na powiadomienia?” — to okienko jest wymagane
-  przez system i nie da się go pominąć. W zwykłej karcie przeglądarki powiadomień
-  nie ma. Wylogowanie z aplikacji je wyłącza. Uczeń
-  dostaje powiadomienie, gdy ktoś inny (np. Ty) zmieni termin jego lekcji albo
-  ją odwoła. Ty dostajesz powiadomienie o każdej rezerwacji, zmianie terminu,
-  odwołaniu i płatności — także o zmianach, które robisz sam w panelu na innym
-  urządzeniu (telefon, z którego robisz zmianę, nie dostaje powiadomienia o niej;
-  wyłączysz to w `NOTIFY_ON_ADMIN_ACTIONS`). Na iPhonie i iPadzie potrzebny jest
-  iOS 16.4 lub nowszy, a pytanie o zgodę pojawia się po pierwszym stuknięciu
-  w aplikację.
+- **Powiadomienia na telefon** działają w zainstalowanej aplikacji, gdy ktoś jest
+  w niej zalogowany (uczeń kodem z maila, Ty hasłem do panelu). Aplikacja pokazuje
+  kartę z przykładem i przyciskami „Włącz” i „Nie teraz” (wtedy zapyta znowu za
+  tydzień). Po „Włącz” telefon raz zapyta systemowo o zgodę. W zwykłej karcie
+  przeglądarki powiadomień nie ma, a wylogowanie z aplikacji je wyłącza.
+  - **Uczeń** dostaje: nową lekcję, zmianę terminu, odwołanie i zmianę nauczyciela,
+    gdy zrobił to ktoś inny (np. Ty).
+  - **Nauczyciel** dostaje: przypomnienie 30 min przed lekcją, plan dnia o 8:00
+    (tylko w dni z lekcjami), nowe rezerwacje, zmiany, odwołania i płatności kartą.
+    Dotyczy to też zmian, które robisz sam w panelu na innym urządzeniu (telefon,
+    z którego robisz zmianę, nie dostaje powiadomienia o niej; wyłączysz to
+    w `NOTIFY_ON_ADMIN_ACTIONS`).
+  - **Wyłączniki:** uczeń ma je w „Moje lekcje”, nauczyciel w panelu → Ustawienia →
+    „Powiadomienia na telefonie”. Każdy telefon ma własne ustawienia.
+  - Czas przypomnienia i godzinę planu dnia zmienisz w `CONFIG`: `REMIND_MIN`
+    i `MORNING_AT`. Wyzwalacz `remindTick` zakłada się sam przy pierwszym telefonie
+    nauczyciela albo w nocy, a także po uruchomieniu `setup`.
+  - Na Androidzie powiadomienie ma ikonę i obrazek z godziną lekcji oraz guziki.
+    iPhone pokazuje tylko tekst i ikonę aplikacji; potrzebny jest iOS 16.4.
 - **Ceny i płatności:** w panelu → uczeń → **Dane ucznia** wpisujesz kwotę
   za lekcję. Każdy, kto kliknie lekcję w kalendarzu (przeszłą
   albo przyszłą), widzi **💳 Zapłać za lekcję**: kwotę, numer konta, tytuł

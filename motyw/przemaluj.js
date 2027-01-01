@@ -28,14 +28,15 @@ const ZNACZNIK = '<meta name="motyw" content="klawiatura">';
 const ARKUSZ = '<link rel="stylesheet" href="/motyw/klawiatura.css">';
 
 // Strony serwisu. Celowo poza listą: index.html (przeniesiony ręcznie z projektu), materialy.html (przepisana
-// ręcznie w stylu strony głównej: latające wyspy, klawisze 3D), pdf-src/ (źródła PDF-ów),
+// ręcznie w stylu strony głównej: latające wyspy, klawisze 3D), kalendarz-app/panel.html i admin.html (własny
+// arkusz w stylu kalendarza), pdf-src/ (źródła PDF-ów),
 // animacja.html (źródło nagrania wideo z wynikami), prezentacja.html, email-instrukcja-pl.html, email-instrukcja-en.html,
 // szukanie-nauczyciela-reklama.html (grafika reklamy), kacperos-test.html.
 const STRONY = [
     '404.html', 'cennik.html', 'gp_hash_table.html', 'instrukcja.html', 'kachim2.html', 'kacperos.html',
     'konkursy.html', 'net.html', 'sciaga-struktury-cpp.html', 'wkuwanie.html', 'wskazniki.html',
     'zadania-oi-oij.html', 'zapisy.html', 'arkusz-oceny-nauczyciela.html', 'arkusz-oceny-ucznia.html',
-    'code-share-app/wspolne-kodowanie.html', 'kalendarz-app/kalendarz.html', 'kalendarz-app/panel.html',
+    'code-share-app/wspolne-kodowanie.html', 'kalendarz-app/kalendarz.html',
     'mathematics-ai/fiszki-rachunek-zdan.html', 'planer-app/planer.html', 'progress-app/index.html',
     'progress-app/admin.html', 'zadania-tematowe-app/zadania.html',
     ...fs.readdirSync(path.join(ROOT, 'c++_logika')).filter((f) => f.endsWith('.html')).map((f) => 'c++_logika/' + f),

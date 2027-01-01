@@ -1159,6 +1159,8 @@
     </div>
 </div>
 
+<script src="powiadomienia.js"></script>
+<script src="powiadomienia-ui.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
    KONFIGURACJA
@@ -1180,7 +1182,7 @@ const DEFAULT_CFG = {
 const LS_KEYS = {
     token: 'tol_kal_token', admin: 'tol_kal_admin', view: 'tol_kal_view',
     teacher: 'tol_kal_nauczyciel', dur: 'tol_kal_dur', contact: 'tolimpians_booking_contact', cache: 'tol_kal_cache_v1',
-    push: 'tol_kal_push', pushSync: 'tol_kal_push_sync', pushDev: 'tol_kal_push_dev', appBanner: 'tol_kal_app_banner', pwaHint: 'tol_kal_pwa_hint',
+    push: 'tol_kal_push', pushSync: 'tol_kal_push_sync', pushDev: 'tol_kal_push_dev', pushLater: 'tol_kal_push_pozniej', appBanner: 'tol_kal_app_banner', pwaHint: 'tol_kal_pwa_hint',
     mini: 'tol_kal_panel'
 };
 // Wszystkie lekcje mają jeden kolor strony (ten sam gradient co przyciski); tu kolor bazowy do ramek i kropek.
@@ -3196,6 +3198,11 @@ function renderDrawer() {
             <div class="dr-foot" style="margin-top:34px"><button class="btn ghost sm" type="button" data-dr="admin">🔒 Panel nauczyciela</button></div>`;
     }
     drawerPanel.innerHTML = h;
+    POWIADOMIENIA.ustawienia($('#pushSwitches'), {
+        nauczyciel: false, api, blad: (t) => toast(t, 'err', 5000),
+        wlacz: () => { closeDrawer(); askPushPermission(true); },
+        nieznany: () => { store.set(LS_KEYS.push, null); ensurePush(); }
+    });
     const lf = $('#linkForm');
     if (lf) {
         lf.addEventListener('submit', async (e) => {
@@ -3367,8 +3374,37 @@ function openDeepLink(u) {
     const d = p.get('data');
     const day = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
     const who = p.get('nauczyciel');
+    const t0 = Date.now();
     if (who && who !== S.teacher) switchTeacher(who, day);
     else if (day) { S.anchor = day; onRangeChange(); } else refresh();
+    openFromPush(p, t0);
+}
+/* Adres z powiadomienia: lekcja=<id> pokazuje lekcję, zrob=termin otwiera od razu zmianę jej terminu, zrob=nowa — nową rezerwację. */
+let pushLink = 0;
+async function openFromPush(p, t0) {
+    const id = p.get('lekcja');
+    const act = p.get('zrob');
+    if (!id && act !== 'nowa') return;
+    const mine = ++pushLink;
+    const ready = () => S.loaded && !S.rangeLoading;
+    const fresh = () => { const c = S.cache.get(cacheKey(windowFor(currentRange()))); return !!c && c.at >= t0 - 10000; };
+    for (let i = 0; i < 300 && !(ready() && (act === 'nowa' || byId(id) || fresh())); i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        if (mine !== pushLink) return;                    // w międzyczasie ktoś stuknął kolejne powiadomienie
+    }
+    if (!ready()) return;
+    closeDrawer();
+    closeModal();
+    if (act === 'nowa') { openLessonModal('book', null, {}); return; }
+    const ev = byId(id);
+    if (!ev) { toast('Tej lekcji nie ma już w kalendarzu.', 'info', 5000); return; }
+    if (act === 'termin' && canEdit(ev)) { openLessonModal('edit', ev, {}); return; }
+    const el = colsEl.querySelector('.ev[data-id="' + CSS.escape(id) + '"]');
+    if (!el) return;
+    const box = calBody.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    calBody.scrollTop += r.top - box.top - Math.max(40, (box.height - r.height) / 3);
+    requestAnimationFrame(() => openPopover(ev, el));
 }
 
 async function promptInstall() {
@@ -3480,12 +3516,11 @@ async function currentPushSub() {
     const reg = swReg || await navigator.serviceWorker.ready;
     return reg.pushManager.getSubscription();
 }
-/* Powiadomienia włączają się same w zainstalowanej aplikacji, gdy ktoś jest zalogowany (uczeń albo nauczyciel) —
-   bez przycisków. Jedyne, czego nie da się pominąć, to systemowe okienko „Zezwolić na powiadomienia?”:
-   Chrome pozwala pokazać je od razu, Safari i Firefox — dopiero po stuknięciu, więc wtedy pytamy przy pierwszym stuknięciu. */
+/* Powiadomienia działają w zainstalowanej aplikacji, gdy ktoś jest zalogowany (uczeń albo nauczyciel). Zanim telefon
+   pokaże systemowe „Zezwolić na powiadomienia?”, pytamy własną kartą z przykładem: odmowy w systemowym okienku
+   strona nie może już cofnąć, a „Nie teraz” na karcie — tak (wraca po tygodniu). */
 const canAutoPush = () => PUSH_OK && isStandalone() && (S.role !== 'public' || !!S.staff) && !!(S.token || S.adminToken) && !!S.cfg.vapidPublicKey;
 let pushBusy = false;
-let pushAsked = false;
 
 async function ensurePush() {
     if (!canAutoPush() || pushBusy || Notification.permission === 'denied') return;
@@ -3505,6 +3540,7 @@ async function ensurePush() {
         if (store.get(LS_KEYS.push) !== mark || store.get(LS_KEYS.pushSync) !== nowWaw().date || !store.get(LS_KEYS.pushDev)) {
             const res = await api('pushSubscribe', { subscription: sub.toJSON() });
             store.set(LS_KEYS.pushDev, res.id || null);
+            if (res.off) POWIADOMIENIA.zapamietaj(res.off);
             store.set(LS_KEYS.push, mark);
             store.set(LS_KEYS.pushSync, nowWaw().date);
         }
@@ -3514,18 +3550,29 @@ async function ensurePush() {
         pushBusy = false;
     }
 }
-function askPushPermission() {
-    if (pushAsked) return;
-    pushAsked = true;
-    const ask = () => Notification.requestPermission().then((p) => { if (p === 'granted') ensurePush(); }).catch(() => {});
-    if (!isIOS && !/Firefox\//.test(navigator.userAgent)) { ask(); return; }
-    const onTap = () => {
-        document.removeEventListener('click', onTap, true);
-        document.removeEventListener('touchend', onTap, true);
-        if (Notification.permission === 'default') ask();     // musi paść od razu w reakcji na stuknięcie
-    };
-    document.addEventListener('click', onTap, true);
-    document.addEventListener('touchend', onTap, true);
+function askPushPermission(now) {
+    const later = store.get(LS_KEYS.pushLater);
+    if (!now && later && nowWaw().date < later) return;
+    if (!now && (!modalEl.hidden || !drawerEl.hidden)) return;          // nie przerywamy tego, co ktoś właśnie robi
+    const teacher = !!S.staff;
+    const next = S.me && S.me.upcoming[0];
+    const d = { s: next ? next.date + 'T' + next.start : addDays(mondayOf(nowWaw().date), 11) + 'T17:00', m: next ? next.duration : 60 };
+    const day = dparse(d.s.slice(0, 10));
+    POWIADOMIENIA.zapytaj({
+        przyklad: teacher
+            ? { k: 'n30', d: { ...d, s: d.s.slice(0, 10) + 'T17:00' }, tytul: 'Za pół godziny lekcja', opis: '17:00, 60 min' }
+            : { k: 'nowa', d, tytul: `Wpisana lekcja: ${DAY_SHORT[day.getUTCDay()]} ${d.s.slice(11)}`, opis: `${day.getUTCDate()} ${MONTH_GEN[day.getUTCMonth()]}, ${d.m} min` },
+        tytul: teacher ? 'Przypominać Ci o lekcjach?' : 'Dawać Ci znać o zmianach?',
+        opis: teacher
+            ? 'Dostaniesz powiadomienie 30 min przed lekcją, rano plan dnia, a w ciągu dnia nowe rezerwacje i zmiany.'
+            : 'Dostaniesz powiadomienie, gdy ktoś wpisze Ci lekcję, zmieni jej termin albo ją odwoła.',
+        nie: () => store.set(LS_KEYS.pushLater, addDays(nowWaw().date, 7)),
+        wlacz: () => Notification.requestPermission().then((p) => {       // musi paść od razu w reakcji na stuknięcie
+            if (p === 'granted') { store.set(LS_KEYS.pushLater, null); ensurePush().then(() => toast('✓ Powiadomienia włączone', 'ok')); }
+            else if (p === 'denied') toast('Telefon zablokował powiadomienia. Jak je odblokować, przeczytasz w ' + (teacher ? 'ustawieniach panelu.' : '„Moje lekcje”.'), 'info', 7000);
+            if (!drawerEl.hidden) renderDrawer();
+        }).catch(() => {})
+    });
 }
 // „Registration failed – push service error” bywa chwilowe — próbujemy jeszcze raz.
 async function subscribePush(reg, key) {
@@ -3551,10 +3598,10 @@ function afterLogout() {
 
 function appSectionHtml() {
     let h = '<div class="dr-sec" id="appSec"><h4>Aplikacja na telefon</h4>';
-    if (isStandalone()) h += '<p class="dr-text">✓ Korzystasz z zainstalowanej aplikacji — powiadomienia o zmianach lekcji przychodzą same.</p>';
+    if (isStandalone()) return S.me ? '<div class="dr-sec" id="appSec"><h4>Powiadomienia</h4><div id="pushSwitches"></div></div>' : '';
     else if (installPromptEvt) h += '<p class="dr-text">Dodaj kalendarz do ekranu telefonu — otworzy się jak zwykła aplikacja i będzie wysyłać powiadomienia o zmianach lekcji.</p><div class="dr-foot" style="margin-top:10px"><button class="btn sm primary" type="button" data-dr="install">📲 Zainstaluj aplikację</button></div>';
-    else if (isIOS) h += '<p class="dr-text">W <b>Safari</b> stuknij <b>Udostępnij</b> <span class="ios-share" aria-hidden="true">⎙</span> na dole ekranu, a potem <b>„Do ekranu początkowego”</b>. Kalendarz otworzy się jak zwykła aplikacja — zaloguj się w niej kodem z maila, a powiadomienia włączą się same.</p>';
-    else h += '<p class="dr-text">W menu przeglądarki (<b>⋮</b>) wybierz <b>„Zainstaluj aplikację”</b> albo <b>„Dodaj do ekranu głównego”</b> — w aplikacji powiadomienia o zmianach lekcji włączą się same.</p>';
+    else if (isIOS) h += '<p class="dr-text">W <b>Safari</b> stuknij <b>Udostępnij</b> <span class="ios-share" aria-hidden="true">⎙</span> na dole ekranu, a potem <b>„Do ekranu początkowego”</b>. Kalendarz otworzy się jak zwykła aplikacja — zaloguj się w niej kodem z maila i włącz powiadomienia, gdy o nie zapyta.</p>';
+    else h += '<p class="dr-text">W menu przeglądarki (<b>⋮</b>) wybierz <b>„Zainstaluj aplikację”</b> albo <b>„Dodaj do ekranu głównego”</b> — aplikacja zapyta, czy wysyłać powiadomienia o zmianach lekcji.</p>';
     return h + '</div>';
 }
 
@@ -3794,7 +3841,9 @@ monthEl.addEventListener('click', (e) => {
     const oldSwapLink = params.has('zamiana');          // link z maila ze starszej wersji (zamiany są wyłączone)
     const paySession = params.get('platnosc');
     if (params.has('kacperos') && !paySession) { location.replace(panelUrl()); return; }   // stary link do panelu nauczyciela
-    ['moje', 'zamiana', 't', 'kacperos', 'platnosc'].forEach((k) => params.delete(k));
+    const link = new URLSearchParams(params);
+    if (params.has('powiadomienia')) store.set(LS_KEYS.pushLater, null);          // „Włącz powiadomienia” w panelu nauczyciela
+    ['moje', 'zamiana', 't', 'kacperos', 'platnosc', 'lekcja', 'zrob', 'powiadomienia'].forEach((k) => params.delete(k));
     const qs = params.toString();
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 
@@ -3810,6 +3859,7 @@ monthEl.addEventListener('click', (e) => {
         setTimeout(() => toast('Zaloguj się w „Moje lekcje” kodem z maila, żeby widzieć swoje lekcje i dostawać powiadomienia o zmianach.', 'info', 7000), 1200);
     }
     if (welcome) toast(welcome, 'ok');
+    openFromPush(link, Date.now());
     if (paySession) confirmCardPayment(paySession);
     else if (oldSwapLink) toast('Zamiana lekcji z inną osobą nie jest już dostępna — termin swojej lekcji zmienisz w „Moje lekcje”.', 'info', 7000);
 })();

@@ -53,6 +53,8 @@ const CONFIG = {
 
   PUSH_ENABLED: true,                  // powiadomienia na telefon (aplikacja zainstalowana z kalendarza)
   PUSH_SUBJECT: 'mailto:t.olympians.poland@gmail.com',
+  REMIND_MIN: 30,                      // ile minut przed lekcją nauczyciel dostaje przypomnienie na telefon
+  MORNING_AT: '08:00',                 // o której przychodzi „plan dnia rano” (tylko w dni z lekcjami)
 
   // Płatności za lekcje. Przelew działa od razu; karta / BLIK / Google Pay — po dodaniu właściwości
   // skryptu STRIPE_SECRET_KEY (instrukcja w INSTRUKCJA.md, krok 3a). Cenę bierzemy z panelu nauczyciela.
@@ -114,6 +116,7 @@ const ACTIONS = {
   pushUnsubscribe: actionPushUnsubscribe_,
   pushPull: actionPushPull_,
   pushTest: actionPushTest_,
+  pushPrefs: actionPushPrefs_,
   adminLogin: actionAdminLogin_,
   setAvailability: actionSetAvailability_,
   setPrice: actionSetPrice_,
@@ -153,10 +156,13 @@ function setup() {
   Logger.log('Konto skryptu (tu zapisują się lekcje): ' + Session.getEffectiveUser().getEmail());
   try {
     ScriptApp.getProjectTriggers()
-      .filter((t) => t.getHandlerFunction() === 'dailyMaintenance' || t.getHandlerFunction() === 'paymentsTick')
+      .filter((t) => ['dailyMaintenance', 'paymentsTick', 'remindTick'].indexOf(t.getHandlerFunction()) >= 0)
       .forEach((t) => ScriptApp.deleteTrigger(t));
     ScriptApp.newTrigger('dailyMaintenance').timeBased().everyDays(1).atHour(3).create();
     Logger.log('Codzienne zadanie (3:00) ustawione.');
+    props_().deleteProperty('REMIND_ON');
+    ensureRemindTrigger_();
+    Logger.log(props_().getProperty('REMIND_ON') ? 'Przypomnienia o lekcjach (sprawdzane co minutę) ustawione.' : 'Przypomnienia o lekcjach wyłączone.');
     if (stripeKey_()) {
       ScriptApp.newTrigger('paymentsTick').timeBased().everyMinutes(10).create();
       Logger.log('Sprawdzanie płatności kartą co 10 min ustawione.');
@@ -249,6 +255,7 @@ function dailyMaintenance() {
   eachTeacher_(() => { try { extendOpenSeries_(); } catch (e) { console.error(e); } });   // błąd u jednego nie zatrzyma reszty
   dropOldSwaps_();
   cleanupCodes_();
+  ensureRemindTrigger_();
   try { syncCardPayments_(); } catch (e) { console.error(e); }   // płatności, po których ktoś nie wrócił na stronę
 }
 
@@ -1244,7 +1251,7 @@ function mailPaid_(m, s) {
   sendMail_(ownerMail_(), '💳 Opłacona lekcja: ' + m.name + ' — ' + when, 'Lekcja opłacona',
     'Ktoś zapłacił za lekcję przez stronę. Lekcja jest już oznaczona w kalendarzu jako opłacona.', rows, [weekCta_(dateOf_(m))],
     'Stripe przeleje te pieniądze (minus prowizja) na Twoje konto z najbliższą wypłatą. Szczegóły: panel Stripe → Płatności.');
-  pushTeacher_({ role: 'public' }, { title: '💳 Opłacona lekcja: ' + m.name, body: when + ' · ' + amount, url: weekUrl_(dateOf_(m)), tag: 'paid-' + m.id });
+  pushTeacher_({ role: 'public' }, { c: 'platnosc', title: '💳 Opłacona lekcja: ' + m.name, body: when + ' · ' + amount, url: weekUrl_(dateOf_(m)), tag: 'paid-' + m.id });
 }
 
 /** Płatność kartą, której nie ma już do czego przypisać: lekcję odwołano albo była już opłacona. */
@@ -1261,7 +1268,7 @@ function mailExtraPayment_(s, m) {
     'Ktoś zapłacił kartą / BLIK-iem za lekcję, której nie da się już opłacić. Zwróć pieniądze w panelu Stripe ' +
     '(Płatności → ta płatność → Zwróć) albo zalicz je na inną lekcję i oznacz ją w kalendarzu jako opłaconą.',
     rows, m ? [weekCta_(dateOf_(m))] : []);
-  pushTeacher_({ role: 'public' }, { title: '⚠️ Płatność do rozliczenia: ' + who, body: when + ' · ' + amount, url: CONFIG.APP_URL, tag: 'payx-' + String(s.id).slice(-12) });
+  pushTeacher_({ role: 'public' }, { c: 'platnosc', title: '⚠️ Płatność do rozliczenia: ' + who, body: when + ' · ' + amount, url: CONFIG.APP_URL, tag: 'payx-' + String(s.id).slice(-12) });
 }
 
 /** Zgodność ze starą wersją strony: zajęte pełne godziny w tygodniu. */
@@ -3307,10 +3314,19 @@ function mailBooked_(info, created, skipped, weeks, ctx) {
       info.people ? 'Z linku „Moje lekcje” zapłacisz za swoje miejsce albo wypiszesz się ze spotkania. Nie przekazuj go innym osobom.'
         : 'Z linku „Moje lekcje” możesz zmienić termin lekcji albo ją odwołać. Nie przekazuj go innym osobom.');
   });
-  const pushWhen = (series ? DAY_SHORT[weekdayOf_(d)] + ' ' + t + ', co tydzień' : plShort_(d) + ' ' + t) + ' (' + dur + ' min)';
-  pushTeacher_(ctx, { title: (series ? '🔁 Nowa seria: ' : k.ico + ' ' + k.news + ': ') + info.name, body: pushWhen, url: weekUrl_(d), tag: 'book-' + first.id });
+  const at = pushAt_(d, t) + (series ? ', co tydzień' : '');
+  const day = (series ? 'od ' : '') + pushDate_(d) + ', ' + dur + ' min';
+  const what = (series ? 'Wpisane ' : info.people || info.type === 'intro' ? 'Wpisane ' : 'Wpisana ')
+    + (info.people || info.type === 'intro' ? (series ? 'spotkania' : 'spotkanie') : series ? 'lekcje' : 'lekcja') + ': ' + at;
+  const pic = { s: first.s, m: dur, w: series ? 1 : 0 };
+  const own1 = { url: lessonUrl_(d, first.id), tag: 'book-' + first.id };
+  pushTeacher_(ctx, Object.assign({ k: 'nrez', b: ['pokaz'], title: ctx.role === 'admin' ? what : 'Rezerwacja na ' + at,
+    body: info.name + ', ' + day + '.', d: Object.assign({ kto: info.name }, pic) }, own1));
   people.forEach((x) => {
-    if (ctx.email !== x.email && (ctx.role === 'admin' || info.people)) pushStudent_(x.email, { title: '📅 ' + k.news + ' w Twoim kalendarzu', body: pushWhen, url: weekUrl_(d), tag: 'book-' + first.id });
+    if (ctx.email !== x.email && (ctx.role === 'admin' || info.people)) {
+      pushStudent_(x.email, Object.assign({ k: 'nowa', b: info.people ? ['pokaz'] : ['pokaz', 'termin'], title: what,
+        body: cap_(day) + ', ' + (info.people ? info.name + ', ' : '') + teacher_().name + '.', d: Object.assign({ kto: teacher_().name }, pic) }, own1));
+    }
   });
 }
 
@@ -3328,13 +3344,17 @@ function mailGroup_(L, ctx, following, added, out, credited) {
   if (credited) what.push(['Płatność', fmtPln_(Math.round(credited * 100)) + ' za opłacone miejsca zostało jako nadpłata (panel nauczyciela). Jeśli oddajesz pieniądze, usuń ten wpis w panelu.']);
   const title = (added.length ? '+ ' + names(added) : '') + (added.length && left.length ? ' · ' : '') + (left.length ? '− ' + names(left) : '');
   teacherMail_(ctx, '👥 ' + L.name + ': ' + title + ' — ' + when, 'Zmiana uczestników', 'Zmienił się skład spotkania grupowego.', rows.concat(what), [weekCta_(dateOf_(L))]);
-  const tell = (list, subject, head, text) => list.filter((x) => x.email).forEach((x) => {
+  const tell = (kind, list, subject, head, text) => list.filter((x) => x.email).forEach((x) => {
     studentMail_(x.email, subject + when, head, 'Cześć ' + firstName_(x.name) + '! ' + text, rows, [manageCta_(x.email)]);
-    if (ctx.email !== x.email) pushStudent_(x.email, { title: subject.replace(/: $/, ''), body: L.name + ' · ' + when + scope, url: weekUrl_(dateOf_(L)), tag: 'grp-' + L.id });
+    if (ctx.email !== x.email) {
+      pushStudent_(x.email, { k: kind, b: kind === 'nowa' ? ['pokaz'] : ['nowa'], title: (kind === 'nowa' ? 'Wpisane spotkanie: ' : 'Wypisanie ze spotkania: ') + pushAt_(dateOf_(L), L.s.slice(11, 16)),
+        body: pushDate_(dateOf_(L)) + scope + ', ' + L.duration + ' min, ' + L.name + ', ' + teacher_().name + '.', d: { s: L.s, m: L.duration, kto: teacher_().name },
+        url: lessonUrl_(dateOf_(L), L.id), tag: 'grp-' + L.id });
+    }
   });
-  tell(added, '👥 Spotkanie grupowe: ', 'Masz nowe spotkanie grupowe', 'Jesteś na liście spotkania grupowego.');
-  tell(left, '❌ Wypisano Cię ze spotkania: ', 'Wypisano Cię ze spotkania', 'Nie ma Cię już na liście tego spotkania grupowego.');
-  pushTeacher_(ctx, { title: '👥 ' + L.name + ': ' + title, body: when + scope, url: weekUrl_(dateOf_(L)), tag: 'grp-' + L.id });
+  tell('nowa', added, '👥 Spotkanie grupowe: ', 'Masz nowe spotkanie grupowe', 'Jesteś na liście spotkania grupowego.');
+  tell('odwolana', left, '❌ Wypisano Cię ze spotkania: ', 'Wypisano Cię ze spotkania', 'Nie ma Cię już na liście tego spotkania grupowego.');
+  pushTeacher_(ctx, { c: 'zmiana', title: L.name + ': ' + title, body: when + scope, url: lessonUrl_(dateOf_(L), L.id), tag: 'grp-' + L.id });
 }
 
 function mailMoved_(L, plan, ctx, following, left) {
@@ -3351,9 +3371,15 @@ function mailMoved_(L, plan, ctx, following, left) {
   const people = expand_(L);
   people.forEach((x) => studentMail_(x.email, '✏️ Nowy termin ' + k.of + ': ' + newWhen, 'Nowy termin ' + k.of,
     'Cześć ' + firstName_(x.name) + '! Termin ' + (L.people ? 'spotkania grupowego „' + L.name + '”' : 'Twojej lekcji') + ' został zmieniony.', rows.slice(1), [manageCta_(x.email)]));
-  const n = { body: oldWhen + ' → ' + newWhen + more, url: weekUrl_(first.slot.date), tag: 'move-' + L.id };
-  people.forEach((x) => { if (ctx.email !== x.email) pushStudent_(x.email, Object.assign({ title: '✏️ Zmiana terminu Twojej lekcji' }, n)); });
-  pushTeacher_(ctx, Object.assign({ title: '✏️ ' + L.name + ' — zmiana terminu' }, n));
+  const was = 'Zamiast ' + pushDay_(dateOf_(L)) + ', ' + L.s.slice(11, 16) + (following && plan.length > 1 ? ', razem z następnymi' : '') + '. ';
+  const pic = { s: first.slot.date + 'T' + first.slot.time, m: first.slot.dur, s0: L.s };
+  const n = { k: 'zmiana', title: 'Zmiana: ' + pushAt_(first.slot.date, first.slot.time), url: lessonUrl_(first.slot.date, L.id), tag: 'move-' + L.id };
+  people.forEach((x) => {
+    if (ctx.email !== x.email) {
+      pushStudent_(x.email, Object.assign({ b: L.people ? ['pokaz'] : ['pokaz', 'termin'], body: was + teacher_().name + ', ' + first.slot.dur + ' min.', d: Object.assign({ kto: teacher_().name }, pic) }, n));
+    }
+  });
+  pushTeacher_(ctx, Object.assign({ b: ['pokaz'], body: was + L.name + ', ' + first.slot.dur + ' min.', d: Object.assign({ kto: L.name }, pic) }, n));
 }
 
 /** Terminy przeniesionych lekcji do maila: { short, rows }. list = [{ date, time, dur }] po kolei. */
@@ -3391,7 +3417,8 @@ function mailTransferred_(ctx, job) {
     teacherMail_(ctx, '➡️ ' + what + ' u innego nauczyciela: ' + L.name + ' → ' + job.to.name, what + ' u innego nauczyciela',
       L.name + ': od teraz prowadzi ' + job.to.name + '.',
       [[k.who, L.name], ['Nowy nauczyciel', job.to.name]].concat(was.rows, left('Zostają u Ciebie')), [weekCta_(dateOf_(L))]);
-    pushTeacher_(ctx, { title: '➡️ ' + L.name + ' → ' + job.to.name, body: was.short, url: weekUrl_(dateOf_(L)), tag: 'over-' + L.id });
+    pushTeacher_(ctx, { k: 'nauczyciel', c: 'zmiana', b: ['pokaz'], title: 'Zmiana nauczyciela: ' + L.name, body: cap_((many ? 'od ' : '') + pushDay_(dateOf_(L))) + ', ' + L.s.slice(11, 16) + ' prowadzi ' + job.to.name + '.',
+      d: { s: L.s, m: L.duration, kto: job.to.name, kto0: job.from.name }, url: weekUrl_(dateOf_(L)), tag: 'over-' + L.id });
   });
   withTeacher_(job.to.id, () => {
     const people = expand_(N);
@@ -3405,7 +3432,9 @@ function mailTransferred_(ctx, job) {
     if (paid) rows.push(['Opłacone', paid + (newPay ? ' (wpłata poszła na wcześniejsze konto, rozlicza to administrator)' : '')]);
     teacherMail_(ctx, '🆕 ' + what + ' od innego nauczyciela: ' + L.name + ' — ' + now.short, 'Masz nowe lekcje',
       L.name + ': te lekcje prowadzisz teraz Ty.', rows, [weekCta_(date)]);
-    pushTeacher_(ctx, { title: '🆕 ' + L.name + ' — wcześniej: ' + job.from.name, body: now.short, url: weekUrl_(date), tag: 'over-' + N.id });
+    const at = go[0].slot;
+    pushTeacher_(ctx, { k: 'nrez', b: ['pokaz'], title: (many ? 'Nowe lekcje: ' : 'Nowa lekcja: ') + pushAt_(date, at.time), body: L.name + ', ' + (many ? 'od ' : '') + pushDate_(date) + ', ' + at.dur + ' min. Wcześniej: ' + job.from.name + '.',
+      d: { s: date + 'T' + at.time, m: at.dur, kto: L.name }, url: lessonUrl_(date, N.id), tag: 'over-' + N.id });
     const own = (job.moved ? was.rows.slice(0, 1) : []).concat(now.rows, [['Poprzedni nauczyciel', job.from.name]], left('Bez zmian zostają'));
     if (newPay) {
       own.push(['Płatność', (payMode_() === 'off' ? 'sposób płatności ustal z nauczycielem' : 'zmieniło się konto do przelewu, aktualne dane są przy lekcji w kalendarzu')
@@ -3415,7 +3444,8 @@ function mailTransferred_(ctx, job) {
       studentMail_(x.email, '🔄 Nowy nauczyciel: ' + job.to.name + ' — ' + now.short, 'Zmiana nauczyciela',
         'Cześć ' + firstName_(x.name) + '! ' + (L.people ? 'Spotkanie grupowe „' + L.name + '” prowadzi' : many ? 'Twoje lekcje prowadzi' : 'Twoją lekcję prowadzi') + ' teraz ' + job.to.name + '.'
         + (job.moved ? ' Zmienił się też termin.' : ''), own, [manageCta_(x.email)]);
-      pushStudent_(x.email, { title: '🔄 Zmiana nauczyciela', body: now.short, url: weekUrl_(date), tag: 'over-' + N.id });
+      pushStudent_(x.email, { k: 'nauczyciel', b: ['pokaz'], title: 'Zmiana nauczyciela', body: job.to.name + ', ' + (many ? 'od ' : '') + pushDay_(date) + ', ' + at.time + '.',
+        d: { s: date + 'T' + at.time, m: at.dur, kto: job.to.name, kto0: job.from.name }, url: lessonUrl_(date, N.id), tag: 'over-' + N.id });
     });
   });
 }
@@ -3439,9 +3469,13 @@ function mailCancelled_(L, targets, ctx, following, credited) {
     'Cześć ' + firstName_(x.name) + '! ' + (following ? 'Twoje lekcje (od tej daty) zostały odwołane.'
       : L.people ? 'Spotkanie grupowe „' + L.name + '” zostało odwołane.' : 'Twoja lekcja została odwołana.'),
     rows.slice(1), [manageCta_(x.email)]));
-  const n = { body: when + (following ? ' i wszystkie następne' : ''), url: weekUrl_(dateOf_(L)), tag: 'cancel-' + L.id };
-  people.forEach((x) => { if (ctx.email !== x.email) pushStudent_(x.email, Object.assign({ title: '❌ Twoja lekcja została odwołana' }, n)); });
-  pushTeacher_(ctx, Object.assign({ title: '❌ ' + L.name + ' — odwołana lekcja' }, n));
+  const day = pushDate_(dateOf_(L)) + (following ? ' i wszystkie następne' : '') + ', ' + L.duration + ' min, ';
+  const n = { k: 'odwolana', title: 'Odwołane: ' + pushAt_(dateOf_(L), L.s.slice(11, 16)), url: weekUrl_(dateOf_(L)), tag: 'cancel-' + L.id };
+  const pic = { s: L.s, m: L.duration };
+  people.forEach((x) => {
+    if (ctx.email !== x.email) pushStudent_(x.email, Object.assign({ b: ['nowa'], body: day + teacher_().name + '.', d: Object.assign({ kto: teacher_().name }, pic) }, n));
+  });
+  pushTeacher_(ctx, Object.assign({ b: ['pokaz'], body: day + L.name + '.', d: Object.assign({ kto: L.name }, pic) }, n));
 }
 
 function whenOf_(m) { return plShort_(dateOf_(m)) + ' ' + m.s.slice(11, 16) + ' (' + m.duration + ' min)'; }
@@ -3529,6 +3563,19 @@ function vapidPublicSafe_() {
 }
 function pushId_(endpoint) { return 'p' + hmac_('push|' + endpoint, 20); }
 function weekUrl_(date) { return CONFIG.APP_URL + '?data=' + date + teacherQuery_(); }
+function lessonUrl_(date, id) { return weekUrl_(date) + '&lekcja=' + encodeURIComponent(id); }
+
+/* Powiadomienie: { title, body, url, tag } + opcjonalnie
+   k = rodzaj rysunku (kalendarz-app/powiadomienia.js), d = dane do niego: s/s0 = termin teraz/wcześniej, m = minuty, kto/kto0, w = co tydzień,
+   b = guziki (nazwy z sw.js), c = wyłącznik w ustawieniach telefonu, gdy inny niż k. Telefon ze starszą wersją aplikacji pokaże sam tekst. */
+const PUSH_SWITCHES = ['nowa', 'zmiana', 'odwolana', 'nauczyciel', 'n30', 'nrano', 'nrez', 'platnosc'];
+function cleanOff_(list) { return PUSH_SWITCHES.filter((k) => Array.isArray(list) && list.indexOf(k) >= 0); }
+function pushWants_(sub, kind) { return !kind || (sub.off || []).indexOf(kind) < 0; }
+const DAY_PUSH = ['nd', 'pn', 'wt', 'śr', 'czw', 'pt', 'sob'];
+const MONTH_PUSH = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+function pushAt_(date, time) { return DAY_PUSH[weekdayOf_(date)] + ' ' + time; }                                                   // pt 17:00
+function pushDay_(date) { const p = ymd_(date); return DAY_PUSH[weekdayOf_(date)] + ' ' + p[2] + ' ' + MONTH_PUSH[p[1] - 1]; }        // pt 8 sty
+function pushDate_(date) { const p = ymd_(date); return p[2] + ' ' + MONTH_GEN[p[1] - 1]; }                                          // 8 stycznia
 
 function actionPushSubscribe_(body) {
   const ctx = auth_(body);
@@ -3547,12 +3594,14 @@ function actionPushSubscribe_(body) {
     while (mine.length >= PUSH_MAX_DEVICES) props_().deleteProperty('push_' + mine.shift().id);
     const prev = all['push_' + id] ? JSON.parse(all['push_' + id]) : null;
     const same = prev && prev.admin === admin && (prev.t || '') === t && prev.email === (admin ? '' : ctx.email);
+    const off = same ? cleanOff_(prev.off) : [];
+    if (admin) { ensureRemindTrigger_(); CacheService.getScriptCache().remove(REMIND_KEY); }
     props_().setProperty('push_' + id, JSON.stringify({
       id: id, endpoint: endpoint, email: admin ? '' : ctx.email, admin: admin, t: t,
       created: (prev && prev.created) || new Date().toISOString(),
-      pending: same ? prev.pending || [] : [], last: same ? prev.last || null : null    // codzienne odświeżenie nie gubi kolejki
+      off: off, pending: same ? prev.pending || [] : [], last: same ? prev.last || null : null    // codzienne odświeżenie nie gubi kolejki ani ustawień
     }));
-    return { ok: true, vapidPublicKey: vapidPublicKey, id: id };
+    return { ok: true, vapidPublicKey: vapidPublicKey, id: id, off: off };
   });
 }
 
@@ -3560,6 +3609,21 @@ function actionPushUnsubscribe_(body) {
   const endpoint = String((body.subscription && body.subscription.endpoint) || body.endpoint || '');
   if (endpoint) props_().deleteProperty('push_' + pushId_(endpoint));
   return { ok: true };
+}
+
+/** Ustawienia powiadomień tego telefonu: off = lista wyłączonych rodzajów. */
+function actionPushPrefs_(body) {
+  const key = 'push_' + pushId_(String(body.endpoint || ''));
+  return withLock_(() => {
+    const raw = props_().getProperty(key);
+    if (!raw) throw userError_('Ten telefon nie ma jeszcze włączonych powiadomień.', 'PUSH');
+    const sub = JSON.parse(raw);
+    if (!Array.isArray(body.off)) return { ok: true, off: cleanOff_(sub.off) };                  // samo pytanie o ustawienia
+    sub.off = cleanOff_(body.off);
+    props_().setProperty(key, JSON.stringify(sub));
+    CacheService.getScriptCache().remove(REMIND_KEY);
+    return { ok: true, off: sub.off };
+  });
 }
 
 /** Wywołuje service worker po przebudzeniu: oddaje WSZYSTKIE czekające powiadomienia tego urządzenia
@@ -3592,7 +3656,7 @@ function actionPushTest_(body) {
   pushTo_((x) => x.id === id, {
     title: '🔔 Powiadomienia działają',
     body: ctx.staff !== null
-      ? 'Tak dostaniesz info o każdej rezerwacji, zmianie terminu, odwołaniu i płatności.'
+      ? 'Tak dostaniesz przypomnienie o lekcji i info o każdej rezerwacji, zmianie i odwołaniu.'
       : 'Tak dostaniesz info, gdy ktoś zmieni termin Twojej lekcji albo ją odwoła.',
     url: CONFIG.APP_URL, tag: 'test'
   });
@@ -3609,10 +3673,13 @@ function pushTo_(match, n) {
     try {
       props_().reload();
       const all = props_().getProperties();
-      subs = Object.keys(all).filter((k) => k.indexOf('push_') === 0).map((k) => JSON.parse(all[k])).filter(match);
+      subs = Object.keys(all).filter((k) => k.indexOf('push_') === 0).map((k) => JSON.parse(all[k])).filter((x) => match(x) && pushWants_(x, n.c || n.k));
       const item = { title: n.title, body: n.body, url: n.url || CONFIG.APP_URL, tag: n.tag || 'kal-' + Date.now(), at: Date.now() };
+      if (n.k) { item.k = n.k; item.d = n.d; }
+      if (n.b) item.b = n.b;
       subs.forEach((x) => {
         x.pending = (x.pending || []).concat([item]).slice(-10);
+        while (x.pending.length > 1 && JSON.stringify(x).length > 7500) x.pending.shift();      // właściwość skryptu mieści 9 kB
         props_().setProperty('push_' + x.id, JSON.stringify(x));
       });
     } finally {
@@ -3625,8 +3692,7 @@ function pushTo_(match, n) {
 }
 function pushStudent_(email, n) {
   if (!email) return;
-  const who = manyTeachers_() || teacherId_ ? ' · ' + teacher_().name : '';
-  pushTo_((x) => !x.admin && x.email === email, Object.assign({}, n, { body: n.body + who }));
+  pushTo_((x) => !x.admin && x.email === email, n);
 }
 /** Nauczyciel dostaje powiadomienie o każdej zmianie — także zrobionej przez siebie w panelu (gdy włączone
     NOTIFY_ON_ADMIN_ACTIONS), ale nie na to urządzenie, z którego właśnie ją zrobił. */
@@ -3653,6 +3719,113 @@ function sendTickles_(subs) {
   });
 }
 function originOf_(url) { return (String(url).match(/^https:\/\/[^/]+/) || [''])[0]; }
+
+/* ─── przypomnienia nauczyciela: 30 min przed lekcją i plan dnia rano ───
+   Wyzwalacz remindTick chodzi co minutę, więc musi być tani (Google daje wyzwalaczom 90 min pracy na dobę): plan
+   najbliższych powiadomień leży 10 min w pamięci podręcznej i zwykle kończy się na jej odczytaniu. Kalendarze czytamy
+   tylko przy układaniu planu i tuż przed wysłaniem. Każda zmiana lekcji na stronie kasuje plan (bumpVersion_), a zmiany
+   zrobione wprost w Kalendarzu Google widać najpóźniej po tych 10 min. REMIND_SENT pamięta, co już wyszło. */
+
+const REMIND_KEY = 'remind1';
+const REMIND_PLAN_MS = 600000;
+const REMIND_LATE_MS = 720000;          // spóźnione przypomnienie (lekcja wpisana w ostatniej chwili) jeszcze ma sens
+const MORNING_LATE_MS = 1800000;
+
+function ensureRemindTrigger_() {
+  if (!CONFIG.PUSH_ENABLED || props_().getProperty('REMIND_ON')) return;
+  try {
+    if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'remindTick')) {
+      ScriptApp.newTrigger('remindTick').timeBased().everyMinutes(1).create();
+    }
+    props_().setProperty('REMIND_ON', '1');
+  } catch (e) {
+    console.error('Przypomnienia o lekcjach: ' + e);            // bez uprawnień: ustawi je funkcja setup
+  }
+}
+
+function remindTick() {
+  if (!CONFIG.PUSH_ENABLED) return;
+  const cache = CacheService.getScriptCache();
+  const now = Date.now();
+  let plan = null;
+  try { plan = JSON.parse(cache.get(REMIND_KEY) || 'null'); } catch (e) { plan = null; }
+  if (!plan || plan.until <= now) {
+    plan = remindPlan_(now);
+    cache.put(REMIND_KEY, JSON.stringify(plan), 900);
+  }
+  const due = plan.l.filter((x) => x.at <= now);
+  if (!due.length) return;
+  due.forEach((x) => withTeacher_(x.t, () => safeRun_(() => (x.k === 'n30' ? remindLesson_(x) : remindMorning_(x)))));
+  plan.l = plan.l.filter((x) => x.at > now);
+  cache.put(REMIND_KEY, JSON.stringify(plan), 900);
+}
+
+/** Powiadomienia do wysłania w najbliższych 10 minutach: { until, l: [{ t: nauczyciel, k, id, s, at }] }. */
+function remindPlan_(now) {
+  const until = now + REMIND_PLAN_MS;
+  const today = todayStr_();
+  const all = props_().getProperties();
+  const subs = Object.keys(all).filter((k) => k.indexOf('push_') === 0).map((k) => JSON.parse(all[k])).filter((x) => x.admin);
+  const sent = remindSent_();
+  const list = [];
+  const add = (x, late) => { if (x.at <= until && x.at > now - late && !sent[remindMark_(x)]) list.push(x); };
+  liveTeachers_().forEach((t) => {
+    const id = t.main ? '' : t.id;
+    const wants = (k) => subs.some((x) => (x.t || '') === id && pushWants_(x, k));
+    const soon = wants('n30');
+    const morning = wants('nrano') ? toDate_(today, CONFIG.MORNING_AT).getTime() : 0;
+    if (!soon && !morning) return;                                  // nikt nie czeka: nie czytamy jego kalendarza
+    withTeacher_(t.id, () => {
+      let models = [];
+      try { models = remindLessons_(); } catch (e) { console.error(e); return; }
+      // pół minuty zapasu: wyzwalacz przychodzi w dowolnej sekundzie minuty
+      if (soon) models.forEach((m) => add({ t: id, k: 'n30', id: m.id, s: m.s, at: parseLocal_(m.s).getTime() - (CONFIG.REMIND_MIN + 0.5) * 60000 }, REMIND_LATE_MS));
+      if (morning && models.some((m) => dateOf_(m) === today)) add({ t: id, k: 'nrano', s: today, at: morning }, MORNING_LATE_MS);
+    });
+  });
+  return { until: until, l: list };
+}
+function remindLessons_() { const today = todayStr_(); return lessonModels_(today, addDaysStr_(today, 2)); }
+
+function remindMark_(x) { return hmac_('remind|' + [x.t, x.k, x.id || '', x.s].join('|'), 10); }   // przesunięta lekcja dostaje nowe przypomnienie
+function remindSent_() { try { return JSON.parse(props_().getProperty('REMIND_SENT') || '{}'); } catch (e) { return {}; } }
+/** true, gdy tego powiadomienia jeszcze nie było (i od razu je zapisuje). */
+function remindOnce_(x) {
+  return withLock_(() => {
+    const sent = remindSent_();
+    const key = remindMark_(x);
+    if (sent[key]) return false;
+    const hour = Math.floor(Date.now() / 3600000);
+    Object.keys(sent).forEach((k) => { if (sent[k] < hour - 36) delete sent[k]; });
+    sent[key] = hour;
+    props_().setProperty('REMIND_SENT', JSON.stringify(sent));
+    return true;
+  });
+}
+
+function remindLesson_(x) {
+  const m = remindLessons_().filter((y) => y.id === x.id)[0];
+  if (!m || m.s !== x.s) return;                                    // odwołana albo przesunięta w międzyczasie
+  const left = Math.round((parseLocal_(m.s).getTime() - Date.now()) / 60000);
+  if (left < 1 || !remindOnce_(x)) return;
+  pushTeacher_(null, { k: 'n30', b: ['lekcja'], title: left === 30 ? 'Za pół godziny lekcja' : 'Za ' + left + ' min lekcja',
+    body: m.s.slice(11, 16) + ', ' + m.duration + ' min. ' + (m.people ? 'Grupa: ' : 'Uczeń: ') + m.name + '.',
+    d: { s: m.s, m: m.duration, kto: m.name, za: left }, url: lessonUrl_(dateOf_(m), m.id), tag: 'remind-' + m.id });
+}
+
+function remindMorning_(x) {
+  const list = remindLessons_().filter((m) => dateOf_(m) === x.s && parseLocal_(m.s).getTime() > Date.now()).sort((a, b) => (a.s < b.s ? -1 : 1));
+  if (!list.length || !remindOnce_(x)) return;
+  const name = (m) => (m.people ? m.name : firstName_(m.name));
+  const n = list.length;
+  const names = list.slice(0, 6).map(name).join(', ') + (n > 6 ? ' i jeszcze ' + (n - 6) : '');
+  const end = list.reduce((e, m) => (m.e > e ? m.e : e), '');
+  pushTeacher_(null, { k: 'nrano', b: ['dzien'], title: 'Zaczynasz o ' + list[0].s.slice(11, 16),
+    body: lessonsPl_(n) + ': ' + names + '.',
+    d: { s: list[0].s, e: end, n: n, l: list.slice(0, 4).map((m) => [name(m).slice(0, 20), m.s.slice(11, 16), m.duration]) },
+    url: weekUrl_(x.s), tag: 'rano-' + x.s });
+}
+function lessonsPl_(n) { return n + (n === 1 ? ' lekcja' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' lekcje' : ' lekcji'); }
 
 /* ─── klucze VAPID i podpis ES256 ─── */
 
@@ -3964,6 +4137,7 @@ function version_() { return (props_().getProperty('VER') || '1') + (teacherId_ 
 function bumpVersion_() {
   journalFlush_();
   props_().setProperty('VER', String(Date.now()));
+  CacheService.getScriptCache().remove(REMIND_KEY);          // przypomnienia ułożą się od nowa przy najbliższej minucie
 }
 
 // Blokada skryptu liczona w głąb. Apps Script nie obiecuje, co robi drugie tryLock w tym samym wykonaniu:

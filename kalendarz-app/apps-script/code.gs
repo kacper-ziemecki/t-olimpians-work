@@ -154,6 +154,7 @@ const ACTIONS = {
 function setup() {
   secret_();
   Logger.log('Konto skryptu (tu zapisują się lekcje): ' + Session.getEffectiveUser().getEmail());
+  let noTriggers = false;
   try {
     ScriptApp.getProjectTriggers()
       .filter((t) => ['dailyMaintenance', 'paymentsTick', 'remindTick'].indexOf(t.getHandlerFunction()) >= 0)
@@ -168,7 +169,8 @@ function setup() {
       Logger.log('Sprawdzanie płatności kartą co 10 min ustawione.');
     }
   } catch (e) {
-    // bez wyzwalacza też działa: porządki robi pierwsze odświeżenie strony danego dnia
+    // bez wyzwalacza też działa (poza przypomnieniami): porządki robi pierwsze odświeżenie strony danego dnia
+    noTriggers = true;
     Logger.log('UWAGA: nie udało się ustawić codziennego zadania (' + e.message + '). Uruchom setup ponownie po nadaniu uprawnień.');
   }
   Calendar.Events.list(CONFIG.CALENDAR_ID, { maxResults: 1 });
@@ -190,6 +192,8 @@ function setup() {
     Logger.log('Klucz powiadomień (VAPID): ' + vapidKeys_().pub.slice(0, 16) + '…');
     UrlFetchApp.getRequest('https://fcm.googleapis.com/');   // tylko po to, żeby Google poprosił o uprawnienie „połączenia zewnętrzne”
   }
+  // brak zgody na wyzwalacze: Google pokaże okno zgody (na końcu, bo ta metoda przerywa funkcję)
+  if (noTriggers) ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/script.scriptapp']);
 }
 
 /**
